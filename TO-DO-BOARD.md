@@ -18,14 +18,22 @@ confirmed it.** There are two DONE words, and they are not the same:
 
 ## A. Waiting on the player -- nothing else can close these
 
-**Five v130.6 verdicts came back: three yes, two no.** Yes: the text is readable, F/tap swaps the card on the
-desk monitor, the menu's monitors switch. Those are **DONE (seen)** and moved to #B. The two no's -- the
-objects still do not change, and the lamp's halo covers everything -- are what v130.7 is.
+**v130.7 verdicts:** the window stayed open (yes), the gates needed no re-run, and **the lamp still failed**:
+"the light stays the same even if I press K, or only a very small amount in the center of the lamp lights up."
+That is what v130.8 is, and this time it was measured rather than tuned: the lamp's pool could not physically
+reach the mug (its ellipse began at x 344; the mug is at x 21..46), and the tube had already pinned the wood
+at the 3-step ceiling so nothing could show through.
 
 | # | Item | State |
 |---|---|---|
-| A1 | Run the **v130.7** paste, send `gate-v130.7.log` | **BLOCKED (player)** |
-| A2 | **The objects**: with **K** off/on, do the mug, the forms, the keyboard and the wood change -- and does the console print `[HR//0D] the lamp's light baked N surface(s): ...## B. Closed this round (v130.7) -- and what the player has now confirmed
+| A1 | Run the **v130.8** paste, send `gate-v130.8.log` | **BLOCKED (player)** |
+| A2 | **The lamp**: press K -- do the mug, the forms, the keyboard and the wood each change now? Paste the console line `[HR//0D] the lamp's light lands on N of them`. | **BLOCKED (player)** |
+| A3 | **The halo**: thin warm rim at the shade's mouth, or still a blob on the wall? | **BLOCKED (player)** |
+| A4 | **K / tap** ten slow presses: deterministic every time? | **BLOCKED (player)** |
+| A5 | **The tube**: press T -- does the wood in front of the monitor dim at once and come back? | **BLOCKED (player)** |
+| A6 | **120 s or 180 s** per applicant, now that a day is six? (I recommend 120.) | **BLOCKED (decision)** |
+
+## B. Closed this round (v130.7) -- and what the player has now confirmed
 
 **Confirmed by his eyes (DONE (seen)):** text readable - F/tap swaps the desk monitor's card - the menu's
 monitors switch on/off. These three are closed and come off the board unless he reports a regression.
@@ -50,6 +58,20 @@ monitors switch on/off. These three are closed and come off the board unless he 
 | C3 | **The clock on the menu screen** (`menu/clock.png` does not exist yet). | **NEXT** |
 | C4 | **More outfits + hair.** Six looks, verified 36-48 % of pixels differ per pair. | **NEXT** |
 | C5 | **P6 content:** the remaining 5 of 8 items. | **NEXT** |
+
+## C. Decided and ordered (`docs/89`)
+
+| # | Round | State |
+|---|---|---|
+| C1 | **v131 clipboard**: application form, ID, face beside the ID, tap-the-face confirmation (free, never proof) | **NEXT** |
+| C2 | **v132 six applicants a day** + the overnight report film | **NEXT** |
+| C3 | **v133 day -> night by applicant index** (BUG-054) + room colour per breach | **NEXT** |
+| C4 | **v134 inbox**: the 15 written emails, legit vs attack, consequences | **NEXT** |
+| C5 | **v135 the walk becomes a place**: floors, people, hidden names | **NEXT** |
+| C6 | **v136 stamp art + press animation, HUD pass, the pause menu** | **NEXT** |
+| C7 | **v137 the animated, voiced intro** | **NEXT** |
+| C8 | **v138 the ending film** (five endings, costed in numbers) | **NEXT** |
+| C9 | Then the P6 ship items: Android build, QA matrix, store assets, consent, Field Manual | **NEXT** |
 
 ## D. Standing rules added this round (orders/09)
 

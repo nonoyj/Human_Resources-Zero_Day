@@ -15,7 +15,7 @@ can quietly re-litigate them.
 | 3 | What a face-tap costs | **Not a validation. It is a CONFIRMATION:** the player taps the part they think differs and the game answers honestly -- "that part is not the same" or "that part matches". No budget, no cost. | a new, free verb. It never counts as proof on its own; it is the game agreeing or disagreeing with the player's eye. |
 | 4 | The intro | **"Spend the art + voice clips by us"** -- an animated backstory, voiced | art (frames) + 8-10 clips; ADR-011's 32 s voiced cap is the budget |
 | 5 | The menu button | **Full pause menu**: Settings, Manual, Quit / back to the front door | a new screen + a HUD object + `MenuRules` rows |
-| 6 | Which round first | **Proceed** -- v131 as proposed (clipboard + ID + notes) | the round order in `docs/88` §5 stands |
+| 6 | Which round first | **Proceed** -- v131 as proposed (clipboard + ID + notes) | the round order in `docs/88` #5 stands |
 
 ### 1a. The consequence of "6" that must be designed in the same round
 
@@ -58,7 +58,7 @@ the hands and the sky never disagree (that was `light_falls_off_with_distance`'s
 > ai got in or if safe)"
 
 Two films, one model. Both are **derived**, never authored per-run: the same run always tells the same story
-(`docs/87` §4, Phase 4).
+(`docs/87` #4, Phase 4).
 
 ### 3a. The overnight report -- before clocking in, day 2 onward
 
@@ -83,7 +83,7 @@ neutral fallback when a variant is missing (so a missing clip can never stall a 
 | **BREACHED** | 3+ synthetics hired | the lobby light is on and there is no one at the desk |
 | **REPLACED** | trust <= 0 before day 5 | the desk is clean, the chair is empty, the shift continues |
 
-Each ending: 3-4 still frames + 3 beats of narration (target 30 s, max 35 s, per `docs/87` §3) + one line that
+Each ending: 3-4 still frames + 3 beats of narration (target 30 s, max 35 s, per `docs/87` #3) + one line that
 states the COST in numbers the player made ("You approved 14. Nine of them were hired twice.").
 
 ## 4. What this does to the round order
