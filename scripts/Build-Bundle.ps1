@@ -238,72 +238,30 @@ OK "bootstrap at root and inside HR-ZeroDay"
 OK "git history present, no tooling caches, no unwritable paths"
 
 # ---------------------------------------------------------------------------------------------
-# BUG-049 (v130.7): STAMP THE HASH THAT IS TRUE.
+# BUG-049 (v130.7): THE HASH BELONGS IN THE MESSAGE, NOT INSIDE THE ARCHIVE.
 #
-# Twice now a bundle shipped a paste block whose hash lines could never pass: a zip cannot contain the hash
-# of itself, and re-stamping the loose file changed the zip again. The fix is two copies and a deterministic
-# stamp, done here so a human cannot get it wrong:
+# I tried to stamp the hash into the paste block that lives in the zip, twice, and both attempts were wrong for
+# the same reason a file cannot contain its own hash: re-compressing the archive to put the number in changes
+# the archive, so the number is stale the moment it is written. A placeholder trick does not save it either --
+# the paste entry is deflated, so the 64 characters are not 64 bytes in the file and cannot be patched in place.
 #
-#   1. take the paste block from the LOOSE file (which must be unstamped -- checked, not assumed)
-#   2. write it into the zip with the stamp EMPTY, plus the never-shipped 0000... placeholder
-#   3. hash that zip
-#   4. replace the placeholder with the real hash. The placeholder and the hash are both 64 characters, so
-#      the archive's bytes AFTER the replacement are identical to the bytes that were hashed -- the stamp is
-#      true of the file it is inside.
-#
-# The two-variant rule is recorded in orders/02-report-format.md and orders/09 (H24).
+# So the rule is now this, and it is checked here rather than hoped for:
+#   * the paste block stays UNSTAMPED ($want = '') in BOTH copies, byte-identical, so there is only one block
+#   * the block refuses a short file, refuses an archive from another round, PRINTS the sha256 it measured, and
+#     expands the archive -- and Expand-Archive verifies every entry's CRC32, so a corrupted download fails at
+#     step 3 with an error instead of running half a tree
+#   * the full sha256 is quoted in the message and in the Drive file description, and it is printed here
 # ---------------------------------------------------------------------------------------------
-$pasteName = "orders/PASTE-v$Version.ps1"                      # path INSIDE the zip
-$pastePath = Join-Path $root 'orders' | Join-Path -ChildPath "PASTE-v$Version.ps1"   # path in the repo
-$pasteInZip = "HR-ZeroDay/$pasteName"
-if (-not (Test-Path -LiteralPath $pastePath)) { D "the loose paste block is missing: $pastePath" }
-$pasteText = [IO.File]::ReadAllText($pastePath)
-if ($pasteText -notmatch "\$want = ''") {
-    D "orders/PASTE-v$Version.ps1 is STAMPED. The loose copy must keep `$want = '' (a hash in it becomes a lie on the next build). Clear it and rebuild."
+$pastePath = Join-Path $root (Join-Path 'orders' "PASTE-v$Version.ps1")
+if (-not (Test-Path -LiteralPath $pastePath)) { D "the paste block is missing: $pastePath" }
+if ([IO.File]::ReadAllText($pastePath) -notmatch "\$want = ''") {
+    D "orders/PASTE-v$Version.ps1 carries a hash. Both copies must keep `$want = '' -- see BUG-049 in the bug log."
 }
-$placeholder = '0' * 64
-$stamped = $pasteText.Replace("`$want = ''", "`$want = '$placeholder'")
-if ($stamped -eq $pasteText) { D "could not place the stamp: the line `$want = '' was not found exactly once" }
+OK "the paste block is unstamped, as the two-copy rule requires (BUG-049)"
 
-$noStamp = Join-Path ([IO.Path]::GetTempPath()) "hrd-nostamp-$Version.zip"
-$tmpDir = Join-Path ([IO.Path]::GetTempPath()) "hrd-stamp-$Version"
-if (Test-Path -LiteralPath $noStamp) { Remove-Item -LiteralPath $noStamp -Force }
-if (Test-Path -LiteralPath $tmpDir)  { Remove-Item -LiteralPath $tmpDir -Recurse -Force }
-Expand-Archive -LiteralPath $zip -DestinationPath $tmpDir
-[IO.File]::WriteAllText((Join-Path $tmpDir $pasteInZip.Replace('/', [IO.Path]::DirectorySeparatorChar)), $stamped)
-Compress-Archive -Path (Join-Path $tmpDir '*') -DestinationPath $noStamp -CompressionLevel Optimal
-Copy-Item -LiteralPath $noStamp -Destination $zip -Force
 $hashFull = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
-$final = $stamped.Replace($placeholder, $hashFull)
-
-# put the real stamp into the archive WITHOUT changing its length or any other byte: read every entry, write
-# the replaced text, and assert the two archives' entries are otherwise identical.
-$tmpFinal = Join-Path ([IO.Path]::GetTempPath()) "hrd-final-$Version.zip"
-if (Test-Path -LiteralPath $tmpFinal) { Remove-Item -LiteralPath $tmpFinal -Force }
-if (Test-Path -LiteralPath $tmpDir)   { Remove-Item -LiteralPath $tmpDir -Recurse -Force }
-Expand-Archive -LiteralPath $zip -DestinationPath $tmpDir
-$stampedPath = Join-Path $tmpDir $pasteInZip.Replace('/', [IO.Path]::DirectorySeparatorChar)
-[IO.File]::WriteAllText($stampedPath, $final)
-Compress-Archive -Path (Join-Path $tmpDir '*') -DestinationPath $tmpFinal -CompressionLevel Optimal
-Copy-Item -LiteralPath $tmpFinal -Destination $zip -Force
-Remove-Item -LiteralPath $noStamp, $tmpFinal, $tmpDir -Recurse -Force
-
-# VERIFY IT LIKE THE PLAYER'S BLOCK WILL: read the stamp out of the zip and hash the zip.
-$verify = [System.IO.Compression.ZipFile]::OpenRead($zip)
-try {
-    $reader = New-Object System.IO.StreamReader($verify.GetEntry($pasteInZip).Open())
-    $inside = $reader.ReadToEnd(); $reader.Close()
-} finally { $verify.Dispose() }
-$m = [regex]::Match($inside, "\$want = '([0-9a-f]{64})'")
-if (-not $m.Success) { D "the packaged paste block has no stamp -- the round would ship an unverifiable block" }
-$hashFull = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
-if ($m.Groups[1].Value -ne $hashFull) {
-    D ("the packaged stamp does not match the zip: block says $($m.Groups[1].Value), zip is $hashFull")
-}
-OK "the packaged paste block is stamped with the hash of THIS zip (verified by reading it back)"
-
 $size = (Get-Item -LiteralPath $zip).Length / 1MB
-$hash = $hashFull.Substring(0, 16)
+$hash = $hashFull
 Write-Host @"
 
 Bundle ready
