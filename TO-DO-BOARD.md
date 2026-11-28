@@ -18,32 +18,34 @@ confirmed it.** There are two DONE words, and they are not the same:
 
 ## A. Waiting on the player -- nothing else can close these
 
+**Five v130.6 verdicts came back: three yes, two no.** Yes: the text is readable, F/tap swaps the card on the
+desk monitor, the menu's monitors switch. Those are **DONE (seen)** and moved to §B. The two no's -- the
+objects still do not change, and the lamp's halo covers everything -- are what v130.7 is.
+
 | # | Item | State |
 |---|---|---|
-| A1 | Run the **v130.6** paste, send `gate-v130.6.log` | **BLOCKED (player)** |
-| A2 | **Text**: is the debrief / read-out / HUD text readable now? (This is the one I got wrong three times.) | **BLOCKED (player)** |
-| A3 | **In game**: press **F** / tap the glass -- does the monitor's PICTURE go dark and come back? | **BLOCKED (player)** |
-| A4 | **Lamp**: does the shade now have a visible warm halo of its own when it is on? | **BLOCKED (player)** |
-| A5 | **Menu**: click the six monitors (or **M**) -- do they go dark and come back? | **BLOCKED (player)** |
+| A1 | Run the **v130.7** paste, send `gate-v130.7.log` | **BLOCKED (player)** |
+| A2 | **The objects**: with **K** off/on, do the mug, the forms, the keyboard and the wood change -- and does the console print `[HR//0D] the lamp's light baked N surface(s): ...## B. Closed this round (v130.7) -- and what the player has now confirmed
 
-## B. Closed this round (v130.6) -- gated, not yet seen
+**Confirmed by his eyes (DONE (seen)):** text readable · F/tap swaps the desk monitor's card · the menu's
+monitors switch on/off. These three are closed and come off the board unless he reports a regression.
 
 | # | Item | State | Why it was happening |
 |---|---|---|---|
-| B1 | **"Text became hard to see again"** -- the debrief body was `#14100c` on a `#131926` panel, a 0.03 luma gap | **DONE (gated)** | `LetterView` recoloured its OWN copy of the palette... except it was THE shared cached dictionary. Building the letter turned every other view's text near-black for the whole run. His screenshot measured it; no gate could see it because the gates read the palette FILE. |
-| B2 | **The monitor never changed on F/tap** | **DONE (gated)** | Two objects: `ScreenLight` (the room's light) and `MonitorScreenView` (the card ON the glass). The switch only told the first. The second also had no `Update`, was never given the run (`shift` was `null`), and never refreshed. All three fixed. |
-| B3 | **The menu's monitor cluster "does not turn on"** | **DONE (gated)** | The cluster was painted once and frozen: `Update` only repainted when a transient was moving. It is live at 12 fps now, switchable by click or **M**, and OFF draws a dead tube. |
-| B4 | **The lamp itself now lights up** | **DONE (gated)** | A 96x120 halo of `amber_4/3/2` behind the shade, 0.45 luma over the wall (measured). The old "on" state was one ramp step of the fixture's own tint. |
-| B5 | **The light bake depended on a Unity import checkbox** | **DONE (gated)** | `GetPixels32` throws unless Read/Write is enabled, and that flag lives only in a `.meta`. The pass now falls back to the published PNG under `Resources/Art/Kit` and says so if both fail. This is the third round this flag was "fixed" -- so the pass no longer depends on it. |
-| B6 | **ART PIPELINE printed no verdict on your machine** | **DONE (gated)** | `make_menu_room.py` still imported Pillow at the top; the Traceback made the gate call `D`, which stops the suite before `ART PIPELINE OK`. It now prints `SKIP` and passes. |
-| B7 | **Applicant frames can never go stale again** | **DONE (gated)** | `extract_frames.py --check` is now part of the art gate on every run, and it compares PIXELS. Proven to bite: I corrupted one frame, the gate failed, I restored it, it passed. |
-| B8 | **Paste honesty (mine)** | **DONE (gated)** | The in-bundle paste printed `[ok] sha256 matches` on a run where no hash was compared. One branch per outcome now. |
+| B1 | **Text became hard to see again** (v130.6) | **DONE (seen)** | `LetterView` recoloured the SHARED cached palette dictionary, so building the letter turned every other view's text near-black. It gets its own copy now. |
+| B2 | **The desk monitor never changed on F/tap** (v130.6) | **DONE (seen)** | Three objects answered to "the monitor": the room's light, the card on the glass, the menu's cluster. All three are wired; OFF draws a dead tube. His console shows `MonitorScreenView:set_Lit`. |
+| B3 | **The menu's monitor cluster did not turn on** (v130.6) | **DONE (seen)** | It was painted once and frozen. Now live at 12 fps, switchable by click or **M**. |
+| B4 | **Every light must change the objects around it** (BUG-047) | **DONE (gated)** | The bake moved 57 % of the desk's pixels and was NEVER DRAWN: `Bind` swapped `sr.sprite` for a sprite around the lit texture, and the monitor / the applicant / the menu all re-assign that slot, orphaning it silently. `Part` now carries its renderer and `Upload` re-attaches on every frame; `Bind` prints how many surfaces it lit, by name. **This is the fix I have been failing to make for four rounds.** |
+| B5 | **K / tap felt random** (BUG-048) | **DONE (gated)** | One click reached `DispatchPointer` twice (legacy `mousePresent` + Input System), so a toggle flipped on and straight back off. A 0.12 s press debounce at the router's front door. |
+| B6 | **The lamp's halo covered everything** | **DONE (gated)** | 96x120 of four solid warm bands (a second, smaller lamp) is now 64x88: three steps, and only 4 of every 16 rim cells filled. Gated: `the_lamp_itself_lights_up`. |
+| B7 | **The menu's MAIN monitor must light the objects around it** | **DONE (gated)** | The tube's source sat in the middle of the GLASS, 98 px above the desk. Now two sources: a wash laid flat on the wood (+1.96 steps on the keyboard, +1.23 mouse, +1.78 forms, +1.30 cup, tube alone) and a short glow on the bezel. The menu re-lights its room at 6 fps so it is drawn, not only computed. Gated: `the_main_monitor_lights_the_menu_desk`, `menu_switch_agrees_with_the_rig`. |
+| B8 | **Applicant frames / ART PIPELINE** | **DONE (gated)** | `extract_frames.py --check` runs on every build and compares pixels; the art gate prints `ART PIPELINE OK` with no `(could not run)` on my run. |
 
 ## C. Next, in order (smallest first)
 
 | # | Item | State |
 |---|---|---|
-| C1 | **Your three light reports, verified.** Every light now measures at least one full ramp step on the thing it exists to light (keyboard +3 steps, mouse +3 when the tube switches). If your eye still says no, the next step is a per-pixel dump of one prop with the light on and off -- not another parameter. | **NEXT** |
+| C1 | **The props, if §A2 is still "no".** The next step is NOT a parameter: it is a one-pixel dump of the mug with the lamp on and off, read from the player's own screenshot, plus the `baked N surface(s)` line to see which renderer the light thinks it reached. | **NEXT** |
 | C2 | **Game-time clock wording** (hands vs `RoomClock` vs the HUD minute, on screen). | **NEXT** |
 | C3 | **The clock on the menu screen** (`menu/clock.png` does not exist yet). | **NEXT** |
 | C4 | **More outfits + hair.** Six looks, verified 36-48 % of pixels differ per pair. | **NEXT** |
@@ -55,6 +57,11 @@ confirmed it.** There are two DONE words, and they are not the same:
 - H15 a control with no acknowledgement reads as a dead control
 - H16 a light under one ramp step is not a light
 - H17 two lists of one screen will disagree, and the player presses the one he can see
-- **H18 a shared cache is a write path nobody reviewed** (BUG-046: one view's ink recoloured the game)
-- **H19 a bake that depends on an import flag is not a bake** (BUG-040: three rounds of the same report)
-- **H20 "it works" and "it looks like it works" are one requirement** -- and the second one is the player's
+- H18 a shared cache is a write path nobody reviewed (BUG-046: one view's ink recoloured the game)
+- H19 a bake that depends on an import flag is not a bake (BUG-040: three rounds of the same report)
+- H20 "it works" and "it looks like it works" are one requirement -- and the second one is the player's
+- **H21 a lit texture is not a lit screen** (BUG-047: 57 % of the desk was baked and never drawn; a bake must
+  name the renderers it landed on, out loud)
+- **H22 measure the complaint in the player's geometry** (BUG-047's menu half: a light's source belongs where
+  the light LANDS, not in the middle of the thing that emits it)
+- **H23 one press must be one event, whichever of the two input systems delivers it** (BUG-048)

@@ -271,12 +271,19 @@ namespace HRZeroDay.Core.Rules
                                             0.50f * lamp, 0f, -1f, true));
             // the tube's COLD KEY, measured from its case: wide enough for the desk it stands on and barely
             // past its own edges -- equal reach on every side drew a dome over the wall (v115).
-            var menuTube = new LightSource(LightKind.Tube,
-                                           MenuLayout.GlassX + MenuLayout.GlassW / 2,
-                                           MenuLayout.GlassY + MenuLayout.GlassH / 2, 232, 196,
-                                           1.70f, -0.35f, 1f, true) { Level = tube };
+            // THE MAIN MONITOR'S TWO SOURCES (v130.7): the wash that lands on the wood in front of the tube,
+            // and the short glow up its own bezel. Before this the rig carried ONE ellipse centred in the
+            // middle of the glass -- 98 px above the desk it was supposed to light -- which is why the player
+            // kept saying the main monitor does not light the things around it. Same five-in-one-list rule:
+            // `MenuLayout.Lights()` and this builder must agree, and `menu_lights_are_one_list` holds them.
+            var menuDesk = MenuLayout.MonitorLight();
+            var menuTube = new LightSource(LightKind.Tube, menuDesk.X, menuDesk.Y, menuDesk.Rx, menuDesk.Ry,
+                                           1.30f, -0.35f, 1f, true) { Level = tube };
             menuTube.WithSpill(TubeSpillRx, TubeSpillRy, TubeSpillStrength);
             rig.Sources.Add(menuTube);
+            var menuWall = MenuLayout.MonitorWallGlow();
+            rig.Sources.Add(new LightSource(LightKind.Glow, menuWall.X, menuWall.Y, menuWall.Rx, menuWall.Ry,
+                                            0.9f, -0.2f, 1f, true) { Level = tube });
             // the wall clock's own small warm light: a source whose only job is to make one object readable
             rig.Sources.Add(new LightSource(LightKind.Clock,
                                             MenuLayout.ClockX + MenuLayout.ClockW / 2,

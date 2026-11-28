@@ -117,12 +117,24 @@ namespace HRZeroDay.Game
         /// </summary>
         public bool HaloVisible { get { return level > 0.5f; } }
 
-        /// <summary>How big the halo is at full brightness, in canvas px. One number, so the shape is testable.</summary>
-        public const int HaloW = 96, HaloH = 120;
+        /// <summary>
+        /// The halo, in canvas px. THIS IS A THIN THING (v130.7).
+        ///
+        /// v130.6 shipped it at 96x120 with four filled warm bands, and the player's report was exact:
+        /// "it covers everything around it since its too strong, instead it should be very thin". A filled
+        /// ellipse of amber_4 is not a glow on a 480 px canvas -- it is a second lamp painted over the desk.
+        /// The shape is now a soft SHELL: the hot step exists only at the mouth, every band out is one ramp
+        /// step darker, the outermost band is 25 % coverage through the 4x4 dither, and the whole thing is
+        /// 64x88 so it sits inside the fixture's own light.
+        /// </summary>
+        public const int HaloW = 64, HaloH = 88;
         /// <summary>The colour steps the halo uses, brightest at the mouth. Ramp keys, never literals.</summary>
         /// amber_4 is the hottest step (luma 0.555): the halo sits on wall_1 (0.102), and 0.26 of a gap reads
         /// as a smudge -- a glow the player asked for is 0.45 over the wall, measured, not eyeballed.
         public static readonly string[] HaloRamp = { "amber_4", "amber_3", "amber_2" };
+        /// <summary>The outermost band's allowed coverage out of 16 (the 4x4 dither). A glow has an edge,
+        /// not a boundary -- above ~6/16 the rim is a shape.</summary>
+        public const int HaloRimCoverage = 4;
 
         private SpriteRenderer _halo;
 
@@ -169,15 +181,22 @@ namespace HRZeroDay.Game
                 {
                     // the mouth is at the top third: the light leaves the shade downward
                     float dx = (x - w * 0.5f) / (w * 0.5f);
-                    float dy = (y - h * 0.30f) / (h * 0.62f);
+                    float dy = (y - h * 0.30f) / (h * 0.58f);
                     float d = dx * dx + dy * dy;
                     if (d >= 1f) continue;
-                    float k = 1f - d;
-                    // the same 4x4 ordered dither the room's light uses: never a blend, always a step
+                    float k = 1f - d;                  // 1 at the mouth, 0 at the rim
                     int threshold = MenuLayout.Bayer4[(x & 3) + 4 * (y & 3)];
-                    Color32 c = k > 0.72f ? c3 : (k > 0.42f ? c2 : (k > 0.16f ? c1 : new Color32(0, 0, 0, 0)));
-                    if (c.a == 0) continue;
-                    if (k * 16f <= threshold && c.Equals(c3)) continue;   // feather the hottest step
+                    // A SHELL, NOT A DISC (v130.7). Coverage falls with distance and the STEP falls with it:
+                    // the hottest colour reaches 3/16 of the band, the next 8/16, the last exactly
+                    // HaloRimCoverage/16. Nothing here is solid, so the mug and the forms stay readable
+                    // underneath it -- which is the difference between light and paint.
+                    Color32 c;
+                    float coverage;
+                    if (k > 0.80f) { c = c3; coverage = 3f; }
+                    else if (k > 0.45f) { c = c2; coverage = 8f; }
+                    else if (k > 0.18f) { c = c1; coverage = HaloRimCoverage; }
+                    else continue;
+                    if (coverage <= threshold) continue;
                     px[y * w + x] = c;
                 }
             }

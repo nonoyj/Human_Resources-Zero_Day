@@ -291,6 +291,15 @@ namespace HRZeroDay.Game.Interaction
                 foreach (var L in all) if (!MenuLayout.IsLampLight(L)) kept.Add(L);
                 lights = kept.ToArray();
             }
+            // ...and the tube likewise, now that it carries two sources (v130.7): the wash on the wood and
+            // the glow on the bezel. Only adding a switch for the lamp and forgetting the tube would repeat
+            // the v120 shape -- the picture and the rig disagreeing about what is switched on.
+            if (!_tubeOn)
+            {
+                var kept = new List<MenuLayout.LightSource>();
+                foreach (var L in lights) if (!MenuLayout.IsTubeLight(L)) kept.Add(L);
+                lights = kept.ToArray();
+            }
             for (int y = 0; y < H; y++)
             {
                 for (int x = 0; x < W; x++)
@@ -628,6 +637,15 @@ namespace HRZeroDay.Game.Interaction
             // advances here; without this line the picture on the front door was painted once and frozen, so
             // six CRTs that are supposed to be running looked like clip art -- and a switch on them would have
             // looked like it did nothing. 12 fps is enough for a 3-step flicker and cheap for a 480x270 bake.
+            // THE MAIN MONITOR'S LIGHT IS DRAWN, NOT ONLY COMPUTED (v130.7). The front door's painter lights
+            // `_room` once, at BuildRoom; the tube's wash on the wood was measured in the rig and then never
+            // baked into the picture, so the player could not see it while the tests said it was there. While
+            // the tube is on, the room is re-lit at 6 fps -- enough for a wash, cheap for a 480x270 bake.
+            if (_tubeOn)
+            {
+                _roomDirty += dt;
+                if (_roomDirty >= 1f / 6f) { _roomDirty = 0f; Paint(); }
+            }
             if (_stackOn || _stackFlare > 0f)
             {
                 _stackDirty += dt;
@@ -1273,11 +1291,15 @@ namespace HRZeroDay.Game.Interaction
         }
         private float _stackFlare;
         private float _stackDirty;
+        /// <summary>The monitor's own switch (v130.7): the room's light is only baked while this is on.</summary>
+        private bool _tubeOn = true;
+        private float _roomDirty;
 
         /// <summary>Click the lamp: the warm key goes off, and the glow layer is told (see BuildRoom).</summary>
         public void ToggleLamp()
         {
             _lampOn = !_lampOn;
+            _roomDirty = 1f; // re-bake at once, not on the 6 fps tick
             // ---- THE FLASH (v130.5, BUG-039). The player: "nothing pops out when the lamp is clicked".
             // The switch DID work -- the room rebuilt and the warm pool went out -- and he could not see it,
             // because the only thing that changed was a lighter room and the fixture's own 56x132 sprite. A

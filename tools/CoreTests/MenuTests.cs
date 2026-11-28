@@ -382,8 +382,21 @@ namespace HRZeroDay.Tests
             // v130: FIVE -- the lamp's cone, the lamp's pool on the wood, the window's cold key, the tube
             // between them, and the wall clock's own small warm light (a source whose only job is to make one
             // object readable). The rule under test was never the count, it is the temperature note below.
-            True(lights.Length == 5, "the room is lit by " + lights.Length + " sources; v130 has five " +
-                 "(window, lamp cone, lamp pool, tube, clock)");
+            // v130.7: SIX, and the sixth is a SPLIT, not an addition. The player's report -- "the main monitor
+            // should light up and produce light to the surrounding objects" -- was one ellipse doing two jobs
+            // badly: centred in the middle of the GLASS, so it lit the wall 98 px above the desk it was meant
+            // to land on. The tube is now two named sources: the wash on the wood (MonitorLight) and the bezel's
+            // own short glow (MonitorWallGlow). A count is still not the rule; the rule is that each source has
+            // ONE job and reaches the thing that job names.
+            True(lights.Length == 6, "the room is lit by " + lights.Length + " sources; v130.7 has six " +
+                 "(window, lamp cone, lamp pool, tube wash on the wood, bezel glow, clock)");
+            // and the tube's wash must be ON THE DESK, not on the wall behind it
+            var wash = MenuLayout.MonitorLight();
+            True(wash.Y > MenuLayout.DeskY,
+                 "the tube's light is centred at y" + wash.Y + ", above the desk's far edge y" + MenuLayout.DeskY +
+                 " -- it is lighting the wall, which is what the player has reported three times");
+            True(wash.Ry * 2 >= 60, "the tube's wash reaches only " + (wash.Ry * 2) +
+                 " px vertically -- it cannot reach the keyboard and the forms");
             foreach (var l in lights)
                 True(l.Strength >= 1 && l.Strength <= MenuLayout.MaxLift,
                      "a light adds " + l.Strength + " steps; ambient light may add one and no more");

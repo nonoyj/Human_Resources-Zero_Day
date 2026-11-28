@@ -41,6 +41,7 @@ namespace HRZeroDay.Tests
         {
             yield return Check("menu_has_four_lights", MenuHasFourLights);
             yield return Check("menu_lights_are_one_list", MenuLightsAreOneList);
+            yield return Check("menu_switch_agrees_with_the_rig", MenuSwitchAgreesWithTheRig);
             yield return Check("desk_has_lamp_too", DeskHasLampToo);
             yield return Check("tube_off_lights_nothing", TubeOffLightsNothing);
             yield return Check("tube_pool_is_on_the_wood", TubePoolIsOnTheWoodNotTheWall);
@@ -60,6 +61,28 @@ namespace HRZeroDay.Tests
             yield return Check("variety_frames_are_not_copies", VarietyFramesAreNotCopies);
         }
 
+        /// <summary>
+        /// v130.7: the menu now switches the tube as well as the lamp. The painter filters `MenuLayout.Lights()`
+        /// through `IsTubeLight`; the rig builds its own room from `ForMenu(tubeOn:false)`. If those two ever
+        /// count differently the picture shows a lit desk the rig says is dark -- the v120 bug wearing a new coat.
+        /// </summary>
+        private static void MenuSwitchAgreesWithTheRig()
+        {
+            var onAll = MenuLayout.Lights();
+            int lit = 0, dark = 0;
+            foreach (var L in onAll) if (MenuLayout.IsTubeLight(L)) lit++; else dark++;
+            True(lit == 2, "the tube must own exactly two menu sources (wash on the wood + glow on the bezel), found " + lit);
+            // the rig keeps the slot and drops its Level to zero, so count what is actually ON, not what is listed
+            var rigOff = LightRig.ForMenu(tubeOn: false, lampOn: true, roomLevel: 1f);
+            int on = 0;
+            foreach (var src in rigOff.Sources) if (src.IsOn) on++;
+            True(on == onAll.Length - lit,
+                 "tube off: the painter keeps " + (onAll.Length - lit) + " lights and the rig switches on " +
+                 on + " -- one room, one list");
+            True(rigOff.Find(LightKind.Tube) == null || !rigOff.Find(LightKind.Tube).IsOn,
+                 "tube off: the rig still reports a lit tube");
+        }
+
         private static string Check(string name, Action body)
         {
             try { body(); return "PASS  " + name; }
@@ -71,7 +94,10 @@ namespace HRZeroDay.Tests
         private static void MenuHasFourLights()
         {
             var rig = LightRig.ForMenu(tubeOn: true, lampOn: true, roomLevel: 1f);
-            True(rig.Sources.Count == 5, "the menu must carry five live sources: window, lamp cone, lamp pool, tube, clock");
+            // v130.7: six -- the tube's wash on the WOOD and the bezel's own glow are two sources with two
+            // jobs (see MenuLayout.MonitorLight). The count follows the player's sentence, not the other way.
+            True(rig.Sources.Count == 6,
+                 "the menu must carry six live sources: window, lamp cone, lamp pool, tube wash, bezel glow, clock");
             True(rig.Find(LightKind.Tube) != null && rig.Find(LightKind.Tube).IsOn, "menu: no tube light");
             True(rig.Find(LightKind.Lamp) != null && rig.Find(LightKind.Lamp).IsOn, "menu: no lamp light");
             True(rig.Find(LightKind.Window) != null, "menu: no window key");

@@ -181,6 +181,10 @@ namespace HRZeroDay.Game.Interaction
             else if (mouse != null) UpdateHoverOnly(mouse.position.ReadValue());
         }
 
+        /// <summary>Two deliveries of one press inside this window are one press. See DispatchPointer.</summary>
+        public const float PressDebounceSeconds = 0.12f;
+        private float _lastPressAt = -1f;
+
         /// <summary>
         /// Turns a touch into an artifact. The applicant's hotspots are the only world-space targets;
         /// the rest of the desk is keyboard.
@@ -203,6 +207,19 @@ namespace HRZeroDay.Game.Interaction
             // was the only way forward -- correct for a keyboard, hostile on a phone and non-obvious on a
             // desktop. A tap anywhere on the page now turns it, which is what a page turn should always
             // have been; the desk behind it is untouched while the walk is up.
+            // ---- ONE PHYSICAL PRESS, ONE ACTION (v130.7, BUG-048).
+            //
+            // The player: "clicking K or tapping it seems randomized if it will turn off or on". K was not the
+            // problem -- a tap was, and it was being delivered TWICE. Unity's legacy `Input.mousePresent` path
+            // (line ~160) and the new Input System both report the same physical click on a desktop, and BOTH
+            // ran this method: the lamp flipped twice and landed where it started. Whether the second delivery
+            // arrived in the same frame or the next one decided the answer, which is exactly what "randomized"
+            // looks like from the outside. The same double-delivery would have hit the monitor, the letter and
+            // every stamp pad.
+            float now = Time.unscaledTime;
+            if (now - _lastPressAt < PressDebounceSeconds) return;
+            _lastPressAt = now;
+
             if (bootstrap != null && bootstrap.ShowingSweep) { bootstrap.SweepAdvance(); return; }
 
             if (bootstrap == null || bootstrap.ShowingSweep) return;

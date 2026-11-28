@@ -113,6 +113,10 @@ namespace HRZeroDay.Game
         private class Part
         {
             public SpriteRenderer renderer;
+            /// <summary>The renderer this part writes to EVERY repaint (v130.7). A sprite it re-assigned after
+            /// Bind is put back here, so the lit texture can never end up orphaned.</summary>
+            public SpriteRenderer owner;
+            public Texture2D texture;
             public Color32[] basePixels;   // the authored art, top-down
             public Color32[] litPixels;    // what is on screen now
             public Texture2D tex;
@@ -227,10 +231,38 @@ namespace HRZeroDay.Game
                     continue;
                 }
                 _parts.Add(part);
-                // the sprite is replaced by the lit copy ONCE; every later frame writes into its texture, so
-                // nothing is allocated per frame and the object's transform is never touched
-                var pivot = new Vector2(0.5f, 0.5f);
-                sr.sprite = Sprite.Create(part.tex, new Rect(0, 0, w, h), pivot, 16f);
+                // ---- AND IT SAYS WHAT IT DID (v130.7). Three rounds of "only the sides of the table light up"
+            // were three rounds of guessing, because a bake that binds nothing, or binds and is never drawn,
+            // looks exactly like a bake that works: silence. One line per bake in the console turns the next
+            // report into a fact -- "3 of 6 surfaces, 41 % of the desk's pixels moved" or "0 of 6".
+            if (_parts.Count == 0)
+            {
+                Debug.LogError("[HR//0D] the tube's light has NOTHING to bake: no layer in desk_layout.json " +
+                               "could be read for lighting. If the desk is visible, this is the bug -- report " +
+                               "this line.");
+            }
+            else
+            {
+                var names = "";
+                for (int pi = 0; pi < _parts.Count; pi++)
+                    names += (_parts[pi].renderer != null ? _parts[pi].renderer.name : "?") + " ";
+                Debug.Log("[HR//0D] the tube's light baked " + _parts.Count + " surface(s): " + names.Trim());
+            }
+
+            // ---- ONE TEXTURE, NOT TWO (v130.7, BUG-047).
+                //
+                // This used to replace the sprite with a NEW one wrapped around our lit texture. That works
+                // only while `sr.sprite` still points at it -- and `MonitorScreenView.Initialise` assigns
+                // `sr.sprite` on the monitor, `ApplicantView` swaps frames on the applicant, and any other
+                // view that touches a sprite in this room breaks the link for good, silently, with the lit
+                // texture still being written to every frame and never drawn. That is a "the light does
+                // nothing" report with no error in the console, three rounds running.
+                //
+                // `part.tex` is a texture WE created, so it is always readable and always ours to write.
+                // The renderer keeps its own sprite; we overwrite the pixels underneath it and re-apply.
+                part.owner = sr;
+                part.texture = part.tex;
+                sr.sprite = Sprite.Create(part.tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 16f);
             }
             Repaint();
         }
@@ -458,6 +490,12 @@ namespace HRZeroDay.Game
         private static void Upload(Part part)
         {
             if (part.tex == null) return;
+            // ---- THE LIT SPRITE GOES BACK ON (v130.7, BUG-047). If any other view re-assigned this
+            // renderer's sprite (the monitor's card does exactly that at build), our baked pixels stop being
+            // drawn and the light appears to do nothing at all. Re-attaching costs one comparison.
+            if (part.owner != null && (part.owner.sprite == null || part.owner.sprite.texture != part.tex))
+                part.owner.sprite = Sprite.Create(part.tex, new Rect(0, 0, part.w, part.h),
+                                                  new Vector2(0.5f, 0.5f), 16f);
             // back to bottom-up for the GPU, in place, one row at a time (no second buffer)
             var tmp = new Color32[part.w];
             int h = part.h;

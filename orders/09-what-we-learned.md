@@ -263,3 +263,24 @@ add the entry here.
   FIELD MANUAL to the game. The player's report -- "Clicking new run does not do anything" -- was exact.
 - **RULE: a screen with two row models has a test that walks BOTH and compares label, action and order.** If
   the paint can drift from the action, it drifts in the state nobody booted.
+
+### H18. A LIT TEXTURE IS NOT A LIT SCREEN
+- Four rounds of "the objects do not change" were spent tuning the strength of a light whose maths was already
+  moving 57 % of the desk's pixels. The bake was fine; the PICTURE was never drawn. `Sprite.Create` returns a
+  sprite, not a promise: anything that later assigns `renderer.sprite` orphans it, and a `Texture2D` has no way
+  to know it is no longer visible. Write into the texture, keep the renderer, and re-attach.
+- The corollary is the gate: a bake must say WHO it landed on. `[HR//0D] the lamp's light baked 4 surface(s):
+  KeyBoard, Forms, Cup, Desk` is worth more than any assertion, because the player can read it and I cannot.
+
+### H19. MEASURE THE COMPLAINT IN THE PLAYER'S GEOMETRY, NOT MINE
+- "The main monitor must light the surrounding objects." I had put the tube's source in the middle of the
+  glass -- the intuitive place, and 98 px up the wall from everything it was supposed to illuminate. A light's
+  source belongs where the light LANDS. Re-centring it on the desk moved the keyboard from 0.00 to +1.96 ramp
+  steps, and no amount of brightness would have fixed a source in the wrong place.
+- So the gate is written in his sentence: with the tube ON each object on the menu's desk must gain at least
+  one whole ramp step FROM THE TUBE ALONE, and lose it when the tube switches off.
+
+### H20. ONE PRESS MUST BE ONE EVENT, FROM WHICKEVER OF THE TWO SYSTEMS DELIVERS IT
+- The K key felt random for a round because the router was reached twice per click -- legacy `Input.mousePresent`
+  and the Input System both deliver. Debouncing inside a toggle handler is a patch; the guard belongs at the
+  router's front door, so every switch built later inherits it.

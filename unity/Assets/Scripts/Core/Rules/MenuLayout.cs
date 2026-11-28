@@ -260,9 +260,29 @@ namespace HRZeroDay.Core.Rules
         public const int FadeDrop = 96;       // down, onto the desk and its front face
 
         /// <summary>Cold light: the tube's own, measured from the case. Strength 1 step, tight falloff.</summary>
+        /// <summary>
+        /// THE MAIN MONITOR'S LIGHT, AND IT MUST LAND (v130.7). The player, after three rounds of asking:
+        /// "For the menu, I meant the main monitor to light up and produce light to the surrounding objects."
+        ///
+        /// The tube's source was one big ellipse centred on the middle of the GLASS -- i.e. 98 px UP THE WALL
+        /// from the desk it is supposed to light. It lifted the wall around the bezel beautifully and reached
+        /// the wood at 0.25 of a ramp step, so nothing on the desk could show it. That is the same shape of
+        /// bug as the lamp's cone in v130.5 (a source measured from the object instead of from what it lights).
+        ///
+        /// Now: a SPILL that is centred ON THE WOOD in front of the tube -- the keyboard, the mouse and the
+        /// forms are inside its plateau -- plus a small WALL GLOW so the bezel itself still reads as emitting.
+        /// Two sources with two jobs, named, instead of one ellipse failing both.
+        /// </summary>
         public static LightSource MonitorLight()
         {
-            return new LightSource(GlassX + GlassW / 2, GlassY + GlassH / 2, 232, 196, 1.70, 1);
+            // on the desk surface, in front of the glass's bottom edge (GlassY+GlassH = 174)
+            return new LightSource(GlassX + GlassW / 2, DeskY + 34, 210, 46, 1.30, 1);
+        }
+
+        /// <summary>The bezel's own glow: short reach, up the wall, so the tube looks like it is emitting.</summary>
+        public static LightSource MonitorWallGlow()
+        {
+            return new LightSource(GlassX + GlassW / 2, GlassY + GlassH - 18, 150, 74, 1.80, 1);
         }
 
         /// <summary>Cold fill: the window, high and left. It lifts the back wall and never the desk.</summary>
@@ -303,6 +323,15 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>True when this light IS the lamp's -- so the front door can switch it off.</summary>
+        /// <summary>v130.7: the tube carries two sources now -- the wash it throws on the wood and the glow it
+        /// leaves on its own bezel. Both are the monitor's, so a switch for the monitor removes both.</summary>
+        public static bool IsTubeLight(LightSource l)
+        {
+            var wash = MonitorLight();
+            var glow = MonitorWallGlow();
+            return (l.X == wash.X && l.Y == wash.Y) || (l.X == glow.X && l.Y == glow.Y);
+        }
+
         public static bool IsLampLight(LightSource l)
         {
             // BOTH lamp sources switch with the fixture: turning the lamp off must also take its bounce away,
@@ -319,7 +348,8 @@ namespace HRZeroDay.Core.Rules
             // door too, and so this list and `LightRig.ForMenu` are the same five in the same order. Two
             // lists of one room is how the pool ended up on the wall in v120 while the tests were green;
             // `menu_lights_are_one_list` now holds them against each other.
-            return new[] { WindowLight(), LampLight(), LampBounceLight(), MonitorLight(), ClockLight() };
+            return new[] { WindowLight(), LampLight(), LampBounceLight(), MonitorLight(), MonitorWallGlow(),
+                           ClockLight() };
         }
 
         /// <summary>

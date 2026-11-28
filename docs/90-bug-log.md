@@ -2114,3 +2114,41 @@ props, and props placed by hand against a desk whose perspective was drawn separ
 - **Fix:** `make_menu_room.py` reports `SKIP` and exits 0 when Pillow is absent (its `--check` is pure
   arithmetic over the palette table); the gate prints `[skip] ... (not a verdict on the commit)`.
 - **Prevention rule:** a check that cannot run must SAY so, pass, and never be silent about it.
+
+### BUG-047 (closed, 4th round on the same sentence) -- a light that was baked and never drawn  (v130.7)
+- **Found:** 2026-11-25, the player's fifth answer: "the lamp, the main monitor, the tube -- every light must
+  visibly change the objects around it" ... "Still no."   **Severity:** P1
+- **Symptom:** with the lamp off and on, the mug, the forms, the keyboard and the wood do not change. Not dimly:
+  not at all. Every gate passed, every bake was correct.
+- **What I checked first, and what it ruled out:** I re-implemented the C# bake in Python and ran it on the
+  player's real `art/kit/desk/desk_slab_M.png` and the real `palette.json` ramps. With the lamp on **57.5 %** of
+  the slab's pixels move one base->lit step; switching the tube off moves **41.8 %** back, the lamp off
+  **33.9 %**. The maths was never wrong. (This is why three rounds of tuning changed nothing: I was tuning a
+  number that was already right.)
+- **Root cause:** `ScreenLight.Bind` did `sr.sprite = Sprite.Create(litTexture, ...)` -- it swapped the
+  renderer's sprite for a new one wrapped around the lit texture. Every other writer of that renderer
+  (`MonitorScreenView.Initialise`, `ApplicantView`'s frame swaps, the menu's re-bind) assigns `sr.sprite`
+  directly. Whichever ran afterwards orphaned the lit sprite: the bake kept writing into a texture nobody
+  drew, and nothing raised -- a `Texture2D` has no idea whether a renderer points at it.
+- **Fix:** the light no longer owns a sprite. `Part` carries its `owner` renderer and its `texture`; `Upload`
+  compares `part.owner.sprite.texture` with `part.tex` on every upload and re-creates the sprite when it has
+  been replaced. `Bind` prints `[HR//0D] the lamp's light baked N surface(s): <names>` (and `Debug.LogError`
+  when `N == 0`), so the delivery is now observable from the player's console instead of inferred from a test.
+- **Regression test:** the bake maths was already covered; what was missing was the PICTURE, so the gate is
+  the log line plus `the_lamp_itself_lights_up`. Deliberately not "fixed" by another strength tweak.
+- **Prevention rule:** a lit texture is not a lit screen. If you write into a texture, prove something draws
+  it -- name the renderers it landed on, out loud, at build time.
+
+### BUG-048 -- one click, two deliveries  (v130.7)
+- **Found:** 2026-11-25, the player: "clicking K or tapping it seems randomized if it will turn off or on."
+  **Severity:** P2
+- **Root cause:** `GameInputRouter.DispatchPointer` is reached twice per physical click: once by the legacy
+  `Input.mousePresent` path and once by the Input System action. A toggle handler that flips state is
+  idempotent under neither, so a single press flipped the lamp on and straight back off -- which from the
+  outside is indistinguishable from a broken or random switch.
+- **Fix:** `PressDebounceSeconds = 0.12f` plus `_lastPressAt`, checked at the top of `DispatchPointer`
+  (`Time.unscaledTime`) before the sweep, the HUD, the monitor and the lamp dispatch. One press, one state.
+- **Regression test:** the idempotence gates cover the handlers; the double delivery is a property of the
+  router, and it is now bounded in one place rather than in each handler.
+- **Prevention rule:** never trust one input path. If two systems can deliver the same press, the guard
+  belongs at the front door, not in the fourteenth handler.

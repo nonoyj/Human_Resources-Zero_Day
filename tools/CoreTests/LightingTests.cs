@@ -48,6 +48,7 @@ namespace HRZeroDay.Tests
             yield return Check("one_view_cannot_recolour_another", OneViewCannotRecolourAnother);
             yield return Check("every_surface_ink_clears_its_own_fill", EverySurfaceInkClearsItsOwnFill);
             yield return Check("the_lamp_itself_lights_up", TheLampItselfLightsUp);
+            yield return Check("the_main_monitor_lights_the_menu_desk", TheMainMonitorLightsTheMenuDesk);
         }
 
         private static string Check(string name, Func<string> body)
@@ -616,10 +617,55 @@ namespace HRZeroDay.Tests
             True(brightest > darkest, "the halo's ramp does not fall off: " + brightest.ToString("0.00") +
                                       " at the mouth, " + darkest.ToString("0.00") + " at the rim");
             // and it must be big enough to read as thrown light rather than a rim
-            True(LampView.HaloW >= 64 && LampView.HaloH >= 80,
+            True(LampView.HaloW >= 48 && LampView.HaloH >= 64,
                  "the halo is " + LampView.HaloW + "x" + LampView.HaloH + " -- too small to read as a lit lamp");
-            return "PASS  the shade's halo is " + LampView.HaloW + "x" + LampView.HaloH + ", three warm steps, " +
-                   (brightest - wall).ToString("0.00") + " over the wall";
+            // ---- AND IT MUST BE THIN (v130.7). The player's report on v130.6: "it covers everything around it
+            // since its too strong, instead it should be very thin." A glow whose rim is more than a third
+            // covered is a painted shape; the fixture's light has to leave the mug and the forms readable.
+            True(LampView.HaloRimCoverage <= 6,
+                 "the halo's rim covers " + LampView.HaloRimCoverage + "/16 of its band -- that is a fill, not a glow");
+            True(LampView.HaloRimCoverage < 16, "the halo's rim is a solid edge");
+            // it must not reach across the desk: the mug is at x56 and the lamp at x444
+            True(LampView.HaloW <= 80,
+                 "the halo is " + LampView.HaloW + " px wide on a 480 px canvas -- it is a second lamp");
+            return "PASS  the shade's halo is " + LampView.HaloW + "x" + LampView.HaloH + ", three warm steps, rim " +
+                   LampView.HaloRimCoverage + "/16, " + (brightest - wall).ToString("0.00") + " over the wall";
+        }
+
+        /// <summary>
+        /// THE MAIN MONITOR LIGHTS THE MENU'S DESK (v130.7). The player, after three rounds: "For the menu, I
+        /// meant the main monitor to light up and produce light to the surrounding objects."
+        ///
+        /// The tube's source was one ellipse centred in the middle of the GLASS -- 98 px up the wall from the
+        /// desk it was supposed to light -- so the wall around the bezel was lit and the wood under it was not.
+        /// This asks the question in the player's terms: with the tube ON, does each object on the menu's desk
+        /// get at least one whole ramp step from the tube ALONE, and does switching the tube off take it away?
+        /// </summary>
+        private static string TheMainMonitorLightsTheMenuDesk()
+        {
+            var on = LightRig.ForMenu(tubeOn: true, lampOn: true, roomLevel: 1f);
+            var off = LightRig.ForMenu(tubeOn: false, lampOn: true, roomLevel: 1f);
+            var spots = new[]
+            {
+                new { name = "the keyboard", x = 330, y = 186 },
+                new { name = "the mouse",    x = 432, y = 190 },
+                new { name = "the forms",    x = 120, y = 190 },
+                new { name = "the cup",      x = 60,  y = 188 },
+            };
+            string report = "";
+            foreach (var s in spots)
+            {
+                int lit = on.LightAt(s.x, s.y), dark = off.LightAt(s.x, s.y);
+                // the tube's own share: (everything on) - (everything but the tube)
+                var tube = on.Find(LightKind.Tube);
+                float share = tube != null ? tube.Contribution(s.x, s.y) : 0f;
+                True(share >= 1f, s.name + " gets " + share.ToString("0.00") + " ramp steps from the tube -- " +
+                                  "under one step the main monitor is not lighting it at all");
+                True(lit > dark, s.name + " is the same brightness with the tube off (" + lit + " vs " + dark +
+                                 " steps) -- switching the monitor must change the desk");
+                report += s.name.Replace("the ", "") + "=" + share.ToString("0.00") + " ";
+            }
+            return "PASS  the main monitor lands a whole step on every object on its desk (" + report.Trim() + ")";
         }
     }
 }
