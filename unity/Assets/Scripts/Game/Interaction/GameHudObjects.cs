@@ -78,7 +78,7 @@ namespace HRZeroDay.Game.Interaction
             if (_renderer == null) _renderer = gameObject.AddComponent<SpriteRenderer>();
             _renderer.color = Color.white;
 
-            _palette = MonitorScreenView.PaletteCached;
+            _palette = MonitorScreenView.PaletteReadOnly;
             _glyphs = MonitorScreenView.Load("fonts/monitor_font_5x7", _palette);
             _buffer = new Color32[referenceWidth * referenceHeight];
             _tex = new Texture2D(referenceWidth, referenceHeight, TextureFormat.RGBA32, false);

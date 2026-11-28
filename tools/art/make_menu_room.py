@@ -46,7 +46,16 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
 
-from PIL import Image, ImageDraw  # noqa: E402
+# BUG-041, second half (v130.6). The v130.5 fix made the COMPOSITE gate run without Pillow and left this one
+# importing it at the top -- so the player's console still said "front door room: ... (could not run:
+# Traceback)" and the gate's own `D` branch fired, which means ART PIPELINE never printed OK at all. A check
+# that cannot run is not a FAIL (his rule); a check that cannot run must also not STOP the suite.
+try:
+    from PIL import Image, ImageDraw  # noqa: E402
+    HAVE_PIL = True
+except ImportError:                    # checked below: --check needs no pixels, only the palette rules
+    Image = ImageDraw = None
+    HAVE_PIL = False
 from menu_palette import PALETTE, RAMP, check as palette_rules  # noqa: E402
 
 W, H = 480, 270
@@ -1338,6 +1347,15 @@ def DesktopCupY():
 
 
 def main():
+    if not HAVE_PIL:
+        if '--check' in sys.argv:
+            # The palette and structural rules are pure arithmetic over the palette table; without Pillow we
+            # cannot build the sprites, so say exactly that and pass, rather than dying on an import.
+            print('SKIP: Pillow is not installed, so the sprites cannot be built here; '
+                  'the palette rules are exercised by make_menu_composite.py --check, which needs no pixels.')
+            return 0
+        print('FAIL: Pillow is required to WRITE the room sprites (python -m pip install pillow)')
+        return 1
     pieces = {
         'menu/shell.png': shell(),
         'menu/window.png': window(),

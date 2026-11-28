@@ -139,7 +139,7 @@ namespace HRZeroDay.Game.Interaction
         public bool Build()
         {
             if (_ready) return true;
-            _glyphs = MonitorScreenView.Load(AtlasResource, MonitorScreenView.PaletteCached);
+            _glyphs = MonitorScreenView.Load(AtlasResource, MonitorScreenView.PaletteReadOnly);
             if (_glyphs == null)
             {
                 Debug.LogWarning("[HR//0D] menu skipped: no glyph atlas.");
@@ -272,7 +272,7 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         private void Light()
         {
-            var palette = MonitorScreenView.PaletteCached;
+            var palette = MonitorScreenView.PaletteReadOnly;
             if (palette == null) return;
 
             // reverse lookup: a room pixel's colour -> the next step of its own material. One pass, then
@@ -349,7 +349,7 @@ namespace HRZeroDay.Game.Interaction
         private void Glow()
         {
             var up = UpTable();
-            var palette = MonitorScreenView.PaletteCached;
+            var palette = MonitorScreenView.PaletteReadOnly;
             if (up == null || palette == null) return;
 
             // colour -> strength, for the ten glow keys. Two ramps of five: cold 0-4, warm 5-9, and the top
@@ -417,7 +417,7 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>The room's colour -> next-step-up table, shared by the light pass and the glow pass.</summary>
         private Dictionary<Color32, Color32> UpTable()
         {
-            var palette = MonitorScreenView.PaletteCached;
+            var palette = MonitorScreenView.PaletteReadOnly;
             if (palette == null) return null;
             var up = new Dictionary<Color32, Color32>();
             for (int i = 0; i < MenuLayout.Ramps.GetLength(0); i++)
@@ -621,6 +621,21 @@ namespace HRZeroDay.Game.Interaction
             {
                 _lampFlare = Math.Max(0f, _lampFlare - dt / FlareSeconds);
                 Paint();                                  // the flare is a frame-by-frame decay, so repaint
+            }
+            if (_stackFlare > 0f) _stackFlare = Math.Max(0f, _stackFlare - dt);
+
+            // ---- THE TUBES ARE LIVE (v130.6). The cluster's flicker is a function of `_clock`, which only
+            // advances here; without this line the picture on the front door was painted once and frozen, so
+            // six CRTs that are supposed to be running looked like clip art -- and a switch on them would have
+            // looked like it did nothing. 12 fps is enough for a 3-step flicker and cheap for a 480x270 bake.
+            if (_stackOn || _stackFlare > 0f)
+            {
+                _stackDirty += dt;
+                if (_stackDirty >= 1f / 12f)
+                {
+                    _stackDirty = 0f;
+                    Paint();
+                }
             }
 
             // the keyboard's text window: types itself in, sits, then fades out TypeWindowSeconds after the
@@ -852,7 +867,17 @@ namespace HRZeroDay.Game.Interaction
                 int sw = cell[2] - bx * 2;
                 int sh = cell[3] - bx - chin;
                 if (sw <= 0 || sh <= 0) continue;
-                bool breached = (_breachScreen == n && _breachLeft > 0f);
+                bool breached = (_breachScreen == n && _breachLeft > 0f) && _stackOn;
+                if (!_stackOn)
+                {
+                    // a dead tube: the case stays, the glass goes to its darkest step, one cold reflection
+                    for (int y = sy; y < sy + sh; y++)
+                        for (int x = sx; x < sx + sw; x++)
+                            if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = off;
+                    for (int x = sx; x < sx + sw; x++)
+                        if (sy + 2 < H && x < W) buf[(sy + 2) * W + x] = dim;
+                    continue;
+                }
 
                 // the flicker: a 3-step brightness on a fast, non-periodic beat. A CRT that is CAPTURED
                 // by a camera flickers; this is the whole reason the cluster reads as live hardware.
@@ -1224,6 +1249,31 @@ namespace HRZeroDay.Game.Interaction
             Paint();
         }
 
+        // ---- THE MONITOR CLUSTER'S SWITCH (v130.6, BUG-043).
+        /// <summary>
+        /// The six tubes are ON. A click on any of them, or M, switches the whole cluster.
+        ///
+        /// The player, twice: "menu monitor still does not change or turn on". The cluster was already painted
+        /// with a per-tube flicker and a breach cycle, so the honest answer was "it is on" -- and he could not
+        /// tell, because (a) `Update` only called `Paint()` when a transient (armed row, hover warmth, typed
+        /// line, breach) was moving, so the cluster's picture was frozen between those events and (b) there was
+        /// no way to SWITCH it, so there was nothing to compare it against. A screen the player cannot switch
+        /// is a screen they cannot verify: that is the same rule as the desk lamp.
+        ///
+        /// OFF is drawn, not hidden: a dark bezel with the tube's dead glass and a single cold reflection line.
+        /// </summary>
+        public bool StackOn { get { return _stackOn; } }
+        private bool _stackOn = true;
+
+        public void ToggleMonitorStack()
+        {
+            _stackOn = !_stackOn;
+            _stackFlare = 0.28f;        // a short acknowledgement on the tubes, same language as the lamp
+            Paint();
+        }
+        private float _stackFlare;
+        private float _stackDirty;
+
         /// <summary>Click the lamp: the warm key goes off, and the glow layer is told (see BuildRoom).</summary>
         public void ToggleLamp()
         {
@@ -1585,7 +1635,7 @@ namespace HRZeroDay.Game.Interaction
         private static Color32 Ink(string key, Color32 fallback)
         {
             Color32 value;
-            var palette = MonitorScreenView.PaletteCached;
+            var palette = MonitorScreenView.PaletteReadOnly;
             return palette != null && palette.TryGetValue(key, out value) ? value : fallback;
         }
 

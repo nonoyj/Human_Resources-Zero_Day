@@ -70,7 +70,7 @@ namespace HRZeroDay.Game.Interaction
                 Debug.LogError("DeskEvidenceOverlay: the read-out has no sprite renderer to paint into.");
                 return;
             }
-            _palette = MonitorScreenView.PaletteCached;
+            _palette = MonitorScreenView.PaletteReadOnly;
             // ONE glyph source for the whole game (see MonitorScreenView.Load): built from the json ink,
             // never from the PNG, because the PNG is row-bottom-up and every glyph would come out as one
             // of its neighbours -- the scrambled "~HHUIU I~ THE DEbK" the player photographed.

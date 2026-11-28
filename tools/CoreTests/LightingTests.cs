@@ -14,6 +14,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game;
+using UnityEngine;
 
 namespace HRZeroDay.Tests
 {
@@ -40,6 +42,12 @@ namespace HRZeroDay.Tests
             // arriving as a flat coat of paint.
             yield return Check("every_light_lands_on_its_neighbours", EveryLightLandsOnItsNeighbours);
             yield return Check("light_falls_off_with_distance", LightFallsOffWithDistance);
+            // v130.6 (BUG-046). "Text became hard to see again", three rounds running. The contrast gate
+            // above reads the palette FILE; the game paints with a Dictionary that one view was MUTATING.
+            // These two hold the dictionary the game actually paints with.
+            yield return Check("one_view_cannot_recolour_another", OneViewCannotRecolourAnother);
+            yield return Check("every_surface_ink_clears_its_own_fill", EverySurfaceInkClearsItsOwnFill);
+            yield return Check("the_lamp_itself_lights_up", TheLampItselfLightsUp);
         }
 
         private static string Check(string name, Func<string> body)
@@ -506,5 +514,112 @@ namespace HRZeroDay.Tests
                    (woodLit - woodDark);
         }
 
+
+        /// <summary>
+        /// BUILDING THE LETTER MUST NOT CHANGE THE REST OF THE GAME'S TEXT (v130.6, BUG-046).
+        ///
+        /// The letter is cream paper and recolours its own ink to near-black. It did that by writing into
+        /// `MonitorScreenView.PaletteCached`, the ONE shared dictionary every view reads -- so from scene
+        /// build onward the debrief, the HUD, the read-out and the intro all painted near-black text on a dark
+        /// panel. The player reported it three rounds running as "text became hard to see again", and every
+        /// contrast gate stayed green, because those gates read the palette JSON and this was a runtime
+        /// mutation of the dictionary. This check asks the only question that matters: is the shared palette
+        /// the same before and after the paper inks are made?
+        /// </summary>
+        private static string OneViewCannotRecolourAnother()
+        {
+            var shared = MonitorScreenView.PaletteCopy;      // a fresh copy = what every reader sees
+            var before = shared["text"];
+            var paper = LetterView.PaperInks(shared);
+            var after = shared["text"];                      // UNCHANGED, or the copy is a lie
+
+            True(before.r == after.r && before.g == after.g && before.b == after.b,
+                 "making the letter's paper inks changed the shared palette: text " +
+                 Describe(before) + " -> " + Describe(after) + " (every other view paints with that)");
+            True(paper["text"].r != before.r || paper["text"].g != before.g,
+                 "the letter did not get dark ink of its own -- it is still painting light text on cream paper");
+
+            // and the letter's own copy must be a DIFFERENT object, or the next writer wins by accident
+            var dedicated = MonitorScreenView.PaletteCopy;
+            True(!ReferenceEquals(dedicated, shared), "PaletteCopy handed out the shared dictionary");
+
+            // the answer the player can see: the debrief's body ink must be light on its dark panel
+            double panel = Luma(shared["panel"]);
+            True(Luma(shared["text"]) - panel >= 0.30,
+                 "the debrief body is " + Describe(shared["text"]) + " on " + Describe(shared["panel"]) +
+                 " -- a " + (Luma(shared["text"]) - panel).ToString("0.00") + " luma gap, under the 0.30 bar");
+            return "PASS  the paper's dark ink stays in the paper's dictionary; text on panel is a " +
+                   (Luma(shared["text"]) - panel).ToString("0.00") + " gap";
+        }
+
+        /// <summary>
+        /// EVERY SURFACE THE GAME PAINTS TEXT ON, MEASURED (v130.6). One row per (surface, ink, fill): the
+        /// read-out panel, the CRT glass, a HUD pad, the paper. Each pair is the dictionary the game uses,
+        /// not the palette file, so a runtime recolour cannot slip under it again.
+        /// </summary>
+        private static string EverySurfaceInkClearsItsOwnFill()
+        {
+            var p = MonitorScreenView.PaletteCopy;
+            var paper = LetterView.PaperInks(p);
+            // (name, ink, fill) -- the four surfaces the player reads text on, in the shipped colours
+            var surfaces = new[]
+            {
+                new { name = "the read-out body",   ink = p["text"],  fill = p["panel"] },
+                new { name = "the read-out label",  ink = p["warn"],  fill = p["panel"] },
+                new { name = "the CRT card",        ink = p["text"],  fill = new Color32(0x0b, 0x0e, 0x13, 0xff) },
+                new { name = "an idle HUD plaque",  ink = p["white"], fill = p["steel_1"] },
+                new { name = "the paper letter",    ink = paper["text"], fill = p["paper"] },
+            };
+            string worst = "";
+            double worstGap = 9;
+            foreach (var s in surfaces)
+            {
+                double gap = Math.Abs(Luma(s.ink) - Luma(s.fill));
+                if (gap < worstGap) { worstGap = gap; worst = s.name; }
+                True(gap >= 0.30, s.name + " is " + Describe(s.ink) + " on " + Describe(s.fill) +
+                                  " -- a " + gap.ToString("0.00") + " luma gap, under the 0.30 bar");
+            }
+            return "PASS  every surface's ink clears 0.30 of its own fill (worst: " + worst + " at " +
+                   worstGap.ToString("0.00") + ")";
+        }
+
+        private static double Luma(Color32 c)
+        {
+            return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255.0;
+        }
+
+        private static string Describe(Color32 c)
+        {
+            return "#" + c.r.ToString("x2") + c.g.ToString("x2") + c.b.ToString("x2");
+        }
+
+        /// <summary>
+        /// THE LAMP ITSELF LIGHTS UP (v130.6). The player: "The lamp itself should light up, the mug, the
+        /// forms, the keyboard, the wood does not change."
+        ///
+        /// The first half of that sentence is a requirement about the FIXTURE: switching a lamp on must make
+        /// the lamp visibly brighter, not one shade of brown away. The gate is the halo -- its size, its ramp,
+        /// and the fact that its brightest step clears its own background by a real margin.
+        /// </summary>
+        private static string TheLampItselfLightsUp()
+        {
+            True(LampView.HaloRamp.Length == 3,
+                 "the halo has " + LampView.HaloRamp.Length + " steps; a glow needs three to fall off");
+            var p = MonitorScreenView.PaletteCopy;
+            double brightest = Luma(p[LampView.HaloRamp[0]]);
+            double darkest = Luma(p[LampView.HaloRamp[LampView.HaloRamp.Length - 1]]);
+            // the halo is drawn on the wall/room behind the lamp, which is a wall_* or floor_* step
+            double wall = Luma(p["wall_1"]);
+            True(brightest - wall >= 0.30,
+                 "the halo's hottest step is " + (brightest - wall).ToString("0.00") +
+                 " over the wall it is drawn on; under 0.30 a glow is a smudge");
+            True(brightest > darkest, "the halo's ramp does not fall off: " + brightest.ToString("0.00") +
+                                      " at the mouth, " + darkest.ToString("0.00") + " at the rim");
+            // and it must be big enough to read as thrown light rather than a rim
+            True(LampView.HaloW >= 64 && LampView.HaloH >= 80,
+                 "the halo is " + LampView.HaloW + "x" + LampView.HaloH + " -- too small to read as a lit lamp");
+            return "PASS  the shade's halo is " + LampView.HaloW + "x" + LampView.HaloH + ", three warm steps, " +
+                   (brightest - wall).ToString("0.00") + " over the wall";
+        }
     }
 }

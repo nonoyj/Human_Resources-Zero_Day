@@ -3217,9 +3217,7 @@
     }
   ],
   "referenceSheets": [
-    "art/kit/reference/applicant_v10_contact_1x.png",
     "art/kit/reference/audio_sheet.png",
-    "art/kit/reference/callout_preview.png",
     "art/kit/reference/contact_sheet.png",
     "art/kit/reference/intro_beats_2x.png",
     "art/kit/reference/letter_preview.png",
@@ -3227,23 +3225,10 @@
     "art/kit/reference/menu_2x.png",
     "art/kit/reference/menu_v119_1x.png",
     "art/kit/reference/menu_v119_3x.png",
-    "art/kit/reference/menu_v119_4_unity.png",
-    "art/kit/reference/menu_v119_6_keyboard.png",
     "art/kit/reference/palette_swatch.png",
-    "art/kit/reference/proposal_v117_anim.png",
-    "art/kit/reference/proposal_v117_monitors.png",
-    "art/kit/reference/proposal_v117_palette.png",
-    "art/kit/reference/proposal_v117_screens.png",
-    "art/kit/reference/proposal_v117_ui.png",
-    "art/kit/reference/proposal_v118_screens.png",
     "art/kit/reference/screen_preview.png",
-    "art/kit/reference/screen_preview_long.png",
     "art/kit/reference/sweep_composed_preview.png",
     "art/kit/reference/sweep_floors_preview.png",
-    "art/kit/reference/sweep_walk_3x_2x.png",
-    "art/kit/reference/text_fix_card_and_strip_3x.png",
-    "art/kit/reference/twin_desk_human_solid_a_f0_L0.png",
-    "art/kit/reference/twin_monitor_float_check.png",
-    "art/kit/reference/walk_placement_fixed_2x.png"
+    "art/kit/reference/twin_desk_human_solid_a_f0_L0.png"
   ]
 }

@@ -25,6 +25,9 @@ $ErrorActionPreference = 'Stop'
 function S  ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function OK ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
 function D  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; $script:failed++ }
+# v130.6: a third outcome, because the player's rule is that a check which could not run must SAY so --
+# neither a green tick over work that did not happen, nor a red FAIL for a missing tool.
+function SKIP ($m) { Write-Host "  [skip] $m (not a verdict on the commit)" -ForegroundColor Yellow }
 
 $failed = 0
 $repo = Split-Path -Parent $PSScriptRoot
@@ -68,6 +71,14 @@ try {
     if ($LASTEXITCODE -ne 0) { D 'kit palette check failed' } else { OK 'kit palette clean' }
     & python tools/art/make_applicants.py --check
     if ($LASTEXITCODE -ne 0) { D 'applicant palette check failed' } else { OK 'applicant palette clean' }
+    # ---- THE FRAMES FOLLOW THE STRIPS, ALWAYS (v130.6, the player's question "should I always fix applicant
+    # frames whenever we export?"). The answer is YES, and it must not depend on anybody remembering: the game
+    # draws frames/<stem>__<frame>.png through Resources, never the strip, so a strip that changes without a
+    # re-cut is the applicant the player photographed for two rounds ("the old art"). extract_frames.py now
+    # compares PIXELS, not existence, and this line proves the two mirrors agree with the strips on every run.
+    & python tools/art/extract_frames.py --check
+    if ($LASTEXITCODE -ne 0) { D 'animation frames are stale -- run: python tools/art/extract_frames.py' }
+    else { OK 'every animation frame matches its strip (content, not just presence)' }
 
     S 'front door room: sprites + composite'
     # The room is generated, not hand-drawn: six palette-only sprites plus the composite that mirrors
@@ -76,6 +87,16 @@ try {
     if ($LASTEXITCODE -ne 0) { D 'room sprite palette check failed' } else { OK 'room sprites palette clean' }
     & python tools/art/make_menu_composite.py --check
     if ($LASTEXITCODE -ne 0) { D 'room composite check failed' } else { OK 'room geometry + menu fit' }
+    # v130.6 (BUG-041, the player's half): the two lines above report what they DID. If a script cannot run
+    # here, the gate must say so in words -- never a Traceback, and never silence that lets the block below
+    # print ART PIPELINE OK over a check that never happened. Both scripts now exit 0 with a SKIP line when
+    # Pillow is absent; this notice records that the run was partial.
+    $pil = (& python -c "import PIL" 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        SKIP 'Pillow is not installed: the two gates above checked geometry and palette rules, not rebuilt sprites'
+    } else {
+        OK 'front door room verified with the sprite generators available'
+    }
 
     S 'palette json: the front door materials are published'
     # Unity reads Resources/palette.json for every colour the HUD, the letter, the sweep and the front

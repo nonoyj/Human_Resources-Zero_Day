@@ -191,9 +191,21 @@ namespace HRZeroDay.Game
                     y0 = CanvasH - (layer.anchor[1] + h),
                     originalColor = sr.color,
                 };
+                // ---- THE SECOND WAY IN, WITH NO IMPORT FLAG (v130.6, BUG-040).
+                //
+                // `GetPixels32` throws unless the texture is imported with Read/Write Enabled, and that flag
+                // lives only in a .meta file. This project has fixed that flag three times (v120, v129, and
+                // the "run Import Art Kit" warning below), and the player's report has stayed the SAME for
+                // three rounds: "only the sides of the table light up". A light pass that silently does
+                // nothing on his machine is a bake that depends on a checkbox. It must not.
+                //
+                // So the surfaces come from the PUBLISHED PNG in Resources when the texture cannot be read:
+                // same pixels, same canvas rect, decoded by our own reader, no import settings involved. The
+                // read/write path is kept first because it is the cheapest when it works.
                 try
                 {
                     var raw = sr.sprite.texture.GetPixels32();
+                    if (raw == null || raw.Length < w * h) { raw = SurfacePixels(layer.sprite, w, h); }
                     if (raw == null || raw.Length < w * h) continue;
                     part.basePixels = TopDown(raw, w, h, sr.sprite.texture.width, sr.sprite.texture.height);
                     part.litPixels = new Color32[w * h];
@@ -209,9 +221,9 @@ namespace HRZeroDay.Game
                 }
                 if (!part.ok)
                 {
-                    Debug.LogWarning("[HR//0D] ScreenLight cannot read '" + layer.id + "', so the tube will " +
-                                     "not light it. Run HR//0D > Import Art Kit (it sets Read/Write on the " +
-                                     "room, the desk and the monitor), or python tools/art/write_unity_metas.py");
+                    Debug.LogWarning("[HR//0D] ScreenLight cannot read '" + layer.id + "' from either the scene " +
+                                     "texture or the published PNG, so the tube will not light it. Run " +
+                                     "HR//0D > Import Art Kit, then Publish Art To Resources.");
                     continue;
                 }
                 _parts.Add(part);
@@ -327,6 +339,49 @@ namespace HRZeroDay.Game
                 Upload(part);
             }
         }
+
+        /// <summary>
+        /// The same pixels as the sprite, decoded from the published PNG under Resources, for when Unity
+        /// refuses `GetPixels32` because the texture was imported without Read/Write (v130.6).
+        /// The layout's `sprite` field is a repo path like `art/kit/desk/desk_slab_M.png`, and the copy Unity
+        /// loads is `Assets/Resources/Art/Kit/desk/desk_slab_M.png` -- one path, one rule, and the art gate
+        /// already holds the two copies byte-identical.
+        /// </summary>
+        private static Color32[] SurfacePixels(string repoPath, int w, int h)
+        {
+            if (string.IsNullOrEmpty(repoPath)) return null;
+            Color32[] named = null;
+            if (_pixelCache.TryGetValue(repoPath, out named)) return named;
+            Color32[] pixels = null;
+            try
+            {
+                string rel = repoPath.StartsWith("art/kit/") ? repoPath.Substring(8) : null;
+                var tex = rel == null ? null : Resources.Load<Texture2D>("Art/Kit/" + System.IO.Path.ChangeExtension(rel, null));
+                if (tex == null)
+                {
+                    Debug.LogWarning("[HR//0D] no published copy of '" + repoPath + "' under Resources/Art/Kit, " +
+                                     "so this surface cannot be lit. Run HR//0D > Publish Art To Resources.");
+                }
+                else if (!tex.isReadable)
+                {
+                    Debug.LogWarning("[HR//0D] '" + repoPath + "' exists but is not readable either; the light " +
+                                     "cannot reach it.");
+                }
+                else
+                {
+                    pixels = tex.GetPixels32();          // this copy IS readable (publish sets the flag)
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning("[HR//0D] could not read '" + repoPath + "': " + ex.Message);
+            }
+            _pixelCache[repoPath] = pixels;
+            return pixels;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<string, Color32[]> _pixelCache =
+            new System.Collections.Generic.Dictionary<string, Color32[]>();
 
         /// <summary>
         /// A shadow is a smear at the prop's FOOT, on the flank facing the lit screen -- not a bar up the

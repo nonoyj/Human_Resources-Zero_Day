@@ -171,6 +171,7 @@ namespace HRZeroDay.Game.Interaction
             // with the session already up. (Awake ran before this method and produced an empty layer, which
             // is one of the three reasons the HUD was invisible on the player's screen in v126.)
             if (HudObjects != null) HudObjects.Build();
+            BindGlass();             // the card on the tube gets the run the moment the session exists
             if (string.IsNullOrEmpty(watchCopy)) watchCopy = "HOLD STILL. THE TELL IS SMALL.";
             if (string.IsNullOrEmpty(correctHeading)) correctHeading = "DECISION RECORDED";
             if (string.IsNullOrEmpty(wrongHeading)) wrongHeading = "DECISION RECORDED";
@@ -441,9 +442,42 @@ namespace HRZeroDay.Game.Interaction
                 tube.SetState(ScreenStateNow());     // the state the rest of the game would ask for, now
                 tube.Repaint();                      // the room's surfaces re-baked against the new rig
             }
+            // ---- AND THE GLASS ITSELF (v130.6, BUG-043). `ScreenLight` is the room's light; the CARD on the
+            // glass is `MonitorScreenView`, a different object, and it was never told anything by anybody --
+            // no power, no run, no refresh. So the tube's picture could not change no matter what was pressed.
+            // The player has now reported this twice; it is not a light bug, it is an unwired object.
+            SetGlass(_monitorOff ? ScreenState.Off : ScreenState.On);
             if (Hud != null) Hud.RefreshNow();
             Cue(Sfx.Key);
             return !_monitorOff;
+        }
+
+        // --------------------------------------------------------------- the glass (v130.6, BUG-043)
+        /// <summary>The one object that draws the tube's card. Found lazily: the desk is built before we wake.</summary>
+        private MonitorScreenView _glass;
+        private MonitorScreenView Glass
+        {
+            get { return _glass != null ? _glass : (_glass = FindAnyObjectByType<MonitorScreenView>()); }
+        }
+
+        /// <summary>
+        /// Tells the glass what it is: OFF (a dead tube, no card), ON (the card), or IDLE (the card, dimmed by
+        /// the room's light as before). One call, one place, so the switch and the run cannot disagree.
+        /// </summary>
+        private void SetGlass(ScreenState s)
+        {
+            var glass = Glass;
+            if (glass == null) return;
+            glass.Lit = s != ScreenState.Off;
+        }
+
+        /// <summary>Hands the glass the live run and repaints it. Called at start and after a new shift.</summary>
+        private void BindGlass()
+        {
+            var glass = Glass;
+            if (glass == null || Session == null) return;
+            glass.Bind(Session.Shift);
+            glass.Lit = !_monitorOff;
         }
 
         // --------------------------------------------------------------- the lamp (v130.5, BUG-040)
@@ -553,6 +587,7 @@ namespace HRZeroDay.Game.Interaction
             // `AfterMenuClosed` is called rather than copied, so the two ways out of the front door --
             // CONTINUE and NEW SHIFT -- run the same four steps and cannot drift apart again.
             _monitorOff = false;                     // a new shift starts with the tube on
+            BindGlass();                             // ...and the glass is repainted for the new person
             var tube = Tube;
             if (tube != null) tube.want = ScreenStateNow;
             if (HudObjects != null) HudObjects.Build();
@@ -686,6 +721,9 @@ namespace HRZeroDay.Game.Interaction
             }
             Menu.CancelArm();                       // a tap elsewhere drops the armed row, visibly
             if (Menu.HoverLamp) { Menu.ToggleLamp(); Cue(Sfx.Key); return true; }
+            // THE MONITOR CLUSTER IS A SWITCH TOO (v130.6). The player clicked it and nothing happened; a prop
+            // that lights up must answer the pointer, or it reads as scenery.
+            if (Menu.HoverCell >= 0) { Menu.ToggleMonitorStack(); Cue(Sfx.Key); return true; }
             if (Menu.HoverKeyboard) { Menu.TypeOnDesk(); Cue(Sfx.Key); return true; }
             return false;
         }
@@ -733,6 +771,15 @@ namespace HRZeroDay.Game.Interaction
                 Menu.Close();
                 AfterMenuClosed();
             }
+            return true;
+        }
+
+        /// <summary>M while the menu is up: the six tubes on the wall behind the desk.</summary>
+        public bool MenuToggleStack()
+        {
+            if (!ShowingMenu) return false;
+            Menu.ToggleMonitorStack();
+            Cue(Sfx.Key);
             return true;
         }
 
@@ -906,6 +953,22 @@ namespace HRZeroDay.Game.Interaction
             // transition is a function of how long the player has been looking at it and not of frame count.
             if (_showingDaySummary) _summaryElapsed += Time.unscaledDeltaTime;
             UpdateDesk();
+            SyncGlass();
+        }
+
+        /// <summary>
+        /// THE GLASS FOLLOWS THE GAME'S OWN STATE (v130.6). `ScreenStateNow()` already owns the three automatic
+        /// cases (ending, walk, menu) and the player's switch is an override on top. Until now only the LIGHT
+        /// read it; the picture did not. One call per frame is enough because `Lit` returns immediately when
+        /// nothing changed.
+        /// </summary>
+        private void SyncGlass()
+        {
+            var glass = Glass;
+            if (glass == null) return;
+            bool lit = ScreenStateNow() != ScreenState.Off;
+            if (glass.Lit != lit) glass.Lit = lit;
+            else glass.Refresh();
         }
 
         private void UpdateDesk()
@@ -941,6 +1004,7 @@ namespace HRZeroDay.Game.Interaction
             var manifest = SpriteManifest.Load();
             var entry = manifest.Find("art/kit/applicants/app_" + view.SpriteKey + "_192x216.png");
             actor.SetApplicant(view.SpriteKey, DeskSceneBuilder.LoadFrames(entry), null);
+            if (Glass != null && Session != null) Glass.Bind(Session.Shift);   // the card names the new person
         }
 
         private StampAnimator FindStamp()

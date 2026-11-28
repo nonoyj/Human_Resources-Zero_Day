@@ -145,7 +145,9 @@ namespace HRZeroDay.Game
                 if (lampLayer != null)
                 {
                     // the layer keeps its own sorting order -- it is already above the wood and under the lip
-                    lamp.Bind(lampLayer.GetComponent<SpriteRenderer>());
+                    var fixtureRenderer = lampLayer.GetComponent<SpriteRenderer>();
+                    lamp.Bind(fixtureRenderer);
+                    lamp.BindHalo(fixtureRenderer);      // the shade's own halo (v130.6)
                 }
                 else
                 {

@@ -196,6 +196,34 @@ namespace HRZeroDay.Game
     /// </summary>
     public sealed class LetterView : MonoBehaviour
     {
+        /// <summary>
+        /// THE PAPER INKS, IN ONE PLACE (v130.6, BUG-046).
+        ///
+        /// The letter is cream paper in a dark room, so it needs the opposite inks from every other surface:
+        /// dark text, dim warning. That recolouring used to be six inline assignments against the SHARED
+        /// palette dictionary, which meant building the letter recoloured the whole game's text for the rest
+        /// of the run (the player's "text became hard to see again", three rounds running).
+        ///
+        /// It is a pure function now: give it the shipped palette, get back a NEW dictionary for the paper.
+        /// Nothing shared is touched, it can be tested without a scene, and the debrief's ink is provably not
+        /// the letter's ink.
+        /// </summary>
+        public static Dictionary<string, Color32> PaperInks(Dictionary<string, Color32> shipped)
+        {
+            var palette = shipped == null
+                ? new Dictionary<string, Color32>()
+                : new Dictionary<string, Color32>(shipped);
+            Color32 ink = palette.ContainsKey("ink") ? palette["ink"] : new Color32(42, 33, 24, 255);
+            Color32 paperdim = palette.ContainsKey("paperdim") ? palette["paperdim"] : new Color32(138, 109, 59, 255);
+            palette["text"] = ink;
+            palette["textdim"] = ink;
+            palette["warn"] = paperdim;
+            palette["line"] = paperdim;
+            palette["muted"] = paperdim;
+            palette["signal"] = ink;
+            return palette;
+        }
+
         public const string RootName = "LetterView";
         private const string AtlasResource = "fonts/monitor_font_5x7";
         // Two assets, one path: Resources.Load<Texture2D>("fonts/x") resolves x.png and
@@ -281,17 +309,20 @@ namespace HRZeroDay.Game
             // ON PAPER the ink must be dark: the monitor palette's "text" is near-white (230,241,255)
             // for a dark tube, and on cream paper (242,232,213) it is invisible -- caught in Play mode
             // (white-on-cream letter). Mirror tools/comp/preview_letter.py PAPER_INKS here.
-            var palette = MonitorScreenView.PaletteCached;
-            Color32 ink = palette.ContainsKey("ink") ? palette["ink"] : new Color32(42, 33, 24, 255);
-            Color32 paperdim = palette.ContainsKey("paperdim") ? palette["paperdim"] : new Color32(138, 109, 59, 255);
-            palette["text"] = ink;
-            palette["textdim"] = ink;
-            palette["warn"] = paperdim;
-            palette["line"] = paperdim;
-            palette["muted"] = paperdim;
-            palette["signal"] = ink;
-            // THE one glyph source (MonitorScreenView.Load). Built from the json ink, never the PNG: the
-            // PNG is row-bottom-up, and a per-view glyph source is how two renderers ended up disagreeing.
+            // ---- THE LETTER GETS ITS OWN COPY (v130.6, BUG-046).
+            //
+            // This was `var palette = MonitorScreenView.PaletteCached;` -- THE shared dictionary, cached and
+            // handed to every other view in the game. The six lines below then did what they were written to
+            // do (paper wants dark ink) by MUTATING that shared copy. So the moment the letter was built --
+            // which is at scene build, before the player ever opens it -- `text`, `textdim`, `warn`, `line`,
+            // `muted` and `signal` became PAPER inks (near-black) for the whole game: the debrief's body, the
+            // HUD, the read-out, the intro.
+            //
+            // That is the player's recurring report, three rounds running: "text became hard to see again".
+            // It was never a contrast decision that regressed -- it was one view repainting another view's
+            // palette through a shared reference. Measured on his own screenshot: the debrief body was drawn
+            // in #14100c on a #131926 panel, a 0.03 luma gap.
+            var palette = PaperInks(MonitorScreenView.PaletteReadOnly);
             _glyphs = MonitorScreenView.Load("fonts/monitor_font_5x7", palette);
 
             // the TEXT area inside the paper: the paper sprite itself is placed by the editor

@@ -70,7 +70,7 @@ namespace HRZeroDay.Game.Interaction
         public bool Build()
         {
             if (_ready) return true;
-            _glyphs = MonitorScreenView.Load(AtlasResource, MonitorScreenView.PaletteCached);
+            _glyphs = MonitorScreenView.Load(AtlasResource, MonitorScreenView.PaletteReadOnly);
             if (_glyphs == null)
             {
                 Debug.LogWarning("[HR//0D] intro skipped: no glyph atlas (Resources/fonts/monitor_font_5x7).");
@@ -235,7 +235,7 @@ namespace HRZeroDay.Game.Interaction
 
         private Color32 Colour(string key, Color32 fallback)
         {
-            return TextPanel.Ink(MonitorScreenView.PaletteCached, key, fallback);
+            return TextPanel.Ink(MonitorScreenView.PaletteReadOnly, key, fallback);
         }
 
         private void OnDestroy()

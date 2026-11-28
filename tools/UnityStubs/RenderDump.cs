@@ -37,7 +37,7 @@ public static class RenderDump
             var view = new MenuView();
             var fld = typeof(MenuView).GetField("_glyphs", BindingFlags.Instance | BindingFlags.NonPublic);
             fld.SetValue(view, HRZeroDay.Game.MonitorScreenView.Load(
-                "fonts/monitor_font_5x7", HRZeroDay.Game.MonitorScreenView.PaletteCached));
+                "fonts/monitor_font_5x7", HRZeroDay.Game.MonitorScreenView.PaletteReadOnly));
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             // "nolamp": build the room with the warm practical switched OFF, so the dump can be DIFFED
             // against the normal one. That difference IS the lamp's light, and it is the only way to check
@@ -79,7 +79,7 @@ public static class RenderDump
     /// </summary>
     private static int DumpHud(string mode, string outPath)
     {
-        var palette = HRZeroDay.Game.MonitorScreenView.PaletteCached;
+        var palette = HRZeroDay.Game.MonitorScreenView.PaletteReadOnly;
         var glyphs = HRZeroDay.Game.MonitorScreenView.Load("fonts/monitor_font_5x7", palette);
         if (palette == null || palette.Count == 0) { Console.WriteLine("no palette"); return 4; }
         if (glyphs == null) { Console.WriteLine("no glyphs"); return 5; }

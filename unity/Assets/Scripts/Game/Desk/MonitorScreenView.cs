@@ -243,6 +243,45 @@ namespace HRZeroDay.Game
         private Color32 _bg;
         private string _lastSignature;
 
+        /// <summary>
+        /// THE TUBE'S POWER (v130.6, BUG-043). The player, twice: "the monitor is the same when F is clicked",
+        /// and the menu's monitor "still does not change or turn on". Both were true, and both had the same
+        /// shape: the switch existed, the flag flipped, and NOTHING THAT DRAWS ANYTHING was told.
+        ///
+        /// This view IS the drawing. It owns the glass texture -- the card with the day, the applicant and the
+        /// trust bar. It has no Update(), so nothing ever asks it to refresh, and it was never handed the run
+        /// either: `DeskSceneBuilder.Build` is called with `shift = null` from `DeskRuntimeScene`, so `Refresh`
+        /// returned on its first line every time. The glass was painted once at build and then never again.
+        ///
+        /// `Lit` is the state the switch changes. OFF is not "a dark card": it is the dead tube -- no card, no
+        /// text, just the bezel's cold reflection -- because that is what a switched-off CRT looks like and
+        /// because the player has to be able to SEE the switch work.
+        /// </summary>
+        public bool Lit
+        {
+            get { return _lit; }
+            set
+            {
+                if (_lit == value) return;
+                _lit = value;
+                _lastSignature = null;      // the content is now different by definition
+                Repaint(force: true);
+            }
+        }
+        private bool _lit = true;
+
+        /// <summary>
+        /// THE GLASS AND THE SESSION MEET HERE (v130.6). The desk scene is built before `DeskSession` exists,
+        /// so the monitor cannot be given a run at build time; this is how it gets one afterwards, and how it
+        /// is told to repaint when the applicant or the day changes.
+        /// </summary>
+        public void Bind(ShiftController controller)
+        {
+            shift = controller;
+            _lastSignature = null;
+            Repaint(force: true);
+        }
+
         /// <summary>Wired once, after the desk is built. Returns false (and logs) if art is missing.</summary>
         public bool Initialise(ShiftController controller, GameObject monitor, Color32 background)
         {
@@ -313,12 +352,38 @@ namespace HRZeroDay.Game
         }
 
         /// <summary>
+        /// A tube with nothing on it: the darkest step of the glass, one faint scanline sweep, and no type at
+        /// all. Deliberately not `void`-flat -- a black rectangle reads as a hole in the desk, not a screen.
+        /// </summary>
+        private void DeadTube()
+        {
+            var buf = new Color32[_glass.w * _glass.h];
+            Color32 dead = new Color32(0x06, 0x07, 0x0a, 0xff);
+            Color32 cold = new Color32(0x14, 0x1a, 0x22, 0xff);
+            for (int i = 0; i < buf.Length; i++) buf[i] = dead;
+            // the cold reflection of the room on the glass: two soft bands, the same trick the bezel uses
+            for (int y = _glass.h / 6; y < _glass.h / 6 + 3 && y < _glass.h; y++)
+                for (int x = 0; x < _glass.w; x++) buf[y * _glass.w + x] = cold;
+            for (int y = 0; y < 3 && y < _glass.h; y++)
+                for (int x = 0; x < _glass.w; x++) buf[y * _glass.w + x] = cold;
+            MonitorScreenRaster.FlipToTextureOrder(buf, _glass.w, _glass.h);
+            _tex.SetPixels32(buf);
+            _tex.Apply(false);
+            _lastSignature = _lit ? "-" : "off";
+        }
+
+        /// <summary>
         /// Repaints only when the visible content changed. The signature is the trust level plus the
         /// applicant id, which is cheap and cannot miss a real change.
         /// </summary>
         public void Refresh()
         {
-            if (shift == null || _glyphs == null) return;
+            if (_glyphs == null) return;
+            if (!_lit || shift == null)
+            {
+                if (_lastSignature != ( _lit ? "-" : "off")) Repaint(force: false);
+                return;
+            }
             string sig = shift.Day + "|" + shift.Trust + "|" + (shift.Current != null ? shift.Current.id : "-");
             if (sig == _lastSignature) return;
             Repaint(force: false);
@@ -326,7 +391,19 @@ namespace HRZeroDay.Game
 
         private void Repaint(bool force)
         {
-            if (shift == null || shift.Current == null || _glyphs == null) return;
+            if (_glyphs == null || _tex == null) return;
+            if (!_lit)
+            {
+                DeadTube();
+                return;
+            }
+            if (shift == null || shift.Current == null)
+            {
+                // NO RUN YET IS NOT "LEAVE THE LAST PICTURE UP" (v130.6). A glass that keeps whatever it drew
+                // last is how a screen appears frozen through a restart, a menu and a new shift.
+                DeadTube();
+                return;
+            }
             var model = new MonitorScreenModel
             {
                 day = shift.Day,
@@ -377,14 +454,30 @@ namespace HRZeroDay.Game
             return new FontAtlasGlyphSource(metrics, null, tex.width, palette);
         }
 
-        /// <summary>Loads the shipped palette without needing a live view. Cached: it never changes.</summary>
-        public static Dictionary<string, Color32> PaletteCached
+        /// <summary>
+        /// A COPY of the shipped palette, for any view that needs to recolour text for its own surface.
+        ///
+        /// THE NAME IS THE RULE (v130.6, BUG-046). This used to be `PaletteCached` and it returned the ONE
+        /// shared dictionary, so `LetterView`'s paper-must-be-dark lines silently recoloured the text of the
+        /// debrief, the HUD, the read-out and the intro for the rest of the run -- "text became hard to see
+        /// again", three rounds in a row, with every contrast gate green because the gates read the palette
+        /// FILE, not the mutated dictionary the game paints with.
+        ///
+        /// A caller that wants to CHANGE a colour gets its own dictionary and cannot reach anyone else's.
+        /// A caller that only READS still pays one small copy per view, which is microseconds at build time.
+        /// </summary>
+        public static Dictionary<string, Color32> PaletteCopy
         {
-            get
-            {
-                if (_paletteCache == null) _paletteCache = Palette.FromResources();
-                return _paletteCache;
-            }
+            get { return new Dictionary<string, Color32>(PaletteShared()); }
+        }
+
+        /// <summary>The dictionary itself, for READ-ONLY callers. Writing to this is a bug: use PaletteCopy.</summary>
+        public static Dictionary<string, Color32> PaletteReadOnly { get { return PaletteShared(); } }
+
+        private static Dictionary<string, Color32> PaletteShared()
+        {
+            if (_paletteCache == null) _paletteCache = Palette.FromResources();
+            return _paletteCache;
         }
         private static Dictionary<string, Color32> _paletteCache;
 

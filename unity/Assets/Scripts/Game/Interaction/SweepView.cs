@@ -111,7 +111,7 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>Loads the glyph atlas once, from the same resources the CRT and letter use.</summary>
         private bool LoadText()
         {
-            var palette = MonitorScreenView.PaletteCached;
+            var palette = MonitorScreenView.PaletteReadOnly;
             // the walk happens at night, so the ink is the CRT's, not the paper's
             _glyphs = MonitorScreenView.Load(AtlasResource, palette);
             if (_glyphs == null) return false;

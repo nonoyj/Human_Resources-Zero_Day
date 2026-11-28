@@ -647,7 +647,7 @@ namespace HRZeroDay.Tests
         /// </summary>
         private static string CheckTheGlowOnlyEverAddsLight()
         {
-            var palette = MonitorScreenView.PaletteCached;
+            var palette = MonitorScreenView.PaletteReadOnly;
             True(palette != null, "the palette did not load, so nothing can be checked about the light");
             True(MenuLayout.GlowSprites.Length >= 1, "there is no glow layer at all");
 

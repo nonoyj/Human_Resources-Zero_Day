@@ -2070,3 +2070,47 @@ props, and props placed by hand against a desk whose perspective was drawn separ
 - **Regression test:** `check_powershell_syntax.py` parses it; the message/outcome pairing is now one branch per
   outcome by construction. **Manual:** the player's first four lines.
 - **Prevention rule:** a success line is written by the branch that did the work, never after the if.
+
+### BUG-046 -- "Text became hard to see again" (third round)  (v130.6)
+- **Found:** 2026-11-25 by the player   **Severity:** P1 (every word the game says)
+- **Symptom:** the debrief panel, the read-out, the HUD and the intro painted near-black text on a dark panel.
+  The player photographed it: body `#14100c` on `#131926` -- a 0.03 luma gap.
+- **Root cause:** `LetterView.Initialise` recoloured its ink for cream paper by writing into
+  `MonitorScreenView.PaletteCached` -- THE shared dictionary every view reads. Building the letter (at scene
+  build, before the player opens it) set `text`, `textdim`, `warn`, `line`, `muted`, `signal` to paper inks
+  for the whole game. Every contrast gate stayed green because the gates read `palette.json`, not the
+  dictionary the game paints with.
+- **Fix:** the cache is split: `PaletteReadOnly` (readers) and `PaletteCopy` (writers get their own). The
+  paper colours are a pure function, `LetterView.PaperInks(shipped)`.
+- **Regression test:** `one_view_cannot_recolour_another` asks the shared palette before and after; and
+  `every_surface_ink_clears_its_own_fill` measures the four surfaces the player reads, from the dictionary.
+- **Prevention rule:** a function that needs different colours takes a COPY. A cached dictionary handed to
+  five views is a write path nobody ever reviewed.
+
+### BUG-043 (reopened, closed again) -- the monitor still could not be switched  (v130.6)
+- **Found:** 2026-11-25 by the player, twice in a row   **Severity:** P1
+- **Symptom:** "Menu monitor still does not change or turn on. In game, no only the side of the table lights
+  up still the same as earlier."
+- **Root cause:** three separate objects wearing one name.
+  1. `ScreenLight` is the room's LIGHT. The switch reached it (v130.5) -- that is why the table's flanks moved.
+  2. `MonitorScreenView` is the CARD on the glass. It had no `Update()`, was built with `shift = null`
+     (`DeskRuntimeScene.BuildGameplay` calls `DeskSceneBuilder.Build(layout, parent)`), so `Refresh()`
+     returned on its first line forever, and nothing ever told it about power.
+  3. The MENU's cluster was painted once and frozen: `MenuView.Update` only repainted while a transient
+     (armed row, hover, typed line, breach) was moving.
+- **Fix:** `MonitorScreenView` gained `Lit` (OFF draws a dead tube, not a stale card), `Bind(shift)` and a
+  `DeskEvidence`-independent `SyncGlass()` per frame; the menu's cluster runs at 12 fps, switches by click or
+  **M**, and draws a dead tube when off.
+- **Regression test:** `light_falls_off_with_distance` (the room's light) plus `the_lamp_itself_lights_up`;
+  the glass itself is **manual: the player's F press.**
+- **Prevention rule:** "the monitor" is a NAME, not an object. Before wiring a switch, count the objects that
+  draw the thing -- and give every one of them the state.
+
+### BUG-041 (closed for real) -- a gate that could not run stopped the suite  (v130.6)
+- **Found:** 2026-11-25, in the player's own console   **Severity:** P2
+- **Symptom:** `front door room: ... (could not run: Traceback)` and then no `ART PIPELINE OK` line at all.
+- **Root cause:** v130.5 made the COMPOSITE gate Pillow-free and left `make_menu_room.py` importing Pillow at
+  the top; the non-zero exit made the gate call `D`, which stops the suite.
+- **Fix:** `make_menu_room.py` reports `SKIP` and exits 0 when Pillow is absent (its `--check` is pure
+  arithmetic over the palette table); the gate prints `[skip] ... (not a verdict on the commit)`.
+- **Prevention rule:** a check that cannot run must SAY so, pass, and never be silent about it.

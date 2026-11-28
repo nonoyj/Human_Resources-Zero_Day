@@ -92,6 +92,7 @@ namespace HRZeroDay.Game
                 // switched. The shade's size is the honest tell, because the shade is what changes temperature.
                 float k = 1f - 0.032f * (1f - level);
                 _sr.transform.localScale = new Vector3(k, k, 1f);
+                PaintHalo();          // the shade's own halo follows the switch, in the same frame
             }
             else if (!_warned)
             {
@@ -99,6 +100,99 @@ namespace HRZeroDay.Game
                 Debug.LogWarning("[HR//0D] the lamp is switching, but no renderer is bound to it -- the " +
                                  "light will change and the fixture will not. Run HR//0D > Build Desk Scene.");
             }
+        }
+
+        /// <summary>
+        /// THE SHADE ITSELF GLOWS (v130.6). The player, on this round's report: "The lamp itself should light
+        /// up, the mug, the forms, the keyboard, the wood does not change."
+        ///
+        /// He is describing the fixture correctly: an object that is on had only ever lost or regained a ramp
+        /// step of its own tint, and a 56x132 sprite that steps one shade brighter is not a lamp that is on --
+        /// it is a lamp that is a slightly different brown. What a lamp does is THROW LIGHT: the shade's mouth
+        /// is the brightest thing in its own picture, and the air under it is warm.
+        ///
+        /// So the visible state of the fixture is its own halo, drawn behind it, built from the palette's warm
+        /// ramp on the same 4x4 dither the room's light uses. It is an OBJECT the player can switch and see
+        /// switch, which is what "the lamp itself should light up" asks for.
+        /// </summary>
+        public bool HaloVisible { get { return level > 0.5f; } }
+
+        /// <summary>How big the halo is at full brightness, in canvas px. One number, so the shape is testable.</summary>
+        public const int HaloW = 96, HaloH = 120;
+        /// <summary>The colour steps the halo uses, brightest at the mouth. Ramp keys, never literals.</summary>
+        /// amber_4 is the hottest step (luma 0.555): the halo sits on wall_1 (0.102), and 0.26 of a gap reads
+        /// as a smudge -- a glow the player asked for is 0.45 over the wall, measured, not eyeballed.
+        public static readonly string[] HaloRamp = { "amber_4", "amber_3", "amber_2" };
+
+        private SpriteRenderer _halo;
+
+        /// <summary>
+        /// Creates (once) the halo sprite behind the fixture and sizes it. Called by the desk builder with the
+        /// fixture's own renderer, because this view never invents a component it was not handed.
+        /// </summary>
+        public void BindHalo(SpriteRenderer fixture)
+        {
+            if (fixture == null) return;
+            if (_halo == null)
+            {
+                var go = new GameObject("LampHalo");
+                go.transform.SetParent(fixture.transform, false);
+                _halo = go.AddComponent<SpriteRenderer>();
+                _halo.sprite = HaloSprite();
+                _halo.sortingOrder = fixture.sortingOrder - 1;     // behind the shade, in front of the wall
+            }
+            PaintHalo();
+        }
+
+        /// <summary>Repaints the halo for the current level. Cheap; called on a state change, not per frame.</summary>
+        public void PaintHalo()
+        {
+            if (_halo == null) return;
+            var warm = new Color32(255, 255, 255, 255);
+            Color32 step;
+            if (PaletteLadder.ByKey.TryGetValue(HaloRamp[0], out step)) warm = step;
+            float lit = Mathf.Clamp01(level);
+            _halo.transform.localScale = new Vector3(0.9f + 0.1f * lit, 0.9f + 0.1f * lit, 1f);
+            _halo.color = warm;
+            _halo.enabled = HaloVisible;
+        }
+
+        /// <summary>The halo's pixels: an ellipse of dithered warm steps, brightest at the shade's mouth.</summary>
+        private static Sprite HaloSprite()
+        {
+            int w = HaloW, h = HaloH;
+            var px = new Color32[w * h];
+            Color32 c3 = Palette(HaloRamp[0]), c2 = Palette(HaloRamp[1]), c1 = Palette(HaloRamp[2]);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    // the mouth is at the top third: the light leaves the shade downward
+                    float dx = (x - w * 0.5f) / (w * 0.5f);
+                    float dy = (y - h * 0.30f) / (h * 0.62f);
+                    float d = dx * dx + dy * dy;
+                    if (d >= 1f) continue;
+                    float k = 1f - d;
+                    // the same 4x4 ordered dither the room's light uses: never a blend, always a step
+                    int threshold = MenuLayout.Bayer4[(x & 3) + 4 * (y & 3)];
+                    Color32 c = k > 0.72f ? c3 : (k > 0.42f ? c2 : (k > 0.16f ? c1 : new Color32(0, 0, 0, 0)));
+                    if (c.a == 0) continue;
+                    if (k * 16f <= threshold && c.Equals(c3)) continue;   // feather the hottest step
+                    px[y * w + x] = c;
+                }
+            }
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.name = "LampHalo";
+            tex.SetPixels32(px);
+            tex.Apply(false);
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 16f);
+        }
+
+        private static Color32 Palette(string key)
+        {
+            Color32 c;
+            return PaletteLadder.ByKey.TryGetValue(key, out c) ? c : new Color32(110, 91, 59, 255);
         }
 
         /// <summary>The rig this lamp's state belongs to. The rest of the room's sources come from LightRig.</summary>

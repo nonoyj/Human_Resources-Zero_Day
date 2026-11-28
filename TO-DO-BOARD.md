@@ -20,44 +20,41 @@ confirmed it.** There are two DONE words, and they are not the same:
 
 | # | Item | State |
 |---|---|---|
-| A1 | Run the **v130.5** paste, send `gate-v130.5.log` + a Play screenshot of the desk and of the menu | **BLOCKED (player)** |
-| A2 | Click **NEW SHIFT** and say whether a new day actually starts on screen | **BLOCKED (player)** |
-| A3 | Click the **lamp** in the menu (and press **K**) and say whether anything happens | **BLOCKED (player)** |
-| A4 | In game: press **K** / tap the lamp, then **F** / tap the monitor. Do the mug, the forms, the keyboard and the wood change? | **BLOCKED (player)** |
-| A5 | Is the title still clipped at the top of the tube? | **BLOCKED (player)** |
+| A1 | Run the **v130.6** paste, send `gate-v130.6.log` | **BLOCKED (player)** |
+| A2 | **Text**: is the debrief / read-out / HUD text readable now? (This is the one I got wrong three times.) | **BLOCKED (player)** |
+| A3 | **In game**: press **F** / tap the glass -- does the monitor's PICTURE go dark and come back? | **BLOCKED (player)** |
+| A4 | **Lamp**: does the shade now have a visible warm halo of its own when it is on? | **BLOCKED (player)** |
+| A5 | **Menu**: click the six monitors (or **M**) -- do they go dark and come back? | **BLOCKED (player)** |
 
-## B. Closed this round (v130.5) -- gated, not yet seen
+## B. Closed this round (v130.6) -- gated, not yet seen
 
-| # | Item | State | Evidence |
+| # | Item | State | Why it was happening |
 |---|---|---|---|
-| B1 | **NEW SHIFT did nothing.** `Restart()` reset the session and never re-enabled the actors the menu disables -- so the day restarted behind an empty room. It now runs `AfterMenuClosed()`. | **DONE (gated)** | `DeskBootstrap.Restart` |
-| B2 | **The menu painted five rows and acted on four.** A first-run profile has no CONTINUE; the painter always drew it. Index 1 was NEW SHIFT on screen and FIELD MANUAL to the game. One row model now. | **DONE (gated)** | `the_painted_rows_are_the_rows_that_fire` |
-| B3 | **The lamp's click target was 36 px of a 56 px fixture** and missed the shade. It is the whole sprite now, plus 2 px. | **DONE (gated)** | `the_lamp_is_where_it_is_drawn` |
-| B4 | **The menu lamp now answers a click**: a warm ring at the shade's mouth, and **K** works too. | **DONE (gated)** | `MenuView.LampFlare` |
-| B5 | **The desk lamp could not be switched at all** (`lampOn` was a constant `true`) and its switch never reached the pixels. It is now **K** / tap on the fixture, and it repaints the room. | **DONE (gated)** | `DeskBootstrap.ToggleLamp` |
-| B6 | **The desk lamp was worth 0.4 ramp steps** at its own foot -- under one step, which the renderer cannot show. Pool: 0.4 -> 2.0 steps, on the wood, and the cone no longer lights the wall above the shade. | **DONE (gated)** | `lamp ON gains 1 step(s) at the mouse by the lamp and 0 at the coffee mug` |
-| B7 | **The clock light was 0.30 of a step** -- it could not show at all. 1.0 now. | **DONE (gated)** | `every_light_lands_on_its_neighbours` |
-| B8 | **The applicant you saw was old art.** The frame extractor skipped any frame whose FILE existed, so all 56 animation frames were weeks stale and the game draws those, not the strips. It now compares pixels and rewrote all 56. | **DONE (gated)** | `PASS: all 56 animation frames exist in both mirrors AND match their strips` |
-| B9 | **BUG-041 is dead**: the front-door composite gate needed Pillow to check arithmetic. It runs anywhere now. | **DONE (gated)** | `ART PIPELINE OK`, no `(could not run)` |
-| B10 | **Title clamp**: no line in the tube can start above the glass or end below it. | **DONE (gated)** | `MenuView.ClampIntoGlass` |
-| B11 | **Camera fit**: the room is fitted whole (contain) instead of a fixed vertical height, so no more empty band down the sides. | **DONE (gated)** | `DeskSceneBuilder.ConfigureCamera` |
+| B1 | **"Text became hard to see again"** -- the debrief body was `#14100c` on a `#131926` panel, a 0.03 luma gap | **DONE (gated)** | `LetterView` recoloured its OWN copy of the palette... except it was THE shared cached dictionary. Building the letter turned every other view's text near-black for the whole run. His screenshot measured it; no gate could see it because the gates read the palette FILE. |
+| B2 | **The monitor never changed on F/tap** | **DONE (gated)** | Two objects: `ScreenLight` (the room's light) and `MonitorScreenView` (the card ON the glass). The switch only told the first. The second also had no `Update`, was never given the run (`shift` was `null`), and never refreshed. All three fixed. |
+| B3 | **The menu's monitor cluster "does not turn on"** | **DONE (gated)** | The cluster was painted once and frozen: `Update` only repainted when a transient was moving. It is live at 12 fps now, switchable by click or **M**, and OFF draws a dead tube. |
+| B4 | **The lamp itself now lights up** | **DONE (gated)** | A 96x120 halo of `amber_4/3/2` behind the shade, 0.45 luma over the wall (measured). The old "on" state was one ramp step of the fixture's own tint. |
+| B5 | **The light bake depended on a Unity import checkbox** | **DONE (gated)** | `GetPixels32` throws unless Read/Write is enabled, and that flag lives only in a `.meta`. The pass now falls back to the published PNG under `Resources/Art/Kit` and says so if both fail. This is the third round this flag was "fixed" -- so the pass no longer depends on it. |
+| B6 | **ART PIPELINE printed no verdict on your machine** | **DONE (gated)** | `make_menu_room.py` still imported Pillow at the top; the Traceback made the gate call `D`, which stops the suite before `ART PIPELINE OK`. It now prints `SKIP` and passes. |
+| B7 | **Applicant frames can never go stale again** | **DONE (gated)** | `extract_frames.py --check` is now part of the art gate on every run, and it compares PIXELS. Proven to bite: I corrupted one frame, the gate failed, I restored it, it passed. |
+| B8 | **Paste honesty (mine)** | **DONE (gated)** | The in-bundle paste printed `[ok] sha256 matches` on a run where no hash was compared. One branch per outcome now. |
 
 ## C. Next, in order (smallest first)
 
 | # | Item | State |
 |---|---|---|
-| C1 | **Game-time clock wording.** The wall clock follows the shift (08:40 -> 00:00); confirm the hands match `RoomClock` and the HUD's own minute agrees, on screen. | **NEXT** |
-| C2 | **The clock on the menu screen.** `MakeRoom()` has no clock; `menu/clock.png` does not exist. Paint it, blit it, test that both rooms carry a clock at the same relative spot. | **NEXT** |
-| C3 | **More outfits + hair.** Six looks now, verified 36-48 % of pixels differ per pair. The brief has room for hats, scarves, ties and four hair colours visible in game. | **NEXT** |
-| C4 | **The lamp, seen.** Every light is now worth at least one step where it lands. If it still does not read on your screen, the next step is a per-prop shadow dump, not another parameter tweak. | **NEXT** |
-| C5 | **P6 content:** the remaining 5 of 8 items (see the phase board in the delivery message). | **NEXT** |
+| C1 | **Your three light reports, verified.** Every light now measures at least one full ramp step on the thing it exists to light (keyboard +3 steps, mouse +3 when the tube switches). If your eye still says no, the next step is a per-pixel dump of one prop with the light on and off -- not another parameter. | **NEXT** |
+| C2 | **Game-time clock wording** (hands vs `RoomClock` vs the HUD minute, on screen). | **NEXT** |
+| C3 | **The clock on the menu screen** (`menu/clock.png` does not exist yet). | **NEXT** |
+| C4 | **More outfits + hair.** Six looks, verified 36-48 % of pixels differ per pair. | **NEXT** |
+| C5 | **P6 content:** the remaining 5 of 8 items. | **NEXT** |
 
-## D. Standing rules this round added (orders/09)
+## D. Standing rules added this round (orders/09)
 
-- H10 a per-frame exception is a state you did not allow
-- H11 contrast is measured, not eyeballed
-- H12 "centred" is a coordinate
-- H13 a key the player asked for is a feature, not a discovery
-- **H14 a file that exists is not a file that is current** (BUG-040: 56 stale frames, every gate green)
-- **H15 a control with no acknowledgement reads as a dead control** (the menu lamp)
-- **H16 a light under one ramp step is not a light** (0.4 steps is invisible by construction)
+- H14 a file that exists is not a file that is current
+- H15 a control with no acknowledgement reads as a dead control
+- H16 a light under one ramp step is not a light
+- H17 two lists of one screen will disagree, and the player presses the one he can see
+- **H18 a shared cache is a write path nobody reviewed** (BUG-046: one view's ink recoloured the game)
+- **H19 a bake that depends on an import flag is not a bake** (BUG-040: three rounds of the same report)
+- **H20 "it works" and "it looks like it works" are one requirement** -- and the second one is the player's

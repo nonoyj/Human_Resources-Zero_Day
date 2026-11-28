@@ -60,6 +60,8 @@ namespace HRZeroDay.Game.Interaction
                     // K = the front door's lamp (v130.5). The room's props are clickable, but a key that
                     // switches the key light is how a player proves to themselves that the light IS the lamp.
                     if (kb.kKey.wasPressedThisFrame) { game.MenuToggleLamp(); return; }
+                    // M = the wall of monitors behind the desk (v130.6)
+                    if (kb.mKey.wasPressedThisFrame) { game.MenuToggleStack(); return; }
                     if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
                     { game.MenuChoose(); return; }
                     if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame)
