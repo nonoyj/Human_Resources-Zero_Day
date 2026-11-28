@@ -6,6 +6,29 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-29 (v130.8 -- the six answers, and the lamp that lit the air)
+
+- "In game the light stays the same even if I press K or press it only very small amount in the center of the
+  lamp lights up. Also the light still covers its background instead of being a light."
+  -> measured, not tuned: the lamp's pool reached x 344 and the mug is at x 21..46, so **three of the four
+  props were outside the light entirely** (mug +0.00, forms +0.00, keyboard +0.00 steps). Also the tube alone
+  put the wood at 2.9 of a 3-step ceiling, so nothing could show through. Both fixed (BUG-051/052/053).
+- "Transfer and put all the files into a folder I just created called HR-ZeroDay" -> the Drive folder
+  `HR-ZeroDay` (bundles / gate-logs / living-docs). The repo stays the source of truth.
+- "Can I close the gate after it finishes?" -> yes, and that is safe, because the log is written to
+  `%USERPROFILE%\HR-ZeroDay\gate-vNNN.log` BEFORE the window is held open.
+- **The six decisions, as the player answered them** (spec in `docs/89-decided.md`):
+  1. face/ID clipboard: **agreed**.
+  2. applicants per day: **6**.
+  3. tapping the face **costs nothing** -- it is a confirmation: "that part differs" or "that part matches".
+  4. intro: **spend the art + voice clips**.
+  5. menu: **full pause menu** -- settings, manual, quit / back to the front door.
+  6. **proceed** with the round order.
+- "ending animation summary that summarizes what happened to the company what the decisions costed and end,
+  different endings for different results. Also about the Day summary before clocking in ... (How many ai got
+  in or if safe)" -> both films, one derived model, spec in `docs/89` section 3 (the overnight report and the
+  five endings).
+
 ## 2026-11-29 (v130.7 -- the list, and the window that closed)
 
 - "Confirm if this is right the additions we are processing or will be making that is still missing" -> answered

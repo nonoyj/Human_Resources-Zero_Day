@@ -135,9 +135,30 @@ Set-Location $repo
 # main before it has been looked at. `front-end` already holds every commit from main, so this is a
 # fast-forward and Push.ps1's no-force rule still holds. If the branch does not exist yet on your side, the
 # first line creates it from the bundle's history (which already contains it).
-git rev-parse --verify --quiet refs/heads/front-end > $null
-if ($LASTEXITCODE -ne 0) { git branch front-end HEAD }
-git checkout front-end 2>&1 | Write-Host
+# BUG-050 (v130.7): native git writes its ordinary chatter ("Already on 'front-end'") to STDERR, and under
+# $ErrorActionPreference='Stop' PowerShell 5.1 turns native stderr into a terminating error. The player's run
+# died on that line -- after the apply had already succeeded, so it looked like a failed round when nothing had
+# failed. Every git call below is given an exit code to check, never an error to throw.
+function Git-In ($work, $gitArgs) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'git'; $psi.WorkingDirectory = $work
+    $psi.Arguments = (($gitArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ')
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false
+    $pr = [System.Diagnostics.Process]::Start($psi)
+    $out = $pr.StandardOutput.ReadToEnd() + $pr.StandardError.ReadToEnd()
+    $pr.WaitForExit()
+    return @{ Code = $pr.ExitCode; Text = $out.Trim() }
+}
+$b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
+Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
+if ($b.Text -ne 'front-end') {
+    $c = Git-In $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
+    if ($c.Code -ne 0) { Git-In $repo @('branch', 'front-end', 'HEAD') | Out-Null }
+    $sw = Git-In $repo @('checkout', 'front-end')
+    if ($sw.Code -ne 0) { Write-Host ("  [warn] could not switch to front-end: " + $sw.Text) -ForegroundColor Yellow }
+    else { Write-Host '  switched to front-end' -ForegroundColor Cyan }
+}
 & '.\scripts\Push.ps1' -Branch front-end
 if ($LASTEXITCODE -ne 0) { Write-Host '  [warn] Push.ps1 did not finish -- the gates below still run' -ForegroundColor Yellow }
 Write-Host '  [note] main is untouched. To compare the two later: git diff main..front-end --stat' -ForegroundColor Yellow

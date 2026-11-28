@@ -2175,3 +2175,58 @@ props, and props placed by hand against a desk whose perspective was drawn separ
   covers the parse.
 - **Prevention rule:** a handover that destroys its own evidence is not a handover, and a hash is only a check
   when the file that carries it is inside the file it describes.
+
+### BUG-051 / BUG-052 / BUG-053 -- "the lamp lights nothing, and its halo covers the wall"  (v130.8)
+- **Found:** 2026-11-29, the player, playing v130.7: "In game the light stays the same even if I press K or
+  press it only very small amount in the center of the lamp lights up. Also the light still covers its
+  background instead of being a light."   **Severity:** P1 (the fourth report of the same sentence)
+- **BUG-051, the prop rects were not the props.** `ScreenLight.Props` had been read off the LAYOUT's prop
+  list. Measured against `desk_slab_M.png` this round: the mug is at canvas x 21..46, the table said 34..78 --
+  so 34 px of empty wood beside it was "lit" and the mug's own handle sat in shadow. Forms, keyboard and mouse
+  were off too. A prop's rect must be the pixels the prop occupies.
+- **BUG-052, the halo was a stain.** Two causes in `LampView.PaintHalo`: the sprite was multiplied by WHITE,
+  washing the palette's warm steps into a pale smudge, and the halo was scaled 0.90 -> 1.00 over a 0.1 s ramp,
+  which reads as "a tiny brightening in the middle" rather than a switch. It is now 56x64, anchored at the
+  shade's MOUTH (not the fixture's centre, which put half of it on the wall), three steps at 2/16, 6/16 and
+  3/16 coverage, colour straight from the ramp, and ON/OFF is a switch.
+- **BUG-053, the pool could not reach the mug.** Measured in ramp steps GAINED when the lamp is switched, at
+  the pixel each prop is drawn on, before the fix: **mouse +1.14, wood +1.71, keyboard +0.00, mug +0.00,
+  forms +0.00**. The pool was 100 px around the fixture at x 444, so it began at x 344: three of the four
+  things the player was told to watch were OUTSIDE it. A pool that cannot reach an object is not dim, it is
+  absent. A desk lamp now has two sources: the POOL where the shade points, and a BOUNCE wash that crosses the
+  whole table -- which is what reaches the mug.
+- **The second half of BUG-053 was the ceiling.** The tube carried 1.5 core + 0.8 spill = 2.9 steps at the
+  middle of the wood, i.e. the 3-step ceiling with the tube ON. Every pixel that had already pinned could not
+  record the lamp being switched at all -- the first practical was drowning the second. The tube is now 1.05 +
+  0.25 and the lamp's +1.3 can be seen.
+- **Measured after:** lamp switch gains mug **+1**, forms **+1**, keyboard **+1**, mouse **+2**, wood **+2**;
+  the tube still changes the wood by 1; every light is at least one step on the thing it exists to light
+  (Glow 1.31, Tube 1.12, Lamp 1.15, Clock 1.00).
+- **Gates:** new `the_lamp_lights_the_props_where_they_are_drawn` (every prop, at the pixel it is drawn, by at
+  least one whole step), plus the console now prints
+  `[HR//0D] the lamp's light lands on N of them` next to the tube's line, so a lamp lighting the air says so.
+- **Prevention rule:** measure a light at the pixels of the OBJECT, never at the source, and never trust a
+  prop rect that came from a layout list -- read it off the sprite.
+
+### BUG-050 -- git's ordinary chatter killed the handover  (v130.7)
+- **Found:** 2026-11-29, in the player's log: `git : Already on 'front-end'` reported as a
+  `NativeCommandError` at `RUN-v130.7.ps1:140`, after the apply had already succeeded.
+  **Severity:** P2 (it looked like a failed round when nothing had failed)
+- **Root cause:** native git writes ordinary messages to STDERR, and PowerShell 5.1 with
+  `$ErrorActionPreference = 'Stop'` turns native stderr into a terminating error.
+- **Fix:** every git call in the handover goes through `Git-In`, a `ProcessStartInfo` runner that captures both
+  streams and returns an exit code. Nothing is thrown on a message.
+- **Prevention rule:** never call native git with `&` under `$ErrorActionPreference='Stop'`. `Push.ps1` learned
+  this years ago (its own comment says so); the handover had not.
+
+### BUG-054 (open, specified not built) -- the day/night cycle is driven by the clock, not by the applicant
+- **Found:** 2026-11-29, reading `DeskLightDriver.ProgressOf` against the player's words: "First applicant of the
+  day = morning, middle applicant of the day = noon, last applicant of the day = night, then clock out."
+  **Severity:** P2 (nothing is broken; the mechanic the player asked for was never built that way)
+- **What the code does:** progress = `CurrentIndex * per + elapsed-in-current`, i.e. linear in TIME. The light
+  therefore drifts *during* an interview and there is no visible stage change between one applicant and the
+  next.
+- **Spec:** stage is a function of the APPLICANT INDEX (0-25 % morning, 25-50 % noon, 50-80 % evening,
+  80-100 % night), crossfaded over the first 20 s of an interview; the wall clock reads the same progress.
+  `docs/89` section 2. With six applicants a day this needs a FOURTH stop, because `Daylight` has three.
+- **Round:** v133.

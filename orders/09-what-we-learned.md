@@ -294,3 +294,21 @@ add the entry here.
   closes after pasting this command." Work belongs in a window started with `-NoExit`, and the RUN script
   holds itself open with a `Read-Host` so a crash cannot take the log with it. Evidence you cannot read is
   not evidence.
+
+### H25. A LIGHT THAT CANNOT REACH THE OBJECT IS NOT DIM, IT IS ABSENT -- AND A CEILING HIDES THE SECOND LIGHT
+- The lamp "did nothing" for four rounds. Measured at last, in ramp steps gained at the pixel each prop is
+  drawn on: mouse +1.14, wood +1.71, **mug +0.00, forms +0.00, keyboard +0.00**. The pool was 100 px wide
+  around a fixture at x 444, so it started at x 344 and three of the four objects the player was told to watch
+  were outside it. No brightness would ever have fixed that.
+- The other half was an invisible ceiling: `LightAt` floors at 3 steps, and the tube alone put the wood at 2.9.
+  Every pixel that had already pinned could not record the lamp switching, so the SECOND practical was being
+  drowned by the first. Whenever a room's total sits near the ceiling, a switch in it cannot be seen.
+- Measure a light at the object, never at its own centre, and leave headroom under the ceiling for every
+  switch the room carries.
+
+### H26. A GLOW HAS NO COLOUR OF ITS OWN IF YOU MULTIPLY IT BY WHITE
+- The lamp's halo was built palette-correct out of `amber_4/3/2` and then drawn with `color = white` under a
+  0.90 -> 1.00 scale ramp: washed out, and moving so little that it read as "a small brightening in the
+  middle". The player's words were "it still covers its background instead of being a light". Anchor an
+  emitter's glow at the MOUTH the light leaves from, keep the steps in the texture, and make the switch a
+  switch.

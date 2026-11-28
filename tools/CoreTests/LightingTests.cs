@@ -49,6 +49,7 @@ namespace HRZeroDay.Tests
             yield return Check("every_surface_ink_clears_its_own_fill", EverySurfaceInkClearsItsOwnFill);
             yield return Check("the_lamp_itself_lights_up", TheLampItselfLightsUp);
             yield return Check("the_main_monitor_lights_the_menu_desk", TheMainMonitorLightsTheMenuDesk);
+            yield return Check("the_lamp_lights_the_props_where_they_are_drawn", TheLampLightsThePropsWhereTheyAreDrawn);
         }
 
         private static string Check(string name, Func<string> body)
@@ -666,6 +667,41 @@ namespace HRZeroDay.Tests
                 report += s.name.Replace("the ", "") + "=" + share.ToString("0.00") + " ";
             }
             return "PASS  the main monitor lands a whole step on every object on its desk (" + report.Trim() + ")";
+        }
+
+        /// <summary>
+        /// THE LAMP LANDS ON THE PROPS, MEASURED AT THE PIXELS THE PROPS OCCUPY (v130.8, BUG-051/053).
+        ///
+        /// The player switched the lamp twice and saw nothing change. The bake math was right; three of the four
+        /// prop rects were not. They had been read off the LAYOUT's prop list, and the slab's own pixels say the
+        /// mug is at x 21..46 while the rect said 34..78 -- so the mug's handle sat in shadow and 34 px of empty
+        /// wood beside it was "lit". A prop's rect must be the pixels the prop occupies.
+        ///
+        /// This asks the two questions the player actually asked: is each prop inside the lamp's pool, and does
+        /// switching the lamp change each prop by at least one whole ramp step?
+        /// </summary>
+        private static string TheLampLightsThePropsWhereTheyAreDrawn()
+        {
+            var on = LightRig.ForDesk(tubeOn: true, lampOn: true, roomLevel: 1f);
+            var off = LightRig.ForDesk(tubeOn: true, lampOn: false, roomLevel: 1f);
+            var props = new[]
+            {
+                new { name = "the mug",      x0 = 21,  x1 = 46,  y0 = 170, y1 = 199 },
+                new { name = "the forms",    x0 = 96,  x1 = 158, y0 = 176, y1 = 204 },
+                new { name = "the keyboard", x0 = 262, x1 = 345, y0 = 176, y1 = 195 },
+                new { name = "the mouse",    x0 = 356, x1 = 369, y0 = 172, y1 = 188 },
+                new { name = "the wood",     x0 = 380, x1 = 420, y0 = 180, y1 = 200 },
+            };
+            string report = "";
+            foreach (var p in props)
+            {
+                int cx = (p.x0 + p.x1) / 2, cy = (p.y0 + p.y1) / 2;
+                float lit = on.LightAt(cx, cy), dark = off.LightAt(cx, cy);
+                True(lit - dark >= 1f, p.name + " gains only " + (lit - dark).ToString("0.00") +
+                                       " ramp steps when the lamp is switched -- under one step it cannot be seen");
+                report += p.name.Replace("the ", "") + "+" + (lit - dark).ToString("0.0") + " ";
+            }
+            return "PASS  the lamp lands a whole step on every prop at the pixel it is drawn (" + report.Trim() + ")";
         }
     }
 }

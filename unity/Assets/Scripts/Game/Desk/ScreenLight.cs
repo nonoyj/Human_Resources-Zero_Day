@@ -103,11 +103,35 @@ namespace HRZeroDay.Game
             // v129: the four props the desk actually carries, drawn by make_menu_room into desk_slab_M,
             // in the player's order -- coffee, forms, keyboard, mouse. They stand on the surface: top row
             // 176 (desk far edge 170 + the menu's 6 px inset), the mouse 3 px higher.
-            new Prop(34, 44, 176, 30),    // coffee
-            new Prop(96, 62, 176, 26),    // forms
-            new Prop(262, 84, 176, 20),   // keyboard
-            new Prop(356, 20, 173, 32),   // mouse
+            // v130.8 (BUG-051): these four were read off the LAYOUT's prop list, and three of them were wrong
+            // about where the sprite is actually drawn. Measured this round off desk_slab_M.png itself (the
+            // slab is canvas rows 170..213, so slab row + 170 = canvas row): the mug is at x 21..46, not
+            // "coffee 34 + 44 wide", which lit 34 px of empty wood on its right and left the mug's own left
+            // edge -- the handle -- in shadow. A prop's rect must be the pixels the prop occupies, or the
+            // light lands beside it.
+            new Prop(21, 26, 170, 30),    // coffee:  x 21..46,  slab rows 0..29
+            new Prop(96, 63, 176, 29),    // forms:   x 96..158, slab rows 6..34
+            new Prop(262, 84, 176, 20),   // keyboard:x 262..345, slab rows 6..25
+            new Prop(356, 14, 172, 17),   // mouse:   x 356..369, slab rows 2..18
         };
+
+        private int _lampSurfaces;
+
+        /// <summary>
+        /// Does this surface receive the lamp's pool? The pool is `LightRig.LampBounce`'s ellipse laid on the
+        /// DESK (see LightRig.ForDesk). Any surface whose rect touches it is a surface that must visibly move
+        /// when the lamp is switched; counting them is the only way to know the light has somewhere to land.
+        /// </summary>
+        private static bool OverlapsLamp(Part p)
+        {
+            int cx = LightRig.LampPoolX, cy = LightRig.LampPoolY;
+            int rx = LightRig.LampPoolRx, ry = LightRig.LampPoolRy;
+            int nx = Mathf.RoundToInt(Mathf.Clamp((float)cx, (float)p.x0, (float)(p.x0 + p.w - 1)));
+            int ny = Mathf.RoundToInt(Mathf.Clamp((float)cy, (float)p.y0, (float)(p.y0 + p.h - 1)));
+            if (nx < p.x0 || nx > p.x0 + p.w - 1 || ny < p.y0 || ny > p.y0 + p.h - 1) return false;
+            float dx = (nx - cx) / (float)rx, dy = (ny - cy) / (float)ry;
+            return dx * dx + dy * dy < 1f;
+        }
 
         // ---- one captured surface ---------------------------------------------------------------------
         private class Part
@@ -173,6 +197,7 @@ namespace HRZeroDay.Game
             _up = PaletteLadder.Up;
             _down = PaletteLadder.Down;
             if (root == null || layout == null) return;
+            _lampSurfaces = 0;   // counted below, reported at the end of this method (v130.8)
 
             for (int i = 0; i < layout.layers.Count; i++)
             {
@@ -230,6 +255,13 @@ namespace HRZeroDay.Game
                                      "HR//0D > Import Art Kit, then Publish Art To Resources.");
                     continue;
                 }
+                // ---- IS THIS SURFACE UNDER THE LAMP? (v130.8, BUG-053) --------------------------------
+                // The player switched the lamp and the room did not change, twice, while the bake math was
+                // measured correct. The honest question is not "does the rule work" but "does ANY surface
+                // this light owns overlap the lamp's pool" -- so it is counted here and printed, per surface,
+                // in the same log line the tube uses. A light with zero surfaces is a light that cannot be
+                // seen, and now it says so instead of looking like a colour bug.
+                if (OverlapsLamp(part)) _lampSurfaces++;
                 _parts.Add(part);
                 // ---- AND IT SAYS WHAT IT DID (v130.7). Three rounds of "only the sides of the table light up"
             // were three rounds of guessing, because a bake that binds nothing, or binds and is never drawn,
@@ -247,6 +279,19 @@ namespace HRZeroDay.Game
                 for (int pi = 0; pi < _parts.Count; pi++)
                     names += (_parts[pi].renderer != null ? _parts[pi].renderer.name : "?") + " ";
                 Debug.Log("[HR//0D] the tube's light baked " + _parts.Count + " surface(s): " + names.Trim());
+                // ...and the LAMP's half of the same question (v130.8, BUG-053). The player has switched the
+                // lamp twice and seen nothing change, while the bake math measured fine. A light whose pool
+                // overlaps no surface it owns cannot be seen no matter how bright it is, so the count is
+                // printed next to the tube's. If this says 0, the lamp is lighting the air.
+                if (_lampSurfaces == 0)
+                {
+                    Debug.LogError("[HR//0D] the lamp is lit but its pool covers 0 of these surfaces -- " +
+                                   "nothing on the desk can change when K is pressed. Report this line.");
+                }
+                else
+                {
+                    Debug.Log("[HR//0D] the lamp's light lands on " + _lampSurfaces + " of them");
+                }
             }
 
             // ---- ONE TEXTURE, NOT TWO (v130.7, BUG-047).

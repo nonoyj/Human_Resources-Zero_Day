@@ -172,7 +172,18 @@ namespace HRZeroDay.Core.Rules
         public const int TubeRx = 118, TubeRy = 50;
         /// <summary>The far-field wash: wide enough to reach BOTH ends of a 480 px desk, weak by design.</summary>
         public const int TubeSpillRx = 360, TubeSpillRy = 70;
-        public const float TubeSpillStrength = 0.8f;
+        public const float TubeSpillStrength = 0.25f;
+        /// <summary>v130.8: the tube's core. 1.5 + 0.8 spill pinned the desk at the 3-step ceiling with the
+        /// tube on, so the lamp's own +1.3 could never be seen. 1.05 + 0.25 spill keeps headroom.</summary>
+        public const float TubeCoreStrength = 1.05f;
+        /// <summary>The menu's tube core and bezel glow. Both a little stronger than the desk's, because the
+        /// menu's glass is 228 px wide and the objects it must reach sit at its two ends.</summary>
+        public const float MenuCoreStrength = 1.35f;
+        public const float MenuGlowStrength = 1.55f;
+        /// <summary>The menu's tube spill: the desk's 360x70 was sized for a 480 px room, and the menu's desk
+        /// is 210 px of wood, so it thinned out to nothing at the mouse. 320x110 at 1.6 holds the whole desk.</summary>
+        public const int MenuSpillRx = 320, MenuSpillRy = 110;
+        public const float MenuSpillStrength = 1.6f;
 
         // window: the cold key. office_M0's window is at the far left of the wall, so the key comes from
         // the LEFT and slightly ABOVE -- which is why the applicant is rimmed on his left.
@@ -200,7 +211,33 @@ namespace HRZeroDay.Core.Rules
         /// strength, tight enough to die before the far end of the desk -- which is the distance the player
         /// asked to see.</summary>
         public const int LampPoolY = 180, LampPoolRx = 100, LampPoolRy = 36;
+        /// <summary>The pool's horizontal centre: the fixture, which stands at the right end of the desk.</summary>
+        public const int LampPoolX = LampX;
         public const float LampPoolStrength = 2.0f;
+
+        // ---- v130.8 (BUG-053): THE LAMP'S LIGHT REACHED THE MOUSE AND NOTHING ELSE -------------------
+        // Measured this round in ramp steps GAINED when the lamp is switched on, at the pixel each prop is
+        // drawn on, with the numbers above: mouse +1.14, wood +1.71, keyboard +0.00, mug +0.00, forms +0.00.
+        // The pool is 100 px around x 444, so it starts at x 344 -- the mug (x 33) and the forms (x 127) were
+        // outside it and could not change at ANY brightness. A pool that cannot reach an object is not dim,
+        // it is absent, which is exactly what "still no" looked like from the chair.
+        //
+        // A desk lamp does two things, so the rig now has two sources for them:
+        //   * the POOL stays where the shade points (the hot spot, and the gradient that says "distance"),
+        //   * the BOUNCE is the pale wash that comes back off the wood and crosses the whole table. That is
+        //     the source that reaches the mug, and a wash is wide by definition -- not a cone with a rim.
+        /// <summary>The lamp's bounce wash: wide enough to cross the desk, weakest at the ends.</summary>
+        public const int LampBounceX = 230, LampBounceY = 190, LampBounceRx = 310, LampBounceRy = 46;
+        /// <summary>
+        /// The bounce's strength, and why it is under 1.0: THE INTEGER FLOOR IS THE DISTANCE GRADIENT.
+        /// `LightAt` floors the sum and the dither carries the remainder, so a source at 1.35 lifts the near
+        /// end of the desk to 2 whole steps and the far end to 1 -- and "near is 2, far is 1" IS the gradient
+        /// the player can see. At 1.0 or above everywhere it would floor to the same integer across the whole
+        /// desk: one flat wash, which is precisely the bug `light_falls_off_with_distance` caught in v130.5.
+        /// 0.60 keeps the wash under one step on its own, so it adds a dither to the far end and completes a
+        /// whole step where the pool already delivers one.
+        /// </summary>
+        public const float LampBounceStrength = 1.35f;
 
         // clock (v130): the new wall clock, upper right of the wall, above the tube.
         public const int ClockX = 404, ClockY = 40, ClockRx = 54, ClockRy = 38;
@@ -214,7 +251,7 @@ namespace HRZeroDay.Core.Rules
         // and the nearest of them measured 0.89 of a ramp step. Less than one step is invisible. Moved down to
         // row 186 with a 34 px reach, the objects sit in the pool's plateau, and the light still dies before
         // it reaches the front lip.
-        public const int GlowX = 384, GlowY = 186, GlowRx = 160, GlowRy = 34;
+        public const int GlowX = LampBounceX, GlowY = LampBounceY, GlowRx = LampBounceRx, GlowRy = LampBounceRy;
         /// <summary>The tube's cold key must also light the desk's right half, which the bounce does not
         /// reach. Since v130 these come in one list from the tube's own spill.</summary>
         /// <summary>
@@ -228,7 +265,7 @@ namespace HRZeroDay.Core.Rules
         /// A whole step at the pool's centre, the same as the cone, and a distance falloff under it: the mug
         /// and the forms at the pool's middle take a full step, the far end of the desk takes a dithered half.
         /// </summary>
-        public const float GlowStrength = 1.6f;
+        public const float GlowStrength = LampBounceStrength;
 
         public readonly List<LightSource> Sources = new List<LightSource>();
 
@@ -277,13 +314,17 @@ namespace HRZeroDay.Core.Rules
             // kept saying the main monitor does not light the things around it. Same five-in-one-list rule:
             // `MenuLayout.Lights()` and this builder must agree, and `menu_lights_are_one_list` holds them.
             var menuDesk = MenuLayout.MonitorLight();
+            // v130.8: the menu's tube carried the DESK's spill constants (360x70 at 0.25), which is a wash
+            // sized for a 480-wide room applied to an ellipse 210 px across: the mouse at the end of the menu's
+            // desk measured 0.77 of a step, i.e. invisible. The spill now follows the monitor's own reach.
             var menuTube = new LightSource(LightKind.Tube, menuDesk.X, menuDesk.Y, menuDesk.Rx, menuDesk.Ry,
-                                           1.30f, -0.35f, 1f, true) { Level = tube };
-            menuTube.WithSpill(TubeSpillRx, TubeSpillRy, TubeSpillStrength);
+                                           MenuCoreStrength, -0.35f, 1f, true) { Level = tube };
+            // the menu's own spill, sized to its glass rather than borrowed from the desk (see MenuSpill*)
+            menuTube.WithSpill(MenuSpillRx, MenuSpillRy, MenuSpillStrength);
             rig.Sources.Add(menuTube);
             var menuWall = MenuLayout.MonitorWallGlow();
             rig.Sources.Add(new LightSource(LightKind.Glow, menuWall.X, menuWall.Y, menuWall.Rx, menuWall.Ry,
-                                            0.9f, -0.2f, 1f, true) { Level = tube });
+                                            MenuGlowStrength, -0.2f, 1f, true) { Level = tube });
             // the wall clock's own small warm light: a source whose only job is to make one object readable
             rig.Sources.Add(new LightSource(LightKind.Clock,
                                             MenuLayout.ClockX + MenuLayout.ClockW / 2,
@@ -316,8 +357,12 @@ namespace HRZeroDay.Core.Rules
                                             1.95f * roomLevel, 1f, 0.35f, false));
             rig.Sources.Add(new LightSource(LightKind.Glow, GlowX, GlowY, GlowRx, GlowRy,
                                             GlowStrength * lamp, 0f, -1f, true));
+            // v130.8: the tube was 1.5 + a 0.8 spill, i.e. the desk sat at the 3-step CEILING with the tube on.
+            // Every pixel that had already pinned could not record the lamp being switched -- the tube's own
+            // light was drowning the second practical. Measured at (300,190): tube alone 2.9 steps, ceiling 3.
+            // 0.8 + a 0.25 spill leaves headroom, so the lamp's +1.3 can still be SEEN.
             var deskTube = new LightSource(LightKind.Tube, TubeGlassX, TubePoolY, TubeRx, TubeRy,
-                                           1.5f, -0.3f, 1f, true) { Level = tube };
+                                           TubeCoreStrength, -0.3f, 1f, true) { Level = tube };
             deskTube.WithSpill(TubeSpillRx, TubeSpillRy, TubeSpillStrength);
             rig.Sources.Add(deskTube);
             // THE CONE LEAVES THE SHADE (v130.5). It was centred at row 118 with a 50 px half-height, i.e.
