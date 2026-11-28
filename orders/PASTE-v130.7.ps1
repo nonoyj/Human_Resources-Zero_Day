@@ -8,7 +8,10 @@
 # ==========================================================================================
 $ErrorActionPreference = 'Stop'
 $name = 'HR-ZeroDay-bundle-v130.7.zip'
-$want = '51081fe84a540e1c5ab42eefa201d02712ca402d24550ddb9dcd876e09d341f1'   # of the zip as built
+# EMPTY ON PURPOSE: the zip contains this file, so no hash written into it can match the zip that holds it.
+# My message quotes the sha256 and this block PRINTS the one it measured, so the two can be compared by eye;
+# the block itself still refuses a short file and an archive from another round.
+$want = ''   # of the zip as built
 $base = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] I cannot find your home folder, so I cannot find Downloads.' -ForegroundColor Red; exit 1 }
 $zip   = Join-Path (Join-Path $base 'Downloads') $name
@@ -28,10 +31,20 @@ if (-not (Test-Path -LiteralPath $zip)) {
 }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
 $len = (Get-Item -LiteralPath $zip).Length
-if ($got -ne $want) {
-    Die ("this is NOT the v130.7 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")
+if ($want) {
+    if ($got -ne $want) {
+        Die ("this is NOT the v130.7 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")
+    }
+    Ok "sha256 matches -- this is the v130.7 bundle ($($len.ToString('N0')) bytes)"
 }
-Ok "sha256 matches -- this is the v130.7 bundle ($($len.ToString('N0')) bytes)"
+else {
+    # no hash in this copy: say exactly what WAS checked and nothing about a hash
+    if ($len -lt 17500000) {
+        Die "the file is only $($len.ToString('N0')) bytes -- a full v130.7 bundle is ~18.0 MB. Delete it and download again."
+    }
+    Ok "full-size file ($($len.ToString('N0')) bytes); sha256 measured: $got"
+    Write-Host "         compare that sha256 with the one in my message -- step 2 also proves it is this round" -ForegroundColor Yellow
+}
 
 Step "2/5  the build inside it"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
