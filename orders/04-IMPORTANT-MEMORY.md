@@ -6,6 +6,20 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-29 (v130.7 round -- the drive split and the branch)
+
+- "If its possible, only put files here that we are currently working on and the rest of very important files
+  will be on the drive, create a new branch maybe called front end so error files we have will not merge with
+  main instantly and you can compare both."
+  -> `front-end` is the working branch; `main` stays at the round the player has run; compare with
+  `git diff main..front-end --stat`. The Drive folder `HR-ZeroDay` is the archive (bundles, gate logs,
+  copies of the living docs); the repo remains the source of truth.
+- "I connected drive, create a folder for our files." -> `HR-ZeroDay/` with `bundles/`, `gate-logs/`,
+  `living-docs/` and a `START-HERE.txt` that says which branch is which.
+- "You forgot the powershell command. Did you not look at or read the MUST READ files? Always read those
+  whenever you reply remember?" -> the four headings AND the paste block are mandatory in every reply, and the
+  `orders/` checklist is walked before the reply is written, not after.
+
 ## 2026-11-29 (v130 round)
 
 - "Keep the repo in undeletable memory."
