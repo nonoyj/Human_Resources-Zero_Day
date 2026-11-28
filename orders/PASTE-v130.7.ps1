@@ -8,6 +8,11 @@
 # ==========================================================================================
 $ErrorActionPreference = 'Stop'
 $name = 'HR-ZeroDay-bundle-v130.7.zip'
+# THE TWO-VARIANT RULE (BUG-049). This loose copy keeps $want EMPTY: any hash written here becomes a lie the
+# moment the next bundle is built. Build-Bundle.ps1 stamps THE PACKAGED COPY inside the zip with the hash of the
+# zip it is in, and reads it back to prove it. With an empty stamp this block still refuses a short file and a
+# bundle from another round, and it PRINTS the sha256 it measured so you can compare it with my message.
+$want = ''
 
 # ---- BUG-049 (v130.7): A PASTE HAS NO FILE, SO IT HANDS OVER TO ONE THAT DOES --------------------
 # "The powershell automatically closes after pasting this command". Work is done in the pasted window, so when
