@@ -19,7 +19,7 @@ confirmed it.** There are two DONE words, and they are not the same:
 ## A. Waiting on the player -- nothing else can close these
 
 **Five v130.6 verdicts came back: three yes, two no.** Yes: the text is readable, F/tap swaps the card on the
-desk monitor, the menu's monitors switch. Those are **DONE (seen)** and moved to §B. The two no's -- the
+desk monitor, the menu's monitors switch. Those are **DONE (seen)** and moved to #B. The two no's -- the
 objects still do not change, and the lamp's halo covers everything -- are what v130.7 is.
 
 | # | Item | State |
@@ -27,7 +27,7 @@ objects still do not change, and the lamp's halo covers everything -- are what v
 | A1 | Run the **v130.7** paste, send `gate-v130.7.log` | **BLOCKED (player)** |
 | A2 | **The objects**: with **K** off/on, do the mug, the forms, the keyboard and the wood change -- and does the console print `[HR//0D] the lamp's light baked N surface(s): ...## B. Closed this round (v130.7) -- and what the player has now confirmed
 
-**Confirmed by his eyes (DONE (seen)):** text readable · F/tap swaps the desk monitor's card · the menu's
+**Confirmed by his eyes (DONE (seen)):** text readable - F/tap swaps the desk monitor's card - the menu's
 monitors switch on/off. These three are closed and come off the board unless he reports a regression.
 
 | # | Item | State | Why it was happening |
@@ -45,7 +45,7 @@ monitors switch on/off. These three are closed and come off the board unless he 
 
 | # | Item | State |
 |---|---|---|
-| C1 | **The props, if §A2 is still "no".** The next step is NOT a parameter: it is a one-pixel dump of the mug with the lamp on and off, read from the player's own screenshot, plus the `baked N surface(s)` line to see which renderer the light thinks it reached. | **NEXT** |
+| C1 | **The props, if #A2 is still "no".** The next step is NOT a parameter: it is a one-pixel dump of the mug with the lamp on and off, read from the player's own screenshot, plus the `baked N surface(s)` line to see which renderer the light thinks it reached. | **NEXT** |
 | C2 | **Game-time clock wording** (hands vs `RoomClock` vs the HUD minute, on screen). | **NEXT** |
 | C3 | **The clock on the menu screen** (`menu/clock.png` does not exist yet). | **NEXT** |
 | C4 | **More outfits + hair.** Six looks, verified 36-48 % of pixels differ per pair. | **NEXT** |
