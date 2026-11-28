@@ -28,6 +28,8 @@ namespace UnityEngine.InputSystem
         public ButtonControl lKey = new ButtonControl();
         public ButtonControl kKey = new ButtonControl();
         public ButtonControl mKey = new ButtonControl();
+        /// <summary>v130.7: T switches the main monitor's own light in the front door.</summary>
+        public ButtonControl tKey = new ButtonControl();
         public ButtonControl xKey = new ButtonControl();
         public ButtonControl hKey = new ButtonControl();
         public ButtonControl tabKey = new ButtonControl();   // real UnityEngine.InputSystem.Keyboard member

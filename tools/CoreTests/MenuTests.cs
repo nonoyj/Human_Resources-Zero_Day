@@ -814,5 +814,32 @@ namespace HRZeroDay.Tests
                  "the lamp's target reaches 30 px left of the fixture");
             return "PASS  the lamp's target covers the fixture it is drawn with, shade included";
         }
+
+        /// <summary>
+        /// v130.7: clicking the main monitor switches its light, so the glass became a pointer target. It sits
+        /// UNDER the four rows, and the player's oldest menu complaint (v119.5: "clicking anywhere outside the
+        /// monitor clicks whatever is highlighted") is exactly what happens if the switch wins on those pixels.
+        /// So: every pixel of a row is a row, and the plain glass -- the picture above and below the block, and
+        /// the side margins -- is the switch.
+        /// </summary>
+        private static void MainMonitorSwitchDoesNotStealTheRows()
+        {
+            int count = MenuRules.Root(true, false).Count;
+            int stolen = 0;
+            for (int y = MenuLayout.GlassY; y < MenuLayout.GlassY + MenuLayout.GlassH; y++)
+                for (int x = MenuLayout.GlassX; x < MenuLayout.GlassX + MenuLayout.GlassW; x++)
+                {
+                    bool row = MenuLayout.InRowBlock(x, y, count);
+                    if (row && MenuLayout.RowAt(x, y, count) < 0 && x >= MenuLayout.PillX - 2 &&
+                        x < MenuLayout.PillX + MenuLayout.PillW + 2) stolen++;
+                }
+            True(stolen == 0, stolen + " live row pixels do not resolve to a row");
+            // and there is still somewhere to click for the switch, or it is a control with no target
+            int free = 0;
+            for (int y = MenuLayout.GlassY; y < MenuLayout.GlassY + 7; y++)
+                for (int x = MenuLayout.GlassX; x < MenuLayout.GlassX + MenuLayout.GlassW; x++)
+                    if (MenuLayout.InGlass(x, y) && !MenuLayout.InRowBlock(x, y, count)) free++;
+            True(free > 200, "only " + free + " pixels of glass above the rows answer the monitor's switch");
+        }
     }
 }

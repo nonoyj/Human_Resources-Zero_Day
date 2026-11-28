@@ -62,6 +62,8 @@ namespace HRZeroDay.Game.Interaction
                     if (kb.kKey.wasPressedThisFrame) { game.MenuToggleLamp(); return; }
                     // M = the wall of monitors behind the desk (v130.6)
                     if (kb.mKey.wasPressedThisFrame) { game.MenuToggleStack(); return; }
+                    // T = the main monitor itself (v130.7): its wash leaves the desk and its bezel goes dark.
+                    if (kb.tKey.wasPressedThisFrame) { game.MenuToggleTube(); return; }
                     if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
                     { game.MenuChoose(); return; }
                     if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame)

@@ -34,7 +34,8 @@
         a wide wash laid flat on the desk in front of the tube, and a short glow up its own bezel. Measured
         on the menu's own props: keyboard +1.96 ramp steps, mouse +1.23, forms +1.78, cup +1.30, all from
         the tube alone. The room is also re-lit while you are on that screen, so it is drawn, not just
-        computed.
+        computed. It also has a switch of its own now -- **T**, or a click on the glass (not on the four rows,
+        which still belong to the door) -- so you can prove the light by taking it away.
 
         What it leaves behind for me:
         <repo>\gate-v130.7.log     every gate's full output, plus the ERROR/FAIL lines at the end

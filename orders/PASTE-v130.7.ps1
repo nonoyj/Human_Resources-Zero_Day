@@ -89,8 +89,10 @@ Step "4/4  applying, pushing, running the gates (2-4 minutes; this is the slow p
 #   2. THE LAMP     is the halo a thin rim of light now, or still a blob sitting on the mug?
 #   3. K / TAP      press K ten times slowly, then tap the fixture ten times: does it change state every
 #                   single time, or does it still occasionally look random?
-#   4. THE MENU     the MAIN monitor (the big one in the middle) -- do the keyboard, the mug and the wood on
-#                   the menu's desk change when it is on, not just the wall behind it?
+#   4. THE MENU     the MAIN monitor (the big one in the middle) now throws light on the wood in front of it
+#                   instead of on the wall. Look at the menu's keyboard, mug and forms: are they brighter while
+#                   it is on? Then press **T** (or click the glass, not the rows) -- the desk in front of the
+#                   screen should visibly darken in the same instant. Press T again: it comes back.
 #   5. TEXT / F     still readable, and F still swaps the card on the desk monitor. (Both were yes; say so
 #                   if they regressed, otherwise I will assume they held.)
 #

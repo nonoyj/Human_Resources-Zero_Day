@@ -559,7 +559,7 @@ namespace HRZeroDay.Game.Interaction
         // renderer, so hover is a STATE of the menu and not a separate overlay that can disagree with it.
         private int _hoverRow = -1;
         private int _hoverCell = -1;
-        private bool _hoverLamp, _hoverKeyboard;
+        private bool _hoverLamp, _hoverKeyboard, _hoverTube;
 
         /// <summary>The pointer, in canvas px, or (-1,-1) when there is no pointer (keyboard-only play).</summary>
         public void SetPointer(int x, int y, int rowCount)
@@ -569,8 +569,14 @@ namespace HRZeroDay.Game.Interaction
             int cell = MenuLayout.StackCellAt(x, y);
             bool lamp = MenuLayout.InLamp(x, y);
             bool kb = MenuLayout.InKeyboard(x, y);
-            if (row == _hoverRow && cell == _hoverCell && lamp == _hoverLamp && kb == _hoverKeyboard) return;
-            _hoverRow = row; _hoverCell = cell; _hoverLamp = lamp; _hoverKeyboard = kb;
+            // the main monitor itself (v130.7): the one prop whose light the player asked to see landing on
+            // the desk. It is the glass, not the whole case, so the bezel glow still reads as the screen's.
+            // ...but NOT the part of the glass the rows are drawn on: those pixels are the door, and the
+            // four pills must keep winning there. The glass is a switch only where it is not a row.
+            bool tube = MenuLayout.InGlass(x, y) && !MenuLayout.InRowBlock(x, y, rowCount);
+            if (row == _hoverRow && cell == _hoverCell && lamp == _hoverLamp && kb == _hoverKeyboard &&
+                tube == _hoverTube) return;
+            _hoverRow = row; _hoverCell = cell; _hoverLamp = lamp; _hoverKeyboard = kb; _hoverTube = tube;
             if (row >= 0 && row != _index) _index = row;
             Paint();
         }
@@ -579,14 +585,16 @@ namespace HRZeroDay.Game.Interaction
         public void ClearPointer()
         {
             if (_hoverLamp) _hoverWarmLeft = 0.18f;      // one breath of warmth as the pointer leaves
-            if (_hoverRow < 0 && _hoverCell < 0 && !_hoverLamp && !_hoverKeyboard) return;
-            _hoverRow = -1; _hoverCell = -1; _hoverLamp = false; _hoverKeyboard = false;
+            if (_hoverRow < 0 && _hoverCell < 0 && !_hoverLamp && !_hoverKeyboard && !_hoverTube) return;
+            _hoverRow = -1; _hoverCell = -1; _hoverLamp = false; _hoverKeyboard = false; _hoverTube = false;
             Paint();
         }
 
         public int HoverRow { get { return _hoverRow; } }
         public int HoverCell { get { return _hoverCell; } }
         public bool HoverLamp { get { return _hoverLamp; } }
+        /// <summary>v130.7: the pointer is on the main monitor's glass.</summary>
+        public bool HoverMainMonitor { get { return _hoverTube; } }
         public bool HoverKeyboard { get { return _hoverKeyboard; } }
 
         /// <summary>
@@ -1299,7 +1307,6 @@ namespace HRZeroDay.Game.Interaction
         public void ToggleLamp()
         {
             _lampOn = !_lampOn;
-            _roomDirty = 1f; // re-bake at once, not on the 6 fps tick
             // ---- THE FLASH (v130.5, BUG-039). The player: "nothing pops out when the lamp is clicked".
             // The switch DID work -- the room rebuilt and the warm pool went out -- and he could not see it,
             // because the only thing that changed was a lighter room and the fixture's own 56x132 sprite. A
@@ -1310,6 +1317,20 @@ namespace HRZeroDay.Game.Interaction
             BuildRoom();
             Paint();
         }
+
+        /// <summary>
+        /// Click the MAIN monitor (v130.7): the tube's wash on the wood and its glow on the bezel go out
+        /// together, and the room is re-lit immediately so the desk is seen to change under the same click.
+        /// The lamp keeps its own switch -- they are two fixtures and the player asked for both to be visible.
+        /// </summary>
+        public void ToggleTube()
+        {
+            _tubeOn = !_tubeOn;
+            Paint();            // same frame: the desk darkens under the finger that switched it
+            _roomDirty = 0f;
+        }
+
+        public bool TubeOn { get { return _tubeOn; } }
 
         /// <summary>0..1, decays over FLARE_SECONDS. Non-zero = the lamp was just switched.</summary>
         private float _lampFlare;

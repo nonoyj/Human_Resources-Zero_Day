@@ -721,6 +721,11 @@ namespace HRZeroDay.Game.Interaction
             }
             Menu.CancelArm();                       // a tap elsewhere drops the armed row, visibly
             if (Menu.HoverLamp) { Menu.ToggleLamp(); Cue(Sfx.Key); return true; }
+            // THE MAIN MONITOR IS A SWITCH TOO (v130.7). The player's sentence was about the big screen in
+            // the middle: it must throw light at its surroundings. A light nobody can switch off is a light
+            // nobody can prove -- clicking the screen takes its wash off the desk and its glow off the bezel
+            // in the same frame.
+            if (Menu.HoverMainMonitor) { Menu.ToggleTube(); Cue(Sfx.Key); return true; }
             // THE MONITOR CLUSTER IS A SWITCH TOO (v130.6). The player clicked it and nothing happened; a prop
             // that lights up must answer the pointer, or it reads as scenery.
             if (Menu.HoverCell >= 0) { Menu.ToggleMonitorStack(); Cue(Sfx.Key); return true; }
@@ -779,6 +784,15 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!ShowingMenu) return false;
             Menu.ToggleMonitorStack();
+            Cue(Sfx.Key);
+            return true;
+        }
+
+        /// <summary>T while the menu is up: the main monitor's own light, the same switch the click uses.</summary>
+        public bool MenuToggleTube()
+        {
+            if (!ShowingMenu) return false;
+            Menu.ToggleTube();
             Cue(Sfx.Key);
             return true;
         }
