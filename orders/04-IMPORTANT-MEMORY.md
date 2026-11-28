@@ -6,6 +6,28 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-29 (v130.7 -- the list, and the window that closed)
+
+- "Confirm if this is right the additions we are processing or will be making that is still missing" -> answered
+  item by item in `docs/88-your-list-confirmed.md` (23 items, each BUILT / PARTLY / PLANNED / NOT STARTED, with
+  the file that proves it).
+- "The powershell automatically closes after pasting this command" -> BUG-049. The handover now runs in a
+  window started with `-NoExit` and holds at the end with `Read-Host`. A paste has no file, so the paste hands
+  step 4 to the handover FILE in that window; the handover re-launches itself if it is started any other way.
+- "Don't forget to always update reading files when you receive important information you should always read
+  before responding" -> this file, `orders/09`, the bug log and `docs/88` are updated in the same round as the
+  information, never "later".
+- The list itself, as the player wrote it (these are now the backlog of record):
+  intro with backstory; HUD notes on every finding; evidence counter; notes that write every finding; lighting;
+  **day->night by applicant position (first = morning, middle = noon, last = night, then clock out)**; the walk
+  as a floor with AIs scattered, scaled by breaches; NPC interactions on the walk; NPCs unnamed until
+  investigated at clock-in; trap emails (AI vs human) with difficulty and consequences; access requests
+  (rooms, passwords, database) with the same judgement; room colour per breach; stamp animation + real stamp
+  art; applicant conversation; per-day limited validations; more applicants per day; a clickable clipboard
+  with the application form; emails live on the monitor; ALERTS explaining how security is measured; security
+  percentage; a better HUD (research-backed); **drop face-clicking in favour of a clipboard with the ID that
+  zooms beside the face, where tapping the face means "I spotted a difference"**; a menu button.
+
 ## 2026-11-29 (v130.7 round -- the drive split and the branch)
 
 - "If its possible, only put files here that we are currently working on and the rest of very important files
