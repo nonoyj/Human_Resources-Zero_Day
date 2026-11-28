@@ -8,7 +8,7 @@
 # ==========================================================================================
 $ErrorActionPreference = 'Stop'
 $name = 'HR-ZeroDay-bundle-v130.7.zip'
-$want = 'ee357fef5e83eb1954797e81990f0d184683660ddc15607cc1ebada13bbac9ad'   # of the zip as built
+$want = '51081fe84a540e1c5ab42eefa201d02712ca402d24550ddb9dcd876e09d341f1'   # of the zip as built
 $base = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] I cannot find your home folder, so I cannot find Downloads.' -ForegroundColor Red; exit 1 }
 $zip   = Join-Path (Join-Path $base 'Downloads') $name
