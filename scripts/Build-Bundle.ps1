@@ -270,7 +270,7 @@ $tmpDir = Join-Path ([IO.Path]::GetTempPath()) "hrd-stamp-$Version"
 if (Test-Path -LiteralPath $noStamp) { Remove-Item -LiteralPath $noStamp -Force }
 if (Test-Path -LiteralPath $tmpDir)  { Remove-Item -LiteralPath $tmpDir -Recurse -Force }
 Expand-Archive -LiteralPath $zip -DestinationPath $tmpDir
-[IO.File]::WriteAllText((Join-Path $tmpDir $pasteName.Replace('/', [IO.Path]::DirectorySeparatorChar)), $stamped)
+[IO.File]::WriteAllText((Join-Path $tmpDir $pasteInZip.Replace('/', [IO.Path]::DirectorySeparatorChar)), $stamped)
 Compress-Archive -Path (Join-Path $tmpDir '*') -DestinationPath $noStamp -CompressionLevel Optimal
 Copy-Item -LiteralPath $noStamp -Destination $zip -Force
 $hashFull = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
@@ -282,7 +282,7 @@ $tmpFinal = Join-Path ([IO.Path]::GetTempPath()) "hrd-final-$Version.zip"
 if (Test-Path -LiteralPath $tmpFinal) { Remove-Item -LiteralPath $tmpFinal -Force }
 if (Test-Path -LiteralPath $tmpDir)   { Remove-Item -LiteralPath $tmpDir -Recurse -Force }
 Expand-Archive -LiteralPath $zip -DestinationPath $tmpDir
-$stampedPath = Join-Path $tmpDir $pasteName.Replace('/', [IO.Path]::DirectorySeparatorChar)
+$stampedPath = Join-Path $tmpDir $pasteInZip.Replace('/', [IO.Path]::DirectorySeparatorChar)
 [IO.File]::WriteAllText($stampedPath, $final)
 Compress-Archive -Path (Join-Path $tmpDir '*') -DestinationPath $tmpFinal -CompressionLevel Optimal
 Copy-Item -LiteralPath $tmpFinal -Destination $zip -Force
