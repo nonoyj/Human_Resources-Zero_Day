@@ -111,8 +111,16 @@ if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
 # ---------------------------------------------------------------- 3. push (no force, ever)
 Step "pushing to GitHub"
 Set-Location $repo
-& '.\scripts\Push.ps1'
+# v130.7: TO A BRANCH, NOT TO main. The player asked for a front-end branch so that this round cannot land on
+# main before it has been looked at. `front-end` already holds every commit from main, so this is a
+# fast-forward and Push.ps1's no-force rule still holds. If the branch does not exist yet on your side, the
+# first line creates it from the bundle's history (which already contains it).
+git rev-parse --verify --quiet refs/heads/front-end > $null
+if ($LASTEXITCODE -ne 0) { git branch front-end HEAD }
+git checkout front-end 2>&1 | Write-Host
+& '.\scripts\Push.ps1' -Branch front-end
 if ($LASTEXITCODE -ne 0) { Write-Host '  [warn] Push.ps1 did not finish -- the gates below still run' -ForegroundColor Yellow }
+Write-Host '  [note] main is untouched. To compare the two later: git diff main..front-end --stat' -ForegroundColor Yellow
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
@@ -128,6 +136,7 @@ function Try-Run ($label, $block) {
 
 & {
     '=== who am I ==='
+    git -C $repo rev-parse --abbrev-ref HEAD
     git -C $repo log --oneline -1
     git -C $repo status --short
 
