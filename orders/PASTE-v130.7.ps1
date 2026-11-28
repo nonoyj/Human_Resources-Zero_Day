@@ -11,9 +11,10 @@
 # ==========================================================================================
 $ErrorActionPreference = 'Stop'
 $name = 'HR-ZeroDay-bundle-v130.7.zip'
-# EMPTY HERE ON PURPOSE. A file cannot contain the sha256 of the archive that contains it. The copy I hand the
-# player has the hash filled in; this one falls back to "full size + the archive names this round", which are
-# the two things that actually distinguish a stale download.
+# EMPTY HERE ON PURPOSE, and it stays empty: the zip contains this file, so no stamp written into it can ever
+# match the hash of the zip that holds it. The block therefore verifies the two things that actually go wrong
+# in a download -- a short file, and an archive from another round -- and PRINTS the sha256 it measured so it
+# can be compared with the one in my message. A number you can compare beats a check that cannot exist.
 $want = ''
 $base = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] I cannot find your home folder, so I cannot find Downloads.' -ForegroundColor Red; exit 1 }
