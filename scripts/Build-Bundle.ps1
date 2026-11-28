@@ -253,8 +253,9 @@ OK "git history present, no tooling caches, no unwritable paths"
 #
 # The two-variant rule is recorded in orders/02-report-format.md and orders/09 (H24).
 # ---------------------------------------------------------------------------------------------
-$pasteName = "HR-ZeroDay/orders/PASTE-v$Version.ps1"
-$pastePath = Join-Path $root $pasteName.Replace('/', [IO.Path]::DirectorySeparatorChar)
+$pasteName = "orders/PASTE-v$Version.ps1"                      # path INSIDE the zip
+$pastePath = Join-Path $root 'orders' | Join-Path -ChildPath "PASTE-v$Version.ps1"   # path in the repo
+$pasteInZip = "HR-ZeroDay/$pasteName"
 if (-not (Test-Path -LiteralPath $pastePath)) { D "the loose paste block is missing: $pastePath" }
 $pasteText = [IO.File]::ReadAllText($pastePath)
 if ($pasteText -notmatch "\$want = ''") {
@@ -290,7 +291,7 @@ Remove-Item -LiteralPath $noStamp, $tmpFinal, $tmpDir -Recurse -Force
 # VERIFY IT LIKE THE PLAYER'S BLOCK WILL: read the stamp out of the zip and hash the zip.
 $verify = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try {
-    $reader = New-Object System.IO.StreamReader($verify.GetEntry($pasteName).Open())
+    $reader = New-Object System.IO.StreamReader($verify.GetEntry($pasteInZip).Open())
     $inside = $reader.ReadToEnd(); $reader.Close()
 } finally { $verify.Dispose() }
 $m = [regex]::Match($inside, "\$want = '([0-9a-f]{64})'")
