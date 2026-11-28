@@ -44,6 +44,26 @@
 #>
 $ErrorActionPreference = 'Stop'
 
+# ---- BUG-049 (v130.7): THE WINDOW THAT CLOSES HAS NO REPORT -------------------------------------
+# The player pasted the block, the console ran the gates, and the window shut before the log could be read:
+# "The powershell automatically closes after pasting this command". A handover that destroys its own evidence
+# is not a handover. This script is a FILE, so it can hand itself to a console window that is told to stay
+# open ('-NoExit'). $env:HRD_IN_WINDOW marks the second run, so the re-launch happens exactly once.
+if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)) {
+    try {
+        $env:HRD_IN_WINDOW = '1'
+        Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit', '-NoProfile', '-ExecutionPolicy',
+            'Bypass', '-File', ('"' + $PSCommandPath + '"'))
+        Write-Host ''
+        Write-Host '  The handover is running in a NEW PowerShell window that will STAY OPEN at the end.' -ForegroundColor Cyan
+        Write-Host '  Read the log there. This window can be closed.' -ForegroundColor Cyan
+        exit 0
+    }
+    catch {
+        Write-Host '  [note] could not open a second window; this one will keep going instead' -ForegroundColor Yellow
+    }
+}
+
 # Base = the real profile folder on any OS. $env:USERPROFILE is Windows-only and is NULL elsewhere, which
 # turns a working block into "Cannot bind argument to parameter 'Path' because it is null" at line 15 --
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
@@ -166,3 +186,12 @@ $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
 Write-Host 'Send me that file (or just the lines above, pasted) and, if the room changed, a screenshot of Play mode.' -ForegroundColor Cyan
+
+# ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------
+Write-Host ''
+Write-Host '==========================================================================' -ForegroundColor Cyan
+Write-Host ' DONE. This window stays open so you can read and copy the log above.' -ForegroundColor Cyan
+Write-Host (" Log: " + $log) -ForegroundColor Yellow
+Write-Host ' Press Enter to close it.' -ForegroundColor Cyan
+Write-Host '==========================================================================' -ForegroundColor Cyan
+try { Read-Host | Out-Null } catch { Start-Sleep -Seconds 600 }

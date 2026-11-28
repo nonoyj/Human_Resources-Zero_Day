@@ -8,10 +8,12 @@
 # ==========================================================================================
 $ErrorActionPreference = 'Stop'
 $name = 'HR-ZeroDay-bundle-v130.7.zip'
-# EMPTY ON PURPOSE: the zip contains this file, so no hash written into it can match the zip that holds it.
-# My message quotes the sha256 and this block PRINTS the one it measured, so the two can be compared by eye;
-# the block itself still refuses a short file and an archive from another round.
-$want = ''   # of the zip as built
+
+# ---- BUG-049 (v130.7): A PASTE HAS NO FILE, SO IT HANDS OVER TO ONE THAT DOES --------------------
+# "The powershell automatically closes after pasting this command". Work is done in the pasted window, so when
+# that window goes the log goes with it. From step 4 on, the work happens in a console window started with
+# -NoExit against the handover FILE, and that window stays open whatever happens.
+
 $base = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] I cannot find your home folder, so I cannot find Downloads.' -ForegroundColor Red; exit 1 }
 $zip   = Join-Path (Join-Path $base 'Downloads') $name
@@ -61,7 +63,12 @@ if (-not (Test-Path -LiteralPath $handover)) { Die 'extracted, but orders\RUN-v1
 Ok "extracted to $stage"
 
 Step "4/5  applying, pushing to front-end, running the gates (2-4 minutes)"
-& $handover
+# run it in a window that STAYS OPEN (BUG-049). -Wait so step 5 below still reports afterwards, and
+# HRD_IN_WINDOW stops the handover from opening a third window of its own.
+$env:HRD_IN_WINDOW = '1'
+Write-Host '  the gates are running in the new window; it will stay open at the end' -ForegroundColor Cyan
+Start-Process -FilePath 'powershell.exe' -Wait -ArgumentList @('-NoExit', '-NoProfile', '-ExecutionPolicy',
+    'Bypass', '-File', ('"' + $handover + '"'))
 
 Step "5/5  confirming where you are"
 Set-Location $repo

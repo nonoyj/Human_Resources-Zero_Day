@@ -284,3 +284,13 @@ add the entry here.
 - The K key felt random for a round because the router was reached twice per click -- legacy `Input.mousePresent`
   and the Input System both deliver. Debouncing inside a toggle handler is a patch; the guard belongs at the
   router's front door, so every switch built later inherits it.
+
+### H24. A HASH IS ONLY A CHECK WHEN IT IS INSIDE THE THING IT DESCRIBES -- AND A PASTE THAT CLOSES ITS WINDOW HAS NO RESULT
+- Two rounds shipped a `$want` hash that could never pass, because a zip cannot contain its own hash and
+  re-stamping the loose copy changed the zip again. The answer is not "check it by eye" but the placeholder
+  trick: write 64 zeros, hash the archive, replace the zeros. Both strings are 64 characters, so the
+  archive's bytes are still the bytes that were hashed -- and the build READS THE STAMP BACK OUT to prove it.
+- And the player pasted a block that worked and then closed the window it ran in: "The powershell automatically
+  closes after pasting this command." Work belongs in a window started with `-NoExit`, and the RUN script
+  holds itself open with a `Read-Host` so a crash cannot take the log with it. Evidence you cannot read is
+  not evidence.

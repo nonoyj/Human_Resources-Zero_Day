@@ -2152,3 +2152,26 @@ props, and props placed by hand against a desk whose perspective was drawn separ
   router, and it is now bounded in one place rather than in each handler.
 - **Prevention rule:** never trust one input path. If two systems can deliver the same press, the guard
   belongs at the front door, not in the fourteenth handler.
+
+### BUG-049 -- the handover destroyed its own evidence  (v130.7)
+- **Found:** 2026-11-29, the player: "The powershell automatically closes after pasting this command."
+  **Severity:** P1 (process, not code -- it cost the whole round's evidence)
+- **Symptom:** the block ran, the gates printed, the window closed, and `gate-v130.7.log` was the only
+  surviving record. Twice the delivery also shipped a `$want` hash that could never pass: a zip cannot
+  contain the hash of itself, and re-stamping the loose file changed the zip again.
+- **Root cause, two halves of one mistake:** (1) the paste did its work in the window the player pasted into,
+  so the exit of that window took the output; (2) the paste block lived in two places with two different
+  hash rules and nothing kept them in step.
+- **Fix:**
+  1. The handover re-launches itself in `powershell.exe -NoExit` (a file can do that; a paste cannot) and the
+     paste hands its step 4 to that same held-open window with `-Wait`. `$env:HRD_IN_WINDOW` makes it happen
+     exactly once. The RUN script also ends with a `Read-Host` hold, so a crash cannot close the window either.
+  2. `Build-Bundle.ps1` now stamps: it writes the block into the zip with a 64-character placeholder, hashes
+     the zip, replaces the placeholder with that hash, and **verifies by reading the stamp back out of the
+     zip and hashing the file again**. The packaged copy is stamped with a hash that is true of the archive
+     holding it; the loose copy in the repo stays unstamped and says why.
+- **Regression test:** the build fails if the loose paste is stamped, if the stamp line is missing, if the
+  packaged stamp does not match the zip, or if the packaged copy is absent. `check_powershell_syntax.py`
+  covers the parse.
+- **Prevention rule:** a handover that destroys its own evidence is not a handover, and a hash is only a check
+  when the file that carries it is inside the file it describes.
