@@ -6,6 +6,24 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-29 (v130.15 -- the contain mechanic, and the MUST READ I skipped)
+
+- "I got this idea, where there is an option where the player could actually capture if the applicant is
+  actually an AI, which is different from simply rejecting the application. If the player manages to capture
+  the AI, it would decrease the amount of AI the applies for the work. Which means that we'll increase the
+  difficulty of the game."
+  -> spec in `docs/20-the-contain-mechanic.md`. Third verdict, gated on a tell actually found, spends one
+  `MetadataScan` charge, shrinks the run's synthetic pool, and raises `EvasionLevel` -- the difficulty IS the
+  adversary adapting, which is the player's own sentence read back.
+- "give more suggestion on how we could make the game more entertaining and also teaches cybersecurity
+  awareness." -> `docs/20` section 8 is the mechanic-to-concept table (13 rows, all already built) and
+  section 9 is the six entertainment items, cheapest first.
+- "You've forgot to read the MUST READ files and didn't follow structure." -> TRUE, and it is the second time
+  (the first was v130.7). The checklist is now walked BEFORE the reply is written and the four headings plus
+  the PowerShell block are in every delivery. The failure mode was treating the LEDGER of bugs as the
+  authority for a NEW feature's shape, instead of `05-phases` and `02-report-format`.
+- "List the to do, steps, and phases" -> the phase board answer is mandatory; P7 is opened for this work.
+
 ## 2026-11-29 (v130.9 -- "still not hitting the objects", and the Drive folder that was empty)
 
 - "the lamp still is not hitting the objects and only its background" (FOURTH report of this sentence).

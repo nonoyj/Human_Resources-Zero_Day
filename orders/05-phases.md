@@ -12,6 +12,7 @@ Always answer this, in this shape, in every reply.
 | P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; spoken intro waits on BE2 |
 | P5 | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **COMPLETE v119.7** |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | started v119.6 |
+| P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[..........]` 0/7 | **spec'd v130.15**, `docs/20` |
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
 
@@ -99,3 +100,29 @@ player face customisation.
 7. [ ] the menu room does not yet draw `menu/clock.png`: `MenuLayout.ClockX/ClockY` and `ClockLight()` exist
        and are gated, but `BuildRoom()` has no `Blit("menu/clock", ...)` line yet. OWED, named here so it is
        not lost.
+
+## P7 -- THE CONTAIN LOOP (opened v130.15, spec in `docs/20`)
+
+The player's own words: *"an option where the player could actually capture if the applicant is actually an
+AI, which is different from simply rejecting the application. If the player manages to capture the AI, it
+would decrease the amount of AI that applies for the work. Which means that we'll increase the difficulty."*
+
+`[..........]` 0 of 7. Nothing built. Seven steps, and the first three are one round:
+
+1. [ ] `Verdict.Contain` in `ScoringService.Evaluate`, re-using `IsReasonSupported` so a contain needs a
+       `SyntheticMedia` / `DocInconsistency` / `Impersonation` reason. Gate: `contain_needs_a_tell`.
+2. [ ] `HudId.Contain` + the pad is **grey and refuses** until a tell is found (`CanContain`). Gate:
+       `a_contain_pad_without_a_tell_refuses_the_click`.
+3. [ ] the contain spends one `MetadataScan` charge (2/day, `ToolBudget` unchanged). Gate:
+       `a_contain_spends_a_scan`.
+4. [ ] `RunLedger.SyntheticsRemaining` -- a contained synthetic never appears again in the run. Gate:
+       `a_contained_synthetic_never_applies_again`.
+5. [ ] `AlertKind.HumanContained`, trust -10, counted on the ending. Gate:
+       `a_wrongful_contain_is_the_loudest_result`.
+6. [ ] `RunLedger.EvasionLevel` 0..3 -- pixels -> file -> contradiction -> counterfeit tell. Gate:
+       `evasion_rises_only_on_a_successful_contain`.
+7. [ ] the teaching string table (`Teachings.cs`) and its line on the day summary. Gate:
+       `every_tell_family_has_a_debrief_line`.
+
+**P7 does not open until P1's two items are named.** Audio hooks and the Android build are the oldest
+untouched items on the board and this project has a habit of opening new phases while P1 sits at 8/10.

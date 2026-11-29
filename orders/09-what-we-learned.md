@@ -325,3 +325,14 @@ add the entry here.
 - A preview that has only ONE light in it can never show a bug about which light is on. `preview_screenlight.py`
   took a single `--state`; it now takes `--tube` and `--lamp`, and renders lamp-OFF over lamp-ON so the
   difference is the picture.
+
+### H28. A LEDGER OF BUGS IS NOT A DESIGN AUTHORITY -- AND A FEATURE SPEC IS NOT A DELIVERY
+- The player said, twice now: *"You've forgot to read the MUST READ files and didn't follow structure."* Both
+  times the cause was the same: I read the parts of `orders/` that related to the thing in front of me (the
+  bug log, the art rules) and skipped `00-READ-FIRST` -> `CHECKLIST` -> `02-report-format`. The ledger tells
+  you how not to repeat a mistake; it does not tell you what shape a reply has.
+- The checklist is cheap and it is the only thing that keeps the four headings and the paste block present.
+  Walk it before writing, not after.
+- And the corollary for NEW work: a design spec is a file in `docs/`, and it is not delivered until the two
+  files that govern every future round -- `orders/05-phases.md` and `orders/04-IMPORTANT-MEMORY.md` -- name it.
+  A spec nobody's checklist points at is a note to myself.
