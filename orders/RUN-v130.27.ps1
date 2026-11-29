@@ -171,15 +171,52 @@ function Git-In ($work, $gitArgs) {
 }
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
-if ($b.Text -ne 'front-end') {
-    $c = Git-In $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
-    if ($c.Code -ne 0) { Git-In $repo @('branch', 'front-end', 'HEAD') | Out-Null }
-    $sw = Git-In $repo @('checkout', 'front-end')
-    if ($sw.Code -ne 0) { Write-Host ("  [warn] could not switch to front-end: " + $sw.Text) -ForegroundColor Yellow }
-    else { Write-Host '  switched to front-end' -ForegroundColor Cyan }
+
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27). -------------------------------------
+# Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
+# was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
+# state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
+# round would be undone on disk while the console said it had applied. So the branch is fast-forwarded onto
+# the installed commit FIRST (a ref move, no checkout, no data loss), and only then checked out. If front-end
+# carries commits the bundle does not have, it is NOT moved: the script says so and skips the push instead of
+# quietly losing them.
+$skipPush = $false
+$curSha = (Git-In $repo @('rev-parse', 'HEAD')).Text.Trim()
+$curBr  = (Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')).Text.Trim()
+if ($curSha.Length -ge 7) { Write-Host ("  installed commit: " + $curSha.Substring(0, 7) + " on " + $curBr) -ForegroundColor Cyan }
+$feEx = Git-In $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
+if ($feEx.Code -ne 0) {
+    Git-In $repo @('branch', 'front-end', 'HEAD') | Out-Null
+    Write-Host '  front-end did not exist here; created at the installed commit' -ForegroundColor Cyan
 }
-& '.\scripts\Push.ps1' -Branch front-end
-if ($LASTEXITCODE -ne 0) { Write-Host '  [warn] Push.ps1 did not finish -- the gates below still run' -ForegroundColor Yellow }
+elseif ($curBr -eq 'front-end') {
+    Write-Host '  already on front-end at the installed commit' -ForegroundColor Cyan
+}
+else {
+    $isAnc = Git-In $repo @('merge-base', '--is-ancestor', 'front-end', 'HEAD')
+    if ($isAnc.Code -eq 0) {
+        $mv = Git-In $repo @('branch', '-f', 'front-end', 'HEAD')
+        if ($mv.Code -eq 0) {
+            Write-Host ("  front-end fast-forwarded onto " + $curSha.Substring(0, 7) + " (a branch move, nothing checked out yet)") -ForegroundColor Cyan
+        } else {
+            Write-Host ("  [warn] could not move front-end: " + $mv.Text) -ForegroundColor Yellow
+            $skipPush = $true
+        }
+    } else {
+        Write-Host '  [warn] front-end has commits this bundle does not carry. It will NOT be moved backwards.' -ForegroundColor Yellow
+        Write-Host '         The round is installed and the gates below still run; the push is skipped so nothing is lost.' -ForegroundColor Yellow
+        $skipPush = $true
+    }
+}
+$sw = Git-In $repo @('checkout', 'front-end')
+if ($sw.Code -ne 0) { Write-Host ("  [warn] could not switch to front-end: " + $sw.Text) -ForegroundColor Yellow }
+else { Write-Host '  switched to front-end' -ForegroundColor Cyan }
+if (-not $skipPush) {
+    & '.\scripts\Push.ps1' -Branch front-end
+    if ($LASTEXITCODE -ne 0) { Write-Host '  [warn] Push.ps1 did not finish -- the gates below still run' -ForegroundColor Yellow }
+} else {
+    Write-Host '  [note] push skipped on purpose (see the [warn] above). Nothing local was discarded.' -ForegroundColor Yellow
+}
 Write-Host '  [note] main is untouched. To compare the two later: git diff main..front-end --stat' -ForegroundColor Yellow
 
 # ---------------------------------------------------------------- 4. the gates, into one file
@@ -306,6 +343,8 @@ if ($fe.Code -ne 0) {
         $mk = Git-In $repo @('checkout', '-b', 'main', 'origin/main')
         if ($mk.Code -ne 0) { Write-Host ("  [warn] could not check out main: " + $mk.Text) -ForegroundColor Yellow }
     }
+    $aheadOfMain = Git-In $repo @('rev-list', '--count', 'main..front-end')
+    Write-Host ("  front-end carries " + $aheadOfMain.Text + " commit(s) main does not have") -ForegroundColor Cyan
     $behind = Git-In $repo @('rev-list', '--count', 'main..front-end')
     Write-Host ("  main is " + $behind.Text + " commit(s) behind front-end") -ForegroundColor Cyan
     $ahead = Git-In $repo @('rev-list', '--count', 'front-end..main')
@@ -335,7 +374,7 @@ if ($fe.Code -ne 0) {
 
 # ---------------------------------------------------------------- 6. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|TextScale|BodyRows|TotalRows|X OR ESC|X DESK|TextPanel.Paint|one pen|letter|MISSING|BUG-109|main onto front-end|REFUSED' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|TextScale|BodyRows|TotalRows|X OR ESC|X DESK|TextPanel.Paint|one pen|letter|MISSING|BUG-109|main onto front-end|REFUSED|front-end fast-forwarded|push skipped' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
