@@ -19,12 +19,13 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
   log and the lamp picture go INTO `HR-ZeroDay` (`1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`), not into `bundles/`.
 - Standing rule restated by that report: **"transfer" is a verb that needs a receipt.** A round is not
   delivered until a file exists in his folder and I can name its id.
-- v130.9 receipt, measured by listing `1M9chjpPJ...` after the upload (the first zip was replaced once the
-  repo moved by two commits, so the folder holds exactly these three): `READ-ME-v130.9.txt`
-  `1MWMvBGxRk7za2TVnzFVZqoIwfNb0as3l`, `v130.9-lamp-off-vs-on.png` `1qhnJcJIQJHo4tvSDj2manDmxmGCMmPxe`,
-  `HR-ZeroDay-bundle-v130.9.zip` `1ICKESth_yIYSS9kF90BP-oK53IIwd2Mu` (18,121,841 B, sha256 `7a8aebd0...b6e2`).
-  **Rule from doing it wrong once today:** a bundle must be built from the commit the read-me quotes, or the
-  folder describes a tree that is not in it.
+- v130.9 receipt: his folder `HR-ZeroDay` (`1M9chjpPJ...`) holds exactly three files -- `READ-ME-v130.9.txt`,
+  `v130.9-lamp-off-vs-on.png` and `HR-ZeroDay-bundle-v130.9.zip` -- confirmed by listing the folder AFTER the
+  upload, which is the receipt this project did not have until today.
+  **Rule learned by tripping over it four times in one hour:** a hash written into the repo goes stale the
+  moment the next commit rebuilds the zip (each rebuild changes the bytes). So the authoritative sha256 and
+  byte count live in `READ-ME-v130.9.txt` ON DRIVE, quoted in the delivery message, and NOWHERE in the tracked
+  tree. The tracked tree names the file, never its hash.
 
 ## 2026-11-29 (v130.8 -- the six answers, and the lamp that lit the air)
 
