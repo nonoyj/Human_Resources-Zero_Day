@@ -1,7 +1,7 @@
 # HR//0D -- working state
 
-**One page. If you read only one file, read this one.** Updated 2026-11-25 (bundle **v125**,
-commit `58286fe`, `main` pushed).
+**One page. If you read only one file, read this one.** Updated 2026-11-29 (bundle **v130.27**,
+commit `65acf92`, `main` pushed; `front-end` is fast-forwarded by the round's own handover).
 
 > **Three files outrank this one:**
 > `AGENTS.md` -- the rules an AI agent must follow (gates, the replace rule, the contracts, the work queues).
@@ -18,14 +18,22 @@ commit `58286fe`, `main` pushed).
 *Human Resources: Zero Day* -- you are an HR screener on a deadline, interview applicants, and decide who
 is a person and who is a synthetic. 480x270, Unity 6, painterly pixel art. Windows.
 
-- Repo root: `C:\users\user\HR-ZeroDay` - Unity project: `unity\` - Remote: pushed, `main` at `b86bbde`
+- Repo root: `C:\users\user\HR-ZeroDay` - Unity project: `unity\` - Remote: pushed, `main` at `65acf92`
+  (v130.27)
 - **From here on: `git pull` / `git push`. Bundles are only for a machine with no clone.**
 
 ---
 
 ## Current state
 
-**v125.1 is the build to play.** v125 was tested on the machine and reported four real failures, all fixed
+**v130.27 is the build to play.** It fixes the two faults behind "Clicking the Letter fills the screen with
+white with no way out": the page was rasterised at the CRT's 1x scale onto a full-screen texture (5 px glyphs =
+a pale wash) and it printed no key for leaving it. The letter now prints at 2x -- 14 px cells, 20 px lines,
+31 columns, 11 rows -- through the same `TextPanel` painter everything else uses, and its last row reads
+`X OR ESC: BACK TO THE DESK` (or `X DESK  A PREV  D NEXT  1/3` when it has sheets). BUG-109, BUG-110,
+`docs/90-bug-log.md`.
+
+**(Historical, v125.1.)** v125 was tested on the machine and reported four real failures, all fixed
 here: the art gate did not PARSE (a `try` I left unclosed in `Test-ArtPipeline.ps1`), the tube could not read
 the room (Read/Write was off on the backgrounds), the tube's light was baked into the wrong renderer, and the
 lamp's pool was centred on the FLOOR. The palette's alias table is now APPLIED to the art, not just written
@@ -39,7 +47,7 @@ the CRT -> inspect artifacts -> stamp -> day summary -> after-hours sweep.
 
 | Gate | Command | Status |
 |---|---|---|
-| Headless tests (**189**) | `dotnet run --project tools\CoreTests` | pass |
+| Headless tests (**293**) | `dotnet run --project tools\CoreTests` | pass |
 | **One palette** (v120) | `python tools\art\art_palette.py --check` | `PASS: one palette -- 74 colours` |
 | Art + stub + layout gate | `.\scripts\Test-ArtPipeline.ps1` | OK |
 | Script health | `.\scripts\Test-Scripts.ps1` | healthy |
