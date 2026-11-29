@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.16. Written because the player asked, on 2026-11-30:
+**Status:** v130.17. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -59,10 +59,12 @@ Everything below is on `front-end` and green on the player's own machine (`gate-
 | Day -> dusk -> night | `Core/Rules/Daylight.cs` | `rooms go L0 day -> L1 dusk -> L2 night` |
 | Several lights + cast shadows | `Core/Rules/LightRig.cs` | `the lamp lands a whole step on every prop at the pixel it is drawn` |
 | Wall clock | `Core/Rules/RoomClock.cs` | `clock_hands_fit_the_face` |
-| **CONTAIN verdict** | `ScoringService.EvaluateContain`, `HudRules.HudId.Contain` | 6 new gates, section 4 below |
+| **CONTAIN verdict** | `ScoringService.EvaluateContain`, `HudRules.HudId.Contain` | 6 gates, section 4 below |
+| **The night shift (rule)** | `Core/Rules/IncidentRules.cs` | 7 gates: six nights, three answers, one right |
+| **The cost of containing a person** | `RunLedger.TrustRuin / RelationshipRuin / FloorPenalty` | 2 gates; permanent, no refund |
 | **Applicant variety** | `Appearances.Pick` | `the_cast_wears_more_than_one_outfit` |
 
-**238 -> 248 tests**, all passing.
+**238 -> 257 tests**, all passing.
 
 ## 4. What v130.16 added, in numbers
 
@@ -83,8 +85,28 @@ Files touched: `Enums.cs` (`Decision.Contain`), `ScoringService.cs` (`EvaluateCo
 (`Contain()`, `EvidenceOpen`), `DecisionInputController.cs` (`Contain()`), `GameHudObjects.cs` (action +
 model), `tools/CoreTests/ContainTests.cs` (new, 6 gates), `SecurityTests.cs` (4 -> 5 kinds).
 
+## 4b. What v130.17 added (docs/22)
+
+| Claim | Measured |
+|---|---|
+| every night is a puzzle with one answer | 6 nights, 3 distinct answers each: exactly one stops it, one contains it, one lets it through |
+| the right answer stops everything | 0 damage, +4 trust, no corruption, on all six |
+| the half answer is the one that feels like a fix | one third through, -1 trust, no corruption |
+| ignoring the alarm is the worst move | **-8** against a wrong answer's **-6**, full damage, +1 corruption |
+| the night is earned | nothing before night 3; a clean run gets exactly one (night 4); a corrupt floor gets every night |
+| a contained person costs the game, not just the score | trust **-6**, references **-4**, floor **-1** per person, permanent, and the HUD's pips move |
+| every line is drawable | 42 lines walked through the atlas's character set |
+
+Files: `IncidentRules.cs` (new), `IncidentTests.cs` (new, 7 gates), `ContainTests.cs` (+2),
+`RunLedger.cs` (ruin), `ShiftController.cs` (people contained, incident corruption, contain accounting),
+`HudRules.cs` (`HudId.Incident`, alarm rect, 3 colour keys), `DeskBootstrap.cs` (`BeginNight`, `AnswerIncident`,
+`SecurityNow` -floor), `DeskSession.cs` (`HumanRuin`, `ApplyIncident`), `HudTests.cs` (fixtures + `Y`).
+
 ## 5. What is NOT built (do not claim otherwise)
 
+0. **The night is not on screen yet.** The RULE, the pacing, the alarm OBJECT and the human cost are built and
+   gated; the answer card, the firing of the alarm, the 75 s clock and the save round-trip are P8.5-P8.9, and
+   `docs/22` section 8 lists them in order. Do not describe the night as playable.
 1. **P7 step 7.6's generator half.** `EvasionLevel` is derived and gated, but `ApplicantGenerator` does not
    read it yet. Level 3 cannot produce a counterfeit tell today. This is the next code step.
 2. **P7 step 7.7.** No `Teachings.cs`, so the day summary prints no debrief line yet.
@@ -97,6 +119,10 @@ model), `tools/CoreTests/ContainTests.cs` (new, 6 gates), `SecurityTests.cs` (4 
 
 ## 6. What to do next, in order
 
+0. **P8.5 `IncidentCard`**, then P8.6 the alarm firing, P8.7 the clock and the hint, P8.8 the visible
+   consequence, P8.9 the save round-trip (`docs/22` section 8). The night is the newest thing the player asked
+   for and the only phase that needs no new art, so it is the cheapest real progress available.
+   Also in this band: **BUG-093**, the debrief card drawn over the CRT glass in the player's own screenshot.
 1. **P7.6, the generator half.** `EvasionLevel >= 1` biases tell selection toward file/metadata tells;
    `>= 2` toward contradiction tells; `>= 3` may attach ONE artifact of a category that contradicts the
    applicant's truth to a HUMAN. Narrow `I5_humans_never_carry_hard_tells` to `level < 3` **in writing** and
