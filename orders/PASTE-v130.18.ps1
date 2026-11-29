@@ -25,7 +25,7 @@ $len = (Get-Item -LiteralPath $zip).Length
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
 Write-Host ("  bundle: {0:N0} bytes" -f $len) -ForegroundColor Cyan
 Write-Host ("  sha256: " + $got) -ForegroundColor Cyan
-if ($len -lt 18MB) { Die "the zip is only $([int]($len/1MB)) MB -- a full v130.18 bundle is about 18.8 MB. Delete it and download again."; return }
+if ($len -lt 19MB) { Die "the zip is only $([int]($len/1MB)) MB -- a full v130.18 bundle is about 19.0 MB. Delete it and download again."; return }
 if ($want) {
     if ($got -ne $want) {
         Die ("this is NOT the v130.18 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")

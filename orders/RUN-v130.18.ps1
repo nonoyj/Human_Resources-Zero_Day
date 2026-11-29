@@ -109,7 +109,7 @@ try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $z
 if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.18.ps1') {
     Die ("this zip is not the v130.18 bundle -- it has no HR-ZeroDay/orders/RUN-v130.18.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
-         "and check that its size is about 18.8 MB (19,500,000 bytes or more).")
+         "and check that its size is about 19.0 MB (19,900,000 bytes or more).")
 }
 Ok "this is the v130.18 bundle ($($inZip.Count) entries, handover script present)"
 
