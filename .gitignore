@@ -163,3 +163,8 @@ image-search/
 
 # ---------- the local toolchain (never committed) ----------
 devsdk/
+
+# ---------- local caches and the toolchain (never content, never committed) ----------
+.nuget/
+.local/
+.dotnet/
