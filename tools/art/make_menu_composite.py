@@ -48,6 +48,8 @@ W, H = 480, 270
 WIN_X, WIN_Y = 8, 10
 STACK_X, STACK_Y = 366, 44
 LAMP_X, LAMP_Y = 422, 62
+LAMP_W, LAMP_H = 56, 132              # MenuLayout.LampW/LampH
+CLOCK_X, CLOCK_Y, CLOCK_W, CLOCK_H = 376, 12, 30, 30   # MenuLayout.ClockX/Y/W/H
 SRV_X, SRV_Y = 452, 80
 CRT_X, CRT_Y = 104, 10
 GLASS_X, GLASS_Y, GLASS_W, GLASS_H = CRT_X + 26, CRT_Y + 12, 228, 152
@@ -64,13 +66,39 @@ TUBE_INSET = 4
 TEXT_X, TEXT_Y = GLASS_X + TUBE_INSET, GLASS_Y + TUBE_INSET
 TEXT_W, TEXT_H = GLASS_W - 2 * TUBE_INSET, GLASS_H - 2 * TUBE_INSET
 
-# the light: three sources, one step each, measured exactly as MenuView.Light() measures them
-LIGHTS = [
-    (WIN_X + 44, WIN_Y + 60, 116, 128, 1.95, 1),
-    (LAMP_X + 28, LAMP_Y + 70, 108, 122, 1.45, 1),
-    (GLASS_X + GLASS_W // 2, GLASS_Y + GLASS_H // 2, 232, 196, 1.70, 1),
+# THE LIGHT: FOUR SOURCES, MIRRORED FROM MenuLayout.Lights() (v130.10, BUG-089).
+#
+# This table had drifted two rounds behind the game, and it is the reason every picture of the front door
+# showed the lamp lighting the WALL: it still described the v121 lamp as ONE source at (450,132) with a
+# 108x122 reach -- a fog centred 14 px above the desk, 63% of it over the wall. MenuLayout ships the lamp as
+# the cone leaving the shade PLUS the pool lying on the wood, so the composite has to as well or the reference
+# and the game are two different rooms. Measured on the shipped rule: 25% of the lifted pixels were the lamp's
+# own body and another 25% the wall behind it; after this change the pool lands on the band the player calls
+# "the desk".
+LAMP_LIGHT = [
+    (LAMP_X + 22, LAMP_Y + 104, 40, 70, 1.00, 1),                # MenuLayout.LampLight()   -- the cone
+    (LAMP_X - 50, DESK_Y + 30, 240, 30, 0.70, 1),                # MenuLayout.LampBounceLight() -- the pool
 ]
-MAX_LIFT = 1
+LIGHTS = [
+    (WIN_X + 44, WIN_Y + 60, 116, 128, 1.95, 1),                 # MenuLayout.WindowLight()
+] + LAMP_LIGHT + [
+    # v130.7 split the tube into two sources and v130 gave the wall clock its own; this list still had the
+    # v121 single-ellipse tube, so the composite was drawing a room with two fewer lights than the game --
+    # which is why the mug sat 98 px outside the "pool" in the reference art while the runtime pool covered it.
+    # THE LIST IS NOW MenuLayout.Lights(), ALL SIX, IN ORDER.
+    (GLASS_X + GLASS_W // 2, DESK_Y + 34, 210, 46, 1.30, 1),     # MenuLayout.MonitorLight()  -- the wash
+    (GLASS_X + GLASS_W // 2, GLASS_Y + GLASS_H - 18, 150, 74, 1.80, 1),   # MenuLayout.MonitorWallGlow()
+    (CLOCK_X + CLOCK_W // 2, CLOCK_Y + CLOCK_H // 2, 54, 38, 0.30, 1),    # MenuLayout.ClockLight()
+]
+
+
+def is_lamp_light(src):
+    """True for the lamp's two entries. Identity by VALUE against LAMP_LIGHT -- the previous version matched
+    literal x coordinates, so when the pool moved the lamp stopped being recognised and the measuring tool
+    silently compared the lamp against itself."""
+    return tuple(src) in LAMP_LIGHT
+MAX_LIFT = 1          # MenuLayout.MaxLift: one step per source
+MAX_TOTAL_LIFT = 2    # MenuLayout.MaxTotalLift: two where sources overlap
 BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
 # material ramps, mirrored from MenuLayout.Ramps: a light moves a surface ONE entry along its own ramp
@@ -78,11 +106,11 @@ RAMPS = [
     ("wall_0", "wall_1"), ("wall_1", "wall_2"),
     ("floor_0", "floor_1"), ("floor_1", "floor_2"),
     ("wood_0", "wood_1"), ("wood_1", "wood_2"), ("wood_2", "wood_3"), ("wood_3", "wood_4"),
-    ("steel_0", "steel_1"), ("steel_1", "steel_2"),
-    ("key_0", "key_1"), ("key_1", "key_2"),
-    ("mouse_0", "mouse_1"), ("mouse_1", "mouse_2"),
-    ("paper_0", "paper_1"), ("paper_1", "paper_2"),
-    ("cup_0", "cup_1"), ("cup_1", "cup_2"),
+    ("steel_0", "steel_1"), ("steel_1", "steel_2"), ("steel_2", "steel_3"),
+    ("key_0", "key_1"), ("key_1", "key_2"), ("key_2", "key_3"),
+    ("mouse_0", "mouse_1"), ("mouse_1", "mouse_2"), ("mouse_2", "mouse_3"),
+    ("paper_0", "paper_1"), ("paper_1", "paper_2"), ("paper_2", "paper_3"),
+    ("cup_0", "cup_1"), ("cup_1", "cup_2"), ("cup_2", "cup_3"),
 ]
 
 # the cluster: (x, y, w, h) in canvas px, mirrored from MenuLayout.StackCells
@@ -123,6 +151,24 @@ def compose():
     return img
 
 
+def lamp_ink():
+    """The lamp's painted pixels on the canvas: the fixture, which light leaves from and never lands on."""
+    sprite = kit('menu/lamp')
+    mask = [False] * (W * H)
+    px = sprite.load()
+    for y in range(sprite.height):
+        for x in range(sprite.width):
+            if px[x, y][3] == 0:
+                continue
+            cx, cy = LAMP_X + x, LAMP_Y + y
+            if 0 <= cx < W and 0 <= cy < H:
+                mask[cy * W + cx] = True
+    return mask
+
+
+LAMP_INK = lamp_ink()
+
+
 def light(img):
     """
     MenuView.Light(), step for step: each light raises a surface ONE step along the surface's OWN ramp,
@@ -139,8 +185,14 @@ def light(img):
             c = px[x, y]
             if c[3] == 0:
                 continue
-            if CRT_X <= x < CRT_X + 260 and CRT_Y <= y < CRT_Y + 186:
-                continue                      # the tube is a SOURCE, not a surface
+            if GLASS_X <= x < GLASS_X + GLASS_W and GLASS_Y <= y < GLASS_Y + GLASS_H:
+                continue                      # the tube's GLASS is a source; its case and the desk in front
+                                              # of it are surfaces (v130.10: this used the 260x186 case rect,
+                                              # which also excluded 20 rows of desk and the keyboard)
+            if LAMP_INK[y * W + x]:
+                continue                      # ...and so is the lamp: a fixture is where light LEAVES from.
+                                              # The INK, not the box -- the box also contains the paper
+                                              # stack, and skipping it starved 34% of the papers (BUG-089).
             target = up.get(c[:3])
             if target is None:
                 continue                      # emitting colour: leave it alone
@@ -163,7 +215,7 @@ def light(img):
                 add += 1
             if add <= 0:
                 continue
-            add = min(add, MAX_LIFT)
+            add = min(add, MAX_TOTAL_LIFT)
             px[x, y] = target[:3] + (255,)
 
 

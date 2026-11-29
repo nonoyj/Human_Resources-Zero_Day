@@ -912,6 +912,9 @@ def mouse(d, img, mx, my):
     box(d, mx, my, mx + 14, my + 16, 'void')
     box(d, mx + 1, my + 1, mx + 13, my + 15, 'mouse_1')
     dither(img, mx + 1, my + 7, mx + 13, my + 15, 'mouse_1', 'mouse_0', 0.5)
+    # v130.10 (BUG-088): the mouse's lit top face is `mouse_2`, which is now one step under `mouse_3`, so the
+    # desk lamp has somewhere to put its light. It was `mouse_1` under a three-step ramp: the highlight was the
+    # last rung and the whole body sat one below it, which is why the mouse could move but only on half its px.
     hline(d, mx + 3, mx + 11, my + 2, 'mouse_2')
     vline(d, mx + 7, my + 3, my + 6, 'void')
     for i in range(6):

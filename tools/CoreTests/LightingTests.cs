@@ -50,6 +50,11 @@ namespace HRZeroDay.Tests
             yield return Check("the_lamp_itself_lights_up", TheLampItselfLightsUp);
             yield return Check("the_main_monitor_lights_the_menu_desk", TheMainMonitorLightsTheMenuDesk);
             yield return Check("the_lamp_lights_the_props_where_they_are_drawn", TheLampLightsThePropsWhereTheyAreDrawn);
+            // v130.10 (BUG-088). The gate above was GREEN for four rounds while the player kept saying the
+            // objects did not change, because it measured the LIGHT VALUE the rule computes. This one
+            // measures the only thing he can see: does the object's own pixel move up its own ramp.
+            yield return Check("every_prop_pixel_can_take_the_light", EveryPropPixelCanTakeTheLight);
+            yield return Check("the_menu_lamp_lights_its_own_objects", TheMenuLampLightsItsOwnObjects);
         }
 
         private static string Check(string name, Func<string> body)
@@ -735,6 +740,330 @@ namespace HRZeroDay.Tests
             }
             return "PASS  the lamp lands a whole step on every prop at the pixel it is drawn (" + report.Trim() +
                    ") and its cone lands on none of them";
+        }
+
+        /// <summary>
+        /// BUG-088, and the reason four rounds of green gates did not help (v130.10).
+        ///
+        /// The player: "the lamp now lights itself up and the table side but not the objects around it." He was
+        /// right, and the numbers were right too -- the rig really did add +2 steps at the mouse. What was
+        /// wrong is that a STEP IS NOT A LIGHT unless the pixel can take it. `ScreenLight.Lift` walks a pixel
+        /// up `PaletteLadder.Up`, a colour -> one-step-brighter table; a pixel already at the TOP of its ramp
+        /// has no entry, the walk stops on the first step, and the pixel does not move. The keyboard's top face
+        /// is `steel_2`, which WAS the last step of steel, and the mug's body was `cup_1` of a three-step cup.
+        /// So the props the player was told to watch could not brighten, while the wood beside them -- four
+        /// steps of room under its own top face -- visibly climbed. "The lamp lights the desk but not the
+        /// objects" was a missing MATERIAL, and no amount of light tuning could ever have fixed it.
+        ///
+        /// The rule this holds: every material a prop is DRAWN in must have a step above it in the same
+        /// ladder the desk's light walks. Anything at the top of its ramp is a pixel the light cannot reach,
+        /// no matter what the rig says.
+        /// </summary>
+        private static string EveryPropPixelCanTakeTheLight()
+        {
+            // 1. the ladder, as PaletteLadder builds it: MenuLayout.Ramps first, then the `material_N` names.
+            var pal = new Dictionary<string, int[]>();
+            using (var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine("unity", "Assets", "Resources", "palette.json"))))
+            {
+                foreach (var e in doc.RootElement.EnumerateArray())
+                {
+                    var v = e.GetProperty("value");
+                    pal[e.GetProperty("key").GetString()] = new[]
+                    {
+                        v.GetProperty("r").GetInt32(), v.GetProperty("g").GetInt32(), v.GetProperty("b").GetInt32()
+                    };
+                }
+            }
+            var up = new Dictionary<string, string>();
+            for (int i = 0; i < MenuLayout.Ramps.GetLength(0); i++)
+            {
+                string a = MenuLayout.Ramps[i, 0], b = MenuLayout.Ramps[i, 1];
+                if (!pal.ContainsKey(a) || !pal.ContainsKey(b))
+                    True(false, "the light's ladder names '" + a + "' -> '" + b + "', and one of them is not " +
+                                "in palette.json -- a rung that does not exist");
+                if (!up.ContainsKey(a)) up[a] = b;
+            }
+            foreach (var k in pal.Keys)
+            {
+                int cut = k.LastIndexOf('_');
+                if (cut <= 0) continue;
+                int n;
+                if (!int.TryParse(k.Substring(cut + 1), out n)) continue;
+                string nxt = k.Substring(0, cut) + "_" + (n + 1);
+                if (pal.ContainsKey(nxt) && !up.ContainsKey(k)) up[k] = nxt;
+            }
+
+            // 2. the colours each prop is actually drawn in, read off the slab the desk is painted into. The
+            //    slab's own row 0 is canvas row 170 (DeskRow), which is how the prop rects were measured in
+            //    v130.8 -- same file, same rule.
+            var slabPath = Path.Combine("art", "kit", "desk", "desk_slab_M.png");
+            True(File.Exists(slabPath), "the desk slab is missing: " + slabPath);
+            int w, h;
+            var rgb = PngRgb(slabPath, out w, out h);
+            var byRgb = new Dictionary<int, string>();
+            foreach (var kv in pal) byRgb[(kv.Value[0] << 16) | (kv.Value[1] << 8) | kv.Value[2]] = kv.Key;
+
+            var props = new[]
+            {
+                new { name = "the coffee",   x = 21,  w = 26, top = 170, h = 30 },
+                new { name = "the forms",    x = 96,  w = 63, top = 176, h = 29 },
+                new { name = "the keyboard", x = 262, w = 84, top = 176, h = 20 },
+                new { name = "the mouse",    x = 356, w = 14, top = 172, h = 17 },
+            };
+            string report = "";
+            foreach (var pr in props)
+            {
+                int total = 0, frozen = 0;
+                string worst = "";
+                for (int y = pr.top - 170; y < Math.Min(h, pr.top - 170 + pr.h); y++)
+                {
+                    for (int x = pr.x; x < Math.Min(w, pr.x + pr.w); x++)
+                    {
+                        int packed = rgb[y * w + x];
+                        string key;
+                        if (!byRgb.TryGetValue(packed, out key)) continue;   // off-palette: never lit, by rule
+                        total++;
+                        if (!up.ContainsKey(key))
+                        {
+                            frozen++;
+                            if (worst.IndexOf(key) < 0) worst += key + " ";
+                        }
+                    }
+                }
+                True(total > 0, pr.name + " has no palette pixels at all in its rect -- the rect is wrong " +
+                                 "(palette " + pal.Count + " keys, decoded " + w + "x" + h + ", first pixel " +
+                                 rgb[0].ToString("X6") + ")");
+                int pct = (int)Math.Round(100.0 * (total - frozen) / total);
+                True(pct >= 60, pr.name + " can only take the light on " + pct + "% of its pixels: " +
+                                 (total - frozen) + " of " + total + " are at the TOP of their own ramp (" +
+                                 worst.Trim() + ") and cannot climb a step. That is the lamp lighting the desk " +
+                                 "and not the objects -- the material has no step for the light to land on.");
+                report += pr.name.Replace("the ", "") + " " + pct + "% ";
+            }
+            return "PASS  every prop can take a step up its own ramp where it is drawn (" + report.Trim() + ")";
+        }
+
+
+        /// <summary>
+        /// BUG-089 (v130.10). The player, for the fifth round: "the menu lamp still lights up background instead
+        /// of desk space... the lamp lights itself and the table side but not the objects around it."
+        ///
+        /// This is the MENU's version of `every_prop_pixel_can_take_the_light`, and it exists because the tests
+        /// were green while his screen was wrong. `the_menu_lamp_lights_the_desk_objects` asked whether the pool's
+        /// ELLIPSE covered the mug and the papers -- a question about a rectangle in a header file. It passed for
+        /// two rounds while the sprite drawn at those coordinates did not change when the lamp was switched,
+        /// because two different things were eating the light:
+        ///
+        ///   1. the fixture. The cone's core sat inside the 56x132 lamp sprite, so the most-lit object in the
+        ///      room was the lamp: "it lights itself."
+        ///   2. the tube's CASE. MenuView skipped the CRT's case rect (260x186 from row 10) where it meant its
+        ///      GLASS (228x152 from row 22), which swallowed 20 rows of desk and 64 px of keyboard. "Not the
+        ///      objects around it" was, pixel for pixel, the keyboard and the wood in front of the monitor.
+        ///
+        /// So the assertion is the same shape as the desk's and the same shape as the player's complaint: for
+        /// every object on the menu's desk, does switching the lamp change the pixels THE OBJECT IS DRAWN IN?
+        /// Read off `menu/desk.png` (the sprite the front door blits at (0,150)), through MenuLayout's own rects,
+        /// with the same two facts the runtime uses -- the ladder the light walks, and the two rects that are
+        /// sources rather than surfaces.
+        /// </summary>
+        private static string TheMenuLampLightsItsOwnObjects()
+        {
+            var pal = new Dictionary<string, int[]>();
+            using (var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine("unity", "Assets", "Resources", "palette.json"))))
+            {
+                foreach (var e in doc.RootElement.EnumerateArray())
+                {
+                    var v = e.GetProperty("value");
+                    pal[e.GetProperty("key").GetString()] = new[]
+                    {
+                        v.GetProperty("r").GetInt32(), v.GetProperty("g").GetInt32(), v.GetProperty("b").GetInt32()
+                    };
+                }
+            }
+            var up = new Dictionary<string, string>();
+            for (int i = 0; i < MenuLayout.Ramps.GetLength(0); i++)
+                if (!up.ContainsKey(MenuLayout.Ramps[i, 0])) up[MenuLayout.Ramps[i, 0]] = MenuLayout.Ramps[i, 1];
+            foreach (var k in pal.Keys)
+            {
+                int cut = k.LastIndexOf('_');
+                if (cut <= 0) continue;
+                int n;
+                if (!int.TryParse(k.Substring(cut + 1), out n)) continue;
+                string nxt = k.Substring(0, cut) + "_" + (n + 1);
+                if (pal.ContainsKey(nxt) && !up.ContainsKey(k)) up[k] = nxt;
+            }
+            var byRgb = new Dictionary<int, string>();
+            foreach (var kv in pal) byRgb[(kv.Value[0] << 16) | (kv.Value[1] << 8) | kv.Value[2]] = kv.Key;
+
+            string path = Path.Combine("art", "kit", "menu", "desk.png");
+            True(File.Exists(path), "the menu's desk sprite is missing: " + path);
+            int w, h;
+            var rgb = PngRgb(path, out w, out h);
+
+            // the objects, as the sprite draws them (desk.png is blitted at (0,150), so its own row 0 is canvas
+            // row 150 and these are canvas coordinates, which is what every MenuLayout rect is in)
+            var props = new[]
+            {
+                new { name = "the mug",      x = 269, w = 26, top = 165, h = 41 },
+                new { name = "the keyboard", x = 300, w = 64, top = 186, h = 20 },
+                new { name = "the mouse",    x = 366, w = 16, top = 176, h = 17 },
+                new { name = "the papers",   x = 430, w = 50, top = 176, h = 36 },
+            };
+            var lights = MenuLayout.Lights();
+            int x0, y0, fw, fh;
+            var inLamp = LampInk(out x0, out y0, out fw, out fh);
+            string report = "";
+            foreach (var pr in props)
+            {
+                int drawn = 0, lit = 0;
+                for (int y = pr.top; y < Math.Min(h + 150, pr.top + pr.h); y++)
+                {
+                    for (int x = pr.x; x < Math.Min(w, pr.x + pr.w); x++)
+                    {
+                        int packed = rgb[(y - 150) * w + x];
+                        if (packed == 0) continue;                        // transparent: not the object
+                        string key;
+                        if (!byRgb.TryGetValue(packed, out key)) continue;  // off-palette: never lit, by rule
+                        drawn++;
+                        if (!up.ContainsKey(key)) continue;                 // at the top of its ramp: frozen
+                        // the two rects that are SOURCES, not surfaces (MenuView.Light skips both)
+                        if (x >= MenuLayout.GlassX && x < MenuLayout.GlassX + MenuLayout.GlassW &&
+                            y >= MenuLayout.GlassY && y < MenuLayout.GlassY + MenuLayout.GlassH) continue;
+                        if (Ink(inLamp, x0, y0, w, x, y)) continue;
+                        // and the lamp's own reach, summed the way Light() sums it, lamp on and lamp off
+                        if (LiftAt(lights, x, y, true) > LiftAt(lights, x, y, false)) lit++;
+                    }
+                }
+                True(drawn > 0, pr.name + " has no palette pixels where it is drawn -- the rect is wrong " +
+                                 "(decoded " + w + "x" + h + ")");
+                int pct = (int)Math.Round(100.0 * lit / drawn);
+                True(pct >= 25, "switching the menu lamp changes only " + pct + "% of " + pr.name + " (" + lit +
+                                " of " + drawn + " px). The pool nominally covers it, but no light reaches the " +
+                                "pixels it is drawn in -- this is the player's \"not the objects around it\".");
+                report += pr.name.Replace("the ", "") + " " + pct + "% ";
+            }
+            return "PASS  switching the menu lamp moves every object on the desk where it is drawn (" + report.Trim() + ")";
+        }
+
+
+        /// <summary>
+        /// The lamp's painted pixels, as canvas coordinates (v130.10, BUG-089).
+        ///
+        /// The skip in MenuView needs to know where the FIXTURE is, and a rectangle cannot say that: the lamp is
+        /// a 30 px shade at rows 62..90, a 2 px pole, and a 34 px base at rows 109..181. Its bounding box is
+        /// also, unavoidably, the place where the papers are drawn -- the stack runs right, the pole is in front
+        /// of it -- so skipping the box starves 34% of the papers. This reads the sprite instead. Every rect in
+        /// this project that has stood in for an object's pixels has eventually starved the pixels next to it.
+        /// </summary>
+        private static bool[] LampInk(out int x0, out int y0, out int w, out int h)
+        {
+            int sw, sh;
+            var sprite = PngRgb(Path.Combine("art", "kit", "menu", "lamp.png"), out sw, out sh);
+            x0 = MenuLayout.LampX; y0 = MenuLayout.LampY; w = sw; h = sh;
+            var ink = new bool[sw * sh];
+            for (int i = 0; i < sprite.Length; i++) ink[i] = sprite[i] != 0;   // PngRgb packs RGB; a transparent
+                                                                              // pixel packs to 0 and cannot be
+                                                                              // a palette colour, so this is the
+                                                                              // sprite's alpha
+            return ink;
+        }
+
+        /// <summary>Is canvas (x,y) one of the fixture's own painted pixels?</summary>
+        private static bool Ink(bool[] ink, int x0, int y0, int w, int x, int y)
+        {
+            int sx = x - x0, sy = y - y0;
+            return sy >= 0 && sx >= 0 && sy < ink.Length / w && sx < w && ink[sy * w + sx];
+        }
+
+        /// <summary>
+        /// The ramp steps Light() adds at one pixel, dither and all: the sum of the sources' falloffs, the 2x2
+        /// ordered pattern splitting the fraction, clamped to MaxLift. Written out here rather than approximated,
+        /// because a gate that uses floor() where the painter uses floor()+dither measures a different picture --
+        /// the same false-FAIL trap as the zlib decoder. Lamp on and lamp off are the same call with the lamp's
+        /// own two sources dropped.
+        /// </summary>
+        private static int LiftAt(MenuLayout.LightSource[] all, int x, int y, bool lampOn)
+        {
+            double lift = 0;
+            foreach (var L in all)
+            {
+                bool isLamp = MenuLayout.IsLampLight(L);
+                if (isLamp && !lampOn) continue;
+                double dx = (x - L.X) / (double)L.Rx, dy = (y - L.Y) / (double)L.Ry;
+                double r = Math.Sqrt(dx * dx + dy * dy);
+                if (r >= 1.0) continue;
+                lift += Math.Pow(1.0 - r, L.Falloff) * L.Strength;
+            }
+            int add = (int)Math.Floor(lift);
+            double frac = lift - add;
+            int pat = (x & 1) + ((y & 1) << 1);
+            if (frac > 0.62) add += 1;
+            else if (frac > 0.30 && pat < 2) add += 1;
+            return Math.Min(add, MenuLayout.MaxTotalLift);
+        }
+
+        /// <summary>Just enough PNG to read an 8-bit RGB(A) file: the slab is drawn by our own generator.</summary>
+        private static int[] PngRgb(string path, out int w, out int h)
+        {
+            var bytes = File.ReadAllBytes(path);
+            int pos = 8, width = 0, height = 0, colourType = 6;
+            var idat = new System.IO.MemoryStream();
+            while (pos + 8 <= bytes.Length)
+            {
+                int len = (bytes[pos] << 24) | (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3];
+                string type = "" + (char)bytes[pos + 4] + (char)bytes[pos + 5] + (char)bytes[pos + 6] + (char)bytes[pos + 7];
+                if (type == "IHDR")
+                {
+                    width = (bytes[pos + 8] << 24) | (bytes[pos + 9] << 16) | (bytes[pos + 10] << 8) | bytes[pos + 11];
+                    height = (bytes[pos + 12] << 24) | (bytes[pos + 13] << 16) | (bytes[pos + 14] << 8) | bytes[pos + 15];
+                    colourType = bytes[pos + 17];
+                }
+                else if (type == "IDAT") idat.Write(bytes, pos + 8, len);
+                else if (type == "IEND") break;
+                pos += 12 + len;
+            }
+            w = width; h = height;
+            int bpp = colourType == 6 ? 4 : 3;
+            // PNG's IDAT is a ZLIB stream, not raw deflate: it carries a 2-byte header and an Adler-32 tail.
+            // `.NET 6` and later ship ZLibStream, which is exactly that; DeflateStream would have decoded
+            // garbage and the gate would have reported every prop as "not in the palette" -- a false FAIL is
+            // as useless as a false PASS, so the first version of this helper is why the gate now says how
+            // many palette keys it loaded and what colour it read at pixel zero.
+            byte[] raw;
+            idat.Position = 0;
+            using (var z = new System.IO.Compression.ZLibStream(idat, System.IO.Compression.CompressionMode.Decompress))
+            using (var plain = new System.IO.MemoryStream())
+            {
+                z.CopyTo(plain);
+                raw = plain.ToArray();
+            }
+            var outPx = new int[width * height];
+            var line = new byte[width * bpp];
+            var prev = new byte[width * bpp];
+            int p = 0;
+            for (int y = 0; y < height && p < raw.Length; y++)
+            {
+                byte filter = raw[p++];
+                for (int i = 0; i < line.Length && p < raw.Length; i++) line[i] = raw[p++];
+                for (int i = 0; i < line.Length; i++)
+                {
+                    int a = i >= bpp ? line[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+                    int v = line[i];
+                    if (filter == 1) v += a;
+                    else if (filter == 2) v += b;
+                    else if (filter == 3) v += (a + b) / 2;
+                    else if (filter == 4)
+                    {
+                        int pp = a + b - c, pa = Math.Abs(pp - a), pb = Math.Abs(pp - b), pc = Math.Abs(pp - c);
+                        v += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+                    }
+                    line[i] = (byte)(v & 0xFF);
+                }
+                for (int x = 0; x < width; x++)
+                    outPx[y * width + x] = (line[x * bpp] << 16) | (line[x * bpp + 1] << 8) | line[x * bpp + 2];
+                Array.Copy(line, prev, line.Length);
+            }
+            return outPx;
         }
     }
 }

@@ -2253,3 +2253,41 @@ props, and props placed by hand against a desk whose perspective was drawn separ
 - **Prevention rule:** count the nouns the PLAYER names (objects), not the nouns the renderer has (surfaces).
   And with `Levels = 3`, never measure a light difference at 2 vs 2 -- clip the comparison by switching the
   other light off, or the clamp eats the distance (this is what kept `light_falls_off_with_distance` red).
+
+## BUG-088 / BUG-089 (v130.10): "the lamp lights itself and the table side, but not the objects"
+
+- **The player, two sentences, five rounds:** the DESK lamp does not move the props; the MENU lamp "still
+  lights up background instead of desk space -- in game the lamp lights itself and the table side but not the
+  objects around it".
+- **BUG-088 (desk) -- fixed, and it was a MATERIAL, not a light.** `ScreenLight.Lift` walks a pixel up
+  `PaletteLadder.Up`; a pixel already at the top of its ramp has no entry and cannot move, whatever the rig
+  says. The keyboard's top face was `steel_2`, the last step of steel; the mouse's body was `mouse_2`, and
+  `RAMP['mouse']` aliased `steel_3`. Measured: 3866 px across four props moved after the fix (coffee 671/780,
+  forms 1570/1827, keyboard 1454/1680, mouse 171/238). Gate: `every_prop_pixel_can_take_the_light`; replayed
+  against the shipped v130.9 tree it FAILS at `the keyboard ... 34% ... (void steel_2)`.
+- **BUG-089 (menu) -- fixed, and it was THREE things, each of which alone was enough to keep the room wrong.**
+  1. **The fixture lit itself (83%).** The cone's core sat inside the 56x132 lamp sprite, and everything the
+     sprite paints in its own dark ramp was walked one step brighter. "It lights itself" was literal. The
+     runtime already had the right rule for the tube -- *the glass is a SOURCE, not a surface* -- so the lamp
+     now has it too, applied to the fixture's INK (`ReadInk`), because its bounding box also contains the
+     paper stack and starved 34% of it.
+  2. **The tube's case was eating the desk (this was "not the objects around it").** `MenuView.Light` skipped
+     `CrtX/CrtW/CrtH` -- the 260x186 CASE from row 10 -- where it meant `GlassX/GlassY`, the 228x152 GLASS
+     from row 22. That swallowed 20 rows of desk and 64 px of keyboard: the lamp changed 0 of the mug's 443 px
+     and 0 of the keyboard's 350, and the only surface it reached was the papers, on the far right.
+  3. **The sum was clamped to one step, so overlapping light cancelled.** `MaxLift = 1` capped the SUM as well
+     as each source, so wherever the cold tube wash already reached, the warm lamp added literally nothing --
+     and the objects are exactly where the two overlap. `MenuView.Light` has carried a dead `if (add > 1)`
+     branch since v119 for this. Now `MaxLift` caps each source and `MaxTotalLift = 2` caps the sum.
+- **Drift fixed with it:** `make_menu_composite.py` described a THREE-light room (a retired pre-v126 cone and
+  a CRT glow, no pool, no bezel glow, no clock) and `LightRig.ForMenu` carried its own copy of the lamp's
+  geometry, which `menu_lights_are_one_list` caught. Both now read `MenuLayout.Lights()`, all six, in order.
+- **Measured after (the difference the lamp alone makes, in the player's nouns):** wood 3216 px (37%), the
+  desk objects 2559 px (30%), the rail 2202 px, the wall 610 px (7%), **the lamp itself 0 px (0%)**. Per
+  object: mug 53%, keyboard 42%, mouse 73%, papers 90%, wood 20%. Gate:
+  `the_menu_lamp_lights_its_own_objects` (mug 62% keyboard 48% mouse 83% papers 72%).
+- **Prevention rule:** a fixture is a source, not a surface -- and "the fixture" is its INK, never its
+  bounding box. Every rect that has stood in for an object's pixels in this project has eventually starved the
+  pixels next to it (BUG-088's prop rects, BUG-089's CrtX box, BUG-089's InLamp box).
+- **Prevention rule:** when two lights overlap, check the CLAMP before tuning the geometry. A sum cap of one
+  step makes the second light in every overlap invisible, and no amount of moving ellipses fixes arithmetic.

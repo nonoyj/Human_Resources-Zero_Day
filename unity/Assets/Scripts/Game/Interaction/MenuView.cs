@@ -63,6 +63,14 @@ namespace HRZeroDay.Game.Interaction
         // the composed room, built once; Paint() copies it and stamps the live cells on top
         private Color32[] _room;
 
+        /// <summary>
+        /// Where the LAMP is actually PAINTED, as canvas pixels (v130.10, BUG-089). Read from menu/lamp.png in
+        /// BuildRoom, so the light pass knows which pixels belong to the fixture. A rectangle cannot answer
+        /// this: the shade is 30 px, the pole is 2 px, and the base is 34 px, while the box between them is
+        /// also where the paper stack is drawn -- skipping the box starved a third of the papers.
+        /// </summary>
+        private bool[] _lampInk;
+
         // HOW MANY room sprites Unity refused to hand over pixels for (BUG-082). Zero in a correct build.
         // Anything else means the room could not be composited and the fallback below is running.
         private int _roomMissing;
@@ -186,6 +194,7 @@ namespace HRZeroDay.Game.Interaction
             Blit("menu/server", MenuLayout.ServerX, MenuLayout.ServerY);
             Blit("menu/desk", 0, MenuLayout.DeskY);
             Blit("menu/lamp", MenuLayout.LampX, MenuLayout.LampY);   // it stands ON the desk
+            _lampInk = ReadInk("menu/lamp", MenuLayout.LampX, MenuLayout.LampY);   // and this is where it is drawn
             GlassMaterial();
             Light();
             Vignette();
@@ -309,8 +318,27 @@ namespace HRZeroDay.Game.Interaction
 
                     // THE GLASS IS A SOURCE, NOT A SURFACE. Lighting the screen you are reading made the
                     // menu speckle and let a fade paint over the title. Nothing lights the tube.
-                    if (x >= MenuLayout.CrtX && x < MenuLayout.CrtX + MenuLayout.CrtW &&
-                        y >= MenuLayout.CrtY && y < MenuLayout.CrtY + MenuLayout.CrtH) continue;
+                    //
+                    // v130.10 (BUG-089): this test used the CRT's CASE (CrtX/CrtW/CrtH, the 260x186 sprite)
+                    // where it meant its GLASS (GlassX/GlassY, 228x152). The case hangs from row 10 to row
+                    // 196, so the skip also swallowed the 20 rows of DESK in front of the monitor AND the
+                    // 64 px of keyboard at x300..363 -- the two places the lamp's pool lands. Measured: the
+                    // lamp changed 0 of the mug's 443 px, 0 of the keyboard's 350, and 16% of everything
+                    // else, because the only surface it could reach was the paper stack on the far right.
+                    if (x >= MenuLayout.GlassX && x < MenuLayout.GlassX + MenuLayout.GlassW &&
+                        y >= MenuLayout.GlassY && y < MenuLayout.GlassY + MenuLayout.GlassH) continue;
+
+                    // ...AND SO IS THE LAMP (v130.10, BUG-089). "The menu lamp still lights up background
+                    // instead of desk space / the lamp lights itself and the table side but not the objects."
+                    // Measured as the difference the lamp alone makes, the fixture was taking 74..83% of its
+                    // own light while the wood under it took 1%: the cone's core sat INSIDE the 56x132 fixture,
+                    // and everything the fixture's silhouette already paints in its own dark ramp was being
+                    // walked one step brighter -- so the most-lit thing in the room was the lamp, and the
+                    // player read that, correctly, as "it lights itself". A fixture is where light LEAVES
+                    // from. It is not a surface that light lands on, and it never has been: the tube's glass
+                    // has been skipped for the same reason since v130.5. The lamp's own warmth comes from the
+                    // amber steps already painted in its sprite and from LampFlare() at the shade's mouth.
+                    if (AtLampInk(x, y)) continue;              // the fixture is a source, not a surface
 
                     Color32 lifted;
                     if (!up.TryGetValue(_room[idx], out lifted)) continue;   // emitting: leave alone
@@ -333,7 +361,11 @@ namespace HRZeroDay.Game.Interaction
                     if (frac > 0.62) add += 1;
                     else if (frac > 0.30 && pat < 2) add += 1;
                     if (add <= 0) continue;
-                    if (add > MenuLayout.MaxLift) add = MenuLayout.MaxLift;
+                    // MaxLift caps each SOURCE (checked when the source is built); MaxTotalLift caps the SUM,
+                    // and it is 2 because where the tube's cold wash and the lamp's warm pool overlap -- the
+                    // mug, the keyboard, the wood between them -- the two temperatures have to be able to add.
+                    // Under a sum cap of 1 the lamp added nothing on any surface the tube already reached.
+                    if (add > MenuLayout.MaxTotalLift) add = MenuLayout.MaxTotalLift;
 
                     Color32 once = lifted;
                     if (add > 1)
@@ -500,6 +532,40 @@ namespace HRZeroDay.Game.Interaction
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// The painted pixels of a room sprite, as a canvas-sized mask (v130.10, BUG-089). Used for the lamp:
+        /// the light pass must skip the fixture, and "the fixture" is its INK, not its bounding box.
+        /// </summary>
+        private bool[] ReadInk(string resource, int x0, int y0)
+        {
+            var tex = Resources.Load<Texture2D>(KitRoot + resource);
+            if (tex == null) return null;                       // visible loss, counted by _roomMissing above
+            Color32[] px;
+            try { px = tex.GetPixels32(); }
+            catch (Exception) { return null; }
+            int tw = tex.width, th = tex.height;
+            var ink = new bool[W * H];
+            for (int y = 0; y < th; y++)
+            {
+                int dy = y0 + y;
+                if (dy < 0 || dy >= H) continue;
+                for (int x = 0; x < tw; x++)
+                {
+                    int dx = x0 + x;
+                    if (dx < 0 || dx >= W) continue;
+                    if (px[(th - 1 - y) * tw + x].a != 0) ink[dy * W + dx] = true;
+                }
+            }
+            return ink;
+        }
+
+        /// <summary>Is this canvas pixel part of the lamp's own painted body?</summary>
+        private bool AtLampInk(int x, int y)
+        {
+            if (_lampInk == null) return MenuLayout.InLamp(x, y);   // no sprite: fall back to the click box
+            return _lampInk[y * W + x];
         }
 
         // ------------------------------------------------------------------ open / close

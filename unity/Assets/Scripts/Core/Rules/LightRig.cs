@@ -328,15 +328,21 @@ namespace HRZeroDay.Core.Rules
                                             116, 128, 1.95f * roomLevel, 1f, 0.35f, false));
             // the lamp's CONE: only the light leaving the shade -- narrow and short, because the wide plate
             // on the wood is the next source down.
+            // v130.10 (BUG-089): the geometry now comes FROM MenuLayout, not from a copy. The two had drifted
+            // (the rig still carried the v126 cone at LampY+56 with a 52x50 reach while the painter drew the
+            // v130.10 one at LampY+104 with 40x70), and `menu_lights_are_one_list` -- the gate that exists to
+            // catch exactly this -- is what found it. A copy of a light's position is a bug with a delay fuse.
+            var menuCone = MenuLayout.LampLight();
             rig.Sources.Add(new LightSource(LightKind.Lamp,
-                                            MenuLayout.LampX + 22, MenuLayout.LampY + 56, 52, 50,
-                                            1.30f, -0.8f, 0.6f, true) { Level = lamp });
+                                            menuCone.X, menuCone.Y, menuCone.Rx, menuCone.Ry,
+                                            (float)menuCone.Falloff, -0.8f, 0.6f, true) { Level = lamp });
             // the lamp's POOL on the wood: the flat ellipse a player calls "the lamp lighting the desk". The
             // falloff is LOW (0.5): a pool on a table is a plateau with a soft edge, not a Gaussian -- at 2.0
             // the mug was nominally inside the pool and measurably black (v126).
+            var menuPool = MenuLayout.LampBounceLight();
             rig.Sources.Add(new LightSource(LightKind.Glow,
-                                            MenuLayout.LampX - 38, MenuLayout.DeskY + 26, 160, 30,
-                                            0.50f * lamp, 0f, -1f, true));
+                                            menuPool.X, menuPool.Y, menuPool.Rx, menuPool.Ry,
+                                            (float)menuPool.Falloff * lamp, 0f, -1f, true));
             // the tube's COLD KEY, measured from its case: wide enough for the desk it stands on and barely
             // past its own edges -- equal reach on every side drew a dome over the wall (v115).
             // THE MAIN MONITOR'S TWO SOURCES (v130.7): the wash that lands on the wood in front of the tube,

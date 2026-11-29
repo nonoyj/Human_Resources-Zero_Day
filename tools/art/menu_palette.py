@@ -77,7 +77,11 @@ RAMPS = {
     'wood':  [(14, .57, .050), (24, .56, .090), (32, .54, .140), (40, .48, .200), (48, .38, .280)],
     # steel: the monitor table and the server's case. cool, green-leaning (it reflects the screens),
     # and the material that made the old room read as ONE object because it sat on the wall's value
-    'steel': [(202, .28, .075), (190, .22, .140), (178, .18, .215)],
+    # v130.10 (BUG-088): a FOURTH step. The keyboard and the mouse are drawn in steel_2 (`key` and `mouse`
+    # are this family -- see the note under RAMP below), so steel_2 was both "the lit top face" and "the
+    # last step", and the light had nowhere to go on the two props the player points at most. steel_3 is the
+    # value a cool grey plastic takes under a warm practical: one honest step, still cool, still dark.
+    'steel': [(202, .28, .075), (190, .22, .140), (178, .18, .215), (186, .16, .300)],
     # the phosphor: the screen's own cyan, the room's key. The only ramp allowed to be genuinely cyan
     'teal':  [(210, .64, .050), (200, .66, .100), (190, .62, .175), (180, .54, .290), (172, .44, .450)],
     # the one warm light in the room (the lamp): amber, and the brightest non-emissive material
@@ -114,9 +118,21 @@ RAMPS = {
     # grey are three PLACES on it rather than three colours pulled from the UI sheet.
     'hair':  [(14, .40, .100), (22, .32, .170), (30, .24, .255), (216, .12, .350)],
     # the coffee cup: cream ceramic. value-separated from the desk at every step it can touch
-    'cup':   [(34, .22, .255), (41, .18, .355), (50, .12, .465)],
+    # v130.10 (BUG-088): ONE MORE STEP ON TOP, and it is the step the light lands on.
+    #   The player's report is exact: "the lamp now lights itself up and the table side but not the objects
+    #   around it". He was describing the palette. ScreenLight lifts a pixel by walking it UP its own ramp,
+    #   and every prop material was drawn with its own brightest step as its top face: the mug's body is
+    #   cup_1, the forms are paper_1, the keyboard and the mouse are steel_2 -- which was the LAST step of
+    #   steel. A pixel at the top of its ladder cannot take a step, so the bake computed +2 steps and moved
+    #   nothing, while the wood (wood_1..wood_3, four steps of room) visibly climbed. That is why the board
+    #   lit and the objects beside it did not, and why every gate stayed green: the gates measured the LIGHT
+    #   VALUE the rule computes, not whether the pixel could move.
+    #   This is the same fix v119 gave the wall and the floor, and for the same reason: a material with no
+    #   step above it has nothing for light to be made of. Values stay under the low-key ceiling -- the
+    #   brightest new step (0.58) is still below amber_4 (0.60), which is the room's brightest non-emissive.
+    'cup':   [(34, .22, .255), (41, .18, .355), (50, .12, .465), (56, .10, .580)],
     # paper: warm off-white, two steps darker than the cup and four degrees cooler
-    'paper': [(24, .32, .128), (32, .24, .200), (40, .14, .330)],
+    'paper': [(24, .32, .128), (32, .24, .200), (40, .14, .330), (46, .10, .455)],
     # the wall monitors' tubes: pale cyan-white. The darkest step is a DEAD screen: dark glass, and it
     # must not sit on the table's value or the table eats it
     'scr':   [(206, .30, .150), (194, .16, .380), (184, .05, .780)],
@@ -181,8 +197,11 @@ for _name, _steps in RAMPS.items():
 # The flat name -> RGB table the sprites are drawn from, and the one published to Unity as
 # Resources/palette.json. `key`/`mouse` are the desk's plastics: they are the SAME family as `steel`
 # but two steps darker, which is enough for the eye and cheap in palette slots.
-RAMP['key'] = [RAMP['steel'][0], RAMP['steel'][1], RAMP['steel'][2]]
-RAMP['mouse'] = [RAMP['steel'][1], RAMP['steel'][2], hsv(190, .16, .26)]
+RAMP['key'] = [RAMP['steel'][0], RAMP['steel'][1], RAMP['steel'][2], RAMP['steel'][3]]
+# v130.10: its own lit step, not steel's. The mouse's last step was a hand-picked hsv(190,.16,.26); pointing it
+# at steel_3 put a pixel on the desk that was not in the palette at all (the art gate caught it, which is what
+# it is for). One step above mouse_2, same hue family, same value ceiling as steel_3.
+RAMP['mouse'] = [RAMP['steel'][1], RAMP['steel'][2], hsv(190, .16, .26), hsv(186, .15, .31)]
 
 PALETTE = {}
 for _ramp, _steps in RAMP.items():

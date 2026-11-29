@@ -21,7 +21,8 @@
 //        A frame lit by one temperature is a monochrome frame, however pretty the colour is.
 //     2. The materials own their from-to ramps (menu_palette.py). Light chooses a STEP; it never
 //        repaints a surface in the light's own colour.
-//     3. Ambient light adds ONE step (MaxLift). Emitters -- the screens, the funnel, LEDs -- are skipped.
+//     3. Ambient light adds ONE step per source (MaxLift), two where two sources overlap (MaxTotalLift).
+//        Emitters -- the screens, the funnel, LEDs -- are skipped.
 //     4. Falloff is dithered along the distance, not banded: at 480x270 a hard band edge draws a ring.
 //     5. Shadows are LIFTED, not crushed: the darkest surface is `void`, never pure black, and the
 //        vignette only touches the outer corners.
@@ -235,21 +236,48 @@ namespace HRZeroDay.Core.Rules
             { "wood_3", "wood_4" },
             { "steel_0", "steel_1" },
             { "steel_1", "steel_2" },
+            // v130.10 (BUG-088): the step ABOVE the prop. The keyboard and the mouse are drawn in steel_2,
+            // so with steel_2 as the last step the desk's light had nowhere to go on either of them: the
+            // bake computed its two steps, the ladder walk ran out of rungs, and the pixels did not move.
+            // "The lamp lights the table but not the objects" was a missing MATERIAL, not a missing light.
+            { "steel_2", "steel_3" },
             { "key_0", "key_1" },
             { "key_1", "key_2" },
+            { "key_2", "key_3" },
             { "mouse_0", "mouse_1" },
             { "mouse_1", "mouse_2" },
+            { "mouse_2", "mouse_3" },
             { "paper_0", "paper_1" },
             { "paper_1", "paper_2" },
+            { "paper_2", "paper_3" },
             { "cup_0", "cup_1" },
-            { "cup_1", "cup_2" }
+            { "cup_1", "cup_2" },
+            { "cup_2", "cup_3" }
         };
 
         /// <summary>
-        /// One step, no more. A room lit by two lamps is not twice as bright as a room lit by one, and in
-        /// pixel art a second step is the difference between "lit" and "washed out".
+        /// One step PER SOURCE, no more. A room lit by two lamps is not twice as bright as a room lit by one,
+        /// and in pixel art a second step is the difference between "lit" and "washed out".
         /// </summary>
         public const int MaxLift = 1;
+
+        /// <summary>
+        /// ...and TWO steps where two sources overlap (v130.10, BUG-089).
+        ///
+        /// MaxLift above is a cap on what one source may ask for. It was also, until now, the cap on the SUM
+        /// -- and that is a different rule with a different consequence. Where the tube's cold wash and the
+        /// lamp's warm pool overlap, the sum was clamped back to one step, so the lamp contributed literally
+        /// NOTHING: switching it changed 7% of the mug, because the tube had already taken the one step that
+        /// existed. The player's "the lamp lights the table side but not the objects around it" is, at the
+        /// pixel level, exactly this -- the objects are where the two lights overlap.
+        ///
+        /// A second step is what the room is FOR. MenuView.Light has carried an `if (add > 1)` branch since
+        /// v119 -- dead code under a sum cap of 1 -- because the design was always "cold key plus warm
+        /// practical", and an overlap of the two is the one place the warmth is supposed to show. Two steps
+        /// is also the ceiling the palette was built for: the darkest step of every material has three or
+        /// four steps above it, so the wash-out MaxLift guards against still cannot happen.
+        /// </summary>
+        public const int MaxTotalLift = 2;
 
         /// <summary>
         /// How far the tube's cold light reaches. It reaches DOWN much further than sideways, because a
@@ -300,7 +328,14 @@ namespace HRZeroDay.Core.Rules
             // the lamp's own stem and base: the cone lit the fixture and the wall behind it and left the wood
             // and the paper dark. Now the CONE is only the light leaving the shade -- narrow (rx 46) and short
             // (ry 62), rows 68..192, x 398..490 -- and the wide pool on the desk is its own source below.
-            return new LightSource(LampX + 22, LampY + 56, 52, 50, 1.30, 1);
+            // v130.10 (BUG-089): "Menu lamp still lights up background instead of desk space." Measured as the
+            // DIFFERENCE the lamp alone makes, the shipped cone+pool were 1% wood, 0% wall, 74% the lamp's own
+            // body: a source that only ever touches the object that emits it is a highlight, not a light.
+            // (The old cone sat at (444,118) with Ry 50 -- rows 68..168, entirely above the desk surface.)
+            // The cone now hangs from the shade's mouth (sprite rows 8..28) down to row 236, so it is the
+            // light FALLING, and it stops one row short of LampY + 132: a cone may not reach the wood, that
+            // is the pool's job, and the tests say so.
+            return new LightSource(LampX + 22, LampY + 104, 40, 70, 1.00, 1);
         }
 
         /// <summary>
@@ -319,7 +354,14 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static LightSource LampBounceLight()
         {
-            return new LightSource(LampX - 38, DeskY + 26, 160, 30, 0.50, 1);
+            // v130.10 (BUG-089): the pool was 160x30 centred at (384,176) -- thirty pixels deep on a band
+            // that is thirty-eight tall, starting exactly on the far edge, so the wood in front of the mug and
+            // the papers never lit. It is now 240x30 centred one row below the far edge: it spans x132..612
+            // (clipped to the canvas) so it covers the mug at x269 and the papers at x479, it lies wholly on
+            // the wood (rows 180..210 against DeskTopY 176 and DeskEdgeY 214), and its falloff is BROAD
+            // (0.70) because the falloff, not the strength, is what makes it reach: Strength is capped at
+            // MaxLift = 1, so a tight core adds nothing at its edges.
+            return new LightSource(LampX - 50, DeskY + 30, 240, 30, 0.70, 1);
         }
 
         /// <summary>True when this light IS the lamp's -- so the front door can switch it off.</summary>
