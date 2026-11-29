@@ -8,6 +8,22 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
 ## 2026-12-02 (v130.25 -- THE STANDING HYGIENE RULE)
 
+- "You should clear up more space since we're over budget or move it all to our drive and read the files there.
+  I don't think you were able to generate the new bundle because we are overbudget"
+  -> MEASURED, AND HE WAS WRONG ABOUT THE BUNDLE BUT RIGHT ABOUT THE SPACE. The bundle was fine: workspace
+  20,635,204 B and Drive 20,635,204 B, same md5 `6498469f950d12a08009d68f35c4b84f`. The 860 MB was the LOCAL
+  TOOLCHAIN: `devsdk/` (dotnet 8.0.428 + pwsh 7.4.6) had been installed INSIDE the workspace instead of into a
+  cache, so 753 MB of SDK was being snapshotted as if it were this game's content.
+  WHAT CHANGED, PERMANENTLY:
+    1. the toolchain is a CACHE, not content: `devsdk/`, `.nuget/`, `.local/`, `.dotnet/` are git-ignored, and
+       `tools/sandbox_setup.sh` installs them in one command at the start of a round that needs the gates;
+    2. they are DELETED before a round is handed over (`rm -rf devsdk .nuget .local .dotnet`), because the
+       snapshot cap is what the player pays for;
+    3. every deliverable that must survive lives in the repo or on the Drive -- never in a cache. After this
+       round the workspace holds the REPO ONLY plus the two screenshots in `uploads/`; the bundle is on the
+       Drive and rebuildable with `scripts/Build-Bundle.ps1 -Version <v>`.
+  MEASURED AFTER THE CLEANUP: workspace 860 MB -> 58 MB (`.git` 47 MB of history, nothing else over 6 MB).
+
 - THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `1z7_r2eJNkvkqIo7K7Rn9NQYJKXkUZj3Q` and the three-screen
   render `1lio1v4W5wv_oDrLV5QYYmVDaC5UNizwa`, plus the untouched long-term archive
   `HR-ZeroDay-archive-sources.zip` `1KUuyPe4joHWmApVTw-U4zD_FpD6mXEaZ`. Twenty-six superseded bundles,
