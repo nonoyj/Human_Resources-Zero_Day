@@ -86,7 +86,7 @@ if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the 
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.9 bundle is ~18 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.9 bundle is 17.3 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
