@@ -179,7 +179,9 @@ namespace HRZeroDay.Game.Desk
             lines.Add("");
             foreach (var l in Wrap(receipt, Columns)) lines.Add(l);
             lines.Add("");
-            lines.Add("PRESS SPACE, ENTER OR CLICK TO GO ON.");
+            // ONE line, and it names every way out -- including the one key that no longer works, because a
+            // spent key that still looks live is a trap (v130.24, BUG-103).
+            lines.Add("PRESS SPACE, ENTER OR A CLICK TO GO ON. TAB IS SPENT.");
             return lines;
         }
 
@@ -198,6 +200,8 @@ namespace HRZeroDay.Game.Desk
         /// controls have to be guessed at is a screen that has none.
         /// </summary>
         public const string AnswerPrompt = "PRESS 1, 2 OR 3 - OR TAP A ROW.";
+
+
 
         public static List<string> Lines(IncidentPlan plan, int secondsLeft, bool hintOpen)
         {

@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.23. Written because the player asked, on 2026-11-30:
+**Status:** v130.24. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -20,7 +20,7 @@ REJECT, or (since v130.16) **CONTAIN**. Five days, one verdict.
 | | |
 |---|---|
 | Repo | `https://github.com/nonoyj/Human_Resources-Zero_Day.git` |
-| Working branch | **`front-end`** (`main` is only moved when the player says so) |
+| Working branch | **`front-end`**; `main` is moved ONLY on the player's explicit request, by fast-forward, through `scripts/Merge-To-Main.ps1` (v130.24: the player asked, so `main` now equals `front-end`) |
 | Stack | Unity 6 (6000.3.29f1, URP 2D) + pure-C# core + Python generators + gate scripts |
 | Canvas | 480x270, PPU 16, landscape, integer scaling only |
 | Palette | 95 colours, 17 ramps, `art/kit/palette.json`; alpha is 0 or 255 |
@@ -168,6 +168,15 @@ now only settles the night; the card becomes a receipt (`ALARM ANSWERED` + what 
 **Evidence is now a render through the game's painter**: `tools/UnityStubs/RenderDump.cs hudnight` and
 `hudnightreceipt` write `art/preview/night-live.png` and `night-receipt.png`. `tools/comp/preview_night.py` is a
 second implementation and is no longer evidence.
+
+## 4h. BUG-103 -- the desk never named the limit; the card never named its keys (v130.24)
+
+The player: "on day 4 I have to choose reject on all of the ai or it will bring me back to day 1 ... is clicking
+space bar or idk if there are other keys". Measured with `tools/Probe`: refusing everyone gives trust 62 -> 24 ->
+0 and `DefeatedGhostQuota` on day 3 (seed 1), because a wrongful reject is -8 and a missed quota -6. It was a
+defeat, not a restart -- and nothing on the desk printed the number that ends a run. `HudRules.HireLine` now does
+(`HIRED 2/3` / `HIRED 3/3 - RUN ENDS AT THE NEXT HIRE`, on the plate every frame). `HudRules.HintLabel` names both
+keys on the alarm; the receipt names every way out and says TAB is spent.
 
 ## 5. What is NOT built (do not claim otherwise)
 

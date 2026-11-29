@@ -2743,3 +2743,37 @@ before this one shipped green gates over a broken screen.
 implementation in Python. It kept drawing a readable card while Unity drew a smear, because it never painted the
 object layer at all. Evidence is now `RenderDump hudnight` / `hudnightreceipt`, which call the game's own
 `IncidentCard.DrawFrame` with the Unity stubs and write `art/preview/night-live.png` and `night-receipt.png`.
+
+## BUG-103 -- a run that ends still looked like a restart, and the alarm named none of its keys (v130.24)
+
+**What the player said.** *"Clicking a choice now works on the alarm, but on day 4 I have to choose reject on all
+of the ai or it will bring me back to day 1 then another is that clicking space bar or idk if there are other keys
+are the possible ways to exit the alert tab."*
+
+Both halves are the same complaint in two places: **the screen did not say what was happening.**
+
+**Half one: it was not a restart, it was a defeat -- and nothing on the desk said so.** Measured, not argued: a
+probe (`tools/Probe`) that refuses every applicant for a whole run gives
+
+```
+seed 1: rejected 11 -> DefeatedGhostQuota on day 3, trust 0
+D1:H D1:H D1:H D1:H | day 1 closed: trust 62, quota False
+D2:H D2:H D2:H D2:H | day 2 closed: trust 24, quota False
+D3:H D3:H D3:H       | day 3 closed: trust 0, quota False
+```
+
+So refusing everything is not survivable forever: a human rejected is **-8**, a missed quota is **-6**, and trust 0
+ends the run. And a run that ends returns to the ending -- which, after v130.22, says `SHIFT OVER` and why. What
+the desk never printed is the number that ends it: **three synthetics hired**. `Hired 2/3` and `Hired 3/3 - RUN
+ENDS AT THE NEXT HIRE` are now on the shift plate, every frame, in the same voice as the day and the subject.
+
+**Half two: the card's keys were never all printed.** The manual's line named TAB and the rows were numbered, but
+the ways OUT of the night were not written down anywhere -- and the receipt screen changed which keys worked
+(TAB is spent) without saying so. The card's own line now reads `TAB: FIELD MANUAL -8S - KEYS 1 2 3 ANSWER`, and
+the receipt's reads `PRESS SPACE, ENTER OR A CLICK TO GO ON. TAB IS SPENT.` One line per control, and every key
+that does something is named on the screen that answers to it.
+
+**Also fixed while measuring:** `desk-plate.png` exposed that the plate had no hire line, and the first draft of
+the keys line collided with the manual's own line (two lines, one control, same words twice). Both were corrected
+in the pixels before shipping, by looking at the render -- which is the only thing that has ever caught this class
+of bug in this project.

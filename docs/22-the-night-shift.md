@@ -200,6 +200,14 @@ arrow   20,226 CONTINUE                             drawn once the night is answ
 
 `ALARM 1:15` is the night's clock counting the 75 seconds (docs/22 section 3), not a time of day.
 
+### v130.24 -- the card names its keys, and the desk names the limit
+
+The player asked two questions and the honest answer to the first is "that was not a restart, that was death by
+trust": refusing every applicant costs -8 per person and -6 per missed quota, and at trust 0 the run ends and the
+ending takes the screen. What was missing was the number that ends it -- three hires -- which the desk now prints.
+Second: the card's keys. `TAB: FIELD MANUAL -8S - KEYS 1 2 3 ANSWER` on the alarm, `PRESS SPACE, ENTER OR A CLICK
+TO GO ON. TAB IS SPENT.` on the receipt. docs/90 BUG-103.
+
 ### v130.23 -- one painter, one scale, one press
 
 The night's card printed every answer twice (a 1x plate label and a 2x one on top of it, centred 42-47 px apart)

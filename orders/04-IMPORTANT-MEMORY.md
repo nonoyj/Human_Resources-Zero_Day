@@ -6,6 +6,26 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-01 (v130.24 -- the limit, the keys, and MERGE TO MAIN)
+
+- "I would also like to merge to main"
+  -> **THIS REVERSES A STANDING RULE.** Until this round the rule was "push to `front-end`, never to `main`", and
+  it was written down in `orders/04` and in the handover. The player has now asked for the merge, so `main` moves
+  ON PURPOSE and only by fast-forward, checked by `scripts/Merge-To-Main.ps1` (clean tree, `main` has no commits
+  `front-end` lacks, gates green on `front-end` first, no force). Old `main` was `b468bd6`; it is recoverable with
+  `git push origin b468bd6:main`. Never force-push either branch.
+- "Clicking a choice now works on the alarm, but on day 4 I have to choose reject on all of the ai or it will
+  bring me back to day 1"
+  -> not a restart. Measured (`tools/Probe`, seed 1): refusing every applicant gives trust 62 -> 24 -> 0 and
+  `DefeatedGhostQuota` on day 3, because a wrongful reject is -8 and a missed quota -6. The desk never printed the
+  number that ends a run, so the ending looked like the game starting again. `HIRED 2/3` / `HIRED 3/3 - RUN ENDS AT
+  THE NEXT HIRE` is on the plate now, every frame.
+- "is clicking space bar or idk if there are other keys are the possible ways to exit the alert tab"
+  -> the card now names its keys on itself: `TAB: FIELD MANUAL -8S - KEYS 1 2 3 ANSWER`, and on the receipt
+  `PRESS SPACE, ENTER OR A CLICK TO GO ON. TAB IS SPENT.`
+- STILL STANDING: read `orders/00` -> `CHECKLIST` -> `02` before every reply; four headings; phase line; nothing is
+  "working" without a render through the game's own painter; push, never force-push.
+
 ## 2026-12-01 (v130.23 -- "scrambled", "can't click", and one press spending a day)
 
 - "Clicking anywhere in the screen while the alarm tab is opened brings me back to next day button which goes to

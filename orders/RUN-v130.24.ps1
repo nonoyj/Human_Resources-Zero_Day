@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    v130.23, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
+    v130.24, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    WHY THIS IS v130.23 AND NOT v130.19. The first delivery of this round could not run at all: the
+    WHY THIS IS v130.24 AND NOT v130.19. The first delivery of this round could not run at all: the
     header comment in its own script was never closed, so PowerShell refused the file at line one with
     "the terminator is missing from the multiline comment" -- and then refused to run a single line of it.
     Your zip was fine, its hash matched; the script inside it was broken, and two of my own checks had both
@@ -13,47 +13,51 @@
     fixed (BUG-099): every .ps1 in the repo is now parsed, and the bundle build refuses to write a zip
     whose scripts do not parse. Nothing else changed, so the game code below is the same round.
 
-    THIS ROUND IS THE NIGHT'S CARD: what it prints, and what a press on it does.
+    THIS ROUND: THE DESK NAMES THE LIMIT, THE CARD NAMES ITS KEYS, AND main MOVES.
 
-    You said, and then sent the screenshot that measured it for me:
+    You said:
 
-        "Clicking anywhere in the screen while the alarm tab is opened brings me back to next day
-         button which goes to day 5. The texts looks scrambled and nothing can be clicked."
+        "Clicking a choice now works on the alarm, but on day 4 I have to choose reject on all of the ai
+         or it will bring me back to day 1 then another is that clicking space bar or idk if there are
+         other keys are the possible ways to exit the alert tab."
 
-    Both halves were mine.
+        "I would also like to merge to main"
 
-      1. SCRAMBLED. Every answer row was painted twice -- once small and white by the row's own painter,
-         once large and black on top of it by the card. The two copies were centred for different widths,
-         so they sat 45, 47 and 42 pixels apart on the three rows. That is the smear in your screenshot,
-         and it is why nothing looked pressable: the words were no longer words.
+    WHAT WAS ACTUALLY HAPPENING ON DAY 4. It was not a restart, and it was not a bug: it was the run ending.
+    I measured it instead of guessing -- a probe that refuses every applicant, seed 1:
 
-      2. THE DAY JUMPING. Answering the night closed the card AND opened the day's summary in the same
-         breath, so the next press -- any press -- dismissed the summary and spent the day. Your click was
-         fine. The screen had already let go of it.
+        day 1 closed: trust 62, quota False
+        day 2 closed: trust 24, quota False
+        day 3 closed: trust 0  -> run over (DefeatedGhostQuota)
 
-    Now, the night: one painter draws the whole card, and it is the SAME function the test calls, so the
-    frame you see and the frame that is measured cannot drift apart again. The card prints
-    "PRESS 1, 2 OR 3 - OR TAP A ROW." under the log, each row is one crisp copy at the big size, and the
-    Field Manual key is a line of type rather than a fourth button.
+    A real person rejected costs 8 trust. A day that misses its quota costs another 6. At 0 the run ends,
+    and a finished run shows the ENDING, which is the screen you read as "back to day 1". The desk never
+    printed the number that ends a run, so a defeat looked like a soft reset. That number is three hires,
+    and it is on the plate now:
 
-    And when you answer, the card becomes a RECEIPT: ALARM ANSWERED, what the answer cost you, and how to
-    go on. The alarm's clock stops the moment you answer -- reading is never charged -- and the day only
-    moves when you press past the receipt. One press, one thing.
+        DAY 4/5  SUBJECT 2/5      (the line that was always there)
+        HIRED 2/3                 (new: the limit, every frame, in warn colour at 3/3)
 
-    WHAT TO LOOK AT IN PLAY MODE, in this order:
-      1. reach a night (night 4 of a clean run; from night 3 if the floor is corrupt).
-      2. read the three rows out loud. Each should be one crisp line at one size. If any row still looks
-         double-printed, say "still doubled" -- that one sentence tells me exactly where to look.
-      3. press 1, or click the row, then READ THE RECEIPT before pressing anything else.
-      4. press once more: the day's summary. Once more: the next morning. If a single press ever moves two
-         screens, that is the bug again -- say so.
-      5. send me a screenshot of the ALARM and one of the RECEIPT, plus the log path below.
+    WHAT THE KEYS ARE, since the card never said:
+        alarm card   -- 1, 2, 3 (or click a row) answer it. TAB opens the field manual, 8 seconds.
+        receipt card -- SPACE, ENTER or a click goes on to the day's summary. TAB is spent.
+    Both lines are printed ON the cards, so they can be read while the alarm is running.
 
-    NOT CHANGED, on your instruction: three synthetics hired in five days still ends the run. You said the
-    difficulty is what you want, so the rule stands -- and the ending now says so in words.
+    MERGE TO MAIN. You asked for it, so it happens -- but only by a checked fast-forward, never a force:
+    scripts\Merge-To-Main.ps1 refuses unless the tree is clean, main has nothing front-end lacks, and all
+    three gates pass on front-end first. This handover also does the merge at the end, and prints the one
+    command that undoes it (main goes back to b468bd6).
+
+    WHAT TO LOOK AT IN PLAY MODE:
+      1. at the desk, read the second line under DAY n/5: it should read HIRED n/3 and never be a surprise.
+      2. hire two synthetics on purpose, then read it again: HIRED 2/3 -- one from the end. That is the game
+         telling you, not punishing you.
+      3. on the alarm, read the TAB line: it names 1 2 3 as the answer keys.
+      4. answer, then read the receipt: SPACE, ENTER or a click goes on, TAB is spent.
+      5. send me gate-v130.24.log and one screenshot of the desk's top-left corner.
 
     What it leaves behind for me:
-        <repo>\gate-v130.23.log     every gate's full output, plus the ERROR/FAIL lines at the end
+        <repo>\gate-v130.24.log     every gate's full output, plus the ERROR/FAIL lines at the end
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -83,9 +87,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.23.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.24.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.23'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.24'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -93,12 +97,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.23 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.24 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.23 bundle is about 19.1 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.24 bundle is about 19.1 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -109,12 +113,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.23.ps1') {
-    Die ("this zip is not the v130.23 bundle -- it has no HR-ZeroDay/orders/RUN-v130.23.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.24.ps1') {
+    Die ("this zip is not the v130.24 bundle -- it has no HR-ZeroDay/orders/RUN-v130.24.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 19.1 MB (19,950,000 bytes or more).")
 }
-Ok "this is the v130.23 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.24 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -175,7 +179,7 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.23.log'
+$log = Join-Path $repo 'gate-v130.24.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.

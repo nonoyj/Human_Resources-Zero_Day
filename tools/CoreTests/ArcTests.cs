@@ -31,6 +31,7 @@ namespace HRZeroDay.Tests
             yield return CheckSummaryAlwaysSaysWhereYouAre();
             yield return CheckLedgerSurvivesASaveMidRun();
             yield return CheckTheSummaryArrivesInBeatsAndFinishes();
+            yield return CheckRefusingEveryoneEndsTheRunAndTheDeskCouldHaveWarned();
         }
 
 
@@ -40,6 +41,67 @@ namespace HRZeroDay.Tests
         /// under a second, and once it is over it stays over. The HUD reads these functions and nothing else,
         /// so this test is the transition.
         /// </summary>
+        /// <summary>
+        /// REFUSING EVERYONE IS SURVIVABLE ONLY SO FAR (v130.24, BUG-103).
+        ///
+        /// The player, after a day-4 run ended: "on day 4 I have to choose reject on all of the ai or it will
+        /// bring me back to day 1". It was not a restart; it was the run ending, because a person rejected costs
+        /// 8 trust and a missed quota costs 6 more. This gate pins the arithmetic so the next round cannot make
+        /// the game unsurvivable for a careful player without saying so out loud -- and pins the two facts the
+        /// desk now prints: the trust value is what ends it, and the limiter is the number the plate shows.
+        /// </summary>
+        private static string CheckRefusingEveryoneEndsTheRunAndTheDeskCouldHaveWarned()
+        {
+            int ended = 0, survived = 0;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var run = new ShiftController(seed);
+                var trace = new System.Text.StringBuilder();
+                while (!run.RunFinished)
+                {
+                    while (!run.DayFinished && !run.RunFinished && run.Current != null)
+                    {
+                        run.Submit(new DecisionInput
+                        {
+                            Applicant = run.Current,
+                            Decision = Decision.Reject,
+                            Reason = EvidenceCategory.Insufficient,
+                            TellsInspected = new System.Collections.Generic.List<string>()
+                        });
+                    }
+                    if (run.RunFinished) break;
+                    var d = run.EndDay();
+                    trace.Append("day ").Append(d.Day).Append(" -> trust ").Append(d.TrustAfter).Append("\n");
+                    if (run.Day > 5) break;
+                }
+                if (run.Outcome == RunOutcome.InProgress || run.Outcome == RunOutcome.Survived) survived++;
+                else
+                {
+                    ended++;
+                    // A run that ends must end on trust, and it must have been VISIBLE: the defeat is reached
+                    // from a trust value the player watched fall, never from a hidden counter.
+                    True(run.Outcome == RunOutcome.DefeatedGhostQuota,
+                         "seed " + seed + " ended on " + run.Outcome + " -- refusing people is supposed to cost TRUST");
+                    True(run.Trust <= 0, "seed " + seed + " ended with trust " + run.Trust + " still above zero");
+                    True(trace.ToString().Contains("trust 0") || trace.ToString().Contains("trust 1") ||
+                         trace.ToString().Contains("trust 2") || trace.ToString().Contains("trust 3") ||
+                         trace.ToString().Contains("trust 4") || trace.ToString().Contains("trust 5") ||
+                         trace.ToString().Contains("trust 6") || trace.ToString().Contains("trust 7") ||
+                         trace.ToString().Contains("trust 8") || trace.ToString().Contains("trust 9"),
+                         "seed " + seed + " ended without the day summary ever showing a trust near zero:\n" + trace);
+                }
+            }
+            True(ended > 0, "refusing every applicant never ends a run -- the trust economy has no floor any more");
+
+            // ...and the two lines the player now reads on the desk are the ones that explain it
+            var m = new HudModel { Day = 4, DayCount = 5, Hired = 2, HireLimit = 3 };
+            True(HudRules.HireLine(m) == "HIRED 2/3", "the plate does not print the hire count: " + HudRules.HireLine(m));
+            m.Hired = 3;
+            True(HudRules.HireLine(m).Contains("RUN ENDS"),
+                 "at the limit the plate does not say the run is about to end: " + HudRules.HireLine(m));
+            return "PASS  refusing every applicant ends the run on trust (" + ended + " of 20 seeds), and the desk prints the limit";
+        }
+
         private static string CheckTheSummaryArrivesInBeatsAndFinishes()
         {
             True(RunLedger.SummaryBeats == 4, "the summary transition is no longer four beats");

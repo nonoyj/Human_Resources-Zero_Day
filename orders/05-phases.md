@@ -17,11 +17,15 @@ Always answer this, in this shape, in every reply.
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
 
-## P8, step 10 of 11 -- the state of it after v130.23
+## P8, step 11 of 11 -- the state of it after v130.24
 
 DONE: the six nights, three answers each, the clock, the Field Manual, the debrief, the teaching line, the cost of
 containing a person, the day summary's receipt line, the card on screen at the right size, and (v130.23) ONE
 painter for the whole frame plus a settlement screen the player has to read before the day can move.
+
+DONE IN v130.24: the desk prints the limit that ends a run (`HIRED n/3`), and the card names every key it answers
+to. The read of the player's day-4 report also proved the refusal strategy is survivable only to day 3 for a clean
+roster, which is a RULE working as designed, not a bug.
 
 LEFT IN P8: **step 11 -- the night's own sound and the teaching arc's ending.** The alarm has the phone's ring and
 the answer's cue; what it does not have is a distinct alarm bed, and `docs/20`'s 13 teaching lines are written but

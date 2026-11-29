@@ -279,6 +279,12 @@ namespace HRZeroDay.Game.Desk
                                            greet[i], palette, glyphs, i == 0 ? "white" : "paper_2", "panel");
                 painted += DrawReading(buffer, w, h, HudRules.ReadX, HudRules.ReadY1,
                                        HudRules.PlateLine(m), palette, glyphs, "paper_2", "void");
+                // ...AND THE NUMBER THAT ENDS THE RUN (v130.24, BUG-103). The desk printed the day and the
+                // subject and never the hire count, so a run two hires from over looked like any other shift --
+                // and when it ended, the ending looked like the game starting again.
+                painted += DrawReading(buffer, w, h, HudRules.ReadX, HudRules.ReadY2,
+                                       HudRules.HireLine(m), palette, glyphs,
+                                       m.Hired >= m.HireLimit ? "warn" : "paper_2", "void");
                 painted += DrawReading(buffer, w, h, HudRules.BoardX + 4, HudRules.BoardY + 4,
                                        HudRules.BoardLine(m.Security), palette, glyphs, "cyan_2", "void");
                 // the pips, under the band word: five blocks, filled by score

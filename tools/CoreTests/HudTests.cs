@@ -272,7 +272,7 @@ namespace HRZeroDay.Tests
                     // and the player cannot answer a night he cannot read (v130.23, BUG-102). Every other
                     // object is still capped at a plaque's worth of characters.
                     int cap = (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3) ? 24
-                            : (o.Id == HudId.Hint ? 24 : 10);
+                            : (o.Id == HudId.Hint ? 44 : 10);   // the night's key line names both keys
                     True(o.Label == null || o.Label.Length <= cap,
                          o.Id + " carries a sentence instead of a label: " + o.Label);
                 }

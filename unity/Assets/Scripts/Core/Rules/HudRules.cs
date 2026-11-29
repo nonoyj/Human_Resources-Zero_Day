@@ -363,8 +363,12 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static string HintLabel(bool hintOpen)
         {
-            return hintOpen ? "TAB: CLOSE THE PAGE"
-                            : "TAB: FIELD MANUAL -" + HintCostSeconds.ToString() + "S";
+            // ONE LINE, ONE CONTROL, BOTH KEYS (v130.24, BUG-103). The player asked which keys the card
+            // answers. The answer is: 1, 2, 3 answer it and TAB is the manual, which costs 8 seconds of the
+            // night. Printing that as a second line collided with this one -- so this line says both, and it IS
+            // the manual's control, so the words that name the key are on the thing the key presses.
+            return hintOpen ? "TAB: CLOSE THE PAGE - KEYS 1 2 3 ANSWER."
+                            : "TAB: FIELD MANUAL -" + HintCostSeconds.ToString() + "S - KEYS 1 2 3 ANSWER";
         }
 
         /// <summary>The one control on the ending, and the key that presses it.</summary>
@@ -706,6 +710,28 @@ namespace HRZeroDay.Core.Rules
         {
             return "DAY " + m.Day + "/" + m.DayCount + "  SUBJECT " + m.Subject + "/" + m.SubjectCount;
         }
+
+        /// <summary>
+        /// HOW CLOSE THE RUN IS TO ENDING, on the desk, in the same sentence as the day (v130.24, BUG-103).
+        ///
+        /// The player, after a day-4 run ended: "on day 4 I have to choose reject on all of the ai or it will
+        /// bring me back to day 1". Neither of those things was a bug -- rejecting every synthetic was the right
+        /// call, and a run that ends returns to the ending -- but the desk never told him the run was two
+        /// hires from over, so a defeat looked like a restart. The HUD printed `DAY 4/5 SUBJECT 2/5` and nothing
+        /// about the number that actually ends a run.
+        ///
+        /// This is that number, said plainly, on the plate: `HIRED 2/3` -- and at the limit, `HIRED 3/3 - RUN
+        /// ENDS AT THE NEXT HIRE`. Always present, never a surprise.
+        /// </summary>
+        public static string HireLine(HudModel m)
+        {
+            if (m == null) return "";
+            int limit = m.HireLimit > 0 ? m.HireLimit : 3;
+            if (m.Hired >= limit) return "HIRED " + m.Hired + "/" + limit + " - RUN ENDS AT THE NEXT HIRE";
+            return "HIRED " + m.Hired + "/" + limit;
+        }
+
+
 
         public static string NameLine(HudModel m)
         {
