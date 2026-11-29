@@ -26,6 +26,10 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
   moment the next commit rebuilds the zip (each rebuild changes the bytes). So the authoritative sha256 and
   byte count live in `READ-ME-v130.9.txt` ON DRIVE, quoted in the delivery message, and NOWHERE in the tracked
   tree. The tracked tree names the file, never its hash.
+- The shipped v130.9 bundle is commit `39b714f`; his folder holds it as `1KBZ5aeevbse1H_cRr1Af7SmebYb0wHgU`
+  (18,122,698 B), the read-me as `13vgSrfmSgup7qy_DJIfiLNYwPYn_jJHQ`, the picture as
+  `1qhnJcJIQJHo4tvSDj2manDmxmGCMmPxe`. This note is one commit ahead of the zip BY DESIGN: notes never justify
+  rebuilding an archive, because a rebuild invalidates the number the read-me just quoted.
 
 ## 2026-11-29 (v130.8 -- the six answers, and the lamp that lit the air)
 
