@@ -2,7 +2,11 @@
 
 Always answer this, in this shape, in every reply.
 
-## The board
+## THE BOARD -- all eight phases, every reply
+
+These are THE phases. There are eight of them and the player has never had more or fewer. Numbers like "P7.6"
+or "P8 step 11" that appear elsewhere are **steps inside a phase**, not new phases; printing the board as six
+rows (which I did on 2026-12-02) is a defect, and the player caught it.
 
 | # | Phase | Bar | State |
 |---|---|---|---|
