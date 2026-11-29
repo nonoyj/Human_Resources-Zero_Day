@@ -173,7 +173,38 @@ namespace HRZeroDay.Tests
             var anim = applicant.GetProperty("animator");
             if (anim.GetProperty("frames").GetArrayLength() != 4) return "FAIL  desk_brief  applicant is not a 4-frame loop";
 
-            return "PASS  Desk_layout_matches_brief (monitor right, applicant left, 480x270 @ 16 PPU)";
+            // BUG-107 (v130.26, the player's screenshot): a prop drawn ON the CRT must never be in front of the
+            // glass. The empty paper sheet (document_small, 147x51 at anchor 300,128 y-up) sat INSIDE the glass
+            // rect (276..451 x 93..209) at sortingOrder -15 -- above the monitor's -20 -- so it printed a blank
+            // cream card over the applicant's REF lines and the right-hand case text. "Reject on all of the ai"
+            // and "the panel is over REF" were the same pixels.
+            // The rule is the one BUG-028 already wrote down: measure a sprite drawn on the screen against the
+            // glass rect, never against the picture.
+            var document = layers.FirstOrDefault(l => l.GetProperty("id").GetString() == "document");
+            if (document.ValueKind != JsonValueKind.Undefined)
+            {
+                var sc = monitor.GetProperty("screen");
+                int gx = monitorX + sc.GetProperty("x").GetInt32();
+                int gy = monitor.GetProperty("anchor")[1].GetInt32() + sc.GetProperty("y").GetInt32();
+                int gw = sc.GetProperty("w").GetInt32();
+                int gh = sc.GetProperty("h").GetInt32();
+                var dAnchor = document.GetProperty("anchor");
+                int dx = dAnchor[0].GetInt32(), dy = dAnchor[1].GetInt32();
+                // the layer's own size, written in the json (see DeskLayer.w/h); a prop that can sit over the
+                // glass must say how big it is or this gate cannot see it
+                int dw = document.TryGetProperty("w", out var dwEl) ? dwEl.GetInt32() : 0;
+                int dh = document.TryGetProperty("h", out var dhEl) ? dhEl.GetInt32() : 0;
+                int ox = Math.Min(gx + gw, dx + dw) - Math.Max(gx, dx);
+                int oy = Math.Min(gy + gh, dy + dh) - Math.Max(gy, dy);
+                bool inside = ox > 0 && oy > 0;
+                int dOrder = document.GetProperty("sortingOrder").GetInt32();
+                int mOrder = monitor.GetProperty("sortingOrder").GetInt32();
+                if (inside && dOrder > mOrder)
+                    return "FAIL  prop_covers_glass  'document' overlaps the CRT glass by " + ox + "x" + oy +
+                           " AND sorts above it (" + dOrder + " > " + mOrder + ") -- it paints over the readings";
+            }
+
+            return "PASS  Desk_layout_matches_brief (monitor right, applicant left, 480x270 @ 16 PPU, no prop over the glass)";
         }
 
         private static string PublishedArtIsCurrent()

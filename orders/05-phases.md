@@ -16,7 +16,7 @@ rows (which I did on 2026-12-02) is a defect, and the player caught it.
 | P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; spoken intro waits on BE2 |
 | P5 | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **COMPLETE v119.7** |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | started v119.6 |
-| P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20` |
+| P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20`; **the desk it lives on was blocked by BUG-107 until v130.26** |
 | P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/10 | **readable + answerable v130.23** (BUG-102), `docs/22` |
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.

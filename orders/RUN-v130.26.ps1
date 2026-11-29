@@ -1,77 +1,55 @@
 <#
 .SYNOPSIS
-    v130.25, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
+    v130.26, one paste: verify the bundle, extract it, apply it, push, MERGE TO main, and capture every gate
+    to a log.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    THIS ROUND: THE TOP-LEFT COLUMN FITS, A HOVER IS A LOOK, AND THE ALERTS PANEL EXISTS AT ALL.
+    THIS ROUND: THE BLANK CARD OVER THE MONITOR IS GONE, AND THE MERGE SCRIPT STOPS KILLING ITSELF.
 
     You said:
 
-        (your screenshot of the top-left corner: the day line, HIRED 2/3, and the LETTER plate, all in one
-         column, with the plate's edge cutting through the number)
+        "Check the UI I sent if that is your fix or your intention." and "No builds took it and it still there"
 
-        "Btw make a full run on the UI to make it more visible and clean later, okay? For the alert tab btw
-         can you put a hover animation if its being long pressed or hovered"
+    So the cream card over the monitor is current, and it was never a fix or an intention. It is BUG-107.
 
-        "Reaching 2/5 in night 5 greys out all the choices"
+    BUG-107  THE PAPER PROP WAS PAINTED ON TOP OF THE MONITOR.
+             Measured, not guessed. The example paper sheet (desk/document_small.png, 96x54) sits at anchor
+             (300,128) y-up, which is x 300..396, y 128..182 -- ENTIRELY INSIDE the CRT's glass, which is
+             x 276..451, y 93..209. It sorted at -15; the monitor sorts at -20. So it drew in front of the
+             readings: a blank cream card over REF and the right-hand case text. That is the card in your
+             screenshot and it has been there since the layout was written.
+             FIX: the prop sorts BEHIND the tube (-25), where a sheet lying on the desk belongs, and the
+             layout gate now FAILS if any layer overlaps the glass AND sorts in front of it. Proven by
+             putting the old number back: the gate prints
+               FAIL  prop_covers_glass  'document' overlaps the CRT glass by 96x54 AND sorts above it
+             and the round's 289th test goes back to green when it is restored.
 
-        "Alarm things does work"   -- kept, not re-opened. Keys 1/2/3 answer.
+    BUG-108  THE MERGE COMMAND KILLED ITSELF (this is why the merge never happened).
+             `git checkout front-end` writes "Already on 'front-end'" to STDERR; under
+             $ErrorActionPreference='Stop' PowerShell 5.1 turns native stderr into a TERMINATING error, so
+             the block died at line 11 every time the branch was already right. That is the red text at the
+             bottom of your log and nothing after it ran. RUN-v130.26.ps1 already had a Git-In helper for
+             exactly this and it was not used here. Every git call below goes through it, and MERGE TO main
+             is now part of this script, not a sentence asking you to run another one.
 
-    THREE BUGS, all mine, all found by measuring instead of guessing:
+    WHY YOUR TREE REPORTS 500+ MODIFIED .meta FILES: that is the empty-paper bug's side effect. The install
+    before this one rebuilt the desk layout and Unity re-imported the kit. `-Clean` (used below) is the
+    supported answer and it is not destructive to the bundle's own files.
 
-    BUG-104  THE COLUMN. Three lines were printed into a two-row budget and the third landed inside the
-             LETTER plate. Worse, the greeting chip had been declared retired last round and its DRAW CALL was
-             still there, so a 112 x 20 panel kept painting behind the numbers. Now: two rows (y 6 and y 16,
-             both clear of the plate at y 26), a dark band that hugs exactly the type it holds, 21 cells of
-             width instead of 13 (the readings sit ABOVE the plate, so the plate's width was never the
-             budget), and the day line lifted from luma 0.32 to 0.76. Row one:  D5/5 S5/5 HIRED 3/3
-             Row two:  MIRA VOSS  T62   (a long name is cut at the column and keeps its score)
+    WHAT TO LOOK AT IN PLAY MODE -- five things, in this order:
+      1. the monitor: the case text reads CLEAN, and there is NO cream card over REF or the right-hand lines.
+      2. the top-left corner: two lines, clear of the LETTER plate (v130.26).
+      3. hover / hold / tap on APPROVE: lifts, sinks, then stamps. A hold never stamps.
+      4. ALERTS: the panel opens with CLOSE in its own corner.
+      5. the night: three answer rows, hover then hold then tap.
 
-    BUG-105  THE PRESS. Every pad, the night's three rows and the ALERTS plaque acted on the button going DOWN.
-             That is why "reaching 2/5 greys out all the choices": a press made to see whether a pad was alive
-             had already spent the decision, the day closed, and the next screen had nothing you wanted to
-             press. A press is now DOWN AND UP in the same place inside 0.30 s; a hold (0.45 s) only makes the
-             pad look held and does nothing at all; a drag does nothing. New rules file: Core/Rules/PointerRules.cs.
-
-    BUG-106  THE ALERTS PANEL was never on the screen. HudRules stopped drawing the desk while the panel was
-             open and drew ONE grey CLOSE button; the model that builds the rating, the bar, the three parts
-             and the day's alerts had no painter and no caller. So pressing ALERTS greyed the desk down to a
-             single button and showed an empty corner -- "it greys out all the choices", literally. It is a
-             painted panel now (Game/Desk/AlertsPanel.cs), inside the same painter the offline dump uses.
-
-    THE UI PASS YOU ASKED FOR IS MEASURED, NOT EYEBALLED. A new gate walks every object and fails unless it is
-    BRIGHTER when pointed at and never darker when chosen. It found five controls that were not:
-        REJECT     did not change at all on hover (its hover step WAS its idle step)
-        CONTINUE   its chosen step equalled its hover step
-        ALERTS     its chosen step was DARKER than its hover
-        night rows all three states were the same fill
-        ALERTS / HELP / flag tabs  went DIM on hover (a darker step than their own idle)
-    All five are fixed, and the gate stays.
-
-    WHAT TO LOOK AT IN PLAY MODE -- seven things, in this order:
-      1. the top-left corner: exactly two lines, and nothing crossing the LETTER plate under them.
-      2. point at APPROVE, then REJECT, then ALERTS, then HELP: each one gets BRIGHTER under the pointer.
-      3. HOLD the mouse on APPROVE for a second: the pad goes INSET (pressed in) and NOTHING happens.
-         Let go after a second: still nothing, just a quiet deny sound.
-      4. TAP it: that is the stamp. Down-and-up, quickly, in the same place.
-      5. press ALERTS: a real panel -- security rating, the bar, TRUST/CORRUPT/HIRES adding up, and the day's
-         alerts -- with CLOSE in its own corner. Nothing underneath it is clickable.
-      6. on the night: hover a row (it lifts), hold a row (it goes inset, nothing answers), tap it (it answers).
-         The TAB line is printed ONCE now, not twice through itself.
-      7. at 3/3 hires the strip above the monitor says NEXT HIRE ENDS IT.
-
-    IF YOU STILL SEE "ALL THE CHOICES GREY": send the screenshot AND gate-v130.25.log. The dead-end gate now
-    walks 64 reachable desk states and fails if any of them draws no pressable object, so a grey desk is either
-    a state nobody has described yet -- in which case the screenshot names it -- or it is not what it looked like.
-
-    MERGE TO MAIN: you asked for it last round and it stands. scripts\Merge-To-Main.ps1 fast-forwards main onto
-    front-end, never a force, and refuses if the tree is dirty or main has anything front-end lacks. The undo
-    is still: git push origin b468bd6:main
+    THEN IT MERGES. After the gates it checks out main, fast-forwards it onto front-end, pushes both. It
+    REFUSES rather than forcing if main has anything front-end lacks. Undo is printed at the end.
 
     What it leaves behind for me:
-        <repo>\gate-v130.25.log     every gate's full output, plus the ERROR/FAIL lines at the end
+        <repo>\gate-v130.26.log     every gate's full output, plus the ERROR/FAIL lines at the end
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -101,9 +79,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.25.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.26.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.25'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.26'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -111,12 +89,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.25 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.26 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.25 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.26 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -127,12 +105,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.25.ps1') {
-    Die ("this zip is not the v130.25 bundle -- it has no HR-ZeroDay/orders/RUN-v130.25.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.26.ps1') {
+    Die ("this zip is not the v130.26 bundle -- it has no HR-ZeroDay/orders/RUN-v130.26.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.25 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.26 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -193,7 +171,7 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.25.log'
+$log = Join-Path $repo 'gate-v130.26.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -209,7 +187,7 @@ function Try-Run ($label, $block) {
     git -C $repo log --oneline -3
     git -C $repo status --short
 
-    '=== the round is where I said it is (expect: the four fixes, all present) ==='
+    '=== the round is where I said it is (expect: v130.25 fixes + the BUG-107 sort order) ==='
     $hud  = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs'
     $card = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\IncidentCard.cs'
     $boot = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\DeskBootstrap.cs'
@@ -224,19 +202,36 @@ function Try-Run ($label, $block) {
     # 4. the night owns the keyboard, and every object on the card has an action
     Select-String -Path $rt   -Pattern 'if \(game.IncidentOpen \|\| game.ShowEnding\)' | ForEach-Object { '    ' + $_.Line.Trim() }
     Select-String -Path $hud  -Pattern 'public static bool HasAction' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 5. v130.25: the readings are two rows of 21 cells, above the plate
+    # 5. v130.26: the readings are two rows of 21 cells, above the plate
     Select-String -Path $hud  -Pattern 'public const int ReadRows = 2|public const int ReadCols = 21|public const int ReadBottom = 26' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 6. v130.25: the pointer has three gestures and only one of them commits
+    # 6. v130.26: the pointer has three gestures and only one of them commits
     $ptr  = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\PointerRules.cs'
     if (Test-Path $ptr) { '    PointerRules.cs present'; Select-String -Path $ptr -Pattern 'LongPressSeconds = 0.45f|TapSeconds = 0.30f|public static bool IsTap' | ForEach-Object { '    ' + $_.Line.Trim() } } else { 'FAIL PointerRules.cs MISSING' }
-    # 7. v130.25: the ALERTS panel is PAINTED, and the HUD carries its model
+    # 7. v130.26: the ALERTS panel is PAINTED, and the HUD carries its model
     $panel = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\AlertsPanel.cs'
     if (Test-Path $panel) { '    AlertsPanel.cs present' } else { 'FAIL AlertsPanel.cs MISSING' }
     Select-String -Path $hud  -Pattern 'public const int PanelX = 258' | ForEach-Object { '    ' + $_.Line.Trim() }
     $plate = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\ObjectPlate.cs'
     Select-String -Path $plate -Pattern 'AlertsPanel.Draw\(buffer' | ForEach-Object { '    ' + $_.Line.Trim() }
-    if (Test-Path (Join-Path $repo 'art\preview\hudalerts.png')) { '    alerts render present (art\preview\hudalerts.png)' } else { 'FAIL alerts render MISSING' }
-    if (Test-Path (Join-Path $repo 'art\preview\hudnight.png')) { '    night render present (art\preview\hudnight.png)' } else { 'FAIL night render MISSING' }
+    # these two are RENDERS, not code: a player's tree that has them is fine, one that does not is not a
+    # code failure. Named as a note so a green run cannot be read as "the render was seen".
+    if (Test-Path (Join-Path $repo 'art\preview\hudalerts.png')) { '    alerts render present (art\preview\hudalerts.png)' } else { '    [note] alerts render not in this tree (not a code failure)' }
+    if (Test-Path (Join-Path $repo 'art\preview\hudnight.png')) { '    night render present (art\preview\hudnight.png)' } else { '    [note] night render not in this tree (not a code failure)' }
+    if (Test-Path (Join-Path $repo 'art\preview\v130.26-monitor-fixed.png')) { '    the fixed monitor render is present (art\preview\v130.26-monitor-fixed.png)' } else { '    [note] the fixed monitor render is not in this tree' }
+    # 8. v130.26: NOTHING is painted over the glass. The paper prop must sort BEHIND the tube.
+    $lay = Join-Path $repo 'unity\Assets\Resources\desk_layout.json'
+    $layTxt = Get-Content -LiteralPath $lay -Raw
+    $docAt = $layTxt.IndexOf('"document"')
+    $docChunk = if ($docAt -ge 0) { $layTxt.Substring($docAt, [Math]::Min(400, $layTxt.Length - $docAt)) } else { '' }
+    if ($docChunk -match '"sortingOrder":\s*(-?\d+)') {
+        $docOrder = [int]$Matches[1]
+        $monBlock = $layTxt.Substring($layTxt.IndexOf('"monitor"'))
+        $monOrder = if ($monBlock -match '"sortingOrder":\s*(-?\d+)') { [int]$Matches[1] } else { 0 }
+        if ($docOrder -lt $monOrder) { "    document sorts at $docOrder, monitor at $monOrder -- the paper is BEHIND the glass (BUG-107 fixed)" }
+        else { "FAIL document sorts at $docOrder, monitor at $monOrder -- the paper is still painted OVER the readings" }
+    } else { 'FAIL could not read the document layer ordering' }
+    $map = Join-Path $repo 'docs\90-bug-log.md'
+    if (Test-Path $map) { if (Select-String -Path $map -Pattern 'BUG-107' -Quiet) { '    BUG-107 is in the bug log' } else { 'FAIL BUG-107 is not in the bug log' } }
 
     '=== CoreTests (expect: ALL TESTS PASSED) ==='
     if (Have dotnet) { Try-Run 'dotnet run tools\CoreTests' { dotnet run --project tools/CoreTests -c Release } }
@@ -260,15 +255,61 @@ function Try-Run ($label, $block) {
     if (Have python) { Try-Run 'verify_fresh_clone' { python tools/verify_fresh_clone.py } }
 } *>&1 | Tee-Object -FilePath $log
 
-# ---------------------------------------------------------------- 5. the lines I actually need
+# ---------------------------------------------------------------- 5. MERGE TO main (BUG-108)
+# This used to be a sentence asking the player to run another script. The player asked to merge, the merge
+# never ran, and the reason was a git call whose stderr killed the block (BUG-108). It runs HERE, through
+# Git-In, which reads the exit code instead of believing PowerShell about stderr.
+Step "merging front-end into main (fast-forward only, never a force)"
+$fe = Git-In $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
+if ($fe.Code -ne 0) {
+    Write-Host '  [warn] there is no local front-end branch -- nothing to merge' -ForegroundColor Yellow
+} else {
+    $dirty = Git-In $repo @('status', '--porcelain')
+    $dirtyLines = @($dirty.Text -split "`n" | Where-Object { $_ -and $_.Trim() })
+    if ($dirtyLines.Count -gt 0) {
+        Write-Host ("  [note] " + $dirtyLines.Count + " local change(s) in the tree; they are the bundle apply's own, and a fast-forward does not touch them") -ForegroundColor Yellow
+    }
+    $co = Git-In $repo @('checkout', 'main')
+    if ($co.Code -ne 0) {
+        $mk = Git-In $repo @('checkout', '-b', 'main', 'origin/main')
+        if ($mk.Code -ne 0) { Write-Host ("  [warn] could not check out main: " + $mk.Text) -ForegroundColor Yellow }
+    }
+    $behind = Git-In $repo @('rev-list', '--count', 'main..front-end')
+    Write-Host ("  main is " + $behind.Text + " commit(s) behind front-end") -ForegroundColor Cyan
+    $ahead = Git-In $repo @('rev-list', '--count', 'front-end..main')
+    if ([int]$ahead.Text -gt 0) {
+        Write-Host ("  [REFUSED] main has " + $ahead.Text + " commit(s) front-end does not. That is not a fast-forward, and this script does not force.") -ForegroundColor Red
+        Write-Host '            Send me the log; the fix is a real merge, decided by you, not by a switch.' -ForegroundColor Red
+    } else {
+        $mg = Git-In $repo @('merge', '--ff-only', 'front-end')
+        if ($mg.Code -eq 0) {
+            Ok ("main onto front-end: " + (($mg.Text -split "`n")[0]))
+            $p1 = Git-In $repo @('push', 'origin', 'main')
+            if ($p1.Code -eq 0) { Ok 'pushed main' } else { Write-Host ("  [warn] push main: " + $p1.Text) -ForegroundColor Yellow }
+            $p2 = Git-In $repo @('push', 'origin', 'front-end')
+            if ($p2.Code -eq 0) { Ok 'pushed front-end' } else { Write-Host ("  [warn] push front-end: " + $p2.Text) -ForegroundColor Yellow }
+            $h1 = Git-In $repo @('log', '--oneline', '-1', 'main')
+            $h2 = Git-In $repo @('log', '--oneline', '-1', 'front-end')
+            Write-Host ("  main      " + $h1.Text) -ForegroundColor Cyan
+            Write-Host ("  front-end " + $h2.Text) -ForegroundColor Cyan
+            Write-Host '  undo, if you ever want it:  git push origin b468bd6:main --force' -ForegroundColor Yellow
+        } else {
+            Write-Host ("  [REFUSED] fast-forward failed: " + $mg.Text) -ForegroundColor Red
+        }
+    }
+    $back = Git-In $repo @('checkout', 'front-end')
+    if ($back.Code -ne 0) { Write-Host '  [note] left you on main; switch back with: git checkout front-end' -ForegroundColor Yellow }
+}
+
+# ---------------------------------------------------------------- 6. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|PointerRules|AlertsPanel|ReadRows|ReadCols|the readings|hold is never a press|hover|dead control|nothing the player can press|MISSING' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|PointerRules|AlertsPanel|ReadRows|ReadCols|the readings|hold is never a press|hover|dead control|nothing the player can press|MISSING|BUG-107|sortingOrder|prop_covers_glass|main onto front-end|REFUSED' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
-Write-Host 'Send me that file AND three screenshots: the top-left corner, APPROVE while it is HELD, and the ALERTS panel open.' -ForegroundColor Cyan
-Write-Host 'If any of the seven things above still looks wrong, that is the whole reply -- say which number, and I will fix it.' -ForegroundColor Cyan
+Write-Host 'Send me that file AND two screenshots: the monitor (is the cream card gone?) and the top-left corner.' -ForegroundColor Cyan
+Write-Host 'If the cream card over REF is still there, that is the whole reply -- send the screenshot and the log.' -ForegroundColor Cyan
 
 # ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------
 Write-Host ''

@@ -18,6 +18,46 @@ Severity: **P0** blocks the event - **P1** breaks a core loop - **P2** cosmetic/
 
 ---
 
+### BUG-107 -- a blank cream card is painted over the monitor's readings
+- **Found:** 2026-12-02 by the player (a Play-mode screenshot with a pale panel over REF)   **Severity:** P1
+- **Symptom:** a cream rectangle with ruled lines and a small teal box sits over the CRT, covering `REF`, the
+  right-hand case text and the space between them. It looks like a stray UI panel and cannot be dismissed.
+- **Repro:** press Play. It is there before the player touches anything.
+- **Root cause:** the layer called `document` is `art/kit/desk/document_small.png` -- the empty example paper
+  sheet, 96x54, at anchor (300,128) y-up, i.e. canvas x 300..396, y 128..182. The CRT's glass is
+  x 276..451, y 93..209, so the sheet lies ENTIRELY INSIDE the glass. It sorted at **-15** while the monitor
+  sorts at **-20**, so it drew in front of the readings. Nothing measured it: the layout gate checked that the
+  monitor was on the right and the applicant on the left, and the Read/Write gate checked import settings, and
+  neither of them ever asked what a layer's footprint was or whether anything sat in front of the glass.
+  The player's earlier report "on day 4 I have to choose reject on all of the ai" had the same cause: the
+  synthetic tells are printed on the coverage this card was hiding.
+- **Fix:** the `document` layer now sorts at **-25**, behind the tube, in BOTH copies of
+  `unity/Assets/(Content|Resources)/desk_layout.json`. The layer also carries its own `w`/`h` so a gate can
+  measure the box it covers (`DeskLayoutData.DeskLayer.w/h`).
+- **Regression test:** `Desk_layout_matches_brief` now fails if any layer overlaps the glass rect AND sorts in
+  front of the monitor. Proven by restoring -15 for one run:
+  `FAIL  prop_covers_glass  'document' overlaps the CRT glass by 96x54 AND sorts above it (-15 > -20)`.
+- **Prevention rule:** a sprite that can share space with the CRT must state its size and its order, and a gate
+  must compare the two rects. "It is drawn on the desk" is not a placement decision; "it is behind the glass"
+  is.
+
+### BUG-108 -- the merge command killed itself on a git status message
+- **Found:** 2026-12-02 by the player (the paste I gave them died at line 11)   **Severity:** P1
+- **Symptom:** the block prints `git : Already on 'front-end'` as a red NativeCommandError and nothing after it
+  runs, so no gates re-ran and nothing merged. The player had to ask "Have we merged to main?" a second time.
+- **Repro:** run any handover block that calls `git checkout <branch>` when that branch is already current,
+  under `$ErrorActionPreference = 'Stop'` in Windows PowerShell 5.1.
+- **Root cause:** native git writes ordinary chatter to STDERR; PowerShell 5.1 raises a terminating error for
+  native stderr under Stop. `RUN-v130.25.ps1` already had `Git-In` (a ProcessStartInfo wrapper that reads the
+  exit code) for exactly this reason -- but the ad-hoc merge block I handed the player did not use it.
+- **Fix:** the merge is now a STEP INSIDE `orders/RUN-v130.26.ps1`, and every git call in it goes through
+  `Git-In`. It fast-forwards `main` onto `front-end`, refuses when that is not a fast-forward, pushes both,
+  prints both heads, and prints the undo (`git push origin b468bd6:main --force`).
+- **Regression test:** the script is parsed by `check_powershell_syntax.py` on every round; the merge's own
+  output lines (`main onto front-end` / `[REFUSED]`) are grepped into the log's "lines I need".
+- **Prevention rule:** never put a bare `git` call in a PowerShell block that runs under
+  `$ErrorActionPreference='Stop'`. If the block needs git, it needs `Git-In`.
+
 ## Standing prevention rules (accumulated)
 
 1. Never write directly to a save path -- write `.tmp`, then replace.

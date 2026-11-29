@@ -18,6 +18,10 @@ namespace HRZeroDay.Game
         public string frameSprite;
         public AnimatorSpec animator;
         public float scaleFactor = 1f;  // 1 = authored size; 0.96 = the applicant (composition L)
+        // w/h are optional and mean "this sprite's size in canvas px, written down here so a gate can measure
+        // the box a layer really covers" (v130.26, BUG-107). Without them a prop's footprint is only knowable
+        // by opening the PNG -- which is how the empty paper sheet sat inside the CRT's glass for three rounds
+        // while every gate was green. A layer that overlaps another should carry them.
         public ScreenSpec screen;        // only on the monitor layer: the CRT glass rect
     }
 
