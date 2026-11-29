@@ -160,3 +160,6 @@ READ-ME-v*.txt
 
 # third-party reference shots used for a study; never shipped
 image-search/
+
+# ---------- the local toolchain (never committed) ----------
+devsdk/
