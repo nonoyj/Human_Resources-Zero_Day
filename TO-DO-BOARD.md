@@ -32,7 +32,7 @@ tube. That is BUG-087, and this round is the fix plus the upload that never happ
 | A4 | **K / tap** ten slow presses: deterministic every time? | **BLOCKED (player)** |
 | A5 | **The tube**: press T -- does the wood in front of the monitor dim at once and come back? | **BLOCKED (player)** |
 | A6 | **120 s or 180 s** per applicant, now that a day is six? (I recommend 120.) | **BLOCKED (decision)** |
-| A7 | **Drive**: confirm `HR-ZeroDay` now holds `HR-ZeroDay-bundle-v130.9.zip`, the gate log and the lamp picture. If it is still empty, tell me and I will re-upload before we talk about the game. | **BLOCKED (player)** |
+| A7 | **Drive**: `HR-ZeroDay` now holds three files (verified by listing the folder after the upload): the v130.9 zip, `READ-ME-v130.9.txt`, `v130.9-lamp-off-vs-on.png`. Confirm you can see them. | **DONE (verified by listing)** -- needs his eyes |
 
 ## B. Closed this round (v130.7) -- and what the player has now confirmed
 

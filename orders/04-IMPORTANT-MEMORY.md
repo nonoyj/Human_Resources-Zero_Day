@@ -19,6 +19,10 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
   log and the lamp picture go INTO `HR-ZeroDay` (`1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`), not into `bundles/`.
 - Standing rule restated by that report: **"transfer" is a verb that needs a receipt.** A round is not
   delivered until a file exists in his folder and I can name its id.
+- v130.9 receipt, measured after the upload (list_files on `1M9chjpPJ...`): 3 files --
+  `READ-ME-v130.9.txt` `1iu_k8fmVr9b5lY7oNYBtHWVaYWDooRqB`, `v130.9-lamp-off-vs-on.png`
+  `1qhnJcJIQJHo4tvSDj2manDmxmGCMmPxe`, `HR-ZeroDay-bundle-v130.9.zip` `1jiNEpozu4m19ERRwS7gcypNmLc4TUFol`
+  (18,119,374 B, sha256 `bda2a99f...378a745`).
 
 ## 2026-11-29 (v130.8 -- the six answers, and the lamp that lit the air)
 
