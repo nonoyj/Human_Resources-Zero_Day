@@ -161,3 +161,19 @@ card vs the glass   clear                    the glass is 276..451 x 93..209
 card vs the head    clear                    the head's ink is 75..149 x 11..102
 the ALARM plaque stays at 386,236            unchanged from v130.17
 ```
+
+---
+
+## 10. Off the workspace
+
+The last few rounds' source images now live on the Drive folder in `HR-ZeroDay-archive-sources.zip`
+(3,687,202 bytes, sha256 45693022001841d2a4b219c064a295f09c3b0f1d7cb8ad33d4ff787934b76b4d):
+
+| Folder | What it held | Why it went |
+|---|---|---|
+| `uploads/` | the player's own v130.x screenshots: the CONTAIN pad, the DEBRIEF card over the CRT (BUG-093), the read-out card | the bug is closed and the conclusions are in this file and `docs/90` |
+| `image-search/` | the five That's Not My Neighbor stills from the HUD study | the study is written up in `docs/19`, `orders/06` and `orders/08` |
+
+Nothing in either folder is referenced by the build. `art/kit` -- the game's own art -- is untouched and still
+regenerates byte-identically, which is what `ART PIPELINE OK` and `verify_fresh_clone` prove each round.
+
