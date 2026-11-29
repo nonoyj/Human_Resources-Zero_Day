@@ -19,10 +19,12 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
   log and the lamp picture go INTO `HR-ZeroDay` (`1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`), not into `bundles/`.
 - Standing rule restated by that report: **"transfer" is a verb that needs a receipt.** A round is not
   delivered until a file exists in his folder and I can name its id.
-- v130.9 receipt, measured after the upload (list_files on `1M9chjpPJ...`): 3 files --
-  `READ-ME-v130.9.txt` `1iu_k8fmVr9b5lY7oNYBtHWVaYWDooRqB`, `v130.9-lamp-off-vs-on.png`
-  `1qhnJcJIQJHo4tvSDj2manDmxmGCMmPxe`, `HR-ZeroDay-bundle-v130.9.zip` `1jiNEpozu4m19ERRwS7gcypNmLc4TUFol`
-  (18,119,374 B, sha256 `bda2a99f...378a745`).
+- v130.9 receipt, measured by listing `1M9chjpPJ...` after the upload (the first zip was replaced once the
+  repo moved by two commits, so the folder holds exactly these three): `READ-ME-v130.9.txt`
+  `1MWMvBGxRk7za2TVnzFVZqoIwfNb0as3l`, `v130.9-lamp-off-vs-on.png` `1qhnJcJIQJHo4tvSDj2manDmxmGCMmPxe`,
+  `HR-ZeroDay-bundle-v130.9.zip` `1ICKESth_yIYSS9kF90BP-oK53IIwd2Mu` (18,121,841 B, sha256 `7a8aebd0...b6e2`).
+  **Rule from doing it wrong once today:** a bundle must be built from the commit the read-me quotes, or the
+  folder describes a tree that is not in it.
 
 ## 2026-11-29 (v130.8 -- the six answers, and the lamp that lit the air)
 
