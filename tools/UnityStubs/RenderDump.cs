@@ -147,6 +147,77 @@ public static class RenderDump
             Console.WriteLine("wrote " + outPath);
             return 0;
         }
+        // ---- THE POINTER'S TWO STATES (v130.25, BUG-105). A hover must be visible, a hold must be louder, and
+        // neither may act. These render the exact model a live pad draws from, so the player's "hover animation"
+        // can be judged before it ships.
+        if (mode == "hudalertsidle")
+        {
+            m = new HudModel
+            {
+                Day = 4, DayCount = 5, Subject = 3, SubjectCount = 5,
+                Name = "MIRA VOSS", Role = "OPEN ROLE", Trust = 44, Security = 62, Hired = 2, HireLimit = 3,
+                LetterAvailable = true, AlertsOpen = true,
+                SecurityPanel = SecurityPanel.Build(44, 1, 2,
+                    new System.Collections.Generic.List<SecurityAlert> { SecurityRules.Alert(AlertKind.SyntheticHired, 4, null) }),
+            };
+        }
+        if (mode == "hudalerts")
+        {
+            // the player's screen, as a render: the ALERTS panel open, with two alerts raised
+            var alerts = new System.Collections.Generic.List<SecurityAlert>
+            {
+                SecurityRules.Alert(AlertKind.SyntheticHired, 4, null),
+                SecurityRules.Alert(AlertKind.DoubleMismatch, 4, null)
+            };
+            m = new HudModel
+            {
+                Day = 4, DayCount = 5, Subject = 3, SubjectCount = 5,
+                Name = "MIRA VOSS", Role = "OPEN ROLE", Trust = 44, Security = 62, Hired = 2, HireLimit = 3,
+                LetterAvailable = true, AlertsOpen = true,
+                SecurityPanel = SecurityPanel.Build(44, 1, 2, alerts),
+                Hovered = HudId.Alerts
+            };
+        }
+        if (mode == "hudalertsheld")
+        {
+            var alerts2 = new System.Collections.Generic.List<SecurityAlert>
+            { SecurityRules.Alert(AlertKind.SyntheticHired, 4, null) };
+            m = new HudModel
+            {
+                Day = 4, DayCount = 5, Subject = 3, SubjectCount = 5,
+                Name = "MIRA VOSS", Role = "OPEN ROLE", Trust = 44, Security = 62, Hired = 2, HireLimit = 3,
+                LetterAvailable = true, AlertsOpen = true,
+                SecurityPanel = SecurityPanel.Build(44, 1, 2, alerts2),
+                Hovered = HudId.Alerts, Pressed = HudId.Alerts, HeldSeconds = 0.7f
+            };
+        }
+        if (mode == "hudlimit") { m.Hired = 3; m.Day = 4; m.Subject = 3; }
+        // the night's rows under the same gestures (v130.25): a hovered row and a HELD row, painted by the one
+        // card painter, so the player can judge that screen's animation too
+        if (mode == "hudnighthover" || mode == "hudnightheld")
+        {
+            m = new HudModel
+            {
+                Day = 4, DayCount = 5, Subject = 3, SubjectCount = 5, Trust = 58, Security = 55, Hired = 2, HireLimit = 3,
+                IncidentOpen = true, IncidentSecondsLeft = 75,
+                IncidentAnswer1 = "RESTORE OFFLINE", IncidentAnswer2 = "ISOLATE THE HOST",
+                IncidentAnswer3 = "PAY THE DEMAND",
+                Hovered = HudId.Answer2
+            };
+            if (mode == "hudnightheld") { m.Pressed = HudId.Answer2; m.HeldSeconds = 0.7f; }
+            var hplan = IncidentRules.Plan(IncidentKind.Ransomware);
+            var hbuf = new Color32[480 * 270];
+            var hroom = RoomBuffer(glyphs);
+            if (hroom != null) Array.Copy(hroom, hbuf, Math.Min(hroom.Length, hbuf.Length));
+            int hp = HRZeroDay.Game.Desk.IncidentCard.DrawFrame(hbuf, 480, 270, m, hplan, palette, glyphs);
+            Console.WriteLine("night pointer frame, painted px: " + hp);
+            Write(hbuf, 480, 270, outPath);
+            Console.WriteLine("wrote " + outPath);
+            return 0;
+        }
+        if (mode == "hudhover") { m.Hovered = HudId.Approve; }
+        if (mode == "hudarmed") { m.Hovered = HudId.Approve; m.Pressed = HudId.Approve; m.HeldSeconds = 0.60f; }
+        if (mode == "huddab") { m.Hovered = HudId.Reject; m.Pressed = HudId.Reject; m.HeldSeconds = 0.12f; }
         if (mode == "hudletter")
         {
             m.LetterOpen = true;

@@ -1148,6 +1148,12 @@ namespace HRZeroDay.Game.Interaction
 
         /// <summary>A footstep. Called by SweepView per floor, so the walk has a body.</summary>
         public void CueStep() { Cue(Sfx.Step); }
+        /// <summary>
+        /// A hold that was not a press (v130.25, BUG-105). The player held a pad to see whether it was alive;
+        /// the desk answers with the deny cue and nothing else -- no stamp, no day, no state. A control that
+        /// punishes being looked at is a control the player learns not to touch.
+        /// </summary>
+        public void CueDeniedHold() { Cue(Sfx.Deny); }
 
         /// <summary>A key the night does not answer still answers: silence reads as a broken game (v130.19).</summary>
         public void DenyCue() { Cue(Sfx.Deny); }

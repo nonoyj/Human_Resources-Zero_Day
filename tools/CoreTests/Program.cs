@@ -49,6 +49,7 @@ internal static class Program
         lines.AddRange(SecurityTests.RunAll());        // the company's one number, and its four alerts
         lines.AddRange(MenuTests.RunAll());            // the front door, and the consent it has to ask for
         lines.AddRange(HudTests.RunAll());       // the HUD as objects: geometry, states, hits
+        lines.AddRange(DeskReadTests.RunAll());  // v130.25: the readings' budget and the pointer's manners
         lines.AddRange(LightRigTests.RunAll()); // v130: several lights, stepped light, cast shadows
         foreach (var line in lines)
         {

@@ -5,6 +5,7 @@
 // screen-to-world conversion instead of the EventSystem: the scene has 2D colliders but no Canvas,
 // and this keeps pointer handling identical in the Editor, on a phone and in a player build.
 // All gameplay actions are delegated to DeskBootstrap; this file owns no rules.
+using HRZeroDay.Core.Rules;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -177,16 +178,51 @@ namespace HRZeroDay.Game.Interaction
                         { game.Restart(); return; }
                     }
                 }
-                // the pointer goes to the HUD (the card's rows, the plaque) and to nothing else: no hotspot
-                // behind the card may be inspected, and a click on the card's field is swallowed, not ignored
+                // THE POINTER, DOWN AND UP (v130.25, BUG-105). This branch fired the card's rows on the button
+                // going DOWN, which meant the night's three answers could be committed by a press the player
+                // made to see whether the row was alive -- the same bug as the desk's pads, on the loudest screen
+                // in the game. It now asks the same three questions the desk asks, through the same rules:
+                // down = arm the row (the plate lights), hold = draw it as held and commit NOTHING, and only a
+                // short release on the same row answers. Everything else is swallowed, as before.
                 var nm = Mouse.current;
                 var nt = Touchscreen.current;
-                bool nightClick = (nm != null && nm.leftButton.wasPressedThisFrame) ||
-                                  (nt != null && nt.primaryTouch.press.wasPressedThisFrame);
-                if (nightClick)
+                Vector2 nightPoint = Vector2.zero;
+                bool nightDown = false, nightUp = false;
+                if (nm != null)
                 {
-                    var at = nm != null ? nm.position.ReadValue() : nt.primaryTouch.position.ReadValue();
-                    HudClick(at);       // the card's rows, the plaque, the arrow -- and nothing behind them
+                    nightPoint = nm.position.ReadValue();
+                    nightDown = nm.leftButton.wasPressedThisFrame;
+                    nightUp = nm.leftButton.wasReleasedThisFrame;
+                }
+                if (!nightDown && !nightUp && nt != null && nt.primaryTouch != null &&
+                    (nt.primaryTouch.press.wasPressedThisFrame || nt.primaryTouch.press.wasReleasedThisFrame))
+                {
+                    nightPoint = nt.primaryTouch.position.ReadValue();
+                    nightDown = nt.primaryTouch.press.wasPressedThisFrame;
+                    nightUp = nt.primaryTouch.press.wasReleasedThisFrame;
+                }
+                if (nightDown)
+                {
+                    _pressStartedAt = Time.unscaledTime;
+                    _pressStartedOn = NightObjectAt(nightPoint);
+                    if (bootstrap != null && bootstrap.HudObjects != null)
+                        bootstrap.HudObjects.Press(_pressStartedOn, nightPoint);
+                }
+                else if (nightUp)
+                {
+                    float nightHeld = Time.unscaledTime - _pressStartedAt;
+                    var nightReleasedOn = NightObjectAt(nightPoint);
+                    bool nightSame = _pressStartedOn.HasValue && nightReleasedOn.HasValue &&
+                                     _pressStartedOn.Value == nightReleasedOn.Value;
+                    if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
+                    if (PointerRules.IsTap(nightSame, nightHeld)) HudClick(nightPoint);   // the one commit
+                    else if (bootstrap != null && _pressStartedOn.HasValue) bootstrap.CueDeniedHold();
+                    _pressStartedOn = null;
+                }
+                else if (bootstrap != null && bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty)
+                {
+                    // a resting pointer still lights the row it is over, which is the hover animation
+                    UpdateHoverOnly(nightPoint);
                 }
                 return;
             }
@@ -252,26 +288,114 @@ namespace HRZeroDay.Game.Interaction
             // CS0165: this was declared unassigned and then passed to DispatchPointer under a flag the
             // compiler cannot prove, so the Game assembly did not compile at all (Unity too, not just the
             // headless gate).
+            // ---- A PRESS IS DOWN **AND UP**, IN THE SAME PLACE (v130.25, BUG-105).
+            //
+            // The player asked for a hover animation "if it's being long pressed or hovered", which is how you
+            // notice that nothing on this desk ever answered a hold. Every pad fired on `wasPressedThisFrame`
+            // -- the instant the button went DOWN -- so a player who pressed a pad to see whether it was alive
+            // had already stamped the applicant. On the last applicant of a day with nothing approved, that is
+            // the day's refusal, and the next stamp is the next day: the pattern behind "reaching 2/5 in my
+            // fifth day greys out all the choices", and behind a day ending when the player thought he was
+            // only looking.
+            //
+            // Now: down arms the pad (the model draws it ARMED -- the hover animation the player asked for),
+            // and only a QUICK RELEASE on the same object commits. A hold longer than PointerRules.TapSeconds
+            // does nothing at all except stop looking held. A drag off the pad does nothing either.
             Vector2 point = Vector2.zero;
-            bool pressed = false;
+            bool pressed = false, down = false, up = false;
             var mouse = Mouse.current;
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            if (mouse != null)
             {
                 point = mouse.position.ReadValue();
-                pressed = true;
+                down = mouse.leftButton.wasPressedThisFrame;
+                up = mouse.leftButton.wasReleasedThisFrame;
+                pressed = down || up;
             }
             if (!pressed && Touchscreen.current != null)
             {
                 var touch = Touchscreen.current.primaryTouch;
-                if (touch != null && touch.press.wasPressedThisFrame)
+                if (touch != null)
                 {
                     point = touch.position.ReadValue();
-                    pressed = true;
+                    down = touch.press.wasPressedThisFrame;
+                    up = touch.press.wasReleasedThisFrame;
+                    pressed = down || up;
                 }
             }
-            if (pressed) DispatchPointer(point);
-            else if (mouse != null) UpdateHoverOnly(mouse.position.ReadValue());
+
+            if (down)
+            {
+                _pressStartedAt = Time.unscaledTime;
+                _pressStartedOn = ObjectAt(point);          // the pad under the press, or null
+                _pressPoint = point;
+                if (bootstrap != null && bootstrap.HudObjects != null &&
+                    bootstrap.HudObjects.IsEmpty == false && _pressStartedOn.HasValue == false)
+                {
+                    // a press on the room is not a hold on anything: it goes straight through, as before
+                }
+                if (bootstrap != null && bootstrap.HudObjects != null)
+                    bootstrap.HudObjects.Press(_pressStartedOn, point);
+                UpdateHoverOnly(point);                     // and the pad lights while it is held
+                return;
+            }
+
+            if (up)
+            {
+                float held = Time.unscaledTime - _pressStartedAt;
+                var releasedOn = ObjectAt(point);
+                bool sameObject = _pressStartedOn.HasValue && releasedOn.HasValue &&
+                                  _pressStartedOn.Value == releasedOn.Value;
+                // THE PAD UN-ARMS ON EVERY RELEASE, tap or not (v130.25). The first draft only released on a
+                // hold, so a tapped pad stayed ARMED until the next press -- a control that looks held after you
+                // let go is as wrong as one that fires while you hold it.
+                if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
+                if (PointerRules.IsTap(sameObject, held))
+                {
+                    DispatchPointer(point);
+                }
+                else if (bootstrap != null && _pressStartedOn.HasValue)
+                {
+                    // a hold or a drag on a pad: the desk hears the deny cue and nothing else. No stamp, no day,
+                    // no state. (A press on bare room never reaches here as a "hold" -- it has no object.)
+                    bootstrap.CueDeniedHold();
+                }
+                _pressStartedOn = null;
+                return;
+            }
+
+            // ...and nothing at all is delivered while the button is simply held down.
+            if (mouse != null) UpdateHoverOnly(mouse.position.ReadValue());
         }
+
+        /// <summary>
+        /// THE SAME QUESTION AS `ObjectAt`, for the two screens that own the whole frame (v130.25). The night and
+        /// the ending have no desk behind them, so "a press on the card's field" must resolve to no object --
+        /// which is what `IdAt` answers -- and never to the applicant's hotspots.
+        /// </summary>
+        private HudId? NightObjectAt(Vector2 screenPoint)
+        {
+            return ObjectAt(screenPoint);
+        }
+
+        /// <summary>
+        /// The HUD object under a screen point, asked of the SAME hit test the press path uses, so the pad a
+        /// press started on and the pad it ended on cannot be decided by two different rules (BUG-050's shape).
+        /// </summary>
+        private HudId? ObjectAt(Vector2 screenPoint)
+        {
+            if (bootstrap == null || bootstrap.HudObjects == null || bootstrap.HudObjects.IsEmpty) return null;
+            int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
+            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
+            var p = HotspotHitTest.ScreenToCanvasNdc(
+                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
+            int hx = Mathf.RoundToInt(p.X);
+            int hy = Mathf.RoundToInt(ReferenceHeight - p.Y);
+            return bootstrap.HudObjects.IdAt(hx, hy);
+        }
+
+        private float _pressStartedAt;
+        private HudId? _pressStartedOn;
+        private Vector2 _pressPoint;
 
         /// <summary>
         /// A press delivered ONLY to the HUD object layer (v130.19). The night and the ending are full-screen

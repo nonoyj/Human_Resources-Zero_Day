@@ -64,6 +64,9 @@ namespace UnityEngine.InputSystem
     public class ButtonControl
     {
         public bool wasPressedThisFrame { get { return false; } }
+        // v130.25: press is down AND up, so the release edge is part of the surface the game uses. Unity's
+        // ButtonControl really has it (a release edge on the same frame the button came up).
+        public bool wasReleasedThisFrame { get { return false; } }
         public bool isPressed { get { return false; } }
     }
 

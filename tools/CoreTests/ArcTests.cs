@@ -97,8 +97,17 @@ namespace HRZeroDay.Tests
             var m = new HudModel { Day = 4, DayCount = 5, Hired = 2, HireLimit = 3 };
             True(HudRules.HireLine(m) == "HIRED 2/3", "the plate does not print the hire count: " + HudRules.HireLine(m));
             m.Hired = 3;
-            True(HudRules.HireLine(m).Contains("RUN ENDS"),
-                 "at the limit the plate does not say the run is about to end: " + HudRules.HireLine(m));
+            // v130.25: the count stays a count and the WARNING is its own sentence on its own row, because the
+            // column carries 21 cells and `D5/5 S5/5 HIRED 3/3` is 19 of them -- there is no room for a
+            // sentence next to the numbers, so the sentence goes on the quiet strip above the monitor.
+            True(HudRules.HireLine(m) == "HIRED 3/3", "at the limit the count is wrong: " + HudRules.HireLine(m));
+            True(HudRules.AtHireLimit(m), "at the limit the desk does not know it is at the limit");
+            True(HudRules.LimitLine.Length <= HudRules.ReadCols,
+                 "the limit warning is " + HudRules.LimitLine.Length + " cells, wider than the column");
+            True(HudRules.LimitLine.Contains("ENDS IT"),
+                 "the limit warning does not say the run ends: " + HudRules.LimitLine);
+            m.Hired = 2;
+            True(!HudRules.AtHireLimit(m), "one hire short of the limit the desk already says the run is ending");
             return "PASS  refusing every applicant ends the run on trust (" + ended + " of 20 seeds), and the desk prints the limit";
         }
 

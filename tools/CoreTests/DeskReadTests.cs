@@ -1,0 +1,310 @@
+// HR//0D -- THE DESK'S READINGS AND THE POINTER'S MANNERS (v130.25)
+// Assembly: HRZeroDay.Tests
+//
+// WHY THESE EXIST
+//     The player sent a screenshot of the top-left column and one sentence about the alert plaque, and both
+//     of them were the same kind of bug as BUG-040 ("texts are hardly visible"): something a gate could have
+//     measured and nobody did.
+//
+//       * the two readings must fit ABOVE the LETTER plate, and the band that backs them must not reach it;
+//       * every reading must fit the column in CELLS, with the cut marked, never overrun;
+//       * holding a pad must never commit anything -- the only commit is a short press that ends where it
+//         started, and that is arithmetic on a clock, so it is tested with a clock;
+//       * the two gestures must be VISIBLY different states, not the same state twice;
+//       * a disabled control must still be legible, because "grey means dead" cannot mean "gone".
+using System;
+using System.Collections.Generic;
+using HRZeroDay.Core.Rules;
+
+namespace HRZeroDay.Tests
+{
+    public static class DeskReadTests
+    {
+        public static IEnumerable<string> RunAll()
+        {
+            yield return Check("the readings fit above the letter plate", ReadingsClearThePlate);
+            yield return Check("every reading fits the column in cells", ReadingsFitTheColumn);
+            yield return Check("a hold is never a press", HoldNeverCommits);
+            yield return Check("hover, hold and idle are three different states", ThreeStatesAreDistinct);
+            yield return Check("a dead control is still readable", DisabledStillReads);
+            yield return Check("the desk never has nothing the player can press", NeverADeadEnd);
+            yield return Check("every control gets brighter when pointed at, then brighter when held", HoverLifts);
+        }
+
+        private static string Check(string name, Func<string> body)
+        {
+            try { return body(); }
+            catch (Exception ex) { return "FAIL  " + name + ": " + ex.Message; }
+        }
+
+        private static void True(bool ok, string message) { if (!ok) throw new Exception(message); }
+
+        /// <summary>
+        /// THE PLAYER'S SCREENSHOT, AS ARITHMETIC (BUG-104). Three lines were printed into a two-row budget and
+        /// the third landed inside the LETTER plate's top edge. The band is the thing that proves it: its last
+        /// painted row must be ABOVE `PlateY`, and its right edge must not run under the board.
+        /// </summary>
+        private static string ReadingsClearThePlate()
+        {
+            True(HudRules.ReadRows == 2, "the column is not two rows");
+            int cellH = 7;                                  // the atlas cell, as the painter sees it
+            int lastRowBottom = HudRules.ReadY2 + cellH;
+            True(lastRowBottom <= HudRules.PlateY - 1,
+                 "the second reading ends at y " + lastRowBottom + ", which is on or under the plate at y " +
+                 HudRules.PlateY + " -- this is the player's cut-through-HIRED screenshot");
+            True(HudRules.ReadY1 >= 1 && HudRules.ReadY1 < HudRules.ReadY2,
+                 "the two rows are not stacked top-down: " + HudRules.ReadY1 + ", " + HudRules.ReadY2);
+            int bandBottom = HudRules.ReadBottom - 2;
+            True(bandBottom < HudRules.PlateY, "the reading band runs to y " + bandBottom + ", into the plate");
+            int bandLeft = HudRules.ReadX - 2, bandRight = bandLeft + HudRules.ReadBandW;
+            True(bandRight < HudRules.BoardX,
+                 "the reading band reaches x " + bandRight + ", over the security board at " + HudRules.BoardX);
+            True(HudRules.LimitX > bandRight && HudRules.LimitX + HudRules.LimitLine.Length * 5 < HudRules.BoardX,
+                 "the limit warning is not in the clear strip above the monitor");
+            return "PASS  two rows at y " + HudRules.ReadY1 + " and " + HudRules.ReadY2 + " end above the plate at y " +
+                   HudRules.PlateY + "; the band stops at x " + bandRight + ", short of the board at " + HudRules.BoardX;
+        }
+
+        /// <summary>
+        /// A READING IS A BUDGET, NOT A WISH. Every string the column can print is measured in cells, in the
+        /// worst state the game can reach -- including the longest name it can put in the chair.
+        /// </summary>
+        private static string ReadingsFitTheColumn()
+        {
+            var states = new List<HudModel>
+            {
+                new HudModel(),
+                new HudModel { Day = 5, DayCount = 5, Subject = 5, SubjectCount = 5, Hired = 3, HireLimit = 3 },
+                new HudModel { Day = 1, Subject = 1, SubjectCount = 1, Hired = 0, HireLimit = 3,
+                               Name = "ENRIQUE GALLARDO", Trust = 100 },
+                new HudModel { Name = "WOLFGANG AMADEUS MOZART-OKONKWO", Trust = 0 },
+                new HudModel { Name = "", Trust = 7 }
+            };
+            foreach (var m in states)
+            {
+                foreach (var line in new[] { HudRules.DayHireLine(m), HudRules.PersonLine(m) })
+                {
+                    True(line.Length > 0, "a reading came back empty for " + (m.Name ?? "APPLICANT"));
+                    True(line.Length <= HudRules.ReadCols,
+                         "'" + line + "' is " + line.Length + " cells, and the column is " + HudRules.ReadCols);
+                }
+            }
+            // the long name is CUT, not dropped, and the cut is marked with the screen's own marker
+            var longName = HudRules.PersonLine(new HudModel { Name = "WOLFGANG AMADEUS MOZART-OKONKWO", Trust = 62 });
+            True(longName.Contains("~"), "the longest name is overrun without a marker: " + longName);
+            True(longName.Contains("T62"), "the cut took the trust score with it: " + longName);
+            True(HudRules.PersonLine(new HudModel { Name = "MIRA VOSS", Trust = 62 }) == "MIRA VOSS  T62",
+                 "a name that fits is still mangled: " + HudRules.PersonLine(new HudModel { Name = "MIRA VOSS", Trust = 62 }));
+            return "PASS  every reading fits " + HudRules.ReadCols + " cells; the longest name is cut at the " +
+                   "column and keeps its score (" + longName + ")";
+        }
+
+        /// <summary>
+        /// BUG-105, THE HALF THAT MATTERS. The pads fired on button DOWN, so a press made to see whether a pad
+        /// was alive already stamped the applicant. These are the three gestures, on a clock:
+        ///   down, held 0.60 s, released on the pad   -> nothing
+        ///   down, dragged off, released              -> nothing
+        ///   down, released on the pad inside 0.30 s  -> the one commit
+        /// </summary>
+        private static string HoldNeverCommits()
+        {
+            True(PointerRules.TapSeconds < PointerRules.LongPressSeconds,
+                 "a tap and a long press overlap: " + PointerRules.TapSeconds + " vs " + PointerRules.LongPressSeconds);
+
+            // a HOLD: the plate arms, and no commit
+            float held = 0.60f;
+            True(PointerRules.IsLongPress(true, true, held), "a 0.6 s hold on a pad is not drawn as a hold");
+            True(!PointerRules.IsTap(true, held),
+                 "a 0.6 s hold still commits -- this is the player's night ending under his finger");
+            True(!PointerRules.IsHover(true, true), "a held pad is drawn as a hover");
+
+            // a TAP: the plate never arms, and this is the commit
+            float tap = 0.12f;
+            True(!PointerRules.IsLongPress(true, true, tap), "a 0.12 s tap is drawn as a long press");
+            True(PointerRules.IsTap(true, tap), "a 0.12 s press on the pad does not commit");
+            True(!PointerRules.IsTap(false, tap), "a press that ends OFF the pad commits -- a drag stamped a person");
+
+            // the boundary: exactly at the bar is not a tap, because the bar is what the player can see
+            True(!PointerRules.IsTap(true, PointerRules.TapSeconds),
+                 "a press released exactly at the tap bar commits; the bar is the visible threshold, so it is a hold");
+            True(PointerRules.IsLongPress(true, true, PointerRules.LongPressSeconds),
+                 "a hold reaching the long-press bar is not drawn as one");
+
+            // a hover is no button at all
+            True(PointerRules.IsHover(true, false), "the pointer resting on a pad is not a hover");
+            True(!PointerRules.IsHover(false, false), "the pointer on empty desk is drawn as a hover");
+            return "PASS  tap < " + PointerRules.TapSeconds + " s commits, hold >= " + PointerRules.LongPressSeconds +
+                   " s and any drag never do";
+        }
+
+        /// <summary>
+        /// THE PLAYER ASKED FOR A HOVER ANIMATION "if it's being long pressed or hovered". Two gestures that paint
+        /// the same pixels are one gesture as far as a player is concerned, so the states are checked as states.
+        /// </summary>
+        private static string ThreeStatesAreDistinct()
+        {
+            var idle = HudRules.StateOf(new HudObject { Id = HudId.Approve }, new HudModel());
+            var hover = HudRules.StateOf(new HudObject { Id = HudId.Approve }, new HudModel { Hovered = HudId.Approve });
+            var hold = HudRules.StateOf(new HudObject { Id = HudId.Approve },
+                                        new HudModel { Hovered = HudId.Approve, Pressed = HudId.Approve, HeldSeconds = 0.60f });
+            var early = HudRules.StateOf(new HudObject { Id = HudId.Approve },
+                                         new HudModel { Hovered = HudId.Approve, Pressed = HudId.Approve, HeldSeconds = 0.10f });
+            True(idle == HudState.Idle, "a resting pad is not Idle: " + idle);
+            True(hover == HudState.Hover, "a hovered pad is not Hover: " + hover);
+            True(hold == HudState.Armed, "a held pad is not Armed: " + hold);
+            True(early == HudState.Hover, "a pad pressed a tenth of a second ago already reads as held: " + early);
+            // ...and the three states are three names, and three pairs of colours
+            var fills = new HashSet<string> { HudRules.FillKey(HudId.Approve, idle), HudRules.FillKey(HudId.Approve, hover),
+                                              HudRules.FillKey(HudId.Approve, hold) };
+            True(fills.Count == 3, "two of the three pointer states paint the same fill: " + string.Join(", ", fills));
+            // ...and the hold is a different SHAPE, not only a different shade: Approve's hover and its armed fill
+            // are two very light cyans, so "held" is drawn inset (HudRules.DrawnHeld) and the gate reads it
+            var holdModel = new HudModel { Hovered = HudId.Approve, Pressed = HudId.Approve, HeldSeconds = 0.60f };
+            True(HudRules.DrawnHeld(HudId.Approve, HudState.Armed, holdModel),
+                 "a held pad is not drawn as held -- the player's 'hover animation while long pressed' is missing");
+            True(!HudRules.DrawnHeld(HudId.Approve, HudState.Hover, new HudModel { Hovered = HudId.Approve }),
+                 "a merely hovered pad is drawn pressed in");
+            True(!HudRules.DrawnHeld(HudId.Approve, HudState.Armed, new HudModel { KeyboardArmed = HudId.Approve }),
+                 "the keyboard's chosen pad is drawn held, so a key press looks like a mouse press");
+            // the keyboard's armed pad and a held pad are the same state on purpose (one "chosen" look), but a
+            // disabled pad outranks both -- a grey button must never light up under the keyboard
+            var dead = HudRules.StateOf(new HudObject { Id = HudId.Approve }, new HudModel { StampedToday = true,
+                                                                                            KeyboardArmed = HudId.Approve });
+            True(dead == HudState.Disabled, "a disabled pad lights up when the keyboard walks over it: " + dead);
+            return "PASS  idle/hover/armed are three states with three fills, and Disabled outranks all of them";
+        }
+
+        /// <summary>
+        /// "GREY MEANS DEAD" IS NOT "GREY MEANS GONE" (v130.25, the UI pass). The player's screenshot had CONTAIN
+        /// as a black word on a black desk. A dead control has to be legible to say anything at all -- and it has
+        /// to be quieter than every live pad, or the desk has no idea which control is live.
+        /// </summary>
+        private static string DisabledStillReads()
+        {
+            var pal = Palette();
+            // 0.28 ink on a 0.06 fill is a 0.22 gap; the bar for a live label is 0.30, and a dead one is allowed
+            // to be quieter -- but not invisible, which is what 0.02 on 0.02 was.
+            double gap = System.Math.Abs(Luma(pal[HudRules.InkKey(HudId.Contain, HudState.Disabled)]) -
+                                         Luma(pal[HudRules.FillKey(HudId.Contain, HudState.Disabled)]));
+            True(gap >= 0.15, "a dead pad's word is " + gap.ToString("0.00") + " luma from its own fill -- invisible");
+            foreach (HudId id in Enum.GetValues(typeof(HudId)))
+            {
+                double live = System.Math.Abs(Luma(pal[HudRules.InkKey(id, HudState.Idle)]) -
+                                              Luma(pal[HudRules.FillKey(id, HudState.Idle)]));
+                double off = System.Math.Abs(Luma(pal[HudRules.InkKey(id, HudState.Disabled)]) -
+                                             Luma(pal[HudRules.FillKey(id, HudState.Disabled)]));
+                True(off <= live + 0.001, "the dead " + id + " is louder than the live one: " + off + " vs " + live);
+            }
+            return "PASS  a disabled pad reads at a " + gap.ToString("0.00") + " luma gap and is never louder than a live one";
+        }
+
+        /// <summary>
+        /// THE PLAYER'S "GREYS OUT ALL THE CHOICES" AS A GATE (v130.25, BUG-105).
+        ///
+        /// He reported reaching 2/5 on his fifth day and finding every choice grey. Whatever produced it, the
+        /// class of bug is: a state the game can be in where the desk is drawn and NOT ONE object on it can be
+        /// pressed. That is the same hard failure as a dead key, and it is enumerable -- so this walks every
+        /// combination of the flags that decide availability and fails if any of them paints a desk with no
+        /// way out.
+        /// </summary>
+        private static string NeverADeadEnd()
+        {
+            int counted = 0;
+            for (int bits = 0; bits < 64; bits++)
+            {
+                var m = new HudModel
+                {
+                    Day = 5, DayCount = 5, Subject = 2, SubjectCount = 5, Hired = 2, HireLimit = 3,
+                    LetterAvailable = (bits & 1) != 0,
+                    StampedToday = (bits & 2) != 0,
+                    EvidenceOpen = (bits & 4) != 0,
+                    LetterOpen = (bits & 8) != 0,
+                    AlertsOpen = (bits & 16) != 0,
+                    ShowingDebrief = (bits & 32) != 0,
+                    Name = "MIRA VOSS", Role = "OPEN ROLE"
+                };
+                if (m.ShowingWalk) continue;
+                var list = HudRules.Objects(m);
+                True(list.Count > 0, "state " + bits + " draws no objects at all");
+                int live = 0;
+                foreach (var o in list) if (o.Clickable) live++;
+                True(live > 0,
+                     "state " + bits + " draws " + list.Count + " objects and NONE of them is pressable " +
+                     "(letter " + m.LetterAvailable + ", stamped " + m.StampedToday + ", open " + m.LetterOpen +
+                     ", alerts " + m.AlertsOpen + ", debrief " + m.ShowingDebrief + ") -- this is the player's " +
+                     "'all the choices are grey' dead end");
+                // ...and a stamped desk must still say what happens next, in words
+                if (m.StampedToday && !m.LetterOpen && !m.AlertsOpen && !m.ShowingDebrief)
+                    True(AnyLive(list, HudId.Letter) || AnyLive(list, HudId.Alerts) || AnyLive(list, HudId.Help),
+                         "a stamped desk offers no letter, alerts or help -- nothing to read while it waits");
+                counted++;
+            }
+            return "PASS  " + counted + " reachable desk states, every one of them pressable";
+        }
+
+        private static bool AnyLive(List<HudObject> list, HudId id)
+        {
+            foreach (var o in list) if (o.Id == id && o.Clickable) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// A HOVER MUST LIFT AND A HOLD MUST LIFT FURTHER (v130.25, the UI pass).
+        ///
+        /// The player asked for "a hover animation". Three controls failed the obvious version of that and no gate
+        /// noticed, because a gate that only checks ink-against-fill cannot see a control whose HOVER is its own
+        /// IDLE: REJECT did not change at all when pointed at, CONTINUE's chosen step equalled its hover, and
+        /// ALERTS' chosen step was DARKER than its hover. Hovering a control made it look dead, which is the
+        /// worst possible signal on the one screen a player presses to find out what is going on.
+        ///
+        /// The ladder is measured for every object, in the real palette: idle < hover <= held.
+        /// </summary>
+        private static string HoverLifts()
+        {
+            var pal = Palette();
+            int checkedIds = 0;
+            var worst = "";
+            double worstGap = 9;
+            foreach (HudId id in Enum.GetValues(typeof(HudId)))
+            {
+                // a flag tab's fills come from the flag table, everything else from the pad table
+                bool flag = (int)id >= (int)HudId.Flag1 && (int)id <= (int)HudId.Flag5;
+                string idle = flag ? HudRules.FlagFillKey(false, HudState.Idle) : HudRules.FillKey(id, HudState.Idle);
+                string hover = flag ? HudRules.FlagFillKey(false, HudState.Hover) : HudRules.FillKey(id, HudState.Hover);
+                string held = flag ? HudRules.FlagFillKey(false, HudState.Armed) : HudRules.FillKey(id, HudState.Armed);
+                True(pal.ContainsKey(idle) && pal.ContainsKey(hover) && pal.ContainsKey(held),
+                     id + " asks for a palette key that does not exist");
+                double li = Luma(pal[idle]), lh = Luma(pal[hover]), lr = Luma(pal[held]);
+                True(lh > li, id + " does not change when the pointer is on it: idle " + idle + " (" +
+                               li.ToString("0.00") + ") vs hover " + hover + " (" + lh.ToString("0.00") + ") -- " +
+                               "a control that looks the same pointed at as idle is a control nobody believes in");
+                True(lr >= lh, id + " goes DARK when it is chosen: hover " + hover + " (" + lh.ToString("0.00") +
+                                ") then armed " + held + " (" + lr.ToString("0.00") + ")");
+                if (lh - li < worstGap) { worstGap = lh - li; worst = id.ToString(); }
+                checkedIds++;
+            }
+            return "PASS  " + checkedIds + " objects lift on hover and again when chosen (smallest hover lift: " +
+                   worst + " at " + worstGap.ToString("0.00") + " luma)";
+        }
+
+        private static double Luma(int[] c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255.0; }
+
+        private static Dictionary<string, int[]> Palette()
+        {
+            var pal = new Dictionary<string, int[]>();
+            string path = System.IO.Path.Combine("unity", "Assets", "Resources", "palette.json");
+            using (var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(path)))
+            {
+                foreach (var e in doc.RootElement.EnumerateArray())
+                {
+                    var v = e.GetProperty("value");
+                    pal[e.GetProperty("key").GetString()] = new[]
+                    {
+                        v.GetProperty("r").GetInt32(), v.GetProperty("g").GetInt32(), v.GetProperty("b").GetInt32()
+                    };
+                }
+            }
+            return pal;
+        }
+    }
+}

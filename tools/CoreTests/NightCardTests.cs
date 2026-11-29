@@ -46,7 +46,7 @@ namespace HRZeroDay.Tests
             yield return Check("every_surface_that_prints_shares_one_wrap", OneWrapForEverySurface);
             yield return Check("every_control_on_the_night_card_answers_the_player", EveryNightControlAnswers);
             yield return Check("the_night_and_the_ending_never_own_the_screen_together", OneScreenAtATime);
-            yield return Check("the_greeting_stays_inside_its_own_chip", GreetingFitsItsChip);
+            yield return Check("the_greeting_is_the_second_reading_now", GreetingFitsItsChip);
             yield return Check("no_two_full_screen_screens_are_ever_up_together", OneFullScreenAtATime);
             yield return Check("the_ending_says_the_run_is_over_and_why", TheEndingSaysWhy);
             yield return Check("a_new_run_keeps_the_player_and_resets_the_run", NewRunKeepsThePlayer);
@@ -160,11 +160,18 @@ namespace HRZeroDay.Tests
                              "'" + line + "' is " + line.Length + " cells in a " + HudRules.GreetCols +
                              "-cell chip -- it runs into the tab beside it");
                 }
-            // the chip itself must clear the LETTER plate below it and the tab beside it
+            // v130.25 (BUG-104): THE CHIP IS NOT DRAWN ANY MORE. Its own constants still describe a box that
+            // would fit (kept so nothing re-invents it), but the thing on screen is the second reading, and the
+            // gate now measures THAT: the column's band must clear the LETTER plate below it, stop short of the
+            // security board beside it, and every line it prints must fit the column in cells.
+            True(HudRules.ReadBottom <= HudRules.PlateY,
+                 "the readings' band reaches the letter tray at y " + HudRules.PlateY);
+            True(HudRules.ReadX - 2 + HudRules.ReadBandW <= HudRules.BoardX,
+                 "the readings' band reaches the security board");
+            True(HudRules.ReadX + HudRules.ReadCols * 5 <= HudRules.MiddleX0,
+                 "the widest reading reaches into the play band");
             True(HudRules.GreetY + HudRules.GreetH <= HudRules.PlateY,
-                 "the greeting chip overlaps the letter tray");
-            True(HudRules.GreetX + HudRules.GreetW <= HudRules.MiddleX0,
-                 "the greeting chip reaches into the play band");
+                 "the retired greeting chip would overlap the letter tray if anyone drew it again");
         }
 
         /// <summary>

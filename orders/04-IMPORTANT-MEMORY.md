@@ -6,6 +6,19 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-02 (v130.25 -- THE STANDING HYGIENE RULE)
+
+- "Maybe put in the must read file that you always have to clear storage spaces, save important ones on the
+  drive and remove old and unnecessary ones"
+  -> **A STANDING ORDER, NOT A ONE-ROUND TASK.** At the END of every round, before replying:
+  1. the round's deliverables (bundle zip, read-me, gate log, key preview renders) go to the Drive folder
+     `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`, and the ids are recorded in `orders/04` and in the handover;
+  2. every superseded zip, old read-me, old gate log, scratch installer, throwaway crop and one-off probe is
+     DELETED from the workspace -- one round's worth of files is what stays here;
+  3. `git status` is clean and no build output (`bin/`, `obj/`, `tools/**/bin`) is left tracked or lying about;
+  4. the reply says, in one line, what was uploaded and what was deleted. A round that ends with a cluttered
+     workspace is an unfinished round, the same as a round that ends without a render.
+
 ## 2026-12-01 (v130.24 -- the limit, the keys, and MERGE TO MAIN)
 
 - "I would also like to merge to main"

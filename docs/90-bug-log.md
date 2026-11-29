@@ -2777,3 +2777,59 @@ that does something is named on the screen that answers to it.
 the keys line collided with the manual's own line (two lines, one control, same words twice). Both were corrected
 in the pixels before shipping, by looking at the render -- which is the only thing that has ever caught this class
 of bug in this project.
+
+## BUG-104 (v130.25) -- the top-left column printed three lines into two rows
+
+The player sent a screenshot: the day line, `HIRED 2/3`, and the LETTER plate all in one 74 px column, with the
+plate's top edge cutting through the hire count, and a pale panel behind the first two lines.
+
+Three separate faults, all mine:
+1. `ObjectPlate.DrawHud` still CALLED `DrawChip` for the greeting chip under a comment that said the chip was
+   retired. The comment shipped; the call did not. (A comment is not a deletion.)
+2. Three `DrawReading` calls shared two rows. `ReadY2 = 16` is the last row that clears `PlateY = 26`.
+3. The column was sized for the LETTER plate's width (13 cells) because the readings were assumed to have to fit
+   the plate's column. They sit ABOVE the plate, so the budget is the room to the play band at x 120: 21 cells.
+
+Fix: `DrawReadBand` (a void strip behind exactly the type it holds, hugging the longer row), `DayHireLine`
+(`D4/5 S2/5 HIRED 2/3`, 19 cells) and `PersonLine` (`MIRA VOSS  T62`, the score is the part that may not be cut),
+`ReadCols = 21`, `LimitLine` on the quiet strip above the monitor at the limit, the day line lifted from `paper_2`
+(0.32) to `textdim` (0.76), and the board's own line from `paper_1` (0.18 on 0.03 = 0.14 gap) to `muted`.
+The double-reading of `HIRED n/3` (column + board) is now said ONCE, on the board.
+
+Gates: `DeskReadTests.ReadingsClearThePlate` (band bottom, band right edge, play band), `ReadingsFitTheColumn`
+(every line, including the longest name, measured in cells), and `NightCardTests.GreetingFitsItsChip` now measures
+the readings that replaced the chip instead of the chip.
+
+## BUG-105 (v130.25) -- a pad fired on button DOWN, so looking at one stamped a person
+
+Every pad, the three night rows and the ALERTS plaque acted on `wasPressedThisFrame`. A player who pressed a pad
+to see whether it was alive had already spent the decision.
+
+New `Core/Rules/PointerRules.cs`: hover = over && !down; long press = over && down && >= 0.45 s; tap = released on
+the same object && < 0.30 s -- and the tap is the ONLY commit. `GameInputRouter` now delivers down/up on both the
+desk path and the night path, and `GameHudObjects` carries `Pressed`/`HeldSeconds` into the model.
+
+Three looks, measured, not argued (`DeskReadTests.HoverLifts`): every object's fill must be brighter hovered than
+resting, and never darker when chosen. That gate found what the eye had been calling "hover doesn't do anything":
+REJECT's hover was its own idle, CONTINUE's chosen step equalled its hover, ALERTS' chosen step was DARKER than
+its hover, the night's rows were steel_2 in all three states, and ALERTS/HELP/flag tabs went DIM when pointed at
+(`paper_0`, 0.108, under the plates' 0.204). All five fixed. A held plate is also drawn INSET (`DrawnHeld`), so
+hold is a different shape from hover, not just a different shade.
+
+## BUG-106 (v130.25) -- the ALERTS panel was never on the screen
+
+Found while fixing the player's "alert tab" report, and it is the most serious of the three. `HudRules.Objects`
+removes the desk while the panel is open and draws a single CLOSE plaque. `DeskBootstrap.SecurityPanelModel()`
+builds the whole panel -- rating, the three parts that add up to it, the bar, the day's alerts -- and NOTHING
+painted it and nothing called the method. So pressing ALERTS greyed the desk down to one button and showed an
+empty corner: the player's "it greys out all the choices", literally.
+
+Fix: `Game/Desk/AlertsPanel.cs` paints the model the rules built (no number decided in the painter), inside
+`ObjectPlate.DrawHud` so the offline dump and Unity draw the same pixels. The panel's rect lives in `HudRules`
+(`PanelX/PanelY/PanelW/PanelH`) because the CLOSE control inside it is an OBJECT, and the object and the frame
+must not be two copies of one rectangle. Also fixed on the way: the card and the object layer were BOTH printing
+the manual's key (two strings crossed through each other), and the answer prompt printed on the key's own row
+with the manual open.
+
+Gates: `DeskReadTests.NeverADeadEnd` walks 64 reachable desk states and fails if any draws no pressable object;
+`HudTests.OverlaysSuppressTheDesk` now allows the popup its own controls and nothing else.

@@ -222,8 +222,16 @@ namespace HRZeroDay.Game.Desk
                 foreach (var l in Wrap(plan.Detail, Columns)) lines.Add(l);
             }
             // ...and how to answer. Last, under the reading, where the eye lands before the rows.
-            lines.Add("");
-            lines.Add(AnswerPrompt);
+            // v130.25 (UI pass): THE INSTRUCTION IS NOT WITH THE MANUAL OPEN. It printed on the very row the
+            // manual's own key prints on, and the player's render showed the two strings crossed through each
+            // other ("MANUAL OPEN - TAB CLOSES IT" over "PRESS 1, 2 OR 3 ..."), which is worse than printing
+            // nothing: two half-legible lines read as a broken screen. The manual replaces the card's copy -- it
+            // does not get added to it -- so the prompt goes with the copy and comes back when the page closes.
+            if (!hintOpen)
+            {
+                lines.Add("");
+                lines.Add(AnswerPrompt);
+            }
             return lines;
         }
 
@@ -351,8 +359,14 @@ namespace HRZeroDay.Game.Desk
             // ---- a hairline over the manual key, so the key reads as its own control and not as more log
             for (int x = HudRules.HintX; x < HudRules.HintX + HudRules.HintW; x++)
                 if (Plot(buffer, w, h, x, HudRules.HintY - 5, rule)) painted++;
-            painted += Text(buffer, w, h, HudRules.HintX, HudRules.HintY,
-                            hintOpen ? "MANUAL OPEN - TAB CLOSES IT" : HintLine(false), glyphs, clockInk, BodyScale);
+            // v130.25 (UI pass): THE CARD DOES NOT PRINT THE KEY -- the OBJECT LAYER DOES.
+            //
+            // The manual's key is an object in HudRules.Objects (it is a target: it takes clicks and presses), and
+            // ObjectPlate paints every object's label. This line printed a second copy of that label at the same
+            // x and y, so the render showed "MANUAL OPEN - TAB CLOSES IT" crossed through by
+            // "TAB: FIELD MANUAL -8S - KEYS 1 2 3 ANSWER" -- the same one-label-one-painter rule that fixed the
+            // smeared answer rows in BUG-102, missed on the one control under them. The hairline above is kept:
+            // it is what makes the key read as its own control rather than as more log.
 
             // ---- THE PLAQUE. The alarm's own light, on the page's bottom-right: it says what this screen is
             // and nothing else. It has no action (see HudRules.Objects) and therefore no click -- a plaque that

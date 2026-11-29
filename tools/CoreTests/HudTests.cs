@@ -301,9 +301,16 @@ namespace HRZeroDay.Tests
                  "the desk HUD draws over the after-hours walk");
             var deb = HudRules.Objects(new HudModel { ShowingDebrief = true });
             True(deb.Count == 1 && deb[0].Id == HudId.Continue, "the debrief draws more than its own CONTINUE");
+            // v130.25: the panel is a POPUP with two controls of its own -- CLOSE (the plaque) and HELP (the
+            // key) -- and nothing of the desk underneath it. The gate used to require exactly one object, which
+            // is why the panel could not say how to close it: the second control was a fail. What matters is
+            // that no DESK object is left clickable behind the popup.
             var alerts = HudRules.Objects(new HudModel { AlertsOpen = true, LetterAvailable = true });
-            True(alerts.Count == 1 && alerts[0].Id == HudId.Alerts,
-                 "the alerts popup leaves desk objects clickable underneath it");
+            True(alerts.Count == 1, "the alerts popup draws " + alerts.Count + " objects, not just its CLOSE");
+            foreach (var o in alerts)
+                True(o.Id == HudId.Alerts || o.Id == HudId.Help,
+                     "the alerts popup leaves " + o.Id + " clickable underneath it");
+            True(alerts[0].Id == HudId.Alerts, "the popup's CLOSE is not the first thing on it");
             return "PASS  the walk, the debrief and the popup each own the corner they are drawn in";
         }
     }

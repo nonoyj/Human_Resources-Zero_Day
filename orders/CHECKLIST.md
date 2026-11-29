@@ -10,6 +10,9 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] `orders/04-IMPORTANT-MEMORY.md` -- the player's own words, verbatim, this turn's instructions included.
 - [ ] `orders/05-phases.md` -- know the phase, the phases left, and this phase's remaining steps.
 - [ ] The workspace is clean: no stale bundles, no scratch PNGs, no tool caches.
+- [ ] **THE HYGIENE ORDER HOLDS (2026-12-02):** at the end of THIS round, the round's deliverables are on the
+      Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw` and every superseded zip / old read-me / old gate log /
+      scratch crop / one-off probe is deleted from the workspace. One round's worth of files lives here, no more.
 
 ## B. While working
 - [ ] Did I look for an existing generator before writing anything new? (`make_menu_room`, `make_desk_room`,
@@ -19,6 +22,9 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] Have I looked at the render, not just the code?
 - [ ] Have I bounds-guarded any `putpixel` loop with a computed coordinate?
 - [ ] If I changed something the menu uses, did I verify the menu is **byte-identical** afterwards?
+
+- [ ] Every control the pointer can land on LIFTS on hover and again when chosen (`DeskReadTests.HoverLifts`) --
+      a control whose hover is its own idle is a control nobody believes in.
 
 ## C. Before saying it works
 - [ ] `CoreTests` -> `ALL TESTS PASSED`

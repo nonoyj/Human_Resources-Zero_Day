@@ -182,6 +182,8 @@ namespace HRZeroDay.Game.Interaction
                 m.IncidentAnswer3 = IncidentCard.ResponseLabel(_game.IncidentPlan.Options[2]);
             }
             m.AlertsOpen = _game.AlertsOpen;
+            // v130.25: the panel's numbers, built by the rules, carried to the painter
+            m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
             m.ShowingDebrief = _game.ShowDebrief;
             m.ShowingSummary = _game.ShowDaySummary;
@@ -190,6 +192,10 @@ namespace HRZeroDay.Game.Interaction
             m.AutoAdvance = _game.autoAdvance;
             m.Hovered = _hovered;
             m.KeyboardArmed = _armed;
+            // v130.25: a hold is drawn as a hold. The seconds are measured HERE, from the moment the button went
+            // down, so the plate arms itself after PointerRules.LongPressSeconds with no timer anywhere else.
+            m.Pressed = _pressed;
+            m.HeldSeconds = _pressed.HasValue ? Time.unscaledTime - _pressStartedAt : 0f;
             var p = s.Paperwork;
             if (p != null && p.flags != null)
             {
@@ -238,10 +244,22 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
               .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
               .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
+              // the panel's own headline and rating, so a new alert repaints the panel instead of leaving the
+              // previous frame's numbers on the glass
+              .Append(m.SecurityPanel == null ? "-" : m.SecurityPanel.Headline + m.SecurityPanel.BarFilled)
+              .Append(m.SecurityPanel == null ? "0" : m.SecurityPanel.Alerts.Count.ToString())
               .Append(m.HintOpen ? 'M' : '-')
               .Append(m.IncidentAnswer1).Append(m.IncidentAnswer2).Append(m.IncidentAnswer3);
             sb.Append(m.Hovered.HasValue ? m.Hovered.Value.ToString() : ".");
             sb.Append(m.KeyboardArmed.HasValue ? m.KeyboardArmed.Value.ToString() : ".");
+            // v130.25: THE HOLD HAS TO REPAINT (BUG-105). The signature decides whether the layer repaints at
+            // all, and it did not carry the press -- so a pad that armed itself after 0.45 s of holding would
+            // have kept the pixels it had when the button went down, and the "hover animation while long
+            // pressed" the player asked for would have been a state change nothing drew. The seconds are kept as
+            // a BUCKET (past the bar or not) so a hold repaints once, at the threshold, not every frame.
+            sb.Append(m.Pressed.HasValue ? m.Pressed.Value.ToString() : ".");
+            sb.Append(PointerRules.IsLongPress(true, m.Pressed.HasValue,
+                                               m.Pressed.HasValue ? m.HeldSeconds : 0f) ? "H" : "-");
             for (int i = 0; i < 5; i++) sb.Append(m.Flagged[i] ? '1' : '0');
             return sb.ToString();
         }
@@ -298,8 +316,42 @@ namespace HRZeroDay.Game.Interaction
             var hit = HudRules.Hit(_objects, canvasX, canvasYTopDown);
             var id = hit == null ? (HudId?)null : hit.Id;
             if (id.Equals(_hovered)) return;
+            // v130.25: this ONLY moves the hover. It must not touch the press -- the router calls Hover right
+            // after Press on the same frame, and a hover that cleared `_pressed` would un-arm the pad the player
+            // is holding in the same breath it armed it (which is exactly what the first draft did).
             _hovered = id;
         }
+
+        /// <summary>The object under a canvas point, without acting on it (v130.25). The router asks this to
+        /// decide whether a press started and ended on the same pad.</summary>
+        public HudId? IdAt(int canvasX, int canvasYTopDown)
+        {
+            var hit = HudRules.Hit(_objects, canvasX, canvasYTopDown);
+            return hit == null ? (HudId?)null : hit.Id;
+        }
+
+        /// <summary>
+        /// THE POINTER IS DOWN ON A PAD (v130.25, BUG-105). This is the hover animation the player asked for:
+        /// from here until Release the plate is drawn ARMED, which is the loudest state a plate has -- so a hold
+        /// says "I can see you" and does nothing else.
+        /// </summary>
+        public void Press(HudId? id, Vector2 screenPoint)
+        {
+            _pressStartedAt = Time.unscaledTime;
+            _pressed = id;
+            _pressedPoint = screenPoint;
+            if (id.HasValue) _hovered = id;      // a press is also a hover: the pad is under the finger
+        }
+
+        /// <summary>The button came up without completing a tap: un-arm the plate, keep the hover.</summary>
+        public void Release()
+        {
+            _pressed = null;
+        }
+
+        private HudId? _pressed;
+        private float _pressStartedAt;
+        private Vector2 _pressedPoint;
 
         /// <summary>The keyboard's selection, so the one object a key would press is the one that lights up.</summary>
         public void Arm(HudId? id)

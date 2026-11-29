@@ -136,7 +136,22 @@ namespace HRZeroDay.Core.Rules
         public int IncidentSecondsLeft;
         /// <summary>Is the Field Manual page open? It is one page, and it is the only way to spend the 8 s.</summary>
         public bool HintOpen;
+
+        /// <summary>
+        /// THE POINTER, AS THE MODEL SEES IT (v130.25, BUG-105). `Pressed` is the object the pointer went DOWN
+        /// on; `HeldSeconds` is how long its button has been down. `PointerRules` turns the pair into hover /
+        /// long press / tap, and `StateOf` is the only place that decides which of the three a plate is drawn in.
+        /// A view that keeps its own copy of this is the second copy this project keeps getting bitten by.
+        /// </summary>
+        public HudId? Pressed;
+        public float HeldSeconds;
         public bool AlertsOpen, HelpVisible;
+        /// <summary>
+        /// THE ALERTS PANEL'S OWN NUMBERS (v130.25). The panel is a model in Core/Rules/SecurityPanel and the
+        /// HUD carries it, rather than the painter reaching into the run: the same rule the night's card obeys.
+        /// Null when the panel is shut, so a closed panel cannot be drawn by accident.
+        /// </summary>
+        public SecurityPanelModel SecurityPanel;
         public bool ShowingDebrief, ShowingSummary, ShowingEnding, ShowingWalk;
         public bool AutoAdvance;
         public int FlagCount = 5;
@@ -178,6 +193,34 @@ namespace HRZeroDay.Core.Rules
         // they get their own band and no plate; an object drawn on top of them would be two things in one
         // place (the first draft did exactly that and the render showed LETTER inside SUBJECT 2/4).
         public const int ReadX = 8, ReadY1 = 6, ReadY2 = 16;
+        /// <summary>
+        /// THE THIRD READING -- the one v130.24 added (v130.25, BUG-104). `ReadY2 = 16` is the LAST line that
+        /// fits above the LETTER plate at `PlateY = 26`, and the render proves it: the day line at y 6..12, the
+        /// hire line at 16..22, and the plate's own top edge at 26. There is NO room for a third line in that
+        /// column, so `ReadRows` below is the whole budget and a gate refuses any state that prints four.
+        /// </summary>
+        public const int ReadRows = 2;
+        /// <summary>
+        /// HOW MANY CELLS A READING MAY BE (v130.25, UI pass). It was 13 -- the LETTER plate's own width,
+        /// because the readings used to be assumed to have to sit inside the plate's column. They do not: the
+        /// plate is BELOW them at y 26, and nothing else exists above it until the security board at x 372. The
+        /// band therefore runs 21 cells (105 px) from x 8, and the two rows carry the day, the subject, the hire
+        /// count and the person: `D5/5 S5/5 HIRED 3/3` is 19 cells (95 px), and the long-name case --
+        /// `WENCESLAO BUENAVENTURA  T62` -- is cut to `WENCESLAO BUENAVE~  T62` at 21. It stopped at 21 and not
+        /// at the frame's own edge because `MiddleX0` is the play band and the gate measures against THAT.
+        /// </summary>
+        public const int ReadCols = 21;
+        /// <summary>
+        /// The band's width: the longest reading the rules will ever print, in pixels, plus the 2 px pad either
+        /// side: `ReadCols` (21) x 5 px = 105, plus 2 + 2 = 109, from x 6 to x 115 -- which stops 5 px short of
+        /// the monitor's frame at `MiddleX0` (the frame's own left edge is at x 120 and the readings sit in the
+        /// margin beside it) and 257 px short of the security board at x 372. The line that may not be crossed is
+        /// the PLAY BAND: a reading that reaches into it is drawn across the room, which is what the greeting
+        /// chip did before this round.
+        /// </summary>
+        public const int ReadBandW = ReadCols * 5 + 4;   // 124 px
+        /// <summary>The bottom of the reading band, exclusive: the row the plate's top edge sits on.</summary>
+        public const int ReadBottom = 26;
 
         // ---- THE GREETING CHIP (v130.19, BUG-098). The name and the role used to be printed straight onto the
         // room, so a two-word surname ran out of the left column and into the LETTER tab beside it: the player's
@@ -208,6 +251,16 @@ namespace HRZeroDay.Core.Rules
         // The plaques sit to the RIGHT of the play band's edge (x 380), under the board. They were at x 372
         // for one draft, which the band test caught: 8 px of ALERTS were in the applicant's face.
         public const int AlertsX = 406, AlertsY = 40;
+
+        // ---- THE ALERTS PANEL (v130.25). The panel's rect lives HERE, in the rules, for one reason: the CLOSE
+        // plaque that shuts it is an OBJECT, and an object's rect is Core's business. The painter reads these
+        // numbers rather than keeping a copy, so the frame the player sees and the control he presses cannot
+        // drift apart. Placed over the room's top-right, clear of the play band (x 120..380) and of the monitor's
+        // frame at x 120: the panel is a popup over the corner the ALERTS plaque lives in.
+        public const int PanelX = 258, PanelY = 12, PanelW = 214, PanelH = 150;
+        /// <summary>Where CLOSE sits while the panel is open: its own bottom-right corner, inside the frame.</summary>
+        public const int PanelCloseX = PanelX + PanelW - PlaqueW - 6,
+                         PanelCloseY = PanelY + PanelH - PlaqueH - 6;
         public const int HelpX = 442, HelpY = 40;
         public const int PlaqueW = 32, PlaqueH = 12;
 
@@ -434,7 +487,14 @@ namespace HRZeroDay.Core.Rules
             // the only object that IS is its own close plaque, which sits where ALERTS was.
             if (m.AlertsOpen)
             {
-                list.Add(Make(HudId.Alerts, AlertsX, AlertsY, PlaqueW, PlaqueH, "CLOSE", m));
+                // v130.25: CLOSE is the panel's own bottom-right corner, not the plaque's old rect -- that rect
+                // sits on the panel's headline, and a close button printed over the number you opened the panel
+                // to read is the "unreadable screen" bug wearing a different hat.
+                list.Add(Make(HudId.Alerts, PanelCloseX, PanelCloseY, PlaqueW, PlaqueH, "CLOSE", m));
+                // ONE CONTROL, AND IT IS THE WAY OUT. A second one (HELP, in the corner where the desk puts it)
+                // landed on the panel's own headline -- the number the player opened the panel to read -- which
+                // is the same pile-up this round exists to remove. The panel has nothing to teach and nowhere to
+                // go: CLOSE is the whole of its interaction.
                 return list;
             }
 
@@ -508,7 +568,18 @@ namespace HRZeroDay.Core.Rules
         {
             if (!Available(o.Id, m)) return HudState.Disabled;
             if (m.KeyboardArmed.HasValue && m.KeyboardArmed.Value == o.Id) return HudState.Armed;
-            if (m.Hovered.HasValue && m.Hovered.Value == o.Id) return HudState.Hover;
+            bool over = m.Hovered.HasValue && m.Hovered.Value == o.Id;
+            bool down = m.Pressed.HasValue && m.Pressed.Value == o.Id;
+            // A HOLD IS THE LOUDEST STATE (v130.25, BUG-105). It outranks hover and the keyboard, because the
+            // player's hand is on it -- and it is the answer to "does this thing see me" without acting.
+            if (PointerRules.IsLongPress(over, down, m.HeldSeconds))
+                return HudState.Armed;
+            // ...AND A PRESS IS A HOVER UNTIL IT IS A HOLD. This is the animation the player asked for: the pad
+            // lights the instant the pointer is on it, warms one step further at the long-press bar, and only a
+            // short release commits. Without this line a pad went DARK during the first 0.45 s of every press,
+            // because "hover" was defined as "no button down" -- a control that blinks out when you touch it
+            // reads as a control that broke. (The gate caught this too: `Pressed` at 0.10 s came back Idle.)
+            if (over) return HudState.Hover;
             return HudState.Idle;
         }
 
@@ -685,6 +756,17 @@ namespace HRZeroDay.Core.Rules
         /// shape missing. The pips are drawn as PIXEL BLOCKS by the view (see PipRect), which is what a
         /// shape-first reading needs anyway: five solid 4x6 blocks read across a room, five characters do not.
         /// </summary>
+        /// <summary>
+        /// A COUNT, IN FIVE CHARACTERS OR FEWER (v130.25, BUG-104). The top-left column is 74 px of type and
+        /// three readings have to fit two rows, so the numbers are printed as `2/3` and `58` -- never as
+        /// `HIRED 2 OF 3` and `TRUST 58`. Two functions here (this one and `HireLine`) are the only places the
+        /// pair is spelled, so the plate, the board and the board's own test read the same words.
+        /// </summary>
+        public static string Ratio(int a, int b)
+        {
+            return a.ToString() + "/" + b.ToString();
+        }
+
         public static string BoardLine(int score)
         {
             return BandWord(score) + " " + score;
@@ -727,9 +809,74 @@ namespace HRZeroDay.Core.Rules
         {
             if (m == null) return "";
             int limit = m.HireLimit > 0 ? m.HireLimit : 3;
-            if (m.Hired >= limit) return "HIRED " + m.Hired + "/" + limit + " - RUN ENDS AT THE NEXT HIRE";
-            return "HIRED " + m.Hired + "/" + limit;
+            return "HIRED " + Ratio(m.Hired, limit);
         }
+
+        /// <summary>
+        /// ROW ONE OF THE TOP-LEFT COLUMN (v130.25, BUG-104): the day, the subject, and the number that ends a
+        /// run -- all three, because the player needed all three and the column only has two rows. At ten, nine
+        /// and seven characters the line is 32 px of a 74 px column, which is why it fits where the old
+        /// `DAY 4/5 SUBJECT 2/5` (20 characters, 100 px) could not.
+        /// </summary>
+        public static string DayHireLine(HudModel m)
+        {
+            if (m == null) return "";
+            return "D" + Ratio(m.Day, m.DayCount) + " S" + Ratio(m.Subject, m.SubjectCount) + " " + HireLine(m);
+        }
+
+        /// <summary>
+        /// ROW TWO: the person and the trust score, the two things a shift is actually about -- FIT to the column
+        /// (v130.25, UI pass). The longest name in the roster is not this build's problem to hope about: the line
+        /// is cut at <see cref="ReadCols"/> with the screen's own `~`, the same marker every other fitted label in
+        /// this game uses, so a long surname shortens the name instead of running under the LETTER plate.
+        /// </summary>
+        public static string PersonLine(HudModel m)
+        {
+            if (m == null) return "";
+            // THE SCORE IS THE PART THAT MAY NOT BE CUT: a name that does not fit is shortened (`WOLFGANG AMADEUS
+            // MOZART-OKONKWO` -> `WOLFGANG AMADEUS~`), because the trust score is the number the whole shift is
+            // played against and the surname is the part the player already knows. The first draft cut the tail
+            // and the gate caught it: the line came back `WOLFGANG AMADEUS MOZART~`, with no score at all.
+            string tail = "  T" + m.Trust.ToString();
+            string name = string.IsNullOrEmpty(m.Name) ? "APPLICANT" : m.Name;
+            int room = ReadCols - tail.Length;
+            if (room < 4) return Fit(name, ReadCols);              // absurd column: say the name, lose the score
+            return Fit(name, room) + tail;
+        }
+
+        /// <summary>
+        /// THE LAST ROW OF THE COLUMN WHEN THE RUN IS AT ITS HIRE LIMIT (v130.25). The player's complaint was
+        /// that a run ended without warning; the count alone (`HIRED 3/3`) is a number, and a number is not a
+        /// warning. This is the sentence, on the row under the count, in the alarm's own colour -- and it is
+        /// only on screen in the one state it describes.
+        /// </summary>
+        public const string LimitLine = "NEXT HIRE ENDS IT";
+        /// <summary>
+        /// Where that sentence goes (v130.25). NOT under the column: the row under `ReadY2` is the LETTER plate's
+        /// own top edge at y 26, which is the exact collision this round exists to remove -- so the warning is
+        /// drawn across the quiet strip above the monitor, left of the security board. Measured: 17 cells = 85
+        /// px from x 150 to x 235, which is 137 px clear of the board at x 372 and 35 px clear of the band, and
+        /// it is inside the column's own 21 cells so the reading budget and this sentence share one number.
+        /// </summary>
+        public const int LimitX = 150, LimitY = 8;
+
+        public static bool AtHireLimit(HudModel m)
+        {
+            if (m == null) return false;
+            int limit = m.HireLimit > 0 ? m.HireLimit : 3;
+            return m.Hired >= limit;
+        }
+
+        /// <summary>Cut a string to `cols` cells, marking the cut with the screen's own `~` (never mid-word noise).</summary>
+        public static string Fit(string text, int cols)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            if (cols < 1 || text.Length <= cols) return text;
+            return text.Substring(0, cols - 1) + "~";
+        }
+
+        /// <summary>The column in cells, as a property for the callers that want it as a number (v130.25).</summary>
+        public static int Columns { get { return ReadCols; } }
 
 
 
@@ -751,7 +898,13 @@ namespace HRZeroDay.Core.Rules
         {
             switch (s)
             {
-                case HudState.Disabled: return "void";
+                // v130.25 (UI pass): a disabled pad was `void` fill with `steel_0` ink -- luma 0.019 on 0.064, a
+                // 0.04 gap. "Grey means dead" is the rule, and dead does not mean UNREADABLE: the player's own
+                // screenshot has CONTAIN as a black word on a black desk, and a control he cannot read is
+                // indistinguishable from a control that is not there. Disabled is now its own quiet pair,
+                // steel_0 fill under steel_3 ink (0.06 under 0.28, a 0.22 gap): clearly dimmer than any live
+                // pad, clearly legible, and the gate below measures it rather than taking my word for it.
+                case HudState.Disabled: return "steel_0";
                 case HudState.Armed: return ArmedFillKey(id);
                 case HudState.Hover: return HoverFillKey(id);
                 default: return FillKey(id);
@@ -763,20 +916,33 @@ namespace HRZeroDay.Core.Rules
             switch (id)
             {
                 case HudId.Approve: return "cyan_2";
-                case HudId.Reject: return "amber_3";
+                // v130.25 (UI pass): the NO pad's idle was amber_3, which was ALSO its hover step -- pointing at
+                // REJECT changed nothing at all. Its idle cannot go darker (its ink is `void`, and amber_2's 0.23
+                // leaves a 0.21 gap where a 5x7 font needs 0.30 -- the InkKey gate caught that draft), so the
+                // HOVER is the step that moves: 0.37 idle -> 0.55 hover -> 0.64 chosen.
+                case HudId.Reject: return "amber_4";
                 // v130.16: CONTAIN is the SIGNAL colour, not a third cyan or a second amber. It is the only
                 // verdict that needs evidence, so it is the only pad in the alarm's own ramp.
                 case HudId.Contain: return "synthdim";
                 // v130.17: the ALARM is `warn`, the palette's amber-4 alarm step (luma 0.83). It is the only
                 // object on the desk that is itself an alarm, so it is the only one allowed warn.
                 case HudId.Incident: return "warn";
+                // v130.25 (UI pass): the night's rows had the same fill hovered, armed AND resting (steel_2), so
+                // the only gesture they answered was the one that committed. Rest 0.21 -> hover 0.28 -> held 0.32.
                 case HudId.Answer1:
                 case HudId.Answer2:
-                case HudId.Answer3: return "steel_2";
-                case HudId.Hint: return "steel_2";
-                case HudId.Continue: return "cyan_3";
+                case HudId.Answer3: return "steel_3";
+                case HudId.Hint: return "steel_3";
+                case HudId.Continue: return "cyan_3";     // hover: 0.80, one step over its idle cyan_2 (v130.25)
                 case HudId.Letter: return "steel_2";
-                default: return "paper_0";
+                // v130.25 (UI pass): HOVER MUST LIFT, NOT SINK. These three fell through to `paper_0` (luma 0.108),
+                // which is DARKER than the plates' idle steel_2 (0.204) -- so hovering ALERTS, HELP or a flag tab
+                // made it go dim, the exact opposite of what a hover is for, and on the player's screenshot the
+                // corner looked dead until you were on it. One step UP from idle for each, and the default is the
+                // step above the plates' own idle rather than a paper dark.
+                case HudId.Alerts: return "amber_2";
+                case HudId.Help: return "steel_3";
+                default: return "steel_3";
             }
         }
 
@@ -792,24 +958,37 @@ namespace HRZeroDay.Core.Rules
             switch (id)
             {
                 case HudId.Approve: return "cyan_3";
-                case HudId.Reject: return "amber_4";
+                // v130.25 (UI pass): chosen must be brighter than hovered, and the amber ramp's next step is the
+                // alarm's own `warn` -- which stays the alarm's. `orange` (0.64) is the warm ramp's hot step and
+                // has no other meaning on this desk, so a chosen NO pad lands there.
+                case HudId.Reject: return "orange";
                 // v130.4: cyan_4 does not exist -- the cyan ramp is four steps, 0..3. A key the palette has
                 // never had paints MAGENTA and logs a warning per frame, which is exactly what the player saw
                 // on the Continue pad. Every key written here must exist in art/kit/palette.json; CoreTests
                 // now asserts that for all three fill tables, so the next one cannot be invented silently.
-                case HudId.Continue: return "cyan_3";
+                // v130.25: chosen must outrank its hovered cyan_3 (0.83), and the cyan ramp ends there -- so a
+                // chosen CONTINUE goes to the palette's top step. It is a bright pad with void ink in every state
+                // (see InkKey), so white is the one step that is unmistakably "this is the one".
+                case HudId.Continue: return "white";
                 // v130.16: CONTAIN, chosen. 'signal' is the alarm's bright step (luma 0.698, against void
                 // ink at 0.019 -- a 0.68 gap), so a pad that has been picked is the brightest thing on the
                 // rack without ever becoming a third cyan.
                 case HudId.Contain: return "signal";
                 case HudId.Incident: return "warn";
+                // v130.25 (BUG-105): the night's rows had the SAME fill hovered and armed (steel_2, 0.20), so
+                // holding a row looked exactly like pointing at it -- the one gesture the player asked to see
+                // on the loudest screen in the game. Armed is now paper_2 (0.32, a 0.62 gap to its white ink)
+                // and the held row is drawn inset on top of that, so hover, hold and rest are three looks.
                 case HudId.Answer1:
                 case HudId.Answer2:
-                case HudId.Answer3: return "steel_2";
-                case HudId.Hint: return "steel_2";
+                case HudId.Answer3: return "paper_2";
+                case HudId.Hint: return "paper_2";
                 case HudId.Letter: return "steel_2";
-                case HudId.Alerts: return "amber_2";
-                case HudId.Help: return "steel_2";
+                // v130.25 (UI pass): the ALERTS plaque's armed step was amber_2 -- DARKER than its own hover, so
+                // holding it made it go quiet. Chosen is one step up from hovered, always: amber_3 (0.37) over
+                // amber_2 (0.23), and the held plate is then drawn inset on top of that.
+                case HudId.Alerts: return "amber_3";
+                case HudId.Help: return "steel_3";
                 default: return "amber_3";     // the flag tabs: their own warm ramp, one step up
             }
         }
@@ -822,8 +1001,8 @@ namespace HRZeroDay.Core.Rules
                 // v130.4: amber_2 is luma 0.23 -- the label on it was measured at a 0.21 gap, and a 5x7 font
                 // needs 0.30. The pad that says no is one step brighter (amber_3, 0.36) so its ink clears the
                 // bar; still warm, still never red-on-red, and still the quieter of the two pads.
-                case HudId.Reject: return "amber_3";
-                case HudId.Continue: return "cyan_2";
+                case HudId.Reject: return "amber_3";      // the NO pad is already dark-inked; see InkKey
+                case HudId.Continue: return "cyan_2";     // the same ladder as its hover/armed steps (v130.25)
                 // v130.16: the CONTAIN pad's body is the PALETTE'S OWN violet (synth / synthdim). It is the
                 // only pad that is neither cyan (yes) nor amber (no) -- and it is the game's synthetic colour,
                 // which is exactly right for a pad that says "this one is a machine". Measured: synth luma
@@ -842,7 +1021,7 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static string InkKey(HudId id, HudState s)
         {
-            if (s == HudState.Disabled) return "steel_0";
+            if (s == HudState.Disabled) return "steel_3";
             // v130.4, BUG-040 -- "Texts are hardly visible", measured rather than argued.
             //   The label on a bright pad used to be `void` when idle and `white` when hovered/armed. On the
             //   HOVERED/ARMED fill (cyan_3, luma 0.74) white is a 0.20 gap and void is 0.72; on a plain pad
@@ -859,15 +1038,30 @@ namespace HRZeroDay.Core.Rules
 
         public static string EdgeKey(HudId id, HudState s)
         {
-            if (s == HudState.Disabled) return "steel_0";
+            if (s == HudState.Disabled) return "steel_1";
             if (s == HudState.Hover || s == HudState.Armed) return "white";
             return "steel_2";
+        }
+
+        /// <summary>
+        /// IS THIS PLATE DRAWN AS HELD? (v130.25, BUG-105.) HOVER and ARMED have to be different at a glance, not
+        /// by a luma step: Approve's hover is cyan_2 (0.65) and its armed is cyan_3 (0.80), which is two very
+        /// light cyans side by side, and the render showed the difference -- it did not show it from across a
+        /// room. The held plate is therefore drawn INSET (the body pulls in a pixel, the fill stays the armed
+        /// fill): the pad visibly goes down under the finger, which is the animation the player asked for, and
+        /// it reads as depth rather than as one more shade of the same colour.
+        /// A KEYBOARD-armed pad is not held -- it is chosen -- so it keeps the flush, bright look.
+        /// </summary>
+        public static bool DrawnHeld(HudId id, HudState s, HudModel m)
+        {
+            if (m == null || s != HudState.Armed) return false;
+            return m.Pressed.HasValue && m.Pressed.Value == id;
         }
 
         /// <summary>A flag tab's ink: ticked or not. Ticked is the ARMED fill, so a set flag is visible.</summary>
         public static string FlagFillKey(bool flagged, HudState s)
         {
-            if (s == HudState.Disabled) return "void";
+            if (s == HudState.Disabled) return "steel_0";      // v130.25: same quiet pair as a dead pad
             if (flagged) return "amber_2";
             return s == HudState.Idle ? "steel_1" : "paper_1";
             // (a flag tab's idle ink below is paper_2 on steel_1 -- 0.72 vs 0.22 value, which measures fine;
@@ -876,7 +1070,7 @@ namespace HRZeroDay.Core.Rules
 
         public static string FlagInkKey(bool flagged, HudState s)
         {
-            if (s == HudState.Disabled) return "steel_0";
+            if (s == HudState.Disabled) return "steel_3";
             // a TICKED flag is amber_2 fill (0.23): void ink on it is a 0.21 gap, i.e. the tick was invisible
             // exactly when it mattered. The tick is white on amber, 0.71.
             return "white";
