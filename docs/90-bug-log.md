@@ -2291,3 +2291,41 @@ props, and props placed by hand against a desk whose perspective was drawn separ
   pixels next to it (BUG-088's prop rects, BUG-089's CrtX box, BUG-089's InLamp box).
 - **Prevention rule:** when two lights overlap, check the CLAMP before tuning the geometry. A sum cap of one
   step makes the second light in every overlap invisible, and no amount of moving ellipses fixes arithmetic.
+
+## BUG-090 (v130.11, FOUND): the light is right in the file and absent on the screen
+
+- **The player, after v130.10:** "The mug, mouse, and papers did not change shades." Correct, and this time it
+  was not a matter of taste -- it is measurable.
+- **The measurement.** His two Play-mode screenshots were registered to the canvas (scale 1.74/1.77, found by
+  normalised cross-correlation against the unlit desk art: correlation 0.92 and 0.94). Then the same canvas
+  pixels were sampled in both:
+  * the mug's body is `rgb(90,85,74)` in BOTH shots, n=208 and n=196. The palette's unlit `cup_1` is
+    `(91,85,74)`. **The mug is exactly its unlit sprite, in both states.**
+  * the mug, the keyboard, the mouse and the papers all sit at the unlit art's own luma (difference
+    -3.2..+1.0 luma, which is the 1.77x resample).
+  * the wood band is DARKER than the unlit art (e.g. row 192: 30.2 vs my unlit 42.1), i.e. the game is not
+    merely missing the lamp's step -- it has no light on that band at all.
+- **His own console agrees.** `the lamp's pool touches 5 surface(s) (the wall-side count, not objects)`.
+  It counts SURFACES, which is the v130.9 defect BUG-087 named, still shipping: five backgrounds, no mug.
+- **Root cause, and why the round did not fix it.** My tool and the game disagreed, and the tool was the one
+  I trusted: `preview_menulamp.py` and the new gate both re-implement the rule from `palette.json` +
+  `MenuLayout`, while the game walks `MenuView.UpTable()`, which is built from
+  `MonitorScreenView.PaletteReadOnly` at load time. No gate has ever executed that code:
+  `grep -rn "UpTable" tools/CoreTests` is empty. The gate measured a re-description of the painter.
+  This is BUG-088's failure mode one level up: the desk round taught me that a step is not a light unless the
+  pixel can take it; this round teaches that a LADDER is not a light unless the table that walks it is the
+  one the game actually loaded.
+- **Also found:** `MenuView.Glow()` -- the layer that paints the warm halo, and the most visible warm element
+  on screen -- never reads `_lampOn`. It cannot: the glow sprite is pre-baked art with the lamp's band burned
+  in, and `strength` is keyed by colour only. So switching the lamp off cannot remove its halo, and switching
+  it on cannot add one. A third of what a player reads as "the lamp" is not switchable.
+- **Also found:** v130.10 closed 74% of the lamp's off-surface light by moving the cone to `(444,166)` 40x70
+  -- but 70% of that ellipse is still INSIDE the 56x132 fixture, and the fixture now skips itself, so that
+  light lands on nothing. The remaining light is spread by a 0.70-falloff plateau: flat, broad, low
+  contrast. That is a wall wash, not a lamp, and it is why the *shape* never looked like a cone in five rounds.
+- **Fix direction (not yet shipped):** give the cone a TIGHT core plus a warm CORTINA on the wall beside the
+  fixture (the shape a real lamp throws), spend the lift on CONTRAST in the band the objects sit in rather
+  than on reach, take the glow layer into the lamp's switch, and -- the important one -- add a gate that runs
+  the game's own `UpTable()` path instead of re-describing it.
+- **Prevention rule:** a gate must execute the same code the player's screen executes. If a test re-derives a
+  table from a data file while the runtime derives it from a loaded cache, the test is measuring the data file.
