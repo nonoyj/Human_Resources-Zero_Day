@@ -2329,3 +2329,33 @@ props, and props placed by hand against a desk whose perspective was drawn separ
   the game's own `UpTable()` path instead of re-describing it.
 - **Prevention rule:** a gate must execute the same code the player's screen executes. If a test re-derives a
   table from a data file while the runtime derives it from a loaded cache, the test is measuring the data file.
+
+### BUG-090, part 2 (v130.11): the halo was cold furniture, and its shape was a fog
+
+Two defects, and neither one was reachable by tuning a light.
+
+  THE HALO COULD NOT GO OUT. The lamp's warm bands lived inside menu/glow.png, and the runtime
+  resolves a glow from a COLOUR. Nothing in that path can ask "is the lamp on", so pressing K took the
+  light off the wood and left the halo burning on the wall and the desk -- which is precisely the pair
+  of symptoms the player reported. The halo is now its own sprite, menu/lamp_glow.png, listed LAST in
+  MenuLayout.GlowSprites, and MenuView.Glow() skips that last layer when the lamp is off.
+
+  THE HALO HAD NO SHAPE. It was a distance transform from the shade's mouth: a fog that grows in every
+  direction, including UP the wall and over the monitor stack. "It still lights up background instead
+  of desk space" is a player describing a fog, not a misplaced ellipse. It is now a cast: a short beam
+  from the mouth (starting at LAMP_WALL_Y - 28, on purpose) and a pool that lands on the desk band and
+  stops there.
+
+  Measured on the shipped sprite: 3184 warm px, of which 75% are in rows 176..214 (the desk band),
+  0 on the fixture, the rest in the short beam. The lamp cone moved to (452,176) 30x56 so it no longer
+  reaches the monitor stack. Room attribution, lamp alone: wood 37%, objects 30%, wall 5%, lamp 0%.
+  Per object: mug 62%, keyboard 48%, mouse 83%, papers 72%.
+
+  TWO NEW GATES, and the first one failed on the way in: the halo lit its own bounding box (2 px) --
+  the rect-instead-of-ink mistake for the third time. The rule is now ink, and the single emissive
+  step on the bulb is exempt (a lit pixel on a bulb IS the bulb).
+
+  AND THE PREVIEW TOOL WAS LYING. It modelled two light passes while the game runs three; it never
+  drew the runtime's glow layer at all. Every picture and every number it produced for five rounds
+  described a room the player does not have. That is this whole bug in miniature: a measurement that
+  does not run the game's own code cannot be evidence about the game.
