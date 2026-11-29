@@ -157,3 +157,6 @@ backend/.pytest_cache/
 # built zips and the Drive READ-ME live outside the repo
 HR-ZeroDay-bundle-*.zip
 READ-ME-v*.txt
+
+# third-party reference shots used for a study; never shipped
+image-search/
