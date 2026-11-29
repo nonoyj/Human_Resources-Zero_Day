@@ -316,6 +316,7 @@ namespace HRZeroDay.Game.Interaction
             // the previous line ended up naming the desk and a rubber stamp as the mouse and the papers.
             var famInk = new int[4];
             var famMoved = new int[4];
+            int offPalette = 0;                          // room px whose RGB is not any palette step
 
             // the lamp can be switched off (v119): the room then keeps its two cold sources and loses the
             // only warm one, which is precisely the demonstration that the warm side is LIGHT
@@ -374,7 +375,9 @@ namespace HRZeroDay.Game.Interaction
                     if (AtLampInk(x, y)) continue;              // the fixture is a source, not a surface
 
                     Color32 lifted;
-                    if (!up.TryGetValue(_room[idx], out lifted)) continue;   // emitting: leave alone
+                    Color32 preLift = _room[idx];
+                    if (ColourKey(preLift) == null) offPalette++;   // BUG-092: not a palette colour
+                    if (!up.TryGetValue(preLift, out lifted)) continue;   // emitting: leave alone
 
                     double lift = 0;
                     for (int li = 0; li < lights.Length; li++)
@@ -414,6 +417,13 @@ namespace HRZeroDay.Game.Interaction
                     Color32 before = _room[idx];
                     int fam = FamilyOf(before);
                     if (fam >= 0) famInk[fam]++;
+                    // THE ROOM MUST BE MADE OF PALETTE COLOURS AT ALL (v130.13, BUG-092). If it is not, the
+                    // ladder is being compared against pixels that only LOOK right, and no amount of light
+                    // will move them. That is what texture compression does: a flat quad keeps its exact
+                    // RGB, a dithered surface comes back a few units off, and the difference between "the
+                    // keyboard brightens and the mug does not" is exactly which surfaces are flat.
+                    var beforeKey = ColourKey(before);
+                    if (beforeKey == null) offPalette++;
                     Color32 once = lifted;
                     for (int extra = 1; extra < add; extra++)
                     {
@@ -450,7 +460,9 @@ namespace HRZeroDay.Game.Interaction
             Debug.Log("[HR//0D] menu light: " + movedPx + " of " + tried + " surface px moved a step, " +
                       MenuLayout.Lights().Length + " sources, ladder " + up.Count + " of " +
                       MenuLayout.Ramps.GetLength(0) + " rungs resolve. Room rebuilt from " + _builtFrom +
-                      " of 7 sprites. Objects: " +
+                      " of 7 sprites" + (offPalette == 0 ? ", all ink palette-exact" :
+                                         ", " + offPalette + " px NOT palette colours") +
+                      ". Objects: " +
                       Family("mug", famInk, famMoved, 0) + ", " +
                       Family("keyboard", famInk, famMoved, 1) + ", " +
                       Family("mouse", famInk, famMoved, 2) + ", " +
@@ -513,6 +525,35 @@ namespace HRZeroDay.Game.Interaction
         }
 
 
+
+        /// <summary>
+        /// A colour as a palette key. The palette is keyed by NAME, and the light compares by VALUE, so this
+        /// asks the one question the pass asks: is this pixel, exactly, one of the room's colours?
+        /// </summary>
+        private static string ColourKey(Color32 c)
+        {
+            var ci = (c.r << 16) | (c.g << 8) | c.b;
+            if (_colourKeys != null)
+            {
+                string hit;
+                if (_colourKeys.TryGetValue(ci, out hit)) return hit;
+                return null;
+            }
+            var pal = MonitorScreenView.PaletteReadOnly;
+            _colourKeys = new Dictionary<int, string>();
+            if (pal != null)
+            {
+                foreach (var kv in pal)
+                {
+                    int key = (kv.Value.r << 16) | (kv.Value.g << 8) | kv.Value.b;
+                    if (!_colourKeys.ContainsKey(key)) _colourKeys[key] = kv.Key;
+                }
+            }
+            string h;
+            return _colourKeys.TryGetValue(ci, out h) ? h : null;
+        }
+
+        private static Dictionary<int, string> _colourKeys;
 
         /// <summary>
         /// Which prop does this colour belong to? -1 for the desk, the wall, the steel of the monitor: taking a

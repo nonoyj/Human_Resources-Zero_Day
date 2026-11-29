@@ -28,6 +28,7 @@ namespace HRZeroDay.Tests
             yield return CheckEveryJsonKeyHasAField();
             yield return CheckEveryLayoutLayerResolves();
             yield return CheckEveryResourcesLoadHasAFile();
+            yield return EverySpriteMetaIsUncompressed();
             yield return CheckTheMenuRoomIsReadable();
             yield return CheckEveryDeskLayerIsReadable();
         }
@@ -412,6 +413,42 @@ namespace HRZeroDay.Tests
         ///   * write_unity_metas.py's READABLE list and ArtKitImporter.MenuRoomSprites() -- the two things
         ///     that would fix it again on a fresh machine.
         /// </summary>
+        /// <summary>
+        /// BUG-092 (v130.13): EVERY sprite meta must pin textureCompression: 0.
+        ///
+        /// The light is a table lookup on EXACT RGB. Anything that perturbs a colour by one unit -- block
+        /// compression, a mip, a filtered sample -- removes that pixel from the table without an error
+        /// anywhere. The room's art is dithered almost everywhere, so compression does not make it look
+        /// "slightly worse": it makes the mug unlightable and leaves the keyboard's flat keys lightable,
+        /// which is precisely the line the player pasted:
+        ///     mug (no ink of its own reached), keyboard 100% of 1010 px, papers (no ink of its own reached)
+        ///
+        /// A whole-project check on purpose. A per-sprite list is how 373 metas ended up shipped without the
+        /// key while one list in one script was being maintained by hand.
+        /// </summary>
+        private static string EverySpriteMetaIsUncompressed()
+        {
+            var root = Path.Combine("unity", "Assets");
+            if (!Directory.Exists(root)) return "FAIL  unity/Assets is missing";
+            var metas = Directory.GetFiles(root, "*.png.meta", SearchOption.AllDirectories);
+            if (metas.Length < 100) return "FAIL  only " + metas.Length + " png metas found; expected hundreds";
+            var bad = new List<string>();
+            foreach (var path in metas)
+            {
+                if (File.ReadAllText(path).Contains("textureCompression: 0")) continue;
+                bad.Add(Path.GetFileName(path));
+            }
+            if (bad.Count > 0)
+            {
+                bad.Sort(StringComparer.Ordinal);
+                return "FAIL  " + bad.Count + " of " + metas.Length + " sprite metas do not pin " +
+                       "textureCompression: 0 (first: " + bad[0] + "). Unity will block-compress them, the " +
+                       "dither will drift off the palette, and the light will skip every surface it drifts on.";
+            }
+            return "PASS  all " + metas.Length + " sprite metas are uncompressed: the room's pixels are the " +
+                   "PNG's pixels when the light reads them";
+        }
+
         private static string CheckTheMenuRoomIsReadable()
         {
             var view = File.ReadAllText("unity/Assets/Scripts/Game/Interaction/MenuView.cs");

@@ -128,6 +128,19 @@ def unity_guid(asset_rel_path: str) -> str:
     return uuid.uuid5(uuid.NAMESPACE_URL, 'hr0d/' + asset_rel_path.replace('\\', '/')).hex
 
 
+# WHY textureCompression: 0 IS ON EVERY META (v130.13, BUG-092)
+#     Unity's TextureImporterCompression enum is 0 = Uncompressed, 1 = Compressed, 2 = CompressedHQ,
+#     3 = CompressedLQ, and THAT KEY is what the importer reads. It was absent from all 373 PNG metas
+#     while `textureFormat: 1` (RGBA32) sat next to it looking like it said the same thing. It does not:
+#     with the key absent Unity falls back to the default, and block compression (DXT/BC) palettises --
+#     every colour in a 4x4 block is mapped onto a small set of endpoints. A FLAT quad keeps its exact RGB;
+#     a DITHERED surface comes back a few units off on every channel.
+#     The room's desk art is dithered almost everywhere, so the mug, the papers and the wood lost their
+#     exact palette colours, and the light -- which moves a pixel only when its RGB is EXACTLY a palette
+#     step -- silently stopped being able to light them. The keyboard's keys are flat blocks, so they
+#     survived, which is exactly what the player's console line reported:
+#         Objects: mug (no ink of its own reached), keyboard 100% of 1010 px, papers (no ink reached)
+#     Do not "simplify" this away: textureFormat is the storage format, textureCompression is the decision.
 def sprite_meta(guid: str, ppu: int = 16, readable: bool = False) -> str:
     return f"""fileFormatVersion: 2
 guid: {guid}
@@ -146,6 +159,7 @@ TextureImporter:
   filterMode: 0
   aniso: 1
   maxTextureSize: 2048
+  textureCompression: 0
   textureFormat: 1
   compressionQuality: 50
   compressionLevel: 0
@@ -195,6 +209,7 @@ TextureImporter:
   filterMode: 0
   aniso: 1
   maxTextureSize: 2048
+  textureCompression: 0
   textureFormat: 1
   textureSettings:
     serializedVersion: 2

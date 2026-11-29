@@ -14,6 +14,7 @@ TextureImporter:
   filterMode: 0
   aniso: 1
   maxTextureSize: 2048
+  textureCompression: 0
   textureFormat: 1
   textureSettings:
     serializedVersion: 2

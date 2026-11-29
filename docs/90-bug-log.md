@@ -2435,3 +2435,41 @@ composited room would look like.
 DELIBERATELY NOT DONE: the 5 collapsed ladder rungs (95 palette keys, 89 distinct colours) are left
 alone. Checked their cost -- the keyboard's top step is exact, one step of the mouse drifts in hue. The
 line now prints "21 of 26 rungs resolve" so it stops being re-discovered as a mystery.
+
+### BUG-092 (v130.13): THE ROOT CAUSE. Every sprite meta was missing textureCompression: 0
+
+Nine rounds of fixing the light, and the light was never the problem.
+
+  THE PLAYER'S OWN LINE SAID IT:
+      Objects: mug (no ink of its own reached), keyboard 100% of 1010 px, papers (no ink of its own reached)
+      ... Room rebuilt from 7 of 7 sprites.   All 5081 of 5081 surface px moved a step.
+
+  Everything was working: all seven sprites composited, the ladder resolved, and the pass moved every
+  pixel it tried. And the mug, the papers and the mouse -- which are drawn in cup_1, paper_1, mouse_2 --
+  had NO INK THAT MATCHED A PALETTE COLOUR AT ALL.
+
+  WHY: not one of the 373 PNG .meta files in the project had a `textureCompression` key. That is the
+  field Unity's TextureImporter reads for TextureImporterCompression (0 = Uncompressed, 1 = Compressed,
+  2 = CompressedHQ, 3 = CompressedLQ). With it absent, Unity applies the DEFAULT -- block compression.
+  `textureFormat: 1` (RGBA32) sat in every meta looking like it said the same thing, and it does not:
+  textureFormat is the storage enum, textureCompression is the decision. The C# importer sets the right
+  value, but only when someone runs HR//0D > Import Art Kit; a fresh project open reads the METAS.
+
+  WHY IT PRODUCED EXACTLY THESE SYMPTOMS: block compression maps every colour in a 4x4 block onto a small
+  set of endpoints. A FLAT quad (the keyboard's keys) keeps its exact RGB. A DITHERED surface (the mug,
+  the papers, the wood) comes back a few units off on every channel. The light moves a pixel only when its
+  RGB is EXACTLY a palette step, so compression deleted the dithered props from the ladder and left the
+  flat ones alone. "The keyboard brightens and the mug does not" is a compression signature, not a
+  lighting bug, and no amount of work on the pass could ever have changed it.
+
+  FIXED: `textureCompression: 0` on all 373 metas, added to both templates in write_unity_metas.py, and
+  gated by `every_sprite_meta_is_uncompressed` (whole project, not a per-sprite list -- a hand-maintained
+  list is how 373 files shipped without the key). Verified by deleting the line from desk.png.meta: the
+  gate fails and names the file.
+
+  AND THE LINE NOW NAMES IT TOO: `..., all ink palette-exact` or `..., 8123 px NOT palette colours`. If a
+  room ever comes back off-palette again, the console says so instead of reporting a confident 100%.
+
+THIS WAS THE LAST ROUND ON THIS BUG. The lesson is the one this file keeps recording: every gate checked
+the code, and the failure was in a file nobody was checking -- a texture importer setting that looked
+correct because a NEIGHBOURING field said something similar.
