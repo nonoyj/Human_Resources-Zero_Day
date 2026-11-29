@@ -1,37 +1,52 @@
 <#
 .SYNOPSIS
-    v130.16, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
+    v130.17, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7).
 
-    THIS ROUND ADDS THE CONTAIN VERDICT. You asked for a capture action that is not a rejection, that
-    reduces how many synthetics apply afterwards, and that therefore raises the difficulty. It is built,
-    it is gated, and the pad is on your desk.
+    TWO THINGS YOU ASKED FOR THIS ROUND.
 
-      A third pad, CONTAIN, sits above APPROVE.
-        * It is DRAWN DEAD AND GREY until you open something -- the person, the letter, a tool result.
-          A press on it does nothing. That refusal is the whole lesson: you may not call something a
-          machine because it feels wrong.
-        * A contain is paid for with ONE of your two daily metadata scans. Two a day, so at most two
-          contains, and only where you can prove it.
-        * It pays +6 trust against a rejection's +4, and it takes that synthetic OUT OF THE RUN: it
-          will not apply again.
-        * Containing a PERSON is the worst result in the game: -10 trust, a new alert ("YOU CONTAINED A
-          PERSON.") that outranks every other kind, and the ending reads it FIRST -- a run where a person
-          was contained can never say "five clean days".
-        * The ones that are left get harder, because the adversary learns. EvasionLevel 0..3 counts your
-          successful contains: 0 the tell is in the pixels, 1 in the file, 2 in a contradiction, 3 it
-          arrives wearing a COUNTERFEIT tell -- a real person carrying one synthetic artifact, so that
-          acting on a single signal is no longer a habit, it is a loss.
+    1. "events where the AI tries to compromise the companies data and the player has to take proper
+       response ... the user is guided by the game ... puzzles to solve."
 
-      WHAT TO LOOK AT ON YOUR SCREEN: the CONTAIN pad (lower left, above APPROVE). It should be a dark
-      violet slab with a white CONTAIN on it, and it should NOT light up when you hover it before you
-      have opened anything. Open the letter, then hover again -- it becomes the bright violet, and it
-      answers.
+       Six nights are now a RULE with numbers, not a wish: ransomware, password spray, phishing, a USB
+       drive left at reception, MFA push fatigue, and data leaving the building. Each one offers THREE
+       answers and exactly one of them stops it:
+
+         right    the alarm stops, 0 of 60 damage, +4 trust
+         half     the tempting middle -- block the IP, jar the drive, restart the servers:
+                  the alarm stops, the CAUSE does not. One third gets through, -1 trust
+         wrong    pay the ransom, plug the drive in, approve the push, reset every account:
+                  all of it through, -6 trust, and the building is one notch worse
+         ignored  the night's 75 seconds run out: -8, which is WORSE than answering badly,
+                  because a bad answer is a decision and silence is not.
+
+       The guidance is the alarm line, the two lines of log that actually decide it (the domain, the
+       fact the accounts are not locked yet, the folder name on the drive), and a Field Manual page you
+       can open at the cost of 8 of the night's 75 seconds.
+
+       A clean five-day run gets ONE night, on night 4. A building with corruption on the floor gets
+       every night. Nothing happens before night 3 -- you cannot be punished by a system you have not met.
+
+    2. "I want to put consequences that will affect the game if the player compromised a real human."
+
+       The -10 at the stamp was a cost you pay once. These do not go away, and they compound:
+         trust        -6 per person, charged when the day closes
+         references   -4 per person, so the reference line answers less often
+         the floor    -1 per person, fed into the SECURITY number in the corner, so the pips drop
+       A perfect day afterwards does not refund any of it. That is asserted by a gate.
+
+    HONEST STATUS, BEFORE YOU LOOK: the RULE, the pacing, the alarm object and the human cost are built and
+    gated. THE NIGHT IS NOT ON SCREEN YET. The answer card, the alarm firing, the 75-second clock and the
+    save round-trip are the next four steps (P8.5-P8.9 in docs/22). You will NOT see an incident tonight.
+    What you WILL see: nothing changed on the desk, because nothing on the desk changed.
+
+    I also logged BUG-093 from your screenshots: the debrief card is drawn OVER the monitor's text. That is
+    a layout fix and it goes with the answer card, in the next round, not this one.
 
         What it leaves behind for me:
-        <repo>\gate-v130.16.log     every gate's full output, plus the ERROR/FAIL lines at the end
+        <repo>\gate-v130.17.log     every gate's full output, plus the ERROR/FAIL lines at the end
 
     Change $zip / $repo below if your paths differ. Nothing else needs editing.
 #>
@@ -63,9 +78,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.16.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.17.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.16'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.17'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -73,12 +88,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.16 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.17 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.16 bundle is about 17.7 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.17 bundle is about 17.7 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -89,12 +104,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.16.ps1') {
-    Die ("this zip is not the v130.16 bundle -- it has no HR-ZeroDay/orders/RUN-v130.16.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.17.ps1') {
+    Die ("this zip is not the v130.17 bundle -- it has no HR-ZeroDay/orders/RUN-v130.17.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
-         "and check that its size is about 18.8 MB (19,500,000 bytes or more).")
+         "and check that its size is about 18.7 MB (19,500,000 bytes or more).")
 }
-Ok "this is the v130.16 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.17 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -155,7 +170,7 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.16.log'
+$log = Join-Path $repo 'gate-v130.17.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -171,8 +186,11 @@ function Try-Run ($label, $block) {
     git -C $repo log --oneline -3
     git -C $repo status --short
 
-    '=== the round is where I said it is (expect: the verdict, the pad, the ramp) ==='
-    if (Test-Path (Join-Path $repo 'docs\20-the-contain-mechanic.md')) { 'doc 20 present' } else { 'FAIL doc 20 MISSING' }
+    '=== the round is where I said it is (expect: the night rule, the alarm, the human cost) ==='
+    if (Test-Path (Join-Path $repo 'docs\22-the-night-shift.md')) { 'doc 22 present' } else { 'FAIL doc 22 MISSING' }
+    if (Test-Path (Join-Path $repo 'unity\Assets\Scripts\Core\Rules\IncidentRules.cs')) { 'IncidentRules present' } else { 'FAIL IncidentRules MISSING' }
+    Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs') -Pattern 'HudId.Incident|AlarmX = 386' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Rules\RunLedger.cs') -Pattern 'TrustRuinEach|FloorPenaltyEach' | ForEach-Object { '    ' + $_.Line.Trim() }
     Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Data\Enums.cs') -Pattern 'Contain = 4' | ForEach-Object { '    ' + $_.Line.Trim() }
     Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs') -Pattern 'ContainW = 74, ContainH = 20' | ForEach-Object { '    ' + $_.Line.Trim() }
     Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Rules\RunLedger.cs') -Pattern 'public int EvasionLevel' | ForEach-Object { '    ' + $_.Line.Trim() }
@@ -202,12 +220,12 @@ function Try-Run ($label, $block) {
 
 # ---------------------------------------------------------------- 5. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|doc 20|Contain = 4|EvasionLevel' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|doc 22|IncidentRules|TrustRuin|FloorPenalty' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
-Write-Host 'Send me that file, plus a screenshot of Play mode with the CONTAIN pad on screen.' -ForegroundColor Cyan
+Write-Host 'Send me that file. No screenshot is needed this round: no C# that draws anything changed. A gate line that differs from v130.16 is the interesting thing.' -ForegroundColor Cyan
 
 # ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------
 Write-Host ''
