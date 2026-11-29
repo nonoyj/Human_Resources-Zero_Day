@@ -24,13 +24,16 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
        Drive and rebuildable with `scripts/Build-Bundle.ps1 -Version <v>`.
   MEASURED AFTER THE CLEANUP: workspace 860 MB -> 58 MB (`.git` 47 MB of history, nothing else over 6 MB).
 
-- THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `1z7_r2eJNkvkqIo7K7Rn9NQYJKXkUZj3Q` and the three-screen
+- THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `18OICpVkCbykTk38_SunNzNDED3gQchlM` (20,640,821 B, md5
+  `bba4eec9720ba800746cd296a1ddc8aa`, commit `21b9894`), the three-screen
   render `1lio1v4W5wv_oDrLV5QYYmVDaC5UNizwa`, plus the untouched long-term archive
   `HR-ZeroDay-archive-sources.zip` `1KUuyPe4joHWmApVTw-U4zD_FpD6mXEaZ`. Twenty-six superseded bundles,
   read-mes, gate logs and renders (v130.13 -> v130.24) were moved to the Drive trash this round, so the folder
   shows what is current and nothing else. Workspace: the v130.24 zip, the v130.18-era night renders and the
-  build output were deleted; THE LOCAL TOOLCHAIN (`devsdk/`, 753 MB) is kept but is now git-ignored, because the
-  gates cannot run without it and re-downloading it every round costs more than it saves.
+  build output were deleted. CORRECTION to the sentence that used to sit here: the toolchain is NOT kept in the
+  workspace. `tools/sandbox_setup.sh` now installs it into `$HOME/.cache/hr0d-tools` (a snapshot-excluded cache)
+  and one command re-creates it. Measured: workspace 78 MB, of which `.git` is 47 MB and the whole working tree
+  is 31 MB; nothing else is over 6 MB.
 
 
 - "Maybe put in the must read file that you always have to clear storage spaces, save important ones on the
