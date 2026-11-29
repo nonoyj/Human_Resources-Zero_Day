@@ -52,6 +52,7 @@
 
     What it leaves behind for me:
         <repo>\gate-v130.19.log     every gate's full output, plus the ERROR/FAIL lines at the end
+#>
 
 $ErrorActionPreference = 'Stop'
 

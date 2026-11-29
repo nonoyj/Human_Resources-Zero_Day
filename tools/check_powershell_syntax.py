@@ -235,8 +235,18 @@ def main(argv):
     if argv:
         files = [os.path.abspath(a) for a in argv]
     else:
-        files = sorted(glob.glob(os.path.join(REPO, "scripts", "*.ps1"))) + \
-                sorted(glob.glob(os.path.join(REPO, "*.ps1")))
+        # EVERY .ps1 IN THE REPO, NOT JUST scripts/ AND THE ROOT (v130.19, BUG-099).
+        #
+        # This looked in exactly two places, so `orders/RUN-v<ver>.ps1` -- the one file the player actually runs,
+        # typed into a console by hand -- was never parsed by any gate in any round. v130.19 shipped a RUN script
+        # with its header comment never closed; Build-Bundle.ps1 verified the *name* of the file and the
+        # check_powershell_syntax gate verified 17 files that did not include it, so both said PASS and the
+        # player got "The terminator '#>' is missing from the multiline comment" as the whole of the round.
+        #
+        # Globbing the tree has a second virtue: a new script anywhere is covered by default instead of by
+        # remembering to add its folder here.
+        files = sorted(glob.glob(os.path.join(REPO, "**", "*.ps1"), recursive=True))
+        files = [f for f in files if os.sep + ".git" + os.sep not in f]
     files = [f for f in files if os.path.isfile(f)]
     if not files:
         print("no .ps1 files found")

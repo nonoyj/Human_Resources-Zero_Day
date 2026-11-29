@@ -259,6 +259,44 @@ if ([IO.File]::ReadAllText($pastePath) -notmatch "\$want = ''") {
 }
 OK "the paste block is unstamped, as the two-copy rule requires (BUG-049)"
 
+# ---------------------------------------------------------------------------------------------
+# BUG-099 (v130.19): A PARSE ERROR IS A DEAD BUNDLE, SO CHECK IT HERE, INSIDE THE ZIP.
+#
+# v130.19 shipped a RUN script whose header comment was never closed. Every gate was green and every one of
+# them had looked at the wrong file: this script verified the NAME of the handover file and the syntax gate
+# only globbed scripts/ and the repo root, so orders/RUN-v<ver>.ps1 -- the single file the player runs -- was
+# never parsed by anything. The player's whole round was one sentence from PowerShell:
+#   The terminator '#>' is missing from the multiline comment.
+#
+# The check belongs here because this is the last thing that touches an archive before a player does: it parses
+# every .ps1 IN THE ZIP, not in the working tree, so what is verified is what is shipped.
+$parseScript = Join-Path ([IO.Path]::GetTempPath()) ("hrd-parse-" + [guid]::NewGuid().ToString('N') + ".ps1")
+$parseOrder = Join-Path ([IO.Path]::GetTempPath()) ("hrd-unzip-" + [guid]::NewGuid().ToString('N'))
+if (Test-Path -LiteralPath $parseOrder) { Remove-Item -LiteralPath $parseOrder -Recurse -Force }
+try {
+    Expand-Archive -LiteralPath $zip -DestinationPath $parseOrder -Force
+    $psFiles = Get-ChildItem -LiteralPath $parseOrder -Recurse -Filter *.ps1 -File |
+               Where-Object { $_.FullName -notmatch '\\\.git\\' }
+    if (-not $psFiles -or $psFiles.Count -lt 5) { D "the zip holds only $(@($psFiles).Count) .ps1 file(s) -- the handover is not in it" }
+    $badScripts = @()
+    foreach ($f in $psFiles) {
+        $e = $null; $t = $null
+        $null = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$t, [ref]$e)
+        if ($e -and $e.Count) {
+            $badScripts += ("{0}:{1}  {2}" -f $f.Name, $e[0].Extent.StartLineNumber, $e[0].Message)
+        }
+    }
+    if ($badScripts.Count) {
+        D ("PowerShell cannot PARSE $($badScripts.Count) script(s) in this bundle -- the player would get a parse " +
+           "error and nothing else:`n         " + ($badScripts -join "`n         "))
+    }
+    OK "$($psFiles.Count) PowerShell file(s) inside the zip parse cleanly"
+}
+finally {
+    if (Test-Path -LiteralPath $parseOrder) { Remove-Item -LiteralPath $parseOrder -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $parseScript) { Remove-Item -LiteralPath $parseScript -Force -ErrorAction SilentlyContinue }
+}
+
 $hashFull = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
 $size = (Get-Item -LiteralPath $zip).Length / 1MB
 $hash = $hashFull
