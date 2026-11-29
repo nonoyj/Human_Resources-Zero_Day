@@ -105,6 +105,23 @@ namespace HRZeroDay.Game.Interaction
         public int Day { get { return _shift.Day; } }
         public int Trust { get { return _shift.Trust; } }
         public int CorruptionLevel { get { return _shift.CorruptionLevel; } }
+
+        /// <summary>
+        /// v130.17 (the player's ask): how much a wrongful containment is still costing the run AFTER the
+        /// stamp. Derived from the shift's ledger -- never a stored number, so a save/resume cannot disagree
+        /// with it -- and read by the HUD's own security figure (DeskBootstrap.SecurityNow).
+        /// </summary>
+        public int HumanRuin { get { return _shift.PeopleContained > 0 ? _shift.PeopleContainedPenalty : 0; } }
+
+        /// <summary>
+        /// v130.17: the night's incident lands in the run, through the one place trust and corruption are
+        /// already changed. Nothing here re-decides the numbers -- IncidentRules did that.
+        /// </summary>
+        public void ApplyIncident(HRZeroDay.Core.Rules.IncidentOutcome outcome)
+        {
+            if (outcome == null) return;
+            _shift.ApplyIncidentTrust(outcome.TrustDelta, outcome.CorruptionGained);
+        }
         public bool Finished { get { return _shift.RunFinished; } }
         public bool DayFinished { get { return _shift.DayFinished; } }
         public float ObservationSeconds { get { return _observationSeconds; } }

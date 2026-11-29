@@ -31,11 +31,82 @@ namespace HRZeroDay.Tests
             yield return AContainedSyntheticNeverAppliesAgain();
             yield return AWrongfulContainIsTheLoudestResult();
             yield return EvasionRisesOnlyOnASuccessfulContain();
+            yield return ContainingAPersonCostsTheRestOfTheRun();
+            yield return TheFloorNeverForgivesTwoInTheSameNight();
         }
 
         private static void True(bool condition, string message)
         {
             if (!condition) throw new Exception(message);
+        }
+
+        // ------------------------------------------------------------------ 7 + 8. the consequences
+        /// <summary>
+        /// THE PLAYER'S SECOND ASK (verbatim): "I want to put consequences that will affect the game if the
+        /// player compromised a real human." The -10 at the stamp is the FIRST cost, and a cost the player pays
+        /// once is a cost they can forget. So the ledger carries three that outlive the stamp:
+        ///
+        ///   trust      -6 per person, applied at the day's close
+        ///   references -4 per person, the standing relationship the game spends all run building
+        ///   the floor  -1 per person, which is fed into the HUD's own security figure
+        ///
+        /// They are asserted as arithmetic because a consequence you cannot add up is a line of dialogue.
+        /// </summary>
+        private static string ContainingAPersonCostsTheRestOfTheRun()
+        {
+            var clean = new RunLedger();
+            True(clean.TrustRuin == 0 && clean.RelationshipRuin == 0 && clean.FloorPenalty == 0,
+                 "a run with nobody contained is already being punished");
+            True(clean.RuinLine() == null, "a run with nobody contained prints a ruin line anyway");
+
+            var one = new RunLedger();
+            one.Record(new RunDay { Day = 2, Approved = 3, Rejected = 2, CorrectCalls = 5, TrustAtEnd = 90,
+                                    HumansContained = 1 });
+            True(one.TrustRuin == RunLedger.TrustRuinEach,
+                 "one person costs " + one.TrustRuin + " trust after the fact, expected " + RunLedger.TrustRuinEach);
+            True(one.RelationshipRuin == RunLedger.RelationshipRuinEach,
+                 "one person costs " + one.RelationshipRuin + " of reference relationship");
+            True(one.FloorPenalty == RunLedger.FloorPenaltyEach,
+                 "one person leaves a floor penalty of " + one.FloorPenalty);
+            True(!string.IsNullOrEmpty(one.RuinLine()), "the run cannot explain what the person cost it");
+
+            var two = new RunLedger();
+            for (int d = 1; d <= 5; d++)
+                two.Record(new RunDay { Day = d, CorrectCalls = 4, TrustAtEnd = 80,
+                                        HumansContained = (d == 2 || d == 4) ? 1 : 0 });
+            True(two.PeopleContained == 2, "two people on two days read as " + two.PeopleContained);
+            True(two.TrustRuin == 2 * RunLedger.TrustRuinEach, "two people cost " + two.TrustRuin + " trust");
+            True(two.FloorPenalty == 2 * RunLedger.FloorPenaltyEach, "two people left a floor penalty of " + two.FloorPenalty);
+
+            // it does not decay: a later perfect day does not pay it back
+            two.Record(new RunDay { Day = 5, Approved = 5, Rejected = 0, CorrectCalls = 5, TrustAtEnd = 100 });
+            True(two.TrustRuin == 2 * RunLedger.TrustRuinEach,
+                 "a perfect following day refunded part of the cost (" + two.TrustRuin + ")");
+            return "PASS  one contained person costs " + one.TrustRuin + " trust, " + one.RelationshipRuin +
+                   " reference and " + one.FloorPenalty + " on the floor, for the rest of the run and with no refund";
+        }
+
+        /// <summary>
+        /// TWO PEOPLE IN ONE RUN CANNOT BE A FOOTNOTE. The design rule the player set is that a compromised
+        /// human is the game's worst result, so the cost has to COMPOUND faster than the score can recover:
+        /// two people is -12 trust after the fact, and it can never be reached by accident, because a contain
+        /// needs a tell and two people carrying tells is a player who is not reading.
+        /// </summary>
+        private static string TheFloorNeverForgivesTwoInTheSameNight()
+        {
+            var one = new RunLedger();
+            one.Record(new RunDay { Day = 3, CorrectCalls = 4, TrustAtEnd = 70, HumansContained = 1 });
+            var two = new RunLedger();
+            two.Record(new RunDay { Day = 3, CorrectCalls = 3, TrustAtEnd = 60, HumansContained = 2 });
+
+            True(two.TrustRuin == 2 * one.TrustRuin, "the cost does not compound: 1 person " + one.TrustRuin +
+                 ", 2 people " + two.TrustRuin);
+            True(two.FloorPenalty > one.FloorPenalty, "two people do not leave a worse floor than one");
+            True(two.Verdict() != one.Verdict(), "one contained person and two print the same ending");
+            True(one.Verdict().IndexOf("ONE PERSON", StringComparison.Ordinal) >= 0,
+                 "one contained person is not named in the ending: '" + one.Verdict() + "'");
+            return "PASS  the cost compounds (2 people = -" + two.TrustRuin + " trust, floor -" + two.FloorPenalty +
+                   ") and one person and two print different endings";
         }
 
         // ------------------------------------------------------------------ fixtures

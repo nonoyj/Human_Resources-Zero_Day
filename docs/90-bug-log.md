@@ -2473,3 +2473,24 @@ Nine rounds of fixing the light, and the light was never the problem.
 THIS WAS THE LAST ROUND ON THIS BUG. The lesson is the one this file keeps recording: every gate checked
 the code, and the failure was in a file nobody was checking -- a texture importer setting that looked
 correct because a NEIGHBOURING field said something similar.
+
+## BUG-093 -- the callout card is drawn over the CRT it is explaining (v130.16 screenshots)
+
+**What the player's screenshot shows.** `DECISION RECORDED / CONTAINED. BUT YOUR STATED REASON WAS NOT THE ONE
+THE RECORD SUPPORTS. THE EVIDENCE WAS: A MOLE SITS ON THE...` -- a six-line card sitting at roughly x 400..700,
+y 165..290 in a 1016x668 capture, i.e. **over the monitor's glass**, cutting the applicant's card text
+(`####] 100 / GALLARDO / SYSTEMS ADMINISTRATOR / ID ... / GRAD ...`) in half. The second screenshot shows the
+same collision with the hotspot label `JAW AND NECK` over `####] 100`.
+
+**Why it is a bug and not a taste.** The game's own rule (`orders/09` H17, and the HUD study `docs/19`): an
+object may not be drawn where it covers the thing the player must read, and the desk's play band
+(`x 120..380`, `y 40..230`) is empty by design and by gate. The callout is drawn OUTSIDE that band and over the
+one surface the game's fiction is *about*.
+
+**The fix (P8.1, next round).** The card is a panel, so it gets a rect like every other panel: it is placed in
+the empty band the walk pages already use, its copy is wrapped to the glass's own 20-column grid, and a gate
+asserts `no_callout_rect_overlaps_the_glass_or_the_applicant` for every text length the debrief can produce
+(the longest is 96 characters, which is the one in the screenshot).
+
+**Not fixed in v130.17 on purpose:** v130.17 is the night's rule and the human cost; mixing a layout fix into it
+is how a round with two subjects gets neither of them verified.

@@ -252,8 +252,15 @@ namespace HRZeroDay.Game.Interaction
             get
             {
                 if (Session == null) return SecurityRules.Start;
-                return SecurityRules.Compute(Session.Trust, Session.CorruptionLevel,
-                                             Session.Shift.SyntheticsHired);
+                // v130.17 (the player: "I want to put consequences that will affect the game if the player
+                // compromised a real human"). The RUN's human cost lands on the number the HUD shows, as a
+                // floor penalty: one contained person is -3 on the rating, and it is on top of the -10 charged
+                // at the stamp and the -6 charged at the day summary. Three effects, one mistake, and the pip
+                // bar moves -- which is the only reason a punishment is not decoration.
+                int rating = SecurityRules.Compute(Session.Trust, Session.CorruptionLevel,
+                                                   Session.Shift.SyntheticsHired);
+                int ruin = Session.HumanRuin;
+                return ruin <= 0 ? rating : SecurityRules.Clamp(rating - ruin);
             }
         }
 
@@ -388,6 +395,55 @@ namespace HRZeroDay.Game.Interaction
                 if (ledger == null) return false;
                 return ledger.OpenedSurfaces.Count > 0 || ledger.FoundCount > 0;
             }
+        }
+
+        // ---- v130.17: the night (docs/22) -----------------------------------------------------------------
+        /// <summary>Is the alarm on screen? While it is, the answer card owns the desk.</summary>
+        public bool IncidentOpen { get; private set; }
+        /// <summary>The outcome of the night, once answered. The day summary reads it.</summary>
+        public Core.Rules.IncidentOutcome LastIncident { get; private set; }
+        private Core.Rules.IncidentPlan _incidentPlan;
+        private Core.Rules.IncidentResponse _incidentAnswer;
+
+        /// <summary>The alarm's own copy, for the answer card. Null when no night is happening.</summary>
+        public Core.Rules.IncidentPlan IncidentPlan { get { return IncidentOpen ? _incidentPlan : null; } }
+
+        /// <summary>
+        /// Called when a day closes and a night begins. The rule decides WHETHER there is a night (day >= 3,
+        /// seeded per run); this only asks it and opens the alarm. A night with no incident is the normal case
+        /// and it says nothing at all.
+        /// </summary>
+        public void BeginNight(int day)
+        {
+            if (IncidentOpen) return;
+            var kind = Core.Rules.IncidentRules.ForNight(day, Session != null ? Session.Seed : 0,
+                                                        Session != null ? Session.CorruptionLevel : 0);
+            if (kind == Core.Rules.IncidentKind.None) return;
+            _incidentPlan = Core.Rules.IncidentRules.Plan(kind);
+            _incidentAnswer = Core.Rules.IncidentResponse.None;
+            LastIncident = null;
+            IncidentOpen = true;
+            Cue(Sfx.Phone);
+        }
+
+        /// <summary>
+        /// v130.17: answer the night's incident. The clock is not running; the alarm either stops or runs out,
+        /// and both are recorded. Nothing here decides the numbers -- IncidentRules does that, and this method
+        /// only carries the answer to it.
+        /// </summary>
+        public void AnswerIncident(Core.Rules.IncidentResponse answer)
+        {
+            if (!IncidentOpen) return;
+            _incidentAnswer = answer;
+            IncidentOpen = false;
+            var outcome = Core.Rules.IncidentRules.Answer(_incidentPlan, answer, null);
+            LastIncident = outcome;
+            if (Session != null) Session.ApplyIncident(outcome);
+            // The night has no new sounds: a right answer is the confirm ding the desk already owns, a
+            // half answer is the page turn, and letting it all through is the deny buzz. Nothing new to mix.
+            Cue(outcome.Correct ? Sfx.Key : (outcome.DamageSuffered >= outcome.MaxDamage ? Sfx.Deny : Sfx.Page));
+            if (outcome.CorruptionGained > 0)
+                RaiseAlert(SecurityRules.Alert(AlertKind.CorruptionRose, Session != null ? Session.Day : 0, null));
         }
 
         /// <summary>Space/Enter: advance the debrief, then the day summary, then the next applicant.</summary>

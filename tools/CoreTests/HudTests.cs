@@ -66,6 +66,11 @@ namespace HRZeroDay.Tests
             list.Add(new HudModel { LetterAvailable = true, EvidenceOpen = true });
             list.Add(new HudModel { EvidenceOpen = true, Hovered = HudId.Contain });
             list.Add(new HudModel { EvidenceOpen = true, KeyboardArmed = HudId.Contain });
+            // v130.17: the ALARM, live. Same lesson as the contain pad one round earlier: an object that is
+            // absent from every fixture is an object no coverage gate has ever looked at.
+            list.Add(new HudModel { IncidentOpen = true });
+            list.Add(new HudModel { IncidentOpen = true, Hovered = HudId.Incident });
+            list.Add(new HudModel { IncidentOpen = true, KeyboardArmed = HudId.Incident });
             return list;
         }
 
@@ -174,6 +179,9 @@ namespace HRZeroDay.Tests
                 // v130.16: CONTAIN is on the keyboard too. C for contain, next to A and S, because a verdict a
                 // player cannot reach without a mouse is a verdict that half the players will never use.
                 case HudId.Contain: return "C";
+                // v130.17: the alarm is answered with Y (yes, deal with it). It is the one night control, so
+                // one key that opens the answer card is enough; the three answers themselves are 1..3.
+                case HudId.Incident: return "Y";
                 case HudId.Alerts: return "TAB / ESC";
                 case HudId.Help: return "F1";
                 case HudId.Continue: return "SPACE";
@@ -191,6 +199,9 @@ namespace HRZeroDay.Tests
                     {
                         case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4: case HudId.Flag5:
                             True(m.LetterOpen, o.Id + " is drawn outside the letter -- nothing it could do");
+                            break;
+                        case HudId.Incident:
+                            True(m.IncidentOpen, o.Id + " is drawn with no night happening");
                             break;
                         case HudId.Approve:
                         case HudId.Reject:

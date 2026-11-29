@@ -159,6 +159,36 @@ namespace HRZeroDay.Core.Rules
                 });
         }
 
+        /// <summary>
+        /// v130.17 (the player's ask): what containing a REAL PERSON was worth, AFTER the day summary.
+        /// RunDay.HumansContained is recorded at the stamp and is the run's memory; this is the run's
+        /// PUNISHMENT, and it compounds, because one wrongful containment is one more reason for the staff
+        /// to stop telling you anything.
+        ///
+        /// Three effects, all derived, so a save/resume cannot disagree with them:
+        ///   TrustRuin          -6 per person, on top of the -10 already charged at the stamp
+        ///   RelationshipRuin   -4 per person: the reference line answers less often (feeds ReferenceCall)
+        ///   FloorPenalty       -1 per person (so one person is -3): the room is worse than corruption says
+        /// </summary>
+        public const int TrustRuinEach = 6;
+        public const int RelationshipRuinEach = 4;
+        public const int FloorPenaltyEach = 1;
+
+        public int TrustRuin { get { return PeopleContained * TrustRuinEach; } }
+        public int RelationshipRuin { get { return PeopleContained * RelationshipRuinEach; } }
+        public int FloorPenalty { get { return PeopleContained * FloorPenaltyEach; } }
+
+        /// <summary>The one sentence that explains the whole cost, for the day summary and the ending.</summary>
+        public string RuinLine()
+        {
+            if (PeopleContained == 0) return null;
+            return PeopleContained == 1
+                ? "ONE PERSON WAS CONTAINED. TRUST -" + TrustRuin + ", REFERENCES -" + RelationshipRuin +
+                  ", THE FLOOR -" + FloorPenalty + "."
+                : PeopleContained + " PEOPLE WERE CONTAINED. TRUST -" + TrustRuin + ", REFERENCES -" +
+                  RelationshipRuin + ", THE FLOOR -" + FloorPenalty + ".";
+        }
+
         /// <summary>Rebuilds the ledger from a save. Correct-call counts are recomputed from what was
         /// recorded -- they are a function of the day's outcome, never stored separately, so they cannot
         /// drift from the numbers the player saw.</summary>

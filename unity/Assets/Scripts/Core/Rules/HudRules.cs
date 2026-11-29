@@ -45,6 +45,7 @@ namespace HRZeroDay.Core.Rules
         Approve,      // the stamp pad, green
         Reject,       // the stamp pad, red
         Contain,      // v130.16: the CONTAIN pad, above the two stamps -- grey until a surface is opened
+        Incident,     // v130.17: the alarm, bottom-right -- press it to answer, or let the night run out
         Alerts,       // the security board: the ALERTS panel
         Help,         // the ? plaque
         Continue      // the big forward arrow (debrief / summary / ending)
@@ -87,6 +88,14 @@ namespace HRZeroDay.Core.Rules
         /// objects already obey -- the pad is visible, and it says no by being grey.
         /// </summary>
         public bool EvidenceOpen;
+        /// <summary>
+        /// v130.17 (docs/22): is a night incident on screen? While it is, the alarm object exists, the clock
+        /// stops, and the only thing the player can do is answer it or ignore it. Ignoring it is a choice with
+        /// a price, so the object is ALWAYS pressable -- unlike the contain pad, there is no rule refusing it.
+        /// </summary>
+        public bool IncidentOpen;
+        /// <summary>The three answers, as labels. Read from IncidentPlan in the view, never decided here.</summary>
+        public string IncidentAnswer1 = "", IncidentAnswer2 = "", IncidentAnswer3 = "";
         public bool AlertsOpen, HelpVisible;
         public bool ShowingDebrief, ShowingSummary, ShowingEnding, ShowingWalk;
         public bool AutoAdvance;
@@ -139,6 +148,10 @@ namespace HRZeroDay.Core.Rules
         // row: 480 px only fits two 74 px pads plus the arrow, and the two stamps must not move -- the player
         // has months of muscle memory for where APPROVE is. Same width, same height, one row up.
         public const int ContainX = 6, ContainY = 212, ContainW = 74, ContainH = 20;
+        // v130.17: the ALARM sits bottom-right, in the desk's own furniture band (y 236..264), clear of the
+        // play band's right edge at x 380 and clear of the CONTINUE arrow's row. It is not in the middle:
+        // the alarm must never cover the applicant's face or the glass the player is reading.
+        public const int AlarmX = 386, AlarmY = 236, AlarmW = 88, AlarmH = 26;
         public const int ContinueX = 386, ContinueY = 240, ContinueW = 88, ContinueH = 24;
 
         /// <summary>
@@ -187,6 +200,7 @@ namespace HRZeroDay.Core.Rules
                 list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
                 list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
                 list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
+            if (m.IncidentOpen) list.Add(Make(HudId.Incident, AlarmX, AlarmY, AlarmW, AlarmH, "ALARM", m));
                 return list;
             }
 
@@ -201,6 +215,7 @@ namespace HRZeroDay.Core.Rules
             list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
             list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
+            if (m.IncidentOpen) list.Add(Make(HudId.Incident, AlarmX, AlarmY, AlarmW, AlarmH, "ALARM", m));
             return list;
         }
 
@@ -252,6 +267,11 @@ namespace HRZeroDay.Core.Rules
                     // anything". Drawn always, clickable only once a surface is open.
                     return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding
                            && m.EvidenceOpen;
+                case HudId.Incident:
+                    // v130.17: present only while the night is happening, and ALWAYS pressable while it is.
+                    // There is no "you may not answer" state: ignoring the alarm is a legitimate move that
+                    // costs 8 trust, so the control must not refuse it.
+                    return m.IncidentOpen;
                 case HudId.Alerts:
                     return true;                                 // always: it is CLOSE while it is open
                 case HudId.Help:
@@ -412,6 +432,9 @@ namespace HRZeroDay.Core.Rules
                 // v130.16: CONTAIN is the SIGNAL colour, not a third cyan or a second amber. It is the only
                 // verdict that needs evidence, so it is the only pad in the alarm's own ramp.
                 case HudId.Contain: return "synthdim";
+                // v130.17: the ALARM is `warn`, the palette's amber-4 alarm step (luma 0.83). It is the only
+                // object on the desk that is itself an alarm, so it is the only one allowed warn.
+                case HudId.Incident: return "warn";
                 case HudId.Continue: return "cyan_3";
                 case HudId.Letter: return "steel_2";
                 default: return "paper_0";
@@ -440,6 +463,7 @@ namespace HRZeroDay.Core.Rules
                 // ink at 0.019 -- a 0.68 gap), so a pad that has been picked is the brightest thing on the
                 // rack without ever becoming a third cyan.
                 case HudId.Contain: return "signal";
+                case HudId.Incident: return "warn";
                 case HudId.Letter: return "steel_2";
                 case HudId.Alerts: return "amber_2";
                 case HudId.Help: return "steel_2";
@@ -463,6 +487,7 @@ namespace HRZeroDay.Core.Rules
                 // 0.447 vs white ink 0.941 = a 0.49 gap, and synthdim 0.662 vs white = 0.28 -- under the bar,
                 // so the hover step uses the darker of the two and the idle step the darker still.
                 case HudId.Contain: return "synth";
+                case HudId.Incident: return "amber_4";
                 case HudId.Letter: return "steel_1";
                 default: return "steel_2";               // the plaques: a lit edge, dark body
             }
@@ -484,7 +509,8 @@ namespace HRZeroDay.Core.Rules
             // v130.16: CONTAIN is on this list too. Its fills are synth 0.447 (white clears it at 0.49) and
             // signal 0.698 (white manages only 0.24 -- under the bar), and ink must go the opposite way from
             // the fill, not "bright pads get dark ink": see the note below.
-            bool bright = id == HudId.Approve || id == HudId.Reject || id == HudId.Continue || id == HudId.Contain;
+            bool bright = id == HudId.Approve || id == HudId.Reject || id == HudId.Continue ||
+                          id == HudId.Contain || id == HudId.Incident;
             return bright ? "void" : "white";
         }
 

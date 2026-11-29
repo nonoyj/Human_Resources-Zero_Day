@@ -13,6 +13,7 @@ Always answer this, in this shape, in every reply.
 | P5 | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **COMPLETE v119.7** |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | started v119.6 |
 | P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20` |
+| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[####......]` 4/9 | **rule built v130.17**, `docs/22` |
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
 
@@ -136,3 +137,32 @@ one synthetic artifact -- and that is a generator change plus one invariant (`I5
 must be narrowed to "level < 3", on purpose and in writing, not by loosening the test).
 
 **P7 does not close P1.** Audio hooks and the Android build are still the oldest untouched items on the board.
+
+## P8 -- THE NIGHT SHIFT (opened v130.17, spec in `docs/22`)
+
+The player: *"events where the AI tries to compromise the companies data and the player has to take proper
+response in order to mitigate it, the user is guided by the game on what to do and will give him puzzles to
+solve"* and *"I want to put consequences that will affect the game if the player compromised a real human."*
+
+`[####......]` 4 of 9. The RULE is built and gated; the night is not yet on screen.
+
+1. [x] `IncidentRules` -- six nights, three answers each, one right / one half / one wrong, damage and copy.
+       Gates: `an_incident_offers_exactly_one_right_answer`, `the_right_answer_stops_all_of_it`,
+       `a_half_answer_lets_a_third_through`, `the_tempting_answers_are_the_wrong_ones`,
+       `an_ignored_alarm_is_worse_than_a_wrong_answer`, `every_kind_teaches_and_every_line_is_paintable`.
+2. [x] the pacing -- nothing before night 3, exactly one night in a clean run, every night on a corrupt floor,
+       seeded. Gate: `no_incident_before_the_third_night`.
+3. [x] the alarm object -- `HudId.Incident` at `386,236 88x26`, pointer + `Y`, live in the fixtures.
+       Gate: the HUD coverage pair now walks it (`every clickable object has a key`).
+4. [x] the human cost of a wrongful contain -- trust -6, references -4, floor -1 per person, permanent.
+       Gates: `containing_a_person_costs_the_rest_of_the_run`, `the_floor_never_forgives_two_in_the_same_night`.
+5. [ ] `IncidentCard` -- three painted rows, `1/2/3` or tap, every row inside the glass. Gate:
+       `every_incident_answer_row_fits_the_glass_and_is_paintable`.
+6. [ ] fire the alarm -- `Continue()` calls `BeginNight(closedDay)` before the sweep; the outcome prints on the
+       day summary with its teaching line. Gate: `a_closed_day_can_raise_one_night_and_only_one`.
+7. [ ] the 75 s clock and the `Tab` hint that costs 8 s. Gate: `the_hint_costs_time_from_the_night`.
+8. [ ] the consequence made visible -- `RuinLine()` on the day summary, and `ReferenceCall` reads
+       `RelationshipRuin` so the reference line really answers less. Gate: `a_contained_person_dulls_the_reference_line`.
+9. [ ] save/resume the run's human cost. Gate: `save_round_trip_keeps_contained_people`.
+
+**Nothing in P8 needs new art**, which is why it is worth doing before the next painting round.

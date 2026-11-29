@@ -6,6 +6,25 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-30 (v130.17 -- the night shift, and the cost of containing a person)
+
+- "Is it possible for us to have events where the AI tries to compromise the companies data and the player has
+  to take proper response in order to mitigate it, the user is guided by the game on what to do and will give
+  him puzzles to solve."
+  -> `docs/22-the-night-shift.md` + `Core/Rules/IncidentRules.cs`. Six nights (ransomware, password spray,
+  phishing, USB drop, MFA fatigue, data exfil), three answers each: one stops it, one contains it, one lets it
+  through. Right = 0 damage, +4 trust; half = one third through, -1; wrong = all of it, -6, +1 corruption;
+  the alarm running out = -8, which is WORSE than answering badly. Six gates. The guidance is the alarm line,
+  the log detail that decides it, and a Field Manual page that costs 8 of the night's 75 seconds.
+- "I want to put consequences that will affect the game if the player compromised a real human."
+  -> three consequences that outlive the stamp and never decay: trust -6 per person at the day's close,
+  references -4 (the reference line answers less), and -1 per person on the FLOOR, fed into the HUD's own
+  security figure so the punishment is visible every frame. Two gates, including "a perfect following day
+  refunded part of the cost" -- which must fail.
+- The screenshots he sent (his words were the pictures): the CONTAIN pad works, the DEBRIEF card reads
+  "DECISION RECORDED / CONTAINED. BUT YOUR STATED REASON WAS NOT THE ONE THE RECORD SUPPORTS", and the
+  read-out card is drawn OVER the CRT's text. That last one is logged as BUG-093 and is a P8.1 task.
+
 ## 2026-11-30 (v130.16 -- the contain verdict, built; and "push to the backend AI what they have to do")
 
 - "Btw we must push to the backends ai what they will have to do now and everything we did"

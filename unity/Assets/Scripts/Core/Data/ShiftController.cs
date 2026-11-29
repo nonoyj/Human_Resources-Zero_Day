@@ -47,12 +47,26 @@ namespace HRZeroDay.Core.Data
         public int SyntheticsHired { get; private set; }
         public int SyntheticsCaught { get; private set; }
         public int WrongfulRejections { get; private set; }
+
+        // ---- v130.17, the human cost (the player's ask) --------------------------------------------------
+        /// <summary>Real people contained this run. Counted here so the HUD's rating can feel it.</summary>
+        public int PeopleContained { get; private set; }
+        /// <summary>
+        /// The FLOOR penalty a wrongful containment leaves on the building's rating: 1 per person, so one
+        /// person is -3 and two is -6. Deliberately small per head and permanent -- it is the difference
+        /// between "you made a mistake" and "the mistake is still yours next shift".
+        /// </summary>
+        public int PeopleContainedPenalty { get { return PeopleContained * 3; } }
         public int CorruptionLevel
         {
             get
             {
-                if (SyntheticsHired >= 3) return 3;
-                return SyntheticsHired;      // 0,1,2 -> visible degradation (ADR-003)
+                // v130.17: the hires rule is unchanged -- what is added is the nights the player got wrong,
+                // which are a separate source of the same decay. Additive, clamped, and derived, so nothing
+                // has to store a level that could drift from the thing that caused it.
+                int fromHires = SyntheticsHired >= 3 ? 3 : SyntheticsHired;   // 0,1,2 (ADR-003)
+                int total = fromHires + IncidentCorruption;
+                return total > 3 ? 3 : total;
             }
         }
         public RunOutcome Outcome { get; private set; }
@@ -107,6 +121,23 @@ namespace HRZeroDay.Core.Data
             var result = ScoringService.Evaluate(input);
             Trust = Math.Max(0, Math.Min(100, Trust + result.TrustDelta));
 
+            if (input.Decision == Decision.Contain)
+            {
+                // v130.16: a contain is neither an approval nor a rejection. It is counted on its own line so
+                // the ledger, the rating and the day summary can all tell it apart from both. A contained
+                // synthetic is one that will never apply again; a contained PERSON is the run's worst mark.
+                if (result.SyntheticContained > 0) DaySyntheticCaught++;
+                if (result.HumanContained > 0)
+                {
+                    DayWrongful++;
+                    WrongfulRejections++;
+                    PeopleContained++;
+                }
+                CurrentIndex++;
+                CheckDefeat();
+                return result;
+            }
+
             if (input.Decision == Decision.Approve)
             {
                 DayApproved++;
@@ -125,6 +156,22 @@ namespace HRZeroDay.Core.Data
             CheckDefeat();
             return result;
         }
+
+        /// <summary>
+        /// v130.17: the night's incident. Trust and corruption both move through here, the same way a stamp's
+        /// trust does, so a save, a summary or an ending can never disagree with what the player watched.
+        /// Corruption is NOT stored: this class derives it from the synthetics hired, so an incident adds a
+        /// separate, additive floor level rather than mutating that rule.
+        /// </summary>
+        public void ApplyIncidentTrust(int trustDelta, int corruptionGained)
+        {
+            Trust = Math.Max(0, Math.Min(100, Trust + trustDelta));
+            if (corruptionGained > 0) IncidentCorruption = Math.Min(3, IncidentCorruption + corruptionGained);
+            CheckDefeat();
+        }
+
+        /// <summary>Corruption added by answered-for-wrong nights (0..3), on top of the hires' own level.</summary>
+        public int IncidentCorruption { get; private set; }
 
         private void CheckDefeat()
         {
