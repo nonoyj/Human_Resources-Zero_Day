@@ -880,18 +880,17 @@ namespace HRZeroDay.Tests
                     };
                 }
             }
-            var up = new Dictionary<string, string>();
-            for (int i = 0; i < MenuLayout.Ramps.GetLength(0); i++)
-                if (!up.ContainsKey(MenuLayout.Ramps[i, 0])) up[MenuLayout.Ramps[i, 0]] = MenuLayout.Ramps[i, 1];
-            foreach (var k in pal.Keys)
-            {
-                int cut = k.LastIndexOf('_');
-                if (cut <= 0) continue;
-                int n;
-                if (!int.TryParse(k.Substring(cut + 1), out n)) continue;
-                string nxt = k.Substring(0, cut) + "_" + (n + 1);
-                if (pal.ContainsKey(nxt) && !up.ContainsKey(k)) up[k] = nxt;
-            }
+            // THE SHIPPED LADDER, not a copy of it (v130.11, BUG-090). This used to build its own table --
+            // declared rungs first, then any `material_N -> material_(N+1)` it could infer from the json -- which
+            // made the gate STRICTLY MORE OPTIMISTIC than the game: the inference found rungs the runtime never
+            // had, so the gate lit props the painter could not. The gate now calls MenuLayout.Ladder(), the same
+            // function MenuView.UpTable() calls, and fails loudly if a declared rung will not resolve.
+            string firstBad;
+            int missing = MenuLayout.LadderMissing(pal.ContainsKey, out firstBad);
+            True(missing == 0, missing + " of the ladder's " + MenuLayout.Ramps.GetLength(0) + " rungs do not " +
+                                "resolve against the shipped palette (first: " + firstBad + "). Those materials " +
+                                "are pixels the light can never move, which is BUG-090.");
+            var up = MenuLayout.Ladder(pal.ContainsKey);
             var byRgb = new Dictionary<int, string>();
             foreach (var kv in pal) byRgb[(kv.Value[0] << 16) | (kv.Value[1] << 8) | kv.Value[2]] = kv.Key;
 

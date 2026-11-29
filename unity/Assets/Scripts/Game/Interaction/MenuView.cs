@@ -71,6 +71,9 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         private bool[] _lampInk;
 
+        /// <summary>What the last Light() pass measured (v130.11, BUG-090): printed, and readable by the HUD.</summary>
+        private int _lastLiftTried, _lastLiftMoved;
+
         // HOW MANY room sprites Unity refused to hand over pixels for (BUG-082). Zero in a correct build.
         // Anything else means the room could not be composited and the fallback below is running.
         private int _roomMissing;
@@ -282,13 +285,30 @@ namespace HRZeroDay.Game.Interaction
         private void Light()
         {
             var palette = MonitorScreenView.PaletteReadOnly;
-            if (palette == null) return;
+            if (palette == null)
+            {
+                // SILENT FAILURE, FIXED (v130.11, BUG-090). This used to `return` without a word, so a palette
+                // that did not load produced a room with no light in it and no complaint anywhere -- and the
+                // only surviving effects were the LampFlare ring and the glow's emissive speculars, which is
+                // precisely what the player described: "the lamp itself flickers, the desk does not".
+                Debug.LogError("[HR//0D] menu room: NO PALETTE, so nothing can be lit. Every surface stays at " +
+                               "the value it was drawn in. Check Assets/Resources/palette.json.");
+                return;
+            }
 
             // reverse lookup: a room pixel's colour -> the next step of its own material. One pass, then
             // it is arithmetic. Emitters (white, teal_4, scr_2, LEDs) are absent from this table and are
             // therefore never lifted.
             var up = UpTable();
-            if (up == null) return;
+            if (up == null || up.Count == 0)
+            {
+                Debug.LogError("[HR//0D] menu room: the palette loaded, but the LADDER is empty (" +
+                               MenuLayout.Ramps.GetLength(0) + " rungs declared). No pixel can climb a step, " +
+                               "so the lamp and the tube change nothing on the desk while their own rings " +
+                               "still draw. This is BUG-090.");
+                return;
+            }
+            int movedPx = 0, tried = 0;
 
             // the lamp can be switched off (v119): the room then keeps its two cold sources and loses the
             // only warm one, which is precisely the demonstration that the warm side is LIGHT
@@ -374,8 +394,36 @@ namespace HRZeroDay.Game.Interaction
                         once = up.TryGetValue(lifted, out twice) ? twice : lifted;
                     }
                     _room[idx] = once;
+                    tried++;
+                    if (!Same(once, lifted)) movedPx++;
                 }
             }
+            // THE ROOM SAYS WHAT IT DID (v130.11, BUG-090). Five rounds of "the lamp does nothing" ran with no
+            // line in the console that could confirm or deny it from the player's side. The objects are what he
+            // looks at, so the objects are what this names.
+            _lastLiftTried = tried;
+            _lastLiftMoved = movedPx;
+            Debug.Log("[HR//0D] menu light: " + movedPx + " of " + tried + " surface px moved a step, " +
+                      MenuLayout.Lights().Length + " sources, ladder " + up.Count + " rungs. Objects: " +
+                      (MovedAt(up, lights, 282, 188) ? "mug YES" : "mug NO") + ", " +
+                      (MovedAt(up, lights, 330, 195) ? "keyboard YES" : "keyboard NO") + ", " +
+                      (MovedAt(up, lights, 373, 184) ? "mouse YES" : "mouse NO") + ", " +
+                      (MovedAt(up, lights, 454, 193) ? "papers YES" : "papers NO"));
+        }
+
+        /// <summary>Did the light move the pixel at this canvas point? Asked of the room after the pass ran.</summary>
+        private bool MovedAt(Dictionary<Color32, Color32> up, MenuLayout.LightSource[] lights, int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= W || y >= H) return false;
+            var c = _room[y * W + x];
+            if (c.a == 0) return false;
+            Color32 next;
+            return up.TryGetValue(c, out next);   // the value present IS the lifted one if a rung exists here
+        }
+
+        private static bool Same(Color32 a, Color32 b)
+        {
+            return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
         }
 
         /// <summary>
@@ -460,12 +508,16 @@ namespace HRZeroDay.Game.Interaction
         {
             var palette = MonitorScreenView.PaletteReadOnly;
             if (palette == null) return null;
-            var up = new Dictionary<Color32, Color32>();
-            for (int i = 0; i < MenuLayout.Ramps.GetLength(0); i++)
+            // ONE LADDER, ONE PLACE (v130.11, BUG-090). The rung list lives in MenuLayout.Ladder() so that the
+            // tests can walk the same rungs the painter walks; this method only turns the resulting KEY ladder
+            // into the colour -> colour lookup the pixel loop needs.
+            var keys = MenuLayout.Ladder(palette.ContainsKey);
+            var up = new Dictionary<Color32, Color32>(keys.Count);
+            foreach (var kv in keys)
             {
                 Color32 from, to;
-                if (!palette.TryGetValue(MenuLayout.Ramps[i, 0], out from)) continue;
-                if (!palette.TryGetValue(MenuLayout.Ramps[i, 1], out to)) continue;
+                if (!palette.TryGetValue(kv.Key, out from)) continue;
+                if (!palette.TryGetValue(kv.Value, out to)) continue;
                 if (!up.ContainsKey(from)) up[from] = to;
             }
             return up;

@@ -256,6 +256,50 @@ namespace HRZeroDay.Core.Rules
         };
 
         /// <summary>
+        /// The LADDER ITSELF, as one function (v130.11, BUG-090): colour key -> the next step of its own
+        /// material, resolved against a palette.
+        ///
+        /// This exists because it was written out TWICE -- once inside MenuView's painter and once, differently,
+        /// inside a test -- and the test measured the copy. Five rounds of green gates said the light reached the
+        /// mug while the player's screenshot said the mug was still at its unlit colour, and both statements
+        /// were true: the test walked a ladder re-derived from palette.json, the game walked one built from the
+        /// palette it had actually loaded. There is now one function. The painter calls it, the gate calls it,
+        /// and a gate that calls this CANNOT disagree with what ships.
+        /// </summary>
+        /// <remarks>
+        /// `has` is "does this palette key exist", not the palette itself: this file is Core and must not name a
+        /// Unity type. The painter passes `palette.ContainsKey`; a gate passes the keys it decoded from the
+        /// shipped json. One function, two callers, one answer.
+        /// </remarks>
+        public static Dictionary<string, string> Ladder(Func<string, bool> has)
+        {
+            var up = new Dictionary<string, string>();
+            if (has == null) return up;
+            for (int i = 0; i < Ramps.GetLength(0); i++)
+            {
+                string a = Ramps[i, 0], b = Ramps[i, 1];
+                if (!has(a) || !has(b)) continue;
+                if (!up.ContainsKey(a)) up[a] = b;
+            }
+            return up;
+        }
+
+        /// <summary>How many rungs of the declared ladder this palette can actually resolve.</summary>
+        public static int LadderMissing(Func<string, bool> has, out string first)
+        {
+            first = null;
+            if (has == null) { first = "no palette"; return Ramps.GetLength(0); }
+            int missing = 0;
+            for (int i = 0; i < Ramps.GetLength(0); i++)
+            {
+                if (has(Ramps[i, 0]) && has(Ramps[i, 1])) continue;
+                missing++;
+                if (first == null) first = Ramps[i, 0] + " -> " + Ramps[i, 1];
+            }
+            return missing;
+        }
+
+        /// <summary>
         /// One step PER SOURCE, no more. A room lit by two lamps is not twice as bright as a room lit by one,
         /// and in pixel art a second step is the difference between "lit" and "washed out".
         /// </summary>
