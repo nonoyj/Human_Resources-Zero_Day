@@ -200,6 +200,14 @@ arrow   20,226 CONTINUE                             drawn once the night is answ
 
 `ALARM 1:15` is the night's clock counting the 75 seconds (docs/22 section 3), not a time of day.
 
+### v130.21 -- the night waits for the receipt
+
+The player reached his fourth night and found the walk on screen with every key dead. The night had been raised
+on the frame the day closed and the walk was opened over it (orders 70 vs 180), so the alarm was live underneath a
+receipt. The night is now **owed** when the day closes and **raised** by `OnSweepFinished` -- after the walk, before
+the summary. `HudRules.NightMayBegin` / `WalkMayOpen` are the rule, `no_two_full_screen_screens_are_ever_up_together`
+is the gate, and the router now asks the night, then the walk, then the desk, on keys and pointer alike.
+
 ### And it shipped twice, because the handover could not run
 
 The first delivery (v130.19) was a bundle whose archive was correct and whose `RUN` script had an unclosed header

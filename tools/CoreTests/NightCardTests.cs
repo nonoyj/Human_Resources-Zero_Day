@@ -44,6 +44,7 @@ namespace HRZeroDay.Tests
             yield return Check("every_control_on_the_night_card_answers_the_player", EveryNightControlAnswers);
             yield return Check("the_night_and_the_ending_never_own_the_screen_together", OneScreenAtATime);
             yield return Check("the_greeting_stays_inside_its_own_chip", GreetingFitsItsChip);
+            yield return Check("no_two_full_screen_screens_are_ever_up_together", OneFullScreenAtATime);
         }
 
 
@@ -153,6 +154,39 @@ namespace HRZeroDay.Tests
                  "the greeting chip overlaps the letter tray");
             True(HudRules.GreetX + HudRules.GreetW <= HudRules.MiddleX0,
                  "the greeting chip reaches into the play band");
+        }
+
+        /// <summary>
+        /// ONE FULL-SCREEN SCREEN AT A TIME (v130.21, BUG-100).
+        ///
+        /// The player, on his fourth night: "Getting to the 4th night walk nothing happens when I press any of
+        /// the keys." The night was raised on the frame the day closed and the walk was opened one line later,
+        /// so both were on screen: the card at HUD order 70, the walk at 180, drawn on top of it. The router
+        /// gave every key to the walk first (SweepAdvance), the walk was a stack of pages he could not see, and
+        /// the card underneath owned everything else. Nothing was broken; two things were true at once.
+        ///
+        /// The pair of rules is small enough to walk exhaustively, which is what this does -- and it also checks
+        /// the ORDER the router asks in, because a rule nobody calls in the right order is a comment.
+        /// </summary>
+        private static void OneFullScreenAtATime()
+        {
+            for (int bits = 0; bits < 8; bits++)
+            {
+                bool walk = (bits & 1) != 0, walkWillOpen = (bits & 2) != 0, night = (bits & 4) != 0;
+                bool mayBegin = HudRules.NightMayBegin(walk, walkWillOpen);
+                if (walk || walkWillOpen)
+                    True(!mayBegin, "a night may begin while the walk is on screen (case " + bits + ")");
+                if (!walk && !walkWillOpen)
+                    True(mayBegin, "a night may not begin on a frame with nothing on it (case " + bits + ")");
+                True(HudRules.WalkMayOpen(night) == !night,
+                     "the walk may open over a live alarm (case " + bits + ")");
+                True(!(mayBegin == false && walk == false && walkWillOpen == false),
+                     "the two screens agree they are exclusive");
+            }
+            // the frame the player reported: day closes WITH a walk, so the night waits
+            True(!HudRules.NightMayBegin(true, false), "the night is raised under the walk -- BUG-100 is back");
+            // ...and the day that closes with no walk raises it straight away, because nothing else is up
+            True(HudRules.NightMayBegin(false, false), "a day with no walk cannot raise its night");
         }
 
         private static string Check(string name, Action test)

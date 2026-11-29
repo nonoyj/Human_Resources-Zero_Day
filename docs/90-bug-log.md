@@ -2626,3 +2626,36 @@ first line of script was a syntax error. A handover is the one artefact whose wh
 good as the list it is given. v130.19's own bug log entry says it about the ink gate ("the card was not on the
 list"). One round later the same sentence was true of the parse gate. When you add a check, the first question
 is not "does it pass" but "which files did it actually open".
+
+## BUG-100 -- the walk was on screen and every key went to a card underneath it (v130.21)
+
+**What the player saw.** *"Getting to the 4th night walk nothing happens when I press any of the keys."* His
+screenshot (`uploads/image-5.png`) is the walk at `[WALK 1/11]` with `[SPACE] CLOCK OUT`, on the fourth night.
+
+**Two faults, and the first one made the second one lethal.**
+
+1. **Two full-screen screens were up at once.** `DeskBootstrap.Continue()` raised the night on the frame the day
+   closed (`BeginNight(closedDay)`), and *then* opened the walk. Video evidence of the layering: the walk's page
+   draws at sorting order **180**, the HUD that paints the night's card at **70**. So the alarm was underneath the
+   receipt, alive, and running its 75-second clock in the dark.
+2. **The walk swallowed every key it did not use.** Only SPACE/ENTER turned a page; `A`, `S`, `C`, `L`, `1`, `2`,
+   `3` fell through to the desk behind a page that covers it. A screen that eats a key silently is
+   indistinguishable, from the player's chair, from a game that has crashed.
+
+**The fix.**
+- `HudRules.NightMayBegin(walkOnScreen, walkWillOpen)` and `HudRules.WalkMayOpen(nightOpen)` -- the night and the
+  walk are now mutually exclusive by rule, called by the bootstrap and walked by the gate.
+- `DeskBootstrap` no longer raises the night when the day closes. It **remembers** the night is owed
+  (`_nightOwed`) and raises it in `OnSweepFinished` -- the one place that knows the receipt has been read. A day
+  with no walk raises it immediately, because nothing else is up.
+- `BeginNight` refuses while the walk is on screen and leaves the night owed instead of dropping it.
+- The router asks the night **first**, then the walk, then the desk -- on keys and on the pointer. The walk itself
+  now answers every key it can see: SPACE/ENTER/RIGHT/D turn the page, LEFT/A/X/ESC buzz and say "there is
+  nothing to edit on a receipt", and none of them reach the desk.
+
+**The gate.** `no_two_full_screen_screens_are_ever_up_together` walks all eight combinations of walk / walk-will-
+open / night and asserts the pair of rules, including the exact frame the player reported.
+
+**The pattern, now named.** v130.19 was "the gate did not measure the card". v130.20 was "the gate did not open
+the file". v130.21 is "the gate did not ask what else was on screen". Every one of them is the same failure of
+imagination: the code did exactly what it said, and the game was in a state nobody had written a test for.

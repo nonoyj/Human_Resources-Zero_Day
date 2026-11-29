@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.20. Written because the player asked, on 2026-11-30:
+**Status:** v130.21. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -131,6 +131,16 @@ root (never `orders/`), and the bundle build checked the file's NAME but not its
 Now: `tools/check_powershell_syntax.py` globs `**/*.ps1` (24 files), and `scripts/Build-Bundle.ps1` extracts the
 archive it just wrote and parses every `.ps1` inside it with the real PowerShell parser, refusing to deliver a
 bundle that cannot run. Both were proved by breaking the file on purpose.
+
+## 4e. BUG-100 -- two full-screen screens at once (v130.21)
+
+The night was raised when the day closed and the walk was opened over it (walk order 180, HUD order 70), so the
+player saw the walk and the alarm owned nothing; and the walk only answered SPACE/ENTER, so every other key fell
+through to a desk hidden behind it. "Nothing happens when I press any of the keys."
+
+Now: the night is **owed** at day close and **raised** in `OnSweepFinished`; `HudRules.NightMayBegin` /
+`WalkMayOpen` are the exclusivity rule; the router asks the night, then the walk, then the desk, for keys AND
+pointer; the walk answers every key it sees. Gate: `no_two_full_screen_screens_are_ever_up_together`.
 
 ## 5. What is NOT built (do not claim otherwise)
 

@@ -126,6 +126,12 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
 
+            // THE NIGHT AND THE ENDING ARE ASKED FIRST (v130.21, BUG-100). Order is the whole bug: on the frame
+            // the player reported, the walk was drawn over the loudest screen in the game and took the keys with
+            // it. An emergency outranks a receipt, a wallet and a menu, so this branch comes before the letter,
+            // the alerts panel and the walk. HudRules.NightMayBegin is what stops a walk and a night being open
+            // together at all; this is the second lock, in case anything ever opens one behind the other.
+            //
             // THE NIGHT OWNS THE KEYBOARD WHILE IT IS UP (v130.19, BUG-096). It came fifteenth in this method:
             // A stamped, S rejected, L opened a letter, SPACE advanced the day -- behind a card that covers the
             // screen. The player's report was "I can't click any of the buttons on the card", and the cause was
@@ -173,6 +179,25 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
 
+            // THE WALK OWNS EVERY KEY WHILE IT IS UP (v130.21, BUG-100), and it is asked BEFORE the desk.
+            //
+            // The player got to his fourth night, found the walk on screen, and reported "nothing happens when I
+            // press any of the keys". There were two faults and this is the second one: only SPACE and ENTER did
+            // anything on the walk, and every other key fell through to A/S/C/L on the desk behind a page that
+            // covers it. A screen that swallows a key silently is indistinguishable from a game that has crashed.
+            // Now every key the walk can see is either a page turn or a receipt, and it never reaches the desk.
+            if (game.ShowingSweep && kb != null)
+            {
+                if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
+                    kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
+                { game.SweepAdvance(); return; }
+                if (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame ||
+                    kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
+                { game.CuePage(); return; }        // there is nothing to edit on a receipt
+                game.CueStep();
+                return;
+            }
+
             if (kb != null)
             {
                 if (kb.lKey.wasPressedThisFrame) game.ToggleLetter();
@@ -203,10 +228,6 @@ namespace HRZeroDay.Game.Interaction
                 if (kb.cKey.wasPressedThisFrame) game.Contain();
                 // The walk owns SPACE while it is on screen: turning a page must never also advance the
                 // day behind it. Order matters here, not cleverness.
-                if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                {
-                    if (!game.SweepAdvance()) game.Continue();
-                }
 
                 if (kb.digit1Key.wasPressedThisFrame) game.NumberKey(1);
                 if (kb.digit2Key.wasPressedThisFrame) game.NumberKey(2);
@@ -305,6 +326,13 @@ namespace HRZeroDay.Game.Interaction
             if (now - _lastPressAt < PressDebounceSeconds) return;
             _lastPressAt = now;
 
+            // A SCREEN THAT IS UP GETS THE PRESS, IN THE SAME ORDER AS THE KEYS (v130.21, BUG-100).
+            // The night first -- an emergency outranks a receipt -- then the walk, whose tap turns its page.
+            if (bootstrap != null && (bootstrap.IncidentOpen || bootstrap.ShowEnding))
+            {
+                if (bootstrap.IncidentOpen || bootstrap.ShowEnding) HudClick(screenPoint);
+                return;
+            }
             if (bootstrap != null && bootstrap.ShowingSweep) { bootstrap.SweepAdvance(); return; }
 
             if (bootstrap == null || bootstrap.ShowingSweep) return;

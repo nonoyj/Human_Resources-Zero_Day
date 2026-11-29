@@ -269,6 +269,34 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
+        /// WHICH SCREEN DOES 2 A.M. BELONG TO? (v130.21, BUG-100.)
+        ///
+        /// The player, on his fourth night: "Getting to the 4th night walk nothing happens when I press any of the
+        /// keys." The walk was on screen and dead, because the alarm had been raised UNDERNEATH it: the night was
+        /// opened the moment the day closed, and the walk -- the smaller screen, raised one line later -- was
+        /// drawn on top of the card at order 180 against the HUD's 70. Every key went to the walk first, the walk
+        /// is a stack of pages the player cannot see, and the card underneath owned everything else.
+        ///
+        /// Two full-screen moments cannot both be up, so there is now an order between them, and it is the one
+        /// the fiction already implies: the walk is the RECEIPT for the day, the alarm is the EMERGENCY, and an
+        /// emergency does not wait for a receipt to be read. The night is raised when the walk clocks out, i.e.
+        /// in the one place that already knows the walk finished (DeskBootstrap.OnSweepFinished).
+        ///
+        /// This function is the rule, and the gate calls it: a night may not begin while the walk is on screen,
+        /// and a walk may not open while a night is running.
+        /// </summary>
+        public static bool NightMayBegin(bool walkOnScreen, bool walkWillOpen)
+        {
+            return !walkOnScreen && !walkWillOpen;
+        }
+
+        /// <summary>And the converse: the walk does not start over a live alarm.</summary>
+        public static bool WalkMayOpen(bool nightOpen)
+        {
+            return !nightOpen;
+        }
+
+        /// <summary>
         /// THE OBJECT LIST for this frame. Order is draw order (later on top). Resting positions depend only
         /// on the VIEW, never on the numbers: rule 3.
         /// </summary>

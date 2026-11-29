@@ -312,9 +312,37 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>Called by SweepView when the last page clocks out.</summary>
         public void OnSweepFinished()
         {
+            // THE WALK IS OVER, SO THE NIGHT MAY START (v130.21, BUG-100). This is the one place that knows the
+            // day's receipt has been read, which is the condition HudRules.NightMayBegin states. If a night is
+            // owed, it is raised HERE instead of on the frame the day closed, so the card and the walk are never
+            // both on screen and the keys always belong to the thing the player can see.
+            RaiseOwedNight();
+            if (IncidentOpen)
+            {
+                // the alarm owns the frame; the day's summary follows the answer (AnswerIncident opens it)
+                Hud.RefreshNow();
+                return;
+            }
             _showingDaySummary = true;
             _summaryElapsed = 0f;
             Hud.RefreshNow();          // the summary must appear with the walk's line on the first frame
+        }
+
+        /// <summary>
+        /// The night a closed day owes the player. Remembered when the day closed, raised when the screen is
+        /// free -- never both at once. <see cref="Core.Rules.HudRules.NightMayBegin"/> is the rule; this only
+        /// applies it, and the gate walks the same function.
+        /// </summary>
+        private int _nightOwedDay;
+        private bool _nightOwed;
+
+        /// <summary>Raises the night a closed day owed, if the screen is free. Idempotent.</summary>
+        private void RaiseOwedNight()
+        {
+            if (!_nightOwed) return;
+            if (!Core.Rules.HudRules.NightMayBegin(ShowingSweep, false)) return;
+            _nightOwed = false;
+            BeginNight(_nightOwedDay);
         }
 
         private void StartSweep()
@@ -442,6 +470,9 @@ namespace HRZeroDay.Game.Interaction
         public void BeginNight(int day)
         {
             if (IncidentOpen) return;
+            // ONE FULL-SCREEN SCREEN AT A TIME (v130.21). If a caller reaches this while the walk is still up,
+            // the night is NOT dropped -- it stays owed and is raised when the walk clocks out.
+            if (!Core.Rules.HudRules.NightMayBegin(ShowingSweep, false)) { _nightOwedDay = day; _nightOwed = true; return; }
             var kind = Core.Rules.IncidentRules.ForNight(day, Session != null ? Session.Seed : 0,
                                                         Session != null ? Session.CorruptionLevel : 0);
             if (kind == Core.Rules.IncidentKind.None) return;
@@ -554,10 +585,15 @@ namespace HRZeroDay.Game.Interaction
                     RecordDay(LastDay, closedDay);
                     if (Session.CorruptionLevel > corruptionBefore)
                         RaiseAlert(SecurityRules.Alert(AlertKind.CorruptionRose, closedDay, null));
-                    // THE NIGHT FIRES WHEN THE DAY CLOSES (v130.18, P8.6). It is raised HERE, after the day's
-                    // counters are written and before the walk, because the walk is the day's receipt and the
-                    // night is what the receipt is for. The rule decides whether there is a night at all.
-                    BeginNight(closedDay);
+                    // THE NIGHT IS OWED, NOT RAISED -- YET (v130.21, BUG-100).
+                    //
+                    // v130.18 raised it here, on the reasoning that the night is what the receipt is for. That
+                    // reasoning put two full-screen screens on the same frame: the alarm's card at order 70 and
+                    // the walk at order 180, so the player saw the walk and the alarm silently owned the keys.
+                    // The night is now REMEMBERED here and raised in OnSweepFinished (or right below, when the
+                    // day has no walk), which is the only place that knows the receipt has been read.
+                    _nightOwedDay = closedDay;
+                    _nightOwed = true;
                     CloseAlerts();          // a closed day is a closed popup; the summary owns the screen now
                     RecordArc(LastDay, closedDay);
                     CloseLetter();
@@ -573,8 +609,13 @@ namespace HRZeroDay.Game.Interaction
                     _sweepTraces = Sweep.ForClosedDay(closedDay, _closedRoster,
                                                       LastDay == null ? 0 : LastDay.SyntheticsHired);
                     _sweepLine = SweepScript.SummaryLine(closedDay, _sweepTraces);
-                    if (Sweep.HasSweep(closedDay)) StartSweep();
-                    else { _showingDaySummary = true; _summaryElapsed = 0f; }
+                    if (Sweep.HasSweep(closedDay) && Core.Rules.HudRules.WalkMayOpen(IncidentOpen)) StartSweep();
+                    else
+                    {
+                        // no walk on this day, so the receipt is the summary: the night is raised now
+                        RaiseOwedNight();
+                        if (!IncidentOpen) { _showingDaySummary = true; _summaryElapsed = 0f; }
+                    }
                 }
                 else if (Decision != null) Decision.NextApplicant();
                 return;
@@ -758,6 +799,8 @@ namespace HRZeroDay.Game.Interaction
             IncidentOpen = false;
             IncidentHintOpen = false;
             IncidentSecondsLeft = 0;
+            _nightOwed = false;                 // a new run has no yesterday, owed or otherwise
+            _nightOwedDay = 0;
             _incidentAnswered = false;
             _incidentPlan = null;
             _incidentAnswer = Core.Rules.IncidentResponse.None;
