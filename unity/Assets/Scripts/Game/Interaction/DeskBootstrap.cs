@@ -772,7 +772,16 @@ namespace HRZeroDay.Game.Interaction
                 Decision.Committed -= OnCommitted;
                 Decision.Reset();
             }
+            // A NEW RUN IS A NEW RUN, NOT A NEW PLAYER (v130.22, BUG-101).
+            //
+            // This used to be `Save = new SaveData()`, which threw away the whole save -- including
+            // `profile.introSeen`, the consent decision and the two volume sliders. The first consequence the
+            // player hit was cosmetic and confusing: NEW RUN replayed the intro. The second was worse: a player
+            // who had read and answered the research-ethics notice was asked to answer it again, and their
+            // audio settings went back to the defaults. The RUN is what starts over. The PLAYER does not.
+            var playerProfile = Save != null && Save.profile != null ? Save.profile : new PlayerProfile();
             Save = new SaveData();
+            Save.profile = playerProfile;
             Save.runSeed = seed;
             Session = new DeskSession(seed);
             // A restart is a new run: the old save must not resurrect itself on next launch.

@@ -296,6 +296,28 @@ namespace HRZeroDay.Core.Rules
             return !nightOpen;
         }
 
+        // ---- THE ENDING'S OWN LINES (v130.22, BUG-101). What the run's last screen SAYS is a rule, not a
+        // string in a view: the player's screenshot showed a card of numbers and no sentence telling him the
+        // run was over, which is most of why "clicking next plays the intro and goes back to day 1" was the
+        // only way he could report it. These lines are the same palette of truth the day summary uses.
+        /// <summary>The verdict, in words the player can act on: what happened and why.</summary>
+        public static string EndingVerdict(bool tooManyHired, bool trustCollapsed, bool survived)
+        {
+            if (tooManyHired) return "YOU HIRED ONE SYNTHETIC TOO MANY.";
+            if (trustCollapsed) return "NOBODY TRUSTS THIS DESK ANY MORE.";
+            if (survived) return "FIVE DAYS. THE LINE HELD.";
+            return "THE FILE IS CLOSED.";
+        }
+
+        /// <summary>What the ending's screen is FOR: the run is over, and NEW RUN is the only thing to do.</summary>
+        public static List<string> EndingHeader()
+        {
+            return new List<string> { "SHIFT OVER" };
+        }
+
+        /// <summary>The one control on the ending, and the key that presses it.</summary>
+        public const string EndingButton = "NEW RUN";
+
         /// <summary>
         /// THE OBJECT LIST for this frame. Order is draw order (later on top). Resting positions depend only
         /// on the VIEW, never on the numbers: rule 3.

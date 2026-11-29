@@ -118,6 +118,14 @@ namespace HRZeroDay.Game.Interaction
 
             if (_game.ShowEnding)
             {
+                // THE ENDING HAS TO SAY THAT IT IS AN ENDING (v130.22, BUG-101). This used to print four lines
+                // of numbers and nothing else: no sentence saying the run was over, no reason, and a NEW RUN
+                // button that reads like "next". A player who had just been dismissed on night 4 reported it as
+                // "clicking next plays the game intro and goes back to day 1" -- which is exactly what it looked
+                // like. The verdict line comes from the run's own outcome, and the header says it plainly.
+                result.Add(HudRules.EndingHeader()[0]);
+                var shift = _game.Session.Shift;
+                result.Add(HudRules.EndingVerdict(shift.EndedByHiringLimit, shift.EndedByTrust, shift.EndedBySurvival));
                 var ledger = _game.Ledger;
                 if (ledger != null && ledger.Count > 0)
                 {

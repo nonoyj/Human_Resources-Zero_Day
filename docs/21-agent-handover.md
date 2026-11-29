@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.21. Written because the player asked, on 2026-11-30:
+**Status:** v130.22. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -141,6 +141,15 @@ through to a desk hidden behind it. "Nothing happens when I press any of the key
 Now: the night is **owed** at day close and **raised** in `OnSweepFinished`; `HudRules.NightMayBegin` /
 `WalkMayOpen` are the exclusivity rule; the router asks the night, then the walk, then the desk, for keys AND
 pointer; the walk answers every key it sees. Gate: `no_two_full_screen_screens_are_ever_up_together`.
+
+## 4f. BUG-101 -- the ending was unreadable text (v130.22)
+
+A run ends the moment three synthetics have been hired, which can be the night a day closes. The player hit that
+on night 4 and reported "clicking next plays the game intro and goes back to day 1" -- because the ending printed
+numbers with no sentence, and because `Restart()` replaced the whole `SaveData`, discarding `profile.introSeen`,
+the consent decision and both volumes. Now `HudRules.EndingVerdict` says what happened in one line above the
+numbers (driven by `ShiftController.EndedByHiringLimit/EndedByTrust/EndedBySurvival`), and `Restart()` carries the
+profile over. Gates: `the_ending_says_the_run_is_over_and_why`, `a_new_run_keeps_the_player_and_resets_the_run`.
 
 ## 5. What is NOT built (do not claim otherwise)
 

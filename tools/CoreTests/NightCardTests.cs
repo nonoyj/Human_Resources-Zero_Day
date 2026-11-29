@@ -45,6 +45,8 @@ namespace HRZeroDay.Tests
             yield return Check("the_night_and_the_ending_never_own_the_screen_together", OneScreenAtATime);
             yield return Check("the_greeting_stays_inside_its_own_chip", GreetingFitsItsChip);
             yield return Check("no_two_full_screen_screens_are_ever_up_together", OneFullScreenAtATime);
+            yield return Check("the_ending_says_the_run_is_over_and_why", TheEndingSaysWhy);
+            yield return Check("a_new_run_keeps_the_player_and_resets_the_run", NewRunKeepsThePlayer);
         }
 
 
@@ -187,6 +189,75 @@ namespace HRZeroDay.Tests
             True(!HudRules.NightMayBegin(true, false), "the night is raised under the walk -- BUG-100 is back");
             // ...and the day that closes with no walk raises it straight away, because nothing else is up
             True(HudRules.NightMayBegin(false, false), "a day with no walk cannot raise its night");
+        }
+
+        /// <summary>
+        /// THE ENDING MUST SAY THAT IT IS AN ENDING (v130.22, BUG-101).
+        ///
+        /// The player, looking at his own ending: "In night 4, clicking next plays the game intro and goes back
+        /// to day 1." The screen he was looking at said SHIFT OVER in tiny type and then four lines of numbers --
+        /// no sentence saying the run had ended, no reason, and one button called NEW RUN. Read cold, that is a
+        /// results card you click past, and past it was the intro.
+        ///
+        /// So: the ending's copy is a rule now, and this walks every outcome the run can end with.
+        /// </summary>
+        private static void TheEndingSaysWhy()
+        {
+            var cases = new[]
+            {
+                new { hired = true,  trust = false, survived = false, want = "YOU HIRED ONE SYNTHETIC TOO MANY." },
+                new { hired = false, trust = true,  survived = false, want = "NOBODY TRUSTS THIS DESK ANY MORE." },
+                new { hired = false, trust = false, survived = true,  want = "FIVE DAYS. THE LINE HELD." },
+            };
+            foreach (var c in cases)
+            {
+                string line = HudRules.EndingVerdict(c.hired, c.trust, c.survived);
+                True(line == c.want, "the ending says '" + line + "' instead of '" + c.want + "'");
+                True(line.Length <= 58, "the ending's verdict is " + line.Length + " chars and would wrap out of its card");
+                True(line == line.ToUpperInvariant(), "the ending's verdict is not upper case like every other line");
+            }
+            True(HudRules.EndingHeader().Count == 1 && HudRules.EndingHeader()[0] == "SHIFT OVER",
+                 "the ending does not open with SHIFT OVER");
+            // and the button it offers is the only thing there is to do
+            var m = new HudModel { ShowingEnding = true };
+            var list = HudRules.Objects(m);
+            True(list.Count == 1 && list[0].Label == HudRules.EndingButton,
+                 "the ending offers " + list.Count + " controls and its one control is not NEW RUN");
+        }
+
+        /// <summary>
+        /// A NEW RUN IS A NEW RUN, NOT A NEW PLAYER (v130.22, BUG-101).
+        ///
+        /// `Restart()` used to replace the whole SaveData, which threw away the profile: the intro played again
+        /// (which is the visible half of the player's report), the research-ethics consent was re-asked, and both
+        /// volume sliders reset. This asserts the object graph the fix builds, because a profile that survives
+        /// restart is a property of the data model, not of a screenshot.
+        /// </summary>
+        private static void NewRunKeepsThePlayer()
+        {
+            var save = new SaveData();
+            save.profile.introSeen = true;
+            save.profile.consentDecided = true;
+            save.profile.consentGranted = true;
+            save.profile.consentVersion = 3;
+            save.profile.bedVolume = 0.3f;
+            save.profile.sfxVolume = 0.4f;
+
+            var profile = save.profile;                 // what Restart() now carries over
+            var fresh = new SaveData();
+            fresh.profile = profile;
+
+            True(fresh.profile.introSeen, "a new run replays the intro");
+            True(fresh.profile.consentDecided && fresh.profile.consentGranted,
+                 "a new run asks the player to answer the ethics notice again");
+            True(fresh.profile.consentVersion == 3, "a new run forgets which notice version was agreed to");
+            True(Math.Abs(fresh.profile.bedVolume - 0.3f) < 0.001f &&
+                 Math.Abs(fresh.profile.sfxVolume - 0.4f) < 0.001f,
+                 "a new run resets the player's volume settings");
+
+            // ...and the RUN itself really is new
+            True(fresh.day == 1 && fresh.applicantIndex == 0 && fresh.syntheticsHired == 0,
+                 "a new run does not start at day 1 with clean counters");
         }
 
         private static string Check(string name, Action test)

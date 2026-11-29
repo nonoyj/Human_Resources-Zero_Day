@@ -2659,3 +2659,36 @@ open / night and asserts the pair of rules, including the exact frame the player
 **The pattern, now named.** v130.19 was "the gate did not measure the card". v130.20 was "the gate did not open
 the file". v130.21 is "the gate did not ask what else was on screen". Every one of them is the same failure of
 imagination: the code did exactly what it said, and the game was in a state nobody had written a test for.
+
+## BUG-101 -- the ending said nothing, and NEW RUN replayed the intro (v130.22)
+
+**What the player saw.** *"In night 4, clicking next plays the game intro and goes back to day 1."* Below his log,
+the same round was green: 272 tests, 0 errors, art pipeline OK.
+
+**What actually happened, and it is not a crash.** His run had **ended** on night 4. `ShiftController.EndDay()`
+calls `CheckDefeat()`, and `CheckDefeat` ends the run the moment `SyntheticsHired >= 3` -- so three synthetics
+approved across the first four days is a run over, on the night the fourth day closed. What he then saw was the
+ending's day summary, and after it the ending itself. Two faults made that unreadable:
+
+1. **The ending never said it was an ending.** `GameHud`'s ending block printed four lines of numbers --
+   `DISMISSED - TOO MANY SYNTHETICS HIRED`, days, calls, a verdict -- with no header, no reason in plain words,
+   and one button labelled `NEW RUN` sitting where `NEXT DAY` had been all run. Read cold, that is a results card
+   you click past.
+2. **`Restart()` threw the player away.** It did `Save = new SaveData()`, which discards the whole save including
+   `profile.introSeen`, the consent decision and both volume sliders. So the click after the ending replayed the
+   intro -- the visible half of his report -- and, silently, re-asked the ethics notice and reset his audio.
+
+**The fix.**
+- `HudRules.EndingHeader()` / `EndingVerdict(...)`: the ending opens with `SHIFT OVER` and one sentence saying
+  what happened -- `YOU HIRED ONE SYNTHETIC TOO MANY.` / `NOBODY TRUSTS THIS DESK ANY MORE.` / `FIVE DAYS. THE
+  LINE HELD.` -- before its numbers. The three reasons come from `ShiftController.EndedByHiringLimit /
+  EndedByTrust / EndedBySurvival`, so the sentence and the rule cannot disagree.
+- `Restart()` keeps the profile and resets the run: a new run is a new run, not a new player.
+
+**The gates.** `the_ending_says_the_run_is_over_and_why` (every outcome, the header, the one control) and
+`a_new_run_keeps_the_player_and_resets_the_run` (introSeen, consent, volumes survive; day/counters do not).
+
+**And the honest note.** The player asked for a night and got a defeat. The run he lost was lost by the rule as
+written -- three hires in four days -- not by a bug, and the game is now going to say so on the screen instead of
+making him guess. If three is too harsh a limit before day 5, that is a design change and it is his call, not a
+silent one.

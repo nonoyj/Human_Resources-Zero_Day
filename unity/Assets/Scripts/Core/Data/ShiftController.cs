@@ -105,6 +105,15 @@ namespace HRZeroDay.Core.Data
         }
         public bool DayFinished { get { return CurrentIndex >= _days[Day].Count; } }
         public bool RunFinished { get { return Outcome != RunOutcome.InProgress; } }
+
+        /// <summary>
+        /// WHY the run ended (v130.22, BUG-101). The ending screen used to print a file's worth of numbers and no
+        /// sentence saying what had happened, so a player who had just been dismissed could reasonably read his
+        /// own ending as "the game restarted". These three bools are the rule; the HUD turns them into one line.
+        /// </summary>
+        public bool EndedByHiringLimit { get { return Outcome == RunOutcome.DefeatedPerfectEmployee; } }
+        public bool EndedByTrust { get { return Outcome == RunOutcome.DefeatedGhostQuota; } }
+        public bool EndedBySurvival { get { return Outcome == RunOutcome.Survived; } }
         public Dictionary<int, List<ApplicantRecord>> AllDays { get { return _days; } }
 
         /// <summary>The whole run's invariants -- call once at start-up in debug, and in tests.</summary>

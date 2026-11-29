@@ -200,6 +200,14 @@ arrow   20,226 CONTINUE                             drawn once the night is answ
 
 `ALARM 1:15` is the night's clock counting the 75 seconds (docs/22 section 3), not a time of day.
 
+### v130.22 -- the ending finally says it is an ending
+
+A run can end on the night a day closes (`CheckDefeat` fires at three synthetics hired), and that is what the
+player's fourth night was: an ending, not a night. It read as nothing because the ending printed only numbers and
+one button, and because NEW RUN replaced the whole save -- profile included -- so the click after it replayed the
+intro. The ending now opens with `SHIFT OVER` and a sentence naming the reason, and a new run keeps the player.
+Gates: `the_ending_says_the_run_is_over_and_why`, `a_new_run_keeps_the_player_and_resets_the_run`.
+
 ### v130.21 -- the night waits for the receipt
 
 The player reached his fourth night and found the walk on screen with every key dead. The night had been raised
