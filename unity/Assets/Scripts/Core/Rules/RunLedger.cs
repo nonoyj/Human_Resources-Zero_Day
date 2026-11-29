@@ -34,6 +34,10 @@ namespace HRZeroDay.Core.Rules
         /// <summary>The correct calls this day: right hires plus right rejections. The only "score" the
         /// run keeps, because it is the only one the player can improve by playing better.</summary>
         public int CorrectCalls;
+        /// <summary>v130.16: synthetics contained this day (they leave the run).</summary>
+        public int SyntheticsContained;
+        /// <summary>v130.16: real people contained this day. Counted forever, and read first by the ending.</summary>
+        public int HumansContained;
         public int Decisions { get { return Approved + Rejected; } }
     }
 
@@ -77,6 +81,28 @@ namespace HRZeroDay.Core.Rules
         public int Wrongful { get { int n = 0; foreach (var d in _days) n += d.WrongfulRejections; return n; } }
         public int Hired { get { int n = 0; foreach (var d in _days) n += d.SyntheticsHired; return n; } }
         public int Caught { get { int n = 0; foreach (var d in _days) n += d.SyntheticsCaught; return n; } }
+
+        // ---- v130.16, the contain run (docs/20) ------------------------------------------------------
+        /// <summary>Synthetics taken out of the run by a successful contain.</summary>
+        public int Contained { get { int n = 0; foreach (var d in _days) n += d.SyntheticsContained; return n; } }
+        /// <summary>Real people contained. The number the ending reads first.</summary>
+        public int PeopleContained { get { int n = 0; foreach (var d in _days) n += d.HumansContained; return n; } }
+
+        /// <summary>
+        /// How much the adversary has learned. It is a RATCHET on the run, not a per-day setting: it only
+        /// goes up, and it only goes up when the player wins, which is what makes winning raise the
+        /// difficulty (docs/20 section 5).
+        /// </summary>
+        public int EvasionLevel { get { int n = Contained; return n > 3 ? 3 : n; } }
+
+        /// <summary>The one sentence the ledger owes on a run where a person was contained.</summary>
+        public string PeopleContainedLine()
+        {
+            if (PeopleContained == 0) return null;
+            return PeopleContained == 1
+                ? "ONE PERSON WAS CONTAINED. THE BADGE IN THE CORRIDOR HAS A NAME ON IT."
+                : PeopleContained + " PEOPLE WERE CONTAINED. YOU PUT THEM THERE.";
+        }
         public int Correct { get { int n = 0; foreach (var d in _days) n += d.CorrectCalls; return n; } }
         public int Decisions { get { int n = 0; foreach (var d in _days) n += d.Decisions; return n; } }
 
@@ -90,6 +116,9 @@ namespace HRZeroDay.Core.Rules
         public string Verdict()
         {
             if (_days.Count == 0) return "NO DAYS CLOSED.";
+            // v130.16: a clean run with a contained person is NOT a clean run. Checked before the best
+            // verdict, because otherwise the best line would print over the worst thing the player did.
+            if (PeopleContained > 0) return PeopleContainedLine();
             if (Hired == 0 && Wrongful == 0)
                 return "FIVE CLEAN DAYS. NOT ONE OF THEM GOT PAST YOU.";
             if (Hired > 0 && Hired >= Caught)

@@ -38,6 +38,13 @@ namespace HRZeroDay.Core.Rules
         public int TrustDelta;
         public int WrongfulRejection;   // +1 when a human was rejected
         public int SyntheticHired;      // +1 when a synthetic was approved
+        // ---- v130.16, the contain verdict (docs/20) ------------------------------------------------
+        /// <summary>+1 when a synthetic was actually contained: it leaves the run.</summary>
+        public int SyntheticContained;
+        /// <summary>+1 when a REAL PERSON was contained. The worst result in the game.</summary>
+        public int HumanContained;
+        /// <summary>True when the player pressed CONTAIN without having opened a single surface.</summary>
+        public bool ContainWasBlind;
     }
 
     public static class ScoringService
@@ -48,6 +55,11 @@ namespace HRZeroDay.Core.Rules
         public const int TrustWrongfulReject = -8;   // rejecting a human
         public const int TrustSyntheticHired = -12;  // approving a synthetic
         public const int TrustInsufficientReason = -2;
+        // v130.16 (docs/20 section 2 and 6): a contain pays more than a rejection because it needs evidence,
+        // and a wrongful contain costs more than any other mistake because it lands on a person.
+        public const int TrustCorrectContain = 6;
+        public const int TrustWrongfulContain = -10;
+        public const int TrustBlindContain = -4;
 
         public static DecisionResult Evaluate(DecisionInput input)
         {
@@ -87,6 +99,15 @@ namespace HRZeroDay.Core.Rules
                     r.DebriefLine = "Approved an honest applicant. No tell was present.";
                 }
                 return r;
+            }
+
+            // ---- CONTAIN (v130.16). It is a separate verdict with its own gate, its own prices, and one
+            // rule the rest of the game does not have: it needs a surface the player actually opened. Not a
+            // tell that happens to be present -- a surface they LOOKED AT. That is the whole lesson: you may
+            // not call something a machine because it feels wrong.
+            if (input.Decision == Decision.Contain)
+            {
+                return EvaluateContain(input, r, shouldReject);
             }
 
             if (playerRejected)
@@ -130,6 +151,59 @@ namespace HRZeroDay.Core.Rules
             r.IsCorrect = false;
             r.Quality = DecisionQuality.WrongCall;
             r.DebriefLine = "No decision recorded.";
+            return r;
+        }
+
+        /// <summary>
+        /// The contain verdict, isolated so its three outcomes cannot leak into the approve/reject economy.
+        /// </summary>
+        private static DecisionResult EvaluateContain(DecisionInput input, DecisionResult r, bool shouldReject)
+        {
+            var a = input.Applicant;
+            foreach (var t in a.tellsPresent)
+                if (!input.TellsInspected.Contains(t)) r.MissedEvidence.Add(t);
+
+            // Blind: no surface opened at all. Refused by the HUD too (docs/20 section 7, step 7.2), but the
+            // rule is enforced here as well, because a pad that refuses and a rule that refuses are two
+            // different promises and only one of them can be tested headlessly.
+            if (input.SurfacesOpened == null || input.SurfacesOpened.Count == 0)
+            {
+                r.IsCorrect = false;
+                r.Quality = DecisionQuality.WrongCall;
+                r.TrustDelta = TrustBlindContain;
+                r.ContainWasBlind = true;
+                r.HumanContained = a.Truth == GroundTruth.Human ? 1 : 0;
+                r.WrongfulRejection = a.Truth == GroundTruth.Human ? 1 : 0;
+                r.DebriefLine = "You contained a record you never opened. You may not call something a machine " +
+                                "because it feels wrong.";
+                return r;
+            }
+
+            if (shouldReject)
+            {
+                // A synthetic (or its bait) was contained: the run loses one of them.
+                r.IsCorrect = true;
+                bool reasonSupported = input.Reason.HasValue && IsReasonSupported(a, input.Reason.Value);
+                r.Quality = reasonSupported ? DecisionQuality.CorrectRightReason
+                                            : DecisionQuality.CorrectWrongReason;
+                r.TrustDelta = TrustCorrectContain;
+                r.SyntheticContained = 1;
+                r.DebriefLine = reasonSupported
+                    ? "Contained. It will not be back: the pool it came from is one smaller. You caught: " +
+                      Describe(a.tellsPresent)
+                    : "Contained, but your stated reason was not the one the record supports. The evidence was: " +
+                      Describe(a.tellsPresent);
+                return r;
+            }
+
+            // A real person, contained. The loudest result in the game, and counted for the ending.
+            r.IsCorrect = false;
+            r.Quality = DecisionQuality.WrongCall;
+            r.TrustDelta = TrustWrongfulContain;
+            r.HumanContained = 1;
+            r.WrongfulRejection = 1;
+            r.DebriefLine = "THEY WERE A PERSON. You flagged a real person as a machine; the pad said the " +
+                            "evidence was there. " + Describe(a.tellsPresent);
             return r;
         }
 

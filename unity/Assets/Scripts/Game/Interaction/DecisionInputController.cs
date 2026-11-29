@@ -53,6 +53,16 @@ namespace HRZeroDay.Game.Interaction
             Commit(Decision.Reject, Reason.HasValue ? Reason.Value : EvidenceCategory.Insufficient);
         }
 
+        /// <summary>
+        /// v130.16: the THIRD verdict. It commits exactly like the other two -- one shot, locked, through
+        /// Session.Stamp -- so there is no contain path that bypasses scoring. A reason is required for the
+        /// same reason a rejection needs one: the verdict is a claim about EVIDENCE.
+        /// </summary>
+        public void Contain()
+        {
+            Commit(Decision.Contain, Reason.HasValue ? Reason.Value : EvidenceCategory.Insufficient);
+        }
+
         public void NextApplicant()
         {
             _locked = false;

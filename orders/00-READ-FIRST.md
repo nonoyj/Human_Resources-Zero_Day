@@ -17,6 +17,7 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `07-THE-REPO.md` | the repo in undeletable memory: what the game is, its mechanics, its locked decisions |
 | `08-angles-and-placement.md` | the second study: perspective, desk zones, occlusion, a person behind a table, mobile hover, pacing, animation |
 | `09-what-we-learned.md` | **the ledger of every bug, as a rule, sorted by the symptom you would see.** Read this first when something breaks |
+| `../docs/21-agent-handover.md` | **the handover for a NEW agent or a new backend model**: what the game is, the ten rules, what is built, what is not, what to do next |
 | `RUN-v130.ps1` | the one-paste handover for this round |
 
 ## The four-heading report -- the exact definition

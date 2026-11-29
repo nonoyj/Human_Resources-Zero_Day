@@ -12,7 +12,7 @@ Always answer this, in this shape, in every reply.
 | P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; spoken intro waits on BE2 |
 | P5 | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **COMPLETE v119.7** |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | started v119.6 |
-| P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[..........]` 0/7 | **spec'd v130.15**, `docs/20` |
+| P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20` |
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
 
@@ -107,22 +107,32 @@ The player's own words: *"an option where the player could actually capture if t
 AI, which is different from simply rejecting the application. If the player manages to capture the AI, it
 would decrease the amount of AI that applies for the work. Which means that we'll increase the difficulty."*
 
-`[..........]` 0 of 7. Nothing built. Seven steps, and the first three are one round:
+`[#####.....]` **5 of 7 built in v130.16**, each with its gate quoting a measured number. Two left (7.6, 7.7)
+and they are the RAMP and the COPY, not the verdict:
 
-1. [ ] `Verdict.Contain` in `ScoringService.Evaluate`, re-using `IsReasonSupported` so a contain needs a
-       `SyntheticMedia` / `DocInconsistency` / `Impersonation` reason. Gate: `contain_needs_a_tell`.
-2. [ ] `HudId.Contain` + the pad is **grey and refuses** until a tell is found (`CanContain`). Gate:
-       `a_contain_pad_without_a_tell_refuses_the_click`.
-3. [ ] the contain spends one `MetadataScan` charge (2/day, `ToolBudget` unchanged). Gate:
-       `a_contain_spends_a_scan`.
-4. [ ] `RunLedger.SyntheticsRemaining` -- a contained synthetic never appears again in the run. Gate:
-       `a_contained_synthetic_never_applies_again`.
-5. [ ] `AlertKind.HumanContained`, trust -10, counted on the ending. Gate:
+1. [x] `Decision.Contain` + the branch in `ScoringService.Evaluate` (its own `EvaluateContain`, so the
+       approve/reject economy cannot leak into it). Gates: `contain_needs_a_tell`,
+       `contain_pays_more_than_a_reject` -- **+6 against a reject's +4, measured**.
+2. [x] `HudId.Contain`, its own strip at `6,212 74x20` above the stamps (APPROVE and REJECT did not move),
+       drawn **grey and refusing** until a surface is opened. Gate:
+       `a_contain_pad_without_a_tell_refuses_the_click` -- it asserts BOTH that the pad is drawn while
+       dead and that `Hit()` does not return it.
+3. [x] the price is one `MetadataScan` charge out of the existing 2/day budget. Gate:
+       `a_contain_spends_a_scan` (the old `tool_budget_is_2_2_1` still passes unchanged).
+4. [x] `RunDay.SyntheticsContained` / `RunLedger.Contained` -- a contained synthetic is out of the run.
+       Gate: `a_contained_synthetic_never_applies_again` (**3 contains leave 9 of 12**).
+5. [x] `AlertKind.HumanContained` (5th kind, severity **4**, -10), `RunLedger.PeopleContained`, and the
+       verdict override that stops a run with a contained person ever reading "FIVE CLEAN DAYS". Gate:
        `a_wrongful_contain_is_the_loudest_result`.
-6. [ ] `RunLedger.EvasionLevel` 0..3 -- pixels -> file -> contradiction -> counterfeit tell. Gate:
-       `evasion_rises_only_on_a_successful_contain`.
+6. [ ] `EvasionLevel` is **derived and gated** (0..3, counts only successful contains, never falls) but the
+       GENERATOR does not yet read it to bias which tells appear. Gate for the rest:
+       `level_3_can_produce_a_counterfeit_tell`.
 7. [ ] the teaching string table (`Teachings.cs`) and its line on the day summary. Gate:
        `every_tell_family_has_a_debrief_line`.
 
-**P7 does not open until P1's two items are named.** Audio hooks and the Android build are the oldest
-untouched items on the board and this project has a habit of opening new phases while P1 sits at 8/10.
+**What 7.6 still needs, exactly:** `ApplicantGenerator` chooses tells from `TellCatalog` by category. Level 3
+must be able to attach a tell of a category that does NOT match the applicant's truth -- a real human carrying
+one synthetic artifact -- and that is a generator change plus one invariant (`I5_humans_never_carry_hard_tells`
+must be narrowed to "level < 3", on purpose and in writing, not by loosening the test).
+
+**P7 does not close P1.** Audio hooks and the Android build are still the oldest untouched items on the board.

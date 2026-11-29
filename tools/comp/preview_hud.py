@@ -40,6 +40,7 @@ HELP = (442, 40, 32, 12)
 FLAGS = (6, 46, 18, 13, 2)             # x, y0, w, h, gap -- five of them
 STAMP = (240, 74, 24)                  # y, w, h
 APPROVE_X, REJECT_X = 6, 86
+CONTAIN = (6, 212, 74, 20)              # v130.16: x, y, w, h -- its own strip above the stamps
 CONTINUE = (386, 240, 88, 24)
 
 # The reference's zones, read off That's Not My Neighbor's office screen (the doorman's desk):
@@ -65,6 +66,7 @@ def objects(state='desk'):
         for i in range(5):
             out.append(('FLAG %d' % (i + 1), x, y0 + i * (h + gap), w, h))
     out.append(('LETTER tray', PLATE[0], PLATE[1], PLATE[2], PLATE[3]))
+    out.append(('CONTAIN  (dead until evidence)', CONTAIN[0], CONTAIN[1], CONTAIN[2], CONTAIN[3]))
     out.append(('APPROVE', APPROVE_X, STAMP[0], STAMP[1], STAMP[2]))
     out.append(('REJECT', REJECT_X, STAMP[0], STAMP[1], STAMP[2]))
     out.append(('CONTINUE / NEXT', CONTINUE[0], CONTINUE[1], CONTINUE[2], CONTINUE[3]))

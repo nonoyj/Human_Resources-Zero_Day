@@ -6,6 +6,22 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-30 (v130.16 -- the contain verdict, built; and "push to the backend AI what they have to do")
+
+- "Btw we must push to the backends ai what they will have to do now and everything we did"
+  -> `docs/21-agent-handover.md`: one file a cold model can read and then work from -- what the game is, the
+  ten rules of engagement, what is BUILT with the gate that proves it, what is NOT built (do not claim
+  otherwise), the ordered next steps, and the traps. Linked from `orders/00`, because a handover nobody's
+  checklist points at is a note to myself.
+- "I approve with everything" -> the contain spec from v130.15 was built as written, then extended where the
+  test forced a decision (a blind contain is refused BY RULE, not only by the grey pad).
+- "Proceed with everything" -> P7 is now 5 of 7, with the six gate lines quoted as numbers.
+- "You can remove old unnecessary files or transfer important ones on the drive so you can remove it here"
+  -> every round's `RUN-v1xx.ps1` / `PASTE-v1xx.ps1` except this round's is deleted; old bundles and read-mes
+  deleted (they are on Drive, with ids, in this file); `README-drive.txt` (v130.9 text) deleted.
+  Rule: ONE bundle, ONE read-me, ONE RUN/PASTE pair in the workspace at a time. The workspace is what we are
+  working on; Drive is the archive.
+
 ## 2026-11-29 (v130.15 -- the contain mechanic, and the MUST READ I skipped)
 
 - "I got this idea, where there is an option where the player could actually capture if the applicant is

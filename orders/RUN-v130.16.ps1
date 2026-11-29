@@ -1,46 +1,37 @@
 <#
 .SYNOPSIS
-    v130.11, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
+    v130.16, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
 
 .DESCRIPTION
-    Run this from anywhere (PowerShell 5.1 or 7). It does NOT need the repo to be healthy first.
+    Run this from anywhere (PowerShell 5.1 or 7).
 
-    WHAT THIS ROUND IS (read me, then run me):
+    THIS ROUND ADDS THE CONTAIN VERDICT. You asked for a capture action that is not a rejection, that
+    reduces how many synthetics apply afterwards, and that therefore raises the difficulty. It is built,
+    it is gated, and the pad is on your desk.
 
-      You asked for research, I did it, and the answer was not "tune the lamp again". Your two sentences --
-      "the mug, mouse and papers did not change shades" and "the shade flickers, the desk does not" -- are
-      the signature of a light pass that fails SILENTLY. I measured your own screenshots to prove it:
-      registered to the canvas at 0.94 correlation, the mug's body is rgb(90,85,74) in BOTH of your shots,
-      and the palette's unlit cup_1 is (91,85,74). The mug was its own unlit sprite in both states.
+      A third pad, CONTAIN, sits above APPROVE.
+        * It is DRAWN DEAD AND GREY until you open something -- the person, the letter, a tool result.
+          A press on it does nothing. That refusal is the whole lesson: you may not call something a
+          machine because it feels wrong.
+        * A contain is paid for with ONE of your two daily metadata scans. Two a day, so at most two
+          contains, and only where you can prove it.
+        * It pays +6 trust against a rejection's +4, and it takes that synthetic OUT OF THE RUN: it
+          will not apply again.
+        * Containing a PERSON is the worst result in the game: -10 trust, a new alert ("YOU CONTAINED A
+          PERSON.") that outranks every other kind, and the ending reads it FIRST -- a run where a person
+          was contained can never say "five clean days".
+        * The ones that are left get harder, because the adversary learns. EvasionLevel 0..3 counts your
+          successful contains: 0 the tell is in the pixels, 1 in the file, 2 in a contradiction, 3 it
+          arrives wearing a COUNTERFEIT tell -- a real person carrying one synthetic artifact, so that
+          acting on a single signal is no longer a habit, it is a loss.
 
-      FIVE THINGS CHANGED.
-
-      1. ONE LADDER. MenuLayout.Ladder() is now the single definition of the palette ladder. It was written
-         twice -- once in the painter, once, differently, in my gate -- and the gate measured the copy, which
-         was strictly more optimistic than the game. Both call the same function now.
-
-      2. THE ROOM SAYS WHAT IT DID. Every build logs:
-             [HR//0D] menu light: N of M surface px moved a step, 6 sources, ladder 26 rungs.
-               Objects: mug YES, keyboard NO, ...
-         and an ERROR by name if the palette is missing or a rung will not resolve. If the desk cannot be
-         lit, that line now says so instead of staying silent -- which is what it did for five rounds.
-
-      3. THE LAMP'S HALO SWITCHES. It was baked into the cold glow map, and a glow is resolved from a
-         COLOUR, so pressing K could never remove it. It is its own sprite now, and it goes out with the lamp.
-
-      4. THE HALO HAS A SHAPE. It was a distance transform from the shade's mouth: a fog that grew in every
-         direction, including up the wall. Measured on the shipped sprite, 75% of it is now in the desk band
-         (rows 176..214) and 0% is on the lamp itself. The cone no longer reaches the monitor stack.
-
-      5. THE GATE THAT MEASURED THE WRONG THING now calls the game's own ladder and fails by name:
-             FAIL ... 2 of the ladder's 26 rungs do not resolve (first: cup_1 -> cup_2)
-
-      WHAT I STILL DO NOT KNOW: why the desk is dark on your machine. The ladder is complete in the files I
-      ship and your screen has the right art. Item 2 exists to answer that on YOUR machine -- that one line
-      is the diagnosis, and I need it back.
+      WHAT TO LOOK AT ON YOUR SCREEN: the CONTAIN pad (lower left, above APPROVE). It should be a dark
+      violet slab with a white CONTAIN on it, and it should NOT light up when you hover it before you
+      have opened anything. Open the letter, then hover again -- it becomes the bright violet, and it
+      answers.
 
         What it leaves behind for me:
-        <repo>\gate-v130.11.log     every gate's full output, plus the ERROR/FAIL lines at the end
+        <repo>\gate-v130.16.log     every gate's full output, plus the ERROR/FAIL lines at the end
 
     Change $zip / $repo below if your paths differ. Nothing else needs editing.
 #>
@@ -72,9 +63,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.11.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.16.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.11'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.16'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -82,12 +73,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.11 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.16 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.11 bundle is 17.3 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.16 bundle is about 17.7 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -98,12 +89,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.11.ps1') {
-    Die ("this zip is not the v130.11 bundle -- it has no HR-ZeroDay/orders/RUN-v130.11.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.16.ps1') {
+    Die ("this zip is not the v130.16 bundle -- it has no HR-ZeroDay/orders/RUN-v130.16.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
-         "and check that its size is ~17.9 MB (17,500,000 bytes or more).")
+         "and check that its size is about 18.8 MB (19,500,000 bytes or more).")
 }
-Ok "this is the v130.11 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.16 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -122,11 +113,10 @@ $applyExit = $LASTEXITCODE
 if ($applyExit -eq 2) { Write-Host "`n  [warn] applied, but the working tree does not match HEAD -- read the [warn] block above" -ForegroundColor Yellow }
 elseif ($applyExit -ne 0) { Die "Apply-Bundle returned $applyExit (1 = it did not apply; see the [FAIL] line above)" }
 else { Ok "applied -- working tree matches HEAD" }
-Ok 'applied'
 
 # PowerShell 7 is used by two of the gates. Under Windows PowerShell 5.1 there is no 'pwsh' on PATH unless the
-# player installed it -- and the last round's Test-Scripts.ps1 turned that into a red FAIL that looked like a
-# code failure. Name it here, in the log, before the gates run, so the log says what it is.
+# player installed it -- and an earlier round turned that into a red FAIL that looked like a code failure.
+# Name it here, in the log, before the gates run, so the log says what it is.
 if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
     Write-Host '  [note] pwsh 7 is not installed; the gates that need it will say so and skip, not fail' -ForegroundColor Yellow
 }
@@ -134,14 +124,11 @@ if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
 # ---------------------------------------------------------------- 3. push (no force, ever)
 Step "pushing to GitHub"
 Set-Location $repo
-# v130.11: TO A BRANCH, NOT TO main. The player asked for a front-end branch so that this round cannot land on
-# main before it has been looked at. `front-end` already holds every commit from main, so this is a
-# fast-forward and Push.ps1's no-force rule still holds. If the branch does not exist yet on your side, the
-# first line creates it from the bundle's history (which already contains it).
-# BUG-050 (carried since v130.8): native git writes its ordinary chatter ("Already on 'front-end'") to STDERR, and under
-# $ErrorActionPreference='Stop' PowerShell 5.1 turns native stderr into a terminating error. The player's run
-# died on that line -- after the apply had already succeeded, so it looked like a failed round when nothing had
-# failed. Every git call below is given an exit code to check, never an error to throw.
+# TO A BRANCH, NOT TO main. The player asked for a front-end branch so that this round cannot land on main
+# before it has been looked at. BUG-050 (carried since v130.8): native git writes its ordinary chatter
+# ("Already on 'front-end'") to STDERR, and under $ErrorActionPreference='Stop' PowerShell 5.1 turns native
+# stderr into a terminating error. The player's run died on that line once. Every git call below is given an
+# exit code to check, never an error to throw.
 function Git-In ($work, $gitArgs) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'git'; $psi.WorkingDirectory = $work
@@ -168,7 +155,7 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.11.log'
+$log = Join-Path $repo 'gate-v130.16.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -181,8 +168,15 @@ function Try-Run ($label, $block) {
 & {
     '=== who am I ==='
     git -C $repo rev-parse --abbrev-ref HEAD
-    git -C $repo log --oneline -1
+    git -C $repo log --oneline -3
     git -C $repo status --short
+
+    '=== the round is where I said it is (expect: the verdict, the pad, the ramp) ==='
+    if (Test-Path (Join-Path $repo 'docs\20-the-contain-mechanic.md')) { 'doc 20 present' } else { 'FAIL doc 20 MISSING' }
+    Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Data\Enums.cs') -Pattern 'Contain = 4' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs') -Pattern 'ContainW = 74, ContainH = 20' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\Core\Rules\RunLedger.cs') -Pattern 'public int EvasionLevel' | ForEach-Object { '    ' + $_.Line.Trim() }
+    if (Test-Path (Join-Path $repo 'orders\05-phases.md')) { Select-String -Path (Join-Path $repo 'orders\05-phases.md') -Pattern '^\| P7 ' | ForEach-Object { $_.Line } }
 
     '=== CoreTests (expect: ALL TESTS PASSED) ==='
     if (Have dotnet) { Try-Run 'dotnet run tools\CoreTests' { dotnet run --project tools/CoreTests -c Release } }
@@ -208,12 +202,12 @@ function Try-Run ($label, $block) {
 
 # ---------------------------------------------------------------- 5. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|doc 20|Contain = 4|EvasionLevel' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
-Write-Host 'Send me that file (or just the lines above, pasted) and, if the room changed, a screenshot of Play mode.' -ForegroundColor Cyan
+Write-Host 'Send me that file, plus a screenshot of Play mode with the CONTAIN pad on screen.' -ForegroundColor Cyan
 
 # ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------
 Write-Host ''

@@ -29,7 +29,10 @@ namespace HRZeroDay.Core.Data
     }
 
     /// <summary>What the player actually did.</summary>
-    public enum Decision { None = 0, Approve = 1, Reject = 2, Fire = 3 }
+    // v130.16: Contain is the THIRD verdict, and it is not a flavour of Reject (docs/20). Reject says
+    // "not this person"; Contain says "this is a machine and I can prove it". It is gated on a tell the
+    // player actually inspected, and it is the only verdict that changes the run's difficulty.
+    public enum Decision { None = 0, Approve = 1, Reject = 2, Fire = 3, Contain = 4 }
 
     /// <summary>Hidden ground truth. Never shown to the player during play.</summary>
     public enum GroundTruth { Human = 0, HumanBait = 1, Synthetic = 2 }

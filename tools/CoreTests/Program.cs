@@ -40,6 +40,7 @@ internal static class Program
         lines.AddRange(HotspotReachTests.RunAll());    // can the player actually touch what they see?
         lines.AddRange(SaveResumeTests.RunAll());      // save -> quit -> relaunch lands on the same desk
         lines.AddRange(ArcTests.RunAll());             // day 1 -> day 5 -> an ending, end to end
+        lines.AddRange(ContainTests.RunAll());         // v130.16: the third verdict, and the pool it shrinks
         lines.AddRange(IntroTests.RunAll());
         lines.AddRange(LightingTests.RunAll());        // lamps, tubes, shadows, two-tap: the light rules           // the intro slot: BE2's script, our frame
         lines.AddRange(AudioTests.RunAll());           // the mix: what the game sounds like, as numbers

@@ -359,6 +359,37 @@ namespace HRZeroDay.Game.Interaction
             if (Decision != null) Decision.Reject();
         }
 
+        /// <summary>
+        /// v130.16: CONTAIN. The pad is only clickable once a surface is open (HudRules.Available), and this
+        /// method refuses on the same condition rather than trusting the pad: a dead control is drawn grey,
+        /// and the rule behind it is a rule, not a paint.
+        /// </summary>
+        public void Contain()
+        {
+            if (_showingDebrief || _showingDaySummary || ShowEnding) { Cue(Sfx.Deny); return; }
+            // NO alert here. A refused pad is not an event: it is the pad saying no, which is what grey
+            // means everywhere else in this game. Raising HumanContained for a press that did nothing would
+            // have put the loudest alert in the game on a player who had not done anything yet.
+            if (!EvidenceOpen) { Cue(Sfx.Deny); return; }
+            CloseLetter();
+            if (Decision != null) Decision.Contain();
+        }
+
+        /// <summary>
+        /// Has the player opened a surface on the applicant in the chair? The CONTAIN pad is painted from this
+        /// on every frame, so it cannot disagree with the rule that refuses the click.
+        /// </summary>
+        public bool EvidenceOpen
+        {
+            get
+            {
+                if (Session == null) return false;
+                var ledger = Session.Ledger;
+                if (ledger == null) return false;
+                return ledger.OpenedSurfaces.Count > 0 || ledger.FoundCount > 0;
+            }
+        }
+
         /// <summary>Space/Enter: advance the debrief, then the day summary, then the next applicant.</summary>
         public void Continue()
         {

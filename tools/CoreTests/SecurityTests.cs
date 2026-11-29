@@ -230,12 +230,16 @@ namespace HRZeroDay.Tests
         private static string CheckAlertsAreTheFourDecidedKinds()
         {
             var kinds = (AlertKind[])Enum.GetValues(typeof(AlertKind));
-            True(kinds.Length == 4, "there are " + kinds.Length + " alert kinds, not the four agreed");
+            // v130.16: FIVE now. The fourth was CorruptionRose; the fifth is HumanContained (docs/20 section 6),
+            // and it is not a fifth flavour of the same news -- it is the only alert that is a mistake the
+            // player made WITH A TOOL, which is why it outranks every other kind. The count is asserted rather
+            // than derived so that adding a kind is a decision, not a side effect.
+            True(kinds.Length == 5, "there are " + kinds.Length + " alert kinds, not the five agreed");
             foreach (var k in kinds)
             {
                 var a = SecurityRules.Alert(k, 3, "app_01");
                 True(!string.IsNullOrEmpty(a.Line), "alert " + k + " has no line to show");
-                True(a.Severity >= 1 && a.Severity <= 3, "alert " + k + " has severity " + a.Severity);
+                True(a.Severity >= 1 && a.Severity <= 4, "alert " + k + " has severity " + a.Severity);
                 True(a.Delta < 0, "alert " + k + " does not cost the rating anything");
                 True(a.Day == 3, "alert " + k + " lost its day");
                 // the line must be paintable with the 5x7 atlas: capitals, digits, plain punctuation
@@ -244,11 +248,15 @@ namespace HRZeroDay.Tests
             // hiring a synthetic is the loudest thing that can happen
             True(SecurityRules.Alert(AlertKind.SyntheticHired, 1, null).Severity == 3,
                  "a synthetic hire is not the loudest alert");
+            // v130.16: containing a PERSON outranks even a synthetic hire -- it is the one harm that lands on
+            // somebody who did nothing wrong. Asserted, not commented.
+            True(SecurityRules.Alert(AlertKind.HumanContained, 1, null).Severity == 4,
+                 "containing a person is not the loudest alert in the game");
             // and a double mismatch must be quieter than a verified fact, because it is not proof (Q5/Q10)
             True(SecurityRules.Alert(AlertKind.DoubleMismatch, 1, null).Severity
                  < SecurityRules.Alert(AlertKind.VerifiedLie, 1, null).Severity,
                  "an inference is as loud as a fact");
-            return "PASS  four alert kinds, all paintable, all costing points, fact louder than inference";
+            return "PASS  five alert kinds, all paintable, all costing points, fact louder than inference, a contained person loudest";
         }
 
         /// <summary>The helper the test needs to reuse the intro's paintability check without duplicating it.</summary>

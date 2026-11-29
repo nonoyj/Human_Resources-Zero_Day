@@ -36,7 +36,12 @@ namespace HRZeroDay.Core.Rules
         /// <summary>A verification contradicted the application -- a fact, not an inference.</summary>
         VerifiedLie,
         /// <summary>The building got worse: corruption rose a level.</summary>
-        CorruptionRose
+        CorruptionRose,
+        /// <summary>
+        /// v130.16 (docs/20 section 6): a REAL PERSON was contained. Deliberately the loudest kind, and the
+        /// only one whose name is a mistake the player made with a tool rather than a decision about a file.
+        /// </summary>
+        HumanContained
     }
 
     /// <summary>One alert: what happened, how much it cost the rating, and how loudly to say it.</summary>
@@ -226,9 +231,23 @@ namespace HRZeroDay.Core.Rules
                     a.Line = "THE BUILDING CHANGED OVERNIGHT.";
                     a.Delta = -6; a.Severity = 3;
                     break;
+                case AlertKind.HumanContained:
+                    // Severity 4, above every other alert. There is no louder thing that can happen at this
+                    // desk: the classifier was wrong and a person paid for it.
+                    a.Line = "YOU CONTAINED A PERSON.";
+                    a.Delta = -10; a.Severity = 4;
+                    break;
             }
             return a;
         }
+
+        /// <summary>
+        /// v130.16: what a CONTAIN is worth, kept out of DeltaForDecision so the two verdicts cannot drift.
+        /// A correct contain is worth more than a correct rejection (it removes the synthetic from the run);
+        /// a wrongful contain is worth more than any rejection, because it is the same harm with a tool.
+        /// </summary>
+        public const int DeltaContainSynthetic = 4;
+        public const int DeltaContainHuman = -10;
 
         /// <summary>What a finished decision is worth to the rating story (Q2: it can go up).</summary>
         public static int DeltaForDecision(bool applicantWasSynthetic, bool playerCorrect)

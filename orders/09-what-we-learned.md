@@ -336,3 +336,25 @@ add the entry here.
 - And the corollary for NEW work: a design spec is a file in `docs/`, and it is not delivered until the two
   files that govern every future round -- `orders/05-phases.md` and `orders/04-IMPORTANT-MEMORY.md` -- name it.
   A spec nobody's checklist points at is a note to myself.
+
+### H29. A GATE THAT COUNTS THE WRONG THING IS A LIE WITH A GREEN TICK -- AND AN INVARIANT WITH A NUMBER IN IT IS A DECISION
+- v130.16 added a fifth `AlertKind`, and `CheckAlertsAreTheFourDecidedKinds` failed immediately with
+  "there are 5 alert kinds, not the four agreed". That is the gate working: the count was asserted rather than
+  derived, so adding a kind had to be a DECISION with a reason, not a side effect of a new switch case.
+- The same file then had `a.Severity >= 1 && a.Severity <= 3`, which is the kind of range that gets widened
+  by whoever is in a hurry. It was widened, in the same commit, and the next line asserts the new ceiling
+  ("containing a person is not the loudest alert in the game"). **When you widen a bound, add the assertion
+  that the new extreme is reachable and is the extreme** -- otherwise the next change has no ceiling at all.
+- And the corollary from the mechanic itself: the grey pad and the scoring rule both refuse a blind contain,
+  because a control that refuses and a rule that refuses are two promises, and only one of them can be tested
+  headlessly. Build both, then test the one that cannot be seen.
+
+### H30. ONE BUNDLE, ONE READ-ME, ONE HANDOVER PAIR -- IN THE WORKSPACE
+- By v130.16 the workspace held six rounds of `RUN-v1xx.ps1` / `PASTE-v1xx.ps1`, three bundles, three read-mes
+  and a stale `README-drive.txt` from v130.9 whose "how to apply" pointed at a version four rounds old. Every
+  one of them was a document that could be opened by mistake and followed.
+- The player's instruction: *"remove old unnecessary files or transfer important ones on the drive"*. Drive is
+  the archive and it has ids; the workspace holds only what we are working on. Before a build, `ls *.zip` and
+  `ls orders/*.ps1` should each return this round's files and nothing else.
+- A stale handover is worse than a missing one: a missing script is obviously missing, and a v130.9 script
+  with a v130.16 bundle in Downloads will happily apply the wrong tree.

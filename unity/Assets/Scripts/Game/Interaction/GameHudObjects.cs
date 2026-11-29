@@ -165,6 +165,9 @@ namespace HRZeroDay.Game.Interaction
             m.LetterOpen = _game.LetterOpen;
             m.LetterAvailable = s.Paperwork != null && s.Paperwork.CanOpen;
             m.StampedToday = _game.StampedToday;
+            // v130.16: the CONTAIN pad's one and only condition, read from the live evidence ledger. It is
+            // the same property the click path refuses on, so the paint and the rule cannot disagree.
+            m.EvidenceOpen = _game.EvidenceOpen;
             m.AlertsOpen = _game.AlertsOpen;
             m.HelpVisible = _game.HelpVisible;
             m.ShowingDebrief = _game.ShowDebrief;
@@ -294,6 +297,7 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.Flag5: _game.NumberKey(5); break;
                 case HudId.Approve: _game.Approve(); break;
                 case HudId.Reject: _game.Reject(); break;
+                case HudId.Contain: _game.Contain(); break;
                 case HudId.Alerts:
                     if (_game.AlertsOpen) _game.CloseAlerts(); else _game.ToggleAlerts();
                     break;

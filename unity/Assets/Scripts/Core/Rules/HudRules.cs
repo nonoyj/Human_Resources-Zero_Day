@@ -44,6 +44,7 @@ namespace HRZeroDay.Core.Rules
         Flag1, Flag2, Flag3, Flag4, Flag5,   // the five flag tabs on the letter's edge
         Approve,      // the stamp pad, green
         Reject,       // the stamp pad, red
+        Contain,      // v130.16: the CONTAIN pad, above the two stamps -- grey until a surface is opened
         Alerts,       // the security board: the ALERTS panel
         Help,         // the ? plaque
         Continue      // the big forward arrow (debrief / summary / ending)
@@ -80,6 +81,12 @@ namespace HRZeroDay.Core.Rules
         public int Trust = 50, Security = 50;
         public int Hired, HireLimit = 3;
         public bool LetterOpen, LetterAvailable, StampedToday;
+        /// <summary>
+        /// v130.16 (docs/20): has the player opened a surface on THIS applicant? The CONTAIN pad is drawn
+        /// grey and refuses the click until they have. This is the same "grey means dead" rule the disabled
+        /// objects already obey -- the pad is visible, and it says no by being grey.
+        /// </summary>
+        public bool EvidenceOpen;
         public bool AlertsOpen, HelpVisible;
         public bool ShowingDebrief, ShowingSummary, ShowingEnding, ShowingWalk;
         public bool AutoAdvance;
@@ -128,6 +135,10 @@ namespace HRZeroDay.Core.Rules
         public const int FlagX = 6, FlagY0 = 46, FlagW = 18, FlagH = 13, FlagGap = 2;
         public const int StampY = 240, StampW = 74, StampH = 24;
         public const int ApproveX = 6, RejectX = 86;
+        // v130.16: the CONTAIN pad gets its OWN STRIP above the stamps (y 212..234), not a third slot in the
+        // row: 480 px only fits two 74 px pads plus the arrow, and the two stamps must not move -- the player
+        // has months of muscle memory for where APPROVE is. Same width, same height, one row up.
+        public const int ContainX = 6, ContainY = 212, ContainW = 74, ContainH = 20;
         public const int ContinueX = 386, ContinueY = 240, ContinueW = 88, ContinueH = 24;
 
         /// <summary>
@@ -175,6 +186,7 @@ namespace HRZeroDay.Core.Rules
                 list.Add(Make(HudId.Letter, PlateX, PlateY, PlateW, PlateH, "CLOSE FILE", m));
                 list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
                 list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
+                list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
                 return list;
             }
 
@@ -188,6 +200,7 @@ namespace HRZeroDay.Core.Rules
             list.Add(Make(HudId.Help, HelpX, AlertsY, PlaqueW, PlaqueH, "HELP", m));
             list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
+            list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
             return list;
         }
 
@@ -233,6 +246,12 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Approve:
                 case HudId.Reject:
                     return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding;
+                case HudId.Contain:
+                    // THE REFUSAL IS THE LESSON (docs/20 section 2). Not "you are out of charges" -- that
+                    // would be a resource. It is "you have not looked at anything, so you cannot claim
+                    // anything". Drawn always, clickable only once a surface is open.
+                    return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding
+                           && m.EvidenceOpen;
                 case HudId.Alerts:
                     return true;                                 // always: it is CLOSE while it is open
                 case HudId.Help:
@@ -390,6 +409,9 @@ namespace HRZeroDay.Core.Rules
             {
                 case HudId.Approve: return "cyan_2";
                 case HudId.Reject: return "amber_3";
+                // v130.16: CONTAIN is the SIGNAL colour, not a third cyan or a second amber. It is the only
+                // verdict that needs evidence, so it is the only pad in the alarm's own ramp.
+                case HudId.Contain: return "synthdim";
                 case HudId.Continue: return "cyan_3";
                 case HudId.Letter: return "steel_2";
                 default: return "paper_0";
@@ -414,6 +436,10 @@ namespace HRZeroDay.Core.Rules
                 // on the Continue pad. Every key written here must exist in art/kit/palette.json; CoreTests
                 // now asserts that for all three fill tables, so the next one cannot be invented silently.
                 case HudId.Continue: return "cyan_3";
+                // v130.16: CONTAIN, chosen. 'signal' is the alarm's bright step (luma 0.698, against void
+                // ink at 0.019 -- a 0.68 gap), so a pad that has been picked is the brightest thing on the
+                // rack without ever becoming a third cyan.
+                case HudId.Contain: return "signal";
                 case HudId.Letter: return "steel_2";
                 case HudId.Alerts: return "amber_2";
                 case HudId.Help: return "steel_2";
@@ -431,6 +457,12 @@ namespace HRZeroDay.Core.Rules
                 // bar; still warm, still never red-on-red, and still the quieter of the two pads.
                 case HudId.Reject: return "amber_3";
                 case HudId.Continue: return "cyan_2";
+                // v130.16: the CONTAIN pad's body is the PALETTE'S OWN violet (synth / synthdim). It is the
+                // only pad that is neither cyan (yes) nor amber (no) -- and it is the game's synthetic colour,
+                // which is exactly right for a pad that says "this one is a machine". Measured: synth luma
+                // 0.447 vs white ink 0.941 = a 0.49 gap, and synthdim 0.662 vs white = 0.28 -- under the bar,
+                // so the hover step uses the darker of the two and the idle step the darker still.
+                case HudId.Contain: return "synth";
                 case HudId.Letter: return "steel_1";
                 default: return "steel_2";               // the plaques: a lit edge, dark body
             }
@@ -449,7 +481,10 @@ namespace HRZeroDay.Core.Rules
             //   (steel_1, 0.13) void is nearly the fill and white is 0.81. So the rule is not "bright pads get
             //   dark ink" -- it is "ink goes the opposite way from the fill", and the three big pads are the
             //   only objects whose fill is bright enough to need dark ink in EVERY state.
-            bool bright = id == HudId.Approve || id == HudId.Reject || id == HudId.Continue;
+            // v130.16: CONTAIN is on this list too. Its fills are synth 0.447 (white clears it at 0.49) and
+            // signal 0.698 (white manages only 0.24 -- under the bar), and ink must go the opposite way from
+            // the fill, not "bright pads get dark ink": see the note below.
+            bool bright = id == HudId.Approve || id == HudId.Reject || id == HudId.Continue || id == HudId.Contain;
             return bright ? "void" : "white";
         }
 
