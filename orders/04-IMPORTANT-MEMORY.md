@@ -24,8 +24,8 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
        Drive and rebuildable with `scripts/Build-Bundle.ps1 -Version <v>`.
   MEASURED AFTER THE CLEANUP: workspace 860 MB -> 58 MB (`.git` 47 MB of history, nothing else over 6 MB).
 
-- THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `18OICpVkCbykTk38_SunNzNDED3gQchlM` (20,640,821 B, md5
-  `bba4eec9720ba800746cd296a1ddc8aa`, commit `21b9894`), the three-screen
+- THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `15J13FO2boTzgI3GJhAJ0sEer__Inrx2q` (20,641,771 B, md5
+  `f83b9bf07e6ced90dab7adcdbfb16e12`, commit `a579f0c`), the three-screen
   render `1lio1v4W5wv_oDrLV5QYYmVDaC5UNizwa`, plus the untouched long-term archive
   `HR-ZeroDay-archive-sources.zip` `1KUuyPe4joHWmApVTw-U4zD_FpD6mXEaZ`. Twenty-six superseded bundles,
   read-mes, gate logs and renders (v130.13 -> v130.24) were moved to the Drive trash this round, so the folder
