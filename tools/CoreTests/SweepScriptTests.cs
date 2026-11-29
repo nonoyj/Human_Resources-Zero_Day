@@ -133,10 +133,19 @@ namespace HRZeroDay.Tests
             string rejoined = string.Join(" ", lines.ToArray());
             True(rejoined == text, "wrap changed the words: '" + rejoined + "'");
             foreach (var l in lines) True(l.Length <= 20, "wrapped line too long: '" + l + "'");
-            // a word longer than the line must be split, never dropped
-            var hard = SweepScript.Wrap("Supercalifragilistic", 8);
-            True(string.Join("", hard.ToArray()) == "Supercalifragilistic", "a long word was lost in the wrap");
-            return "PASS  wrapping keeps every word, and hard-splits one that cannot fit";
+            // A WORD LONGER THAN THE LINE IS MARKED, NOT SPLIT (v130.18, orders/09 H32). The old rule hard-split
+            // it -- which is how the player read "CONTAIN / ED" on the monitor and asked me to fix the wrap.
+            // The rule is now one of three cases: fits, moves down whole, or is marked with '~'. So the words
+            // that DO fit are all still there, and the one that cannot fit is visibly cut instead of quietly
+            // becoming two words.
+            var shortOnes = SweepScript.Wrap("Supercalifragilistic is a word", 8);
+            string joined = string.Join(" ", shortOnes.ToArray());
+            True(joined.Contains("is a"), "the short words around a long one were lost: '" + joined + "'");
+            True(joined.Contains("word"), "the last word was lost: '" + joined + "'");
+            True(joined.Contains("~"), "a word too long for the line was not marked: '" + joined + "'");
+            True(!joined.Contains("Supercali frag"), "the long word was split in two instead of marked");
+            foreach (var l in shortOnes) True(l.Length <= 8, "wrapped line too long: '" + l + "'");
+            return "PASS  wrapping keeps every word it can, and marks one that cannot fit instead of splitting it";
         }
 
         private static string CheckMetricsAgreeWithTheFont()

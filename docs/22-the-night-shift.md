@@ -128,3 +128,36 @@ the cost` is a gate, and it is the point -- this is the game's only permanent ma
 
 Nothing in P8 needs new art: the card is the monitor's own atlas, the alarm is a plate the HUD already knows how
 to draw, and the sounds are the four the desk already owns (`Key`, `Page`, `Deny`, `Phone`).
+
+---
+
+## 9. What v130.18 shipped (the night, on screen)
+
+| Step | Built | Gate |
+|---|---|---|
+| P8.5 | `Game/Desk/IncidentCard.cs` -- card, clock, copy, three rows, the manual line | `the_night_card_covers_neither_the_glass_nor_the_person`, `three_rows_three_answers_and_one_key_each`, `every_answer_label_fits_its_row_and_is_paintable`, `every_nights_copy_fits_the_card` |
+| P8.6 | `DeskBootstrap.Continue()` raises the night when the day closes, before the walk; the night owns the screen; the summary prints debrief + teaching + `RuinLine()` | `the_clock_only_reads_zero_when_it_is_out` (the clock's half), the day-summary line |
+| P8.7 | the 75 s clock runs on unscaled time; `Tab` spends 8 s on the manual and is refused when it cannot pay | `the_manual_costs_time_to_open_and_nothing_to_close` |
+| P8.8 | `EvidenceLedger.ReferenceIsSilent` -- the reference line rings out for 1 in 6 (or 2 in 6) applicants on a ruined floor, deterministically | `a_contained_person_dulls_the_reference_line` |
+| P8.9 | `SaveData.peopleContained` + `incidentCorruption`, restored by `ShiftController.FromSave` | `save_round_trip_keeps_contained_people` |
+| BUG-093 | the debrief panel is placed by `IncidentCard.DebriefPanelRect` -- the same function the gate measures -- and hangs at x 258 y-up, in the band between the applicant's head and the CRT's bezel | `the_debrief_card_no_longer_reaches_the_glass` |
+| H32 | `Core/Rules/TextWrap.cs`: one wrap for the monitor, the walk, the intro, the letter, the card and the callout. Never cuts a word | `every_surface_that_prints_shares_one_wrap`, `wrapping_never_splits_a_word` |
+
+### Two things the render changed, which the gates did not
+
+1. **The card was in the wrong place twice.** The first draft put it in the left column (x 4..118), which the HUD
+   tests call empty. The offline render showed why that is not the same as empty: the applicant's frame is
+   192 px wide at anchor 16 and **his head's ink starts at x 75**, so the card covered half his face. The second
+   draft moved to 152..256, which is the band the composition actually leaves.
+2. **The label fit was a lie.** `AnswerLabel` cut the words to the row's cells and then prefixed "1 ", one cell
+   over the edge, so `RESTORE OFFLINE SET` printed as `RESTORE OFFLINE SE~`. The labels are now written to fit
+   the row with the number in front, and the gate asserts the fitted label, not the raw one.
+
+### What the night looks like (measured, `tools/comp/preview_night.py`)
+
+```
+card (152, 42, 256, 222)                     18872 px, 14.4% of the page
+card vs the glass   clear                    the glass is 276..451 x 93..209
+card vs the head    clear                    the head's ink is 75..149 x 11..102
+the ALARM plaque stays at 386,236            unchanged from v130.17
+```

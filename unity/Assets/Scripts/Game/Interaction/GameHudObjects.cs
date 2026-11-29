@@ -168,6 +168,17 @@ namespace HRZeroDay.Game.Interaction
             // v130.16: the CONTAIN pad's one and only condition, read from the live evidence ledger. It is
             // the same property the click path refuses on, so the paint and the rule cannot disagree.
             m.EvidenceOpen = _game.EvidenceOpen;
+            // v130.18: the night. Read from the bootstrap's own live state so the card, the click and the
+            // clock cannot disagree -- the same rule the CONTAIN pad already obeys.
+            m.IncidentOpen = _game.IncidentOpen;
+            m.IncidentSecondsLeft = _game.IncidentSecondsLeft;
+            m.HintOpen = _game.IncidentHintOpen;
+            if (_game.IncidentPlan != null)
+            {
+                m.IncidentAnswer1 = IncidentCard.ResponseLabel(_game.IncidentPlan.Options[0]);
+                m.IncidentAnswer2 = IncidentCard.ResponseLabel(_game.IncidentPlan.Options[1]);
+                m.IncidentAnswer3 = IncidentCard.ResponseLabel(_game.IncidentPlan.Options[2]);
+            }
             m.AlertsOpen = _game.AlertsOpen;
             m.HelpVisible = _game.HelpVisible;
             m.ShowingDebrief = _game.ShowDebrief;
@@ -223,7 +234,10 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.LetterOpen ? 'L' : '-').Append(m.StampedToday ? 'S' : '-')
               .Append(m.AlertsOpen ? 'A' : '-').Append(m.HelpVisible ? 'H' : '-')
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
-              .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-');
+              .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
+              .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
+              .Append(m.HintOpen ? 'M' : '-')
+              .Append(m.IncidentAnswer1).Append(m.IncidentAnswer2).Append(m.IncidentAnswer3);
             sb.Append(m.Hovered.HasValue ? m.Hovered.Value.ToString() : ".");
             sb.Append(m.KeyboardArmed.HasValue ? m.KeyboardArmed.Value.ToString() : ".");
             for (int i = 0; i < 5; i++) sb.Append(m.Flagged[i] ? '1' : '0');
@@ -239,6 +253,13 @@ namespace HRZeroDay.Game.Interaction
             // ONE PAINTER, ALSO USED BY THE OFFLINE DUMP (see ObjectPlate.DrawHud): if the dump and the
             // live layer had separate code, the screenshot would stop being evidence of what Unity draws.
             int painted = ObjectPlate.DrawHud(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
+
+            // THE NIGHT'S CARD (v130.18). Painted by the same class the gate paints with, into the same
+            // buffer, so the offline dump and Unity cannot diverge -- and painted AFTER the plates because
+            // the answer rows sit on top of the card's field.
+            if (m.IncidentOpen && _game != null && _game.IncidentPlan != null)
+                painted += IncidentCard.Draw(_buffer, referenceWidth, referenceHeight, _game.IncidentPlan,
+                                             m.IncidentSecondsLeft, m.HintOpen, _palette, _glyphs);
 
             _lastPaintEmpty = painted == 0;
             MonitorScreenRaster.FlipToTextureOrder(_buffer, referenceWidth, referenceHeight);
@@ -298,6 +319,10 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.Approve: _game.Approve(); break;
                 case HudId.Reject: _game.Reject(); break;
                 case HudId.Contain: _game.Contain(); break;
+                case HudId.Answer1: _game.AnswerIncidentSlot(1); break;
+                case HudId.Answer2: _game.AnswerIncidentSlot(2); break;
+                case HudId.Answer3: _game.AnswerIncidentSlot(3); break;
+                case HudId.Hint: _game.ToggleIncidentHint(); break;
                 case HudId.Alerts:
                     if (_game.AlertsOpen) _game.CloseAlerts(); else _game.ToggleAlerts();
                     break;

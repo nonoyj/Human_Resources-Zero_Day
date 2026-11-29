@@ -182,6 +182,13 @@ namespace HRZeroDay.Tests
                 // v130.17: the alarm is answered with Y (yes, deal with it). It is the one night control, so
                 // one key that opens the answer card is enough; the three answers themselves are 1..3.
                 case HudId.Incident: return "Y";
+                // v130.18: the night's three answers are the digits, and the manual is TAB. They are asserted
+                // here because a row only a mouse can press is a row half the players never find -- and this is
+                // the one screen in the game where finding the control IS the lesson.
+                case HudId.Answer1: return "1";
+                case HudId.Answer2: return "2";
+                case HudId.Answer3: return "3";
+                case HudId.Hint: return "TAB";
                 case HudId.Alerts: return "TAB / ESC";
                 case HudId.Help: return "F1";
                 case HudId.Continue: return "SPACE";

@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.17. Written because the player asked, on 2026-11-30:
+**Status:** v130.18. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -62,9 +62,11 @@ Everything below is on `front-end` and green on the player's own machine (`gate-
 | **CONTAIN verdict** | `ScoringService.EvaluateContain`, `HudRules.HudId.Contain` | 6 gates, section 4 below |
 | **The night shift (rule)** | `Core/Rules/IncidentRules.cs` | 7 gates: six nights, three answers, one right |
 | **The cost of containing a person** | `RunLedger.TrustRuin / RelationshipRuin / FloorPenalty` | 2 gates; permanent, no refund |
+| **The night, on screen** | `Game/Desk/IncidentCard.cs`, `HudId.Answer1..3` + `Hint` | 6 gates: card off the glass, three rows, labels, copy, clock, manual |
+| **One wrap** | `Core/Rules/TextWrap.cs` | 2 gates; five old wraps deleted |
 | **Applicant variety** | `Appearances.Pick` | `the_cast_wears_more_than_one_outfit` |
 
-**238 -> 257 tests**, all passing.
+**238 -> 268 tests**, all passing.
 
 ## 4. What v130.16 added, in numbers
 
@@ -104,9 +106,10 @@ Files: `IncidentRules.cs` (new), `IncidentTests.cs` (new, 7 gates), `ContainTest
 
 ## 5. What is NOT built (do not claim otherwise)
 
-0. **The night is not on screen yet.** The RULE, the pacing, the alarm OBJECT and the human cost are built and
-   gated; the answer card, the firing of the alarm, the 75 s clock and the save round-trip are P8.5-P8.9, and
-   `docs/22` section 8 lists them in order. Do not describe the night as playable.
+0. **The night HAS NOT BEEN SEEN IN PLAY MODE.** Everything in P8.5-P8.9 is built and gated -- the card, the
+   clock, the manual, the firing, the summary, the save, the reference line -- and an offline render
+   (`tools/comp/preview_night.py`) shows it landing in the band between the applicant's head and the CRT. But the
+   player has never seen it run, and their screenshot is the only verdict. Do not call it verified.
 1. **P7 step 7.6's generator half.** `EvasionLevel` is derived and gated, but `ApplicantGenerator` does not
    read it yet. Level 3 cannot produce a counterfeit tell today. This is the next code step.
 2. **P7 step 7.7.** No `Teachings.cs`, so the day summary prints no debrief line yet.
@@ -119,10 +122,11 @@ Files: `IncidentRules.cs` (new), `IncidentTests.cs` (new, 7 gates), `ContainTest
 
 ## 6. What to do next, in order
 
-0. **P8.5 `IncidentCard`**, then P8.6 the alarm firing, P8.7 the clock and the hint, P8.8 the visible
-   consequence, P8.9 the save round-trip (`docs/22` section 8). The night is the newest thing the player asked
-   for and the only phase that needs no new art, so it is the cheapest real progress available.
-   Also in this band: **BUG-093**, the debrief card drawn over the CRT glass in the player's own screenshot.
+0. **The player's screenshot of the night.** P8.5-P8.9 are built; what is missing is the eye that says whether
+   the card reads as an alarm or as another paper on the desk. If it reads wrong, it is a placement and ink
+   change inside `HudRules.CardX/Y/W/H` and `IncidentCard.Draw`, and every gate follows automatically because the
+   gate reads those same numbers.
+   Next after that: **P7.6 `EvasionLevel`** biasing tell selection, and **P7.7 `Teachings.cs`**.
 1. **P7.6, the generator half.** `EvasionLevel >= 1` biases tell selection toward file/metadata tells;
    `>= 2` toward contradiction tells; `>= 3` may attach ONE artifact of a category that contradicts the
    applicant's truth to a HUMAN. Narrow `I5_humans_never_carry_hard_tells` to `level < 3` **in writing** and

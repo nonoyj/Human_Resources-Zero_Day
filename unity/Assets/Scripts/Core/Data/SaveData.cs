@@ -76,6 +76,13 @@ namespace HRZeroDay.Core.Data
         public int daySyntheticHired;              // reports the same summary it would have
         public int daySyntheticCaught;
 
+        // ---- v130.18: THE RUN'S HUMAN COST AND ITS CORRUPTION MUST SURVIVE A RESUME.
+        //   Both are DERIVED from these two counters (RunLedger.TrustRuin and ShiftController.CorruptionLevel),
+        //   so only the causes are stored. Without them a player could close the game after containing two
+        //   people and come back to a clean floor -- the one bug that would make the whole punishment optional.
+        public int peopleContained;
+        public int incidentCorruption;
+
         public List<string> approvedIds = new List<string>();
         public List<string> rejectedIds = new List<string>();
         public List<string> pendingApplicantIds = new List<string>();

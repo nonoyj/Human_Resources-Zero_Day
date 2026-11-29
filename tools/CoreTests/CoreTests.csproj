@@ -28,6 +28,7 @@
     <Compile Include="ArcTests.cs" />
     <Compile Include="ContainTests.cs" />
     <Compile Include="IncidentTests.cs" />
+    <Compile Include="NightCardTests.cs" />
     <Compile Include="AudioTests.cs" />
     <Compile Include="MenuTests.cs" />
     <Compile Include="LightingTests.cs" />
@@ -40,6 +41,7 @@
     <Compile Include="../../unity/Assets/Scripts/Game/Interaction/EvidenceMap.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Interaction/EvidenceLedger.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Interaction/HotspotHitTest.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/CalloutPlacement.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Interaction/ToolBudget.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Interaction/DeskSession.cs" />
     <Compile Include="../../unity/Assets/Scripts/Tests/GeneratorInvariantTests.cs" />
@@ -61,6 +63,7 @@
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/DeskLightDriver.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/ScreenLight.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/RoomClockView.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/IncidentCard.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/LampView.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/PaletteLadder.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/ObjectPlate.cs" />

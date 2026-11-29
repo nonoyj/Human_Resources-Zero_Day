@@ -13,7 +13,7 @@ Always answer this, in this shape, in every reply.
 | P5 | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **COMPLETE v119.7** |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | started v119.6 |
 | P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20` |
-| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[####......]` 4/9 | **rule built v130.17**, `docs/22` |
+| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/10 | **on screen v130.18**, `docs/22` |
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
 
@@ -144,7 +144,8 @@ The player: *"events where the AI tries to compromise the companies data and the
 response in order to mitigate it, the user is guided by the game on what to do and will give him puzzles to
 solve"* and *"I want to put consequences that will affect the game if the player compromised a real human."*
 
-`[####......]` 4 of 9. The RULE is built and gated; the night is not yet on screen.
+`[#########.]` 9 of 10. THE NIGHT IS ON SCREEN: the card, the clock, the manual, the firing, the summary,
+and the reference line that stops answering. The only thing left is the player's own screenshot of it.
 
 1. [x] `IncidentRules` -- six nights, three answers each, one right / one half / one wrong, damage and copy.
        Gates: `an_incident_offers_exactly_one_right_answer`, `the_right_answer_stops_all_of_it`,
@@ -156,13 +157,25 @@ solve"* and *"I want to put consequences that will affect the game if the player
        Gate: the HUD coverage pair now walks it (`every clickable object has a key`).
 4. [x] the human cost of a wrongful contain -- trust -6, references -4, floor -1 per person, permanent.
        Gates: `containing_a_person_costs_the_rest_of_the_run`, `the_floor_never_forgives_two_in_the_same_night`.
-5. [ ] `IncidentCard` -- three painted rows, `1/2/3` or tap, every row inside the glass. Gate:
-       `every_incident_answer_row_fits_the_glass_and_is_paintable`.
-6. [ ] fire the alarm -- `Continue()` calls `BeginNight(closedDay)` before the sweep; the outcome prints on the
-       day summary with its teaching line. Gate: `a_closed_day_can_raise_one_night_and_only_one`.
-7. [ ] the 75 s clock and the `Tab` hint that costs 8 s. Gate: `the_hint_costs_time_from_the_night`.
-8. [ ] the consequence made visible -- `RuinLine()` on the day summary, and `ReferenceCall` reads
-       `RelationshipRuin` so the reference line really answers less. Gate: `a_contained_person_dulls_the_reference_line`.
-9. [ ] save/resume the run's human cost. Gate: `save_round_trip_keeps_contained_people`.
+5. [x] `IncidentCard` -- the card at 152..256 x 42..222, three painted rows on `1/2/3`, the clock, the wrap.
+       Gates: `the_night_card_covers_neither_the_glass_nor_the_person`, `three_rows_three_answers_and_one_key_each`,
+       `every_answer_label_fits_its_row_and_is_paintable`, `every_nights_copy_fits_the_card`,
+       `the_clock_only_reads_zero_when_it_is_out`.
+6. [x] fire the alarm -- `Continue()` calls `BeginNight(closedDay)` before the walk; the night owns the screen
+       while it is up; the day summary prints the debrief, the teaching line and `RuinLine()`.
+7. [x] the 75 s clock and the `Tab` manual that costs 8 s, refused when the clock cannot pay.
+       Gate: `the_manual_costs_time_to_open_and_nothing_to_close`.
+8. [x] the consequence made visible -- `EvidenceLedger.ReferenceIsSilent` reads the run's ruin, so the reference
+       line really rings out for some applicants. Gate: `a_contained_person_dulls_the_reference_line`.
+9. [x] save/resume the run's human cost (`peopleContained`, `incidentCorruption`).
+       Gate: `save_round_trip_keeps_contained_people`.
+10. [ ] **BUG-093's last mile**: the debrief panel is now placed by the same function the gate measures and hangs
+        at 258 y-up, but the player has not seen it in Play mode. The screenshot is the verdict.
+
+### And the wrap (orders/09 H32), which is now closed
+The player's "CONTAIN / ED" was a hard split, and the project had FIVE wraps that disagreed. `Core/Rules/TextWrap.cs`
+is now the only one: fits / moves down whole / marked with `~`, never cut. `SweepScript`, `IntroScriptRules`,
+`LetterView`, `IncidentCard` and `DeskEvidenceOverlay` all call it, and `every_surface_that_prints_shares_one_wrap`
+fails if anyone writes a sixth.
 
 **Nothing in P8 needs new art**, which is why it is worth doing before the next painting round.

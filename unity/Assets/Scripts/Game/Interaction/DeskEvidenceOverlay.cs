@@ -12,6 +12,7 @@
 //   8 px padding. One sprite, one draw call, readable at 480x270, and it cannot fail to load separately
 //   from its text -- which is exactly how the cream box ended up with no words on it.
 using System.Collections.Generic;
+using HRZeroDay.Game.Desk;
 using UnityEngine;
 
 namespace HRZeroDay.Game.Interaction
@@ -34,8 +35,13 @@ namespace HRZeroDay.Game.Interaction
         // and never covers the face it is describing. These used to be read as a CENTRE while the panel
         // was placed by a function that forgot the canvas-centre offset, so the panel was drawn 15 units
         // right and 8 units up of where the tap router thought it was -- off the room entirely.
-        public float calloutX = 316f;
-        public float calloutY = 214f;
+        // v130.18, BUG-093: these were (316, 214) -- the middle of the desk -- so a six-line debrief landed at
+        // x 208..316 over the applicant's record and halfway onto the monitor's glass. That is the screenshot
+        // the player sent. The anchor is now the band the composition leaves free: right of the applicant's
+        // head (which ends at x 149 on the art) and left of the CRT's bezel at x 256. The numbers live in
+        // IncidentCard so the gate measures the SAME ones the overlay places with.
+        public float calloutX = IncidentCard.DebriefAnchorX;
+        public float calloutY = IncidentCard.DebriefAnchorTop;
 
         private SpriteRenderer _panel;
         private Texture2D _tex;
@@ -52,11 +58,15 @@ namespace HRZeroDay.Game.Interaction
         // big at the bottom of the screen which goes off screen" (2026-11-27) -- are the same thing seen
         // twice: the panel had no size bound and no clamp to the page. Now both are constants, and
         // CalloutPlacement is a pure function with its own tests.
-        private const int PaddingX = 6;
-        private const int PaddingY = 6;
-        private const int MaxWidthPx = 176;          // 23 columns at 5x7: an index card, not a panel
-        private const int MinWidthPx = 96;
-        private const int MaxLines = 6;              // 6 rows of text: a label + 5 body rows
+        // ONE SIZING, ONE PLACE (v130.18). These were five private constants that only this file knew, so the
+        // gate could not measure the panel it was meant to be testing -- and a card 4 px wider than the gate
+        // believed is exactly how BUG-093 survived a green run. They now come from IncidentCard, which is
+        // where the desktop geometry that decides them already lives.
+        private const int PaddingX = IncidentCard.DebriefPadX;
+        private const int PaddingY = IncidentCard.DebriefPadY;
+        private const int MaxWidthPx = IncidentCard.DebriefMaxW;
+        private const int MinWidthPx = 72;
+        private const int MaxLines = IncidentCard.DebriefMaxLines;
         private const int MinBodyLines = 1;
 
         public bool IsShowing { get { return callout != null && callout.gameObject.activeSelf; } }
@@ -131,12 +141,12 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>The footprint of the panel in canvas px -- the router uses it to close on a tap inside.</summary>
         public Rect CalloutCanvasRect()
         {
-            float w = _tex != null ? _tex.width : 120f;
-            float h = _tex != null ? _tex.height : 40f;
-            // The rect comes from the SAME function that placed the sprite, not from the anchor the
-            // caller asked for. Two copies of this maths is what BUG-050 and BUG-051 both were.
-            var box = CalloutPlacement.Fit(calloutX, calloutY, w, h, referenceWidth, referenceHeight);
-            return new Rect(box.Left, box.Top - h, w, h);
+            // THE SAME FUNCTION THE SPRITE IS PLACED WITH (v130.18). It used to be a second copy of the maths
+            // with this file's own w/h; now both sides call IncidentCard.DebriefPanelRect, which is what the
+            // gate measures, so "the card the player sees" and "the card the test checks" cannot be two cards.
+            // (Two copies of this maths is what BUG-050 and BUG-051 both were -- and BUG-093 survived a green
+            // run for exactly that reason.)
+            return IncidentCard.DebriefPanelRect(_label, _body);
         }
 
         public bool Contains(Vector2 canvasPoint)
@@ -164,13 +174,12 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!_ready || _panel == null) return;
 
-            int cols = (MaxWidthPx - 2 * PaddingX + MonitorScreen.LetterGap) /
-                       (MonitorScreen.GlyphW + MonitorScreen.LetterGap);
+            int cols = IncidentCard.DebriefCols;
             var lines = new List<string>();
             var colours = new List<string>();
             lines.Add(Fit(_label, cols));
             colours.Add("warn");
-            foreach (var line in Wrap(_body, cols))
+            foreach (var line in IncidentCard.Wrap(_body, cols))
             {
                 lines.Add(line);
                 colours.Add("text");
@@ -203,15 +212,19 @@ namespace HRZeroDay.Game.Interaction
                 _panel.sprite = Sprite.Create(_tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), pixelsPerUnit);
             _panel.color = Color.white;
 
-            // Placement is a pure function in Core-free code so it can be tested without a scene: the
-            // panel keeps its anchor beside the applicant's head but is pushed back inside the page.
-            var box = CalloutPlacement.Fit(calloutX, calloutY, w, h, referenceWidth, referenceHeight);
-            _anchorX = box.Left;
-            _anchorY = box.Top;
+            // PLACEMENT IS ONE CALL, AND IT IS THE GATE'S OWN CALL (v130.18). The sprite is put where
+            // IncidentCard.DebriefPanelRect says -- the same function CalloutCanvasRect() returns and the same
+            // one NightCardTests measures against the glass. Without this, the panel the player sees and the
+            // panel the test checks were two different calculations, which is how BUG-093 stayed green.
+            var rect = IncidentCard.DebriefPanelRect(_label, _body);
+            _anchorX = rect.xMin;
+            _anchorY = referenceHeight - rect.yMin;
             callout.localScale = PageTransform.NaturalScale;
             _panel.transform.localScale = PageTransform.NaturalScale;
-            callout.localPosition = PageTransform.CanvasToWorld(box.Left + w * 0.5f, box.Top - h * 0.5f,
-                                                                pixelsPerUnit);
+            var centre = PageTransform.CanvasToWorld(rect.xMin + rect.width * 0.5f,
+                                                    referenceHeight - (rect.yMin + rect.height * 0.5f),
+                                                    pixelsPerUnit);
+            callout.localPosition = centre;
         }
 
         private static string Fit(string text, int cols)
@@ -220,22 +233,14 @@ namespace HRZeroDay.Game.Interaction
             return text.Length <= cols ? text : text.Substring(0, cols - 1) + "~";
         }
 
+        /// <summary>
+        /// A FIFTH WRAP, deleted (v130.18, orders/09 H32). This one put a word longer than the line on a line of
+        /// its own and let the glyph painter cut it, which is a third way to split a word. Every surface now
+        /// calls Core/Rules/TextWrap.cs, whose three cases are asserted by a gate.
+        /// </summary>
         private static List<string> Wrap(string text, int cols)
         {
-            var outp = new List<string>();
-            if (string.IsNullOrEmpty(text) || cols < 2) return outp;
-            var line = new System.Text.StringBuilder();
-            foreach (var word in text.Split(' '))
-            {
-                if (word.Length == 0) continue;
-                if (line.Length == 0) { line.Append(word); continue; }
-                if (line.Length + 1 + word.Length <= cols) { line.Append(' ').Append(word); continue; }
-                outp.Add(line.ToString());
-                line.Length = 0;
-                line.Append(word);
-            }
-            if (line.Length > 0) outp.Add(line.ToString());
-            return outp;
+            return IncidentCard.Wrap(text, cols);
         }
 
         private Vector3 World(Vector2 canvasPoint)

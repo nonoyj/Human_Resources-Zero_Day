@@ -144,7 +144,19 @@ namespace HRZeroDay.Game.Interaction
 
         public System.Collections.Generic.List<ObservationResult> Open(RevealSurface surface)
         {
-            return _ledger.OpenSurface(surface, _shift.Day);
+            // v130.18 (P8.8): the reference line reads the run's own relationship ruin, so containing a real
+            // person really does make this desk's witness dry up. It is passed in, never read from a clock.
+            return _ledger.OpenSurface(surface, _shift.Day, RelationshipRuin);
+        }
+
+        /// <summary>
+        /// -4 per real person contained: how much goodwill this desk has left with its references. Derived from
+        /// the shift's own count, so a save/resume cannot hand it back.
+        /// </summary>
+        public int RelationshipRuin
+        {
+            get { return _shift != null && _shift.PeopleContained > 0
+                         ? _shift.PeopleContained * RunLedger.RelationshipRuinEach : 0; }
         }
 
         public bool UseTool(ToolKind tool)

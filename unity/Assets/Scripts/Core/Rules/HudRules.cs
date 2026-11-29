@@ -48,7 +48,12 @@ namespace HRZeroDay.Core.Rules
         Incident,     // v130.17: the alarm, bottom-right -- press it to answer, or let the night run out
         Alerts,       // the security board: the ALERTS panel
         Help,         // the ? plaque
-        Continue      // the big forward arrow (debrief / summary / ending)
+        Continue,     // the big forward arrow (debrief / summary / ending)
+        // v130.18: the night's three answers. Appended at the END on purpose: a HudId is persisted in a
+        // scene's serialised state, so inserting one above an existing id would silently reassign every
+        // object below it. Append only, forever.
+        Answer1, Answer2, Answer3,
+        Hint          // the Field Manual key: costs 8 of the night's 75 seconds (docs/22 section 3)
     }
 
     public enum HudState
@@ -96,6 +101,10 @@ namespace HRZeroDay.Core.Rules
         public bool IncidentOpen;
         /// <summary>The three answers, as labels. Read from IncidentPlan in the view, never decided here.</summary>
         public string IncidentAnswer1 = "", IncidentAnswer2 = "", IncidentAnswer3 = "";
+        /// <summary>Seconds left on the night's alarm. Ignoring it costs more than a wrong answer (docs/22).</summary>
+        public int IncidentSecondsLeft;
+        /// <summary>Is the Field Manual page open? It is one page, and it is the only way to spend the 8 s.</summary>
+        public bool HintOpen;
         public bool AlertsOpen, HelpVisible;
         public bool ShowingDebrief, ShowingSummary, ShowingEnding, ShowingWalk;
         public bool AutoAdvance;
@@ -148,10 +157,34 @@ namespace HRZeroDay.Core.Rules
         // row: 480 px only fits two 74 px pads plus the arrow, and the two stamps must not move -- the player
         // has months of muscle memory for where APPROVE is. Same width, same height, one row up.
         public const int ContainX = 6, ContainY = 212, ContainW = 74, ContainH = 20;
-        // v130.17: the ALARM sits bottom-right, in the desk's own furniture band (y 236..264), clear of the
-        // play band's right edge at x 380 and clear of the CONTINUE arrow's row. It is not in the middle:
-        // the alarm must never cover the applicant's face or the glass the player is reading.
+
+        // ---- THE NIGHT'S OWN OBJECTS (v130.18). NOTHING ELSE MOVED.
+        //
+        // WHERE THE CARD GOES, AND WHY IT IS NOT IN THE LEFT COLUMN (measured, not guessed).
+        //   The first draft put the night's card in the left column (x 4..118), which is empty of HUD objects
+        //   in every state. The offline render (tools/comp/preview_night.py) then measured where the applicant
+        //   is ACTUALLY drawn: the frame is 192 px wide, its ink starts at local x 24, and the HEAD band
+        //   (frame rows 0..80) runs from canvas x 75 to x 149. The left column covers half his face. The "play
+        //   band starts at x 120" number is a HUD constant, not where the art lands, and the art wins.
+        //
+        //   So the card takes the gap the composition already leaves: right of the head (x 149), left of the
+        //   CRT's bezel (x 256), above the desk's wood. 152..256 x 56..214 covers no face and no glass.
+        //   AND it does not matter that the applicant is behind it: a night begins when the day closes, and
+        //   the presenter is already hidden -- the chair is empty at 02:14. The card may occupy the middle
+        //   band for the one state in which there is nobody in it.
+        //
+        // The card's body is painted text; these four are the things in it a player can press, and they are
+        // the LAST rects of the card, under the copy.
+        public const int CardX = 152, CardY = 42, CardW = 104, CardH = 180;
+        // v130.17: the ALARM sits bottom-right, in the desk's furniture band, clear of the play band's right
+        // edge and clear of the CONTINUE arrow's row. It must never cover the applicant or the glass.
         public const int AlarmX = 386, AlarmY = 236, AlarmW = 88, AlarmH = 26;
+        public const int AnswerX = 156, AnswerY0 = 164, AnswerW = 96, AnswerH = 14, AnswerGap = 3;
+        public const int HintX = 156, HintY = 150, HintW = 96, HintH = 12;
+        /// <summary>What the Field Manual page costs out of the night's 75 seconds (docs/22 section 3). It
+        /// lives in Core because the RULE that refuses the key when the clock cannot pay for it lives here.</summary>
+        public const int HintCostSeconds = 8;
+
         public const int ContinueX = 386, ContinueY = 240, ContinueW = 88, ContinueH = 24;
 
         /// <summary>
@@ -172,6 +205,24 @@ namespace HRZeroDay.Core.Rules
                 // three states, because a "next" button that moves between screens is a second bug.
                 list.Add(Make(HudId.Continue, ContinueX, ContinueY, ContinueW, ContinueH,
                               m.ShowingEnding ? "NEW RUN" : (m.ShowingSummary ? "NEXT DAY" : "CONTINUE"), m));
+                return list;
+            }
+
+            // ---- THE NIGHT (v130.18, docs/22). While an incident is open the desk is not being worked:
+            // the applicant is not in the chair, the letter is filed, and the only things that exist are the
+            // card's three answers, the manual key and the alarm plaque itself. Everything else is gone --
+            // not greyed -- because a stamp pad that is merely grey while a building is on fire reads as
+            // "answer the alarm later", and there is no later.
+            if (m.IncidentOpen)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    int top = AnswerY0 + i * (AnswerH + AnswerGap);
+                    list.Add(Make((HudId)((int)HudId.Answer1 + i), AnswerX, top, AnswerW, AnswerH,
+                                  (i + 1).ToString() + " " + AnswerLabel(m, i), m));
+                }
+                list.Add(Make(HudId.Hint, HintX, HintY, HintW, HintH, "TAB", m));
+                list.Add(Make(HudId.Incident, AlarmX, AlarmY, AlarmW, AlarmH, "ALARM", m));
                 return list;
             }
 
@@ -217,6 +268,21 @@ namespace HRZeroDay.Core.Rules
             list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
             if (m.IncidentOpen) list.Add(Make(HudId.Incident, AlarmX, AlarmY, AlarmW, AlarmH, "ALARM", m));
             return list;
+        }
+
+        /// <summary>
+        /// The words on an answer row: "1 RESTORE OFFLINE SET". The number is drawn on the plate because the
+        /// key that presses it is 1, 2 or 3 -- a control whose shortcut is not on it is a control half the
+        /// players never learn. Fitted to the row's own width; a label that would overrun is cut with the
+        /// screen's own '~' marker rather than wrapping into the row beneath it.
+        /// </summary>
+        public static string AnswerLabel(HudModel m, int index)
+        {
+            string text = index == 0 ? m.IncidentAnswer1 : (index == 1 ? m.IncidentAnswer2 : m.IncidentAnswer3);
+            if (string.IsNullOrEmpty(text)) text = "ANSWER " + (index + 1).ToString();
+            int cols = AnswerW / 5 - 2;                      // the "N " prefix takes two cells
+            if (text.Length > cols) text = text.Substring(0, cols - 1) + "~";
+            return text;
         }
 
         /// <summary>Builds one object and applies its state. States are computed, never stored twice.</summary>
@@ -267,6 +333,16 @@ namespace HRZeroDay.Core.Rules
                     // anything". Drawn always, clickable only once a surface is open.
                     return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding
                            && m.EvidenceOpen;
+                case HudId.Answer1:
+                case HudId.Answer2:
+                case HudId.Answer3:
+                    // Every answer is always pressable while the night is on: the night has no wrong answer
+                    // that cannot be pressed, because "wrong" is the lesson. What it does NOT have is a
+                    // second chance.
+                    return m.IncidentOpen;
+                case HudId.Hint:
+                    // Only while the night is on, and only if the hint's cost leaves time on the clock.
+                    return m.IncidentOpen && !m.HintOpen && m.IncidentSecondsLeft > HintCostSeconds;
                 case HudId.Incident:
                     // v130.17: present only while the night is happening, and ALWAYS pressable while it is.
                     // There is no "you may not answer" state: ignoring the alarm is a legitimate move that
@@ -341,6 +417,13 @@ namespace HRZeroDay.Core.Rules
         {
             if (o == null) return false;
             if (o.X < 0 || o.Y < 0 || o.X + o.W > CanvasW || o.Y + o.H > CanvasH) return false;
+            // THE NIGHT IS THE ONE EXCEPTION, AND IT IS NOT A LOOPHOLE. Rule 1 keeps the play band clear
+            // because the band is a person's face across a table. A night begins when the day has closed and
+            // the presenter is already behind the door -- there is nobody in the chair at 02:14, so the card
+            // may use the middle of the screen. The exemption is scoped to the four objects that exist only
+            // while the alarm is up; every desk object still has to stay out of the band.
+            if (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 || o.Id == HudId.Hint)
+                return true;
             bool inBand = o.X < MiddleX1 && o.X + o.W > MiddleX0 && o.Y < MiddleY1 && o.Y + o.H > MiddleY0;
             return !inBand;
         }
@@ -435,6 +518,10 @@ namespace HRZeroDay.Core.Rules
                 // v130.17: the ALARM is `warn`, the palette's amber-4 alarm step (luma 0.83). It is the only
                 // object on the desk that is itself an alarm, so it is the only one allowed warn.
                 case HudId.Incident: return "warn";
+                case HudId.Answer1:
+                case HudId.Answer2:
+                case HudId.Answer3: return "steel_2";
+                case HudId.Hint: return "steel_2";
                 case HudId.Continue: return "cyan_3";
                 case HudId.Letter: return "steel_2";
                 default: return "paper_0";
@@ -464,6 +551,10 @@ namespace HRZeroDay.Core.Rules
                 // rack without ever becoming a third cyan.
                 case HudId.Contain: return "signal";
                 case HudId.Incident: return "warn";
+                case HudId.Answer1:
+                case HudId.Answer2:
+                case HudId.Answer3: return "steel_2";
+                case HudId.Hint: return "steel_2";
                 case HudId.Letter: return "steel_2";
                 case HudId.Alerts: return "amber_2";
                 case HudId.Help: return "steel_2";

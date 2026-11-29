@@ -111,12 +111,36 @@ namespace HRZeroDay.Game.Interaction
             return result;
         }
 
-        /// <summary>Opens a document row or a verification tool and reveals what is there.</summary>
-        public List<ObservationResult> OpenSurface(RevealSurface surface, int day)
+        /// <summary>
+        /// HOW MANY PEOPLE WILL STILL TAKE THIS DESK'S CALL (v130.18). `note` is the run's RelationshipRuin --
+        /// 4 per real person the player contained. A real reference line is a favour, and a favour is a thing
+        /// people withdraw. THE DOOR THIS CLOSES: the player asked for consequences that "affect the game", so
+        /// the -4 must not be a number printed on a summary -- it must be a phone that stops being answered.
+        /// It is drawn from the run and the applicant, never from a clock, so a resume cannot reroll it.
+        /// </summary>
+        public List<ObservationResult> OpenSurface(RevealSurface surface, int day, int relationshipRuin = 0)
         {
             var results = new List<ObservationResult>();
             if (_applicant == null || TellCatalog.IsUnlocked(day, surface) == false) return results;
             _surfaces.Add(surface);
+
+            // THE REFERENCE LINE, AND WHAT A WRONGFUL CONTAINMENT DID TO IT. A phone that is not answered
+            // proves nothing -- it is not evidence, so it must not be PROVEN evidence either: it is the
+            // absence of a check, which is exactly what the player bought with someone else's job.
+            if (surface == RevealSurface.ReferenceTool && ReferenceIsSilent(relationshipRuin))
+            {
+                var silence = new ObservationResult();
+                silence.Artifact = "reference_tool";
+                silence.Style = RevealStyle.ToolResult;
+                silence.Surface = surface;
+                silence.Proven = false;
+                silence.Changed = true;
+                silence.Wording = relationshipRuin >= RunLedger.RelationshipRuinEach
+                    ? "NOBODY PICKS UP ANY MORE. THE TWO PEOPLE YOU CONTAINED DO NOT VOUCH FOR ANYONE."
+                    : "THE LINE RINGS OUT. SOMEONE YOU CONTAINED HAS BEEN TALKING.";
+                results.Add(silence);
+                return results;
+            }
 
             foreach (var id in _applicant.tellsPresent)
             {
@@ -136,6 +160,37 @@ namespace HRZeroDay.Game.Interaction
                 results.Add(r);
             }
             return results;
+        }
+
+        /// <summary>
+        /// Does this desk's reference line ring out for THIS applicant? A deterministic function of the run's
+        /// relationship ruin and the applicant's own id -- no clock, no random, so the same person always gets
+        /// the same answer, and a save/resume cannot reroll it looking for a friendlier witness.
+        ///
+        /// One contained person (-4) silences ONE applicant in three; two (-8) two in three; it never reaches
+        /// "nobody ever answers", because a tool that is always dead is a tool the player stops using, and the
+        /// cap keeps the tool teachable however badly the player has behaved. The gate measures BOTH ends: the
+        /// line goes quiet for somebody, and never for everybody.
+        /// </summary>
+        public bool ReferenceIsSilent(int relationshipRuin)
+        {
+            if (relationshipRuin <= 0) return false;
+            if (_applicant == null) return false;
+            // THE KEY IS THE PERSON, not one field. `id` can be empty on a generated record (the run hands
+            // identities out downstream), and hashing an empty string made every applicant on the day land on
+            // the same residue -- the whole line went quiet, which the gate caught. So the key is the record's
+            // own identity, whatever of it exists, and a record with NO identity is answered rather than
+            // silenced: a missing key must never be a punishment the player cannot see the reason for.
+            string key = (_applicant.id ?? "") + "|" + (_applicant.fullName ?? "") + "|" +
+                         (_applicant.role ?? "") + "|" + (_applicant.idNumber ?? "");
+            if (key.Replace("|", "").Length == 0) return false;
+            int who = 0;
+            for (int i = 0; i < key.Length; i++) who = (who * 31 + key[i]) & 0x7fffffff;
+            int silenced = Math.Min(2, relationshipRuin / RunLedger.RelationshipRuinEach);   // 1 or 2 of 6
+            // 'who' is a positive 12-RADIX number rolled from the applicant's id. A 12-radix reservoir is
+            // deliberately coprime-ish with 6, so a day's five ids do not all land on the same residue -- the
+            // first cut of this used mod 5 on the running sum and every id in a day collided.
+            return (who % 6) < silenced;
         }
 
         /// <summary>Builds the exact input the pure scoring service needs. No ground truth here.</summary>

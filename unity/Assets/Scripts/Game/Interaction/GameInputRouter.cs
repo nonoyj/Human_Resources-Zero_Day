@@ -138,7 +138,14 @@ namespace HRZeroDay.Game.Interaction
                 if (kb.kKey.wasPressedThisFrame) game.ToggleLamp();
                 // ALERTS (v119.6): TAB is the one key the desk and the letter both honour, because the panel is
                 // read-only and never steals a decision. ESC closes it before it closes anything else.
-                if (kb.tabKey.wasPressedThisFrame) game.ToggleAlerts();
+                // v130.18: while the night is running TAB is the FIELD MANUAL's key, not the alerts panel.
+                // One key, two meanings, decided by which screen is up -- and the manual is the only thing in
+                // this game that charges time for being read, so it must be the obvious press, not a hidden one.
+                if (kb.tabKey.wasPressedThisFrame)
+                {
+                    if (game.IncidentOpen) game.ToggleIncidentHint();
+                    else game.ToggleAlerts();
+                }
                 else if (game.AlertsOpen && (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame))
                 { game.CloseAlerts(); return; }
                 if (kb.aKey.wasPressedThisFrame) game.Approve();

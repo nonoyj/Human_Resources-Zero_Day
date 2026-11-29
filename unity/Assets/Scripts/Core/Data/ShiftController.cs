@@ -236,6 +236,9 @@ namespace HRZeroDay.Core.Data
             c.DaySyntheticHired = save.daySyntheticHired;
             c.DaySyntheticCaught = save.daySyntheticCaught;
             c.Outcome = save.Outcome;
+            // v130.18: the night's damage and the people the player put in a cell, restored with the run.
+            c.PeopleContained = Math.Max(0, save.peopleContained);
+            c.IncidentCorruption = Math.Max(0, Math.Min(3, save.incidentCorruption));
             return c;
         }
 
@@ -255,6 +258,8 @@ namespace HRZeroDay.Core.Data
             save.daySyntheticHired = DaySyntheticHired;
             save.daySyntheticCaught = DaySyntheticCaught;
             save.Outcome = Outcome;
+            save.peopleContained = PeopleContained;
+            save.incidentCorruption = IncidentCorruption;
         }
     }
 }

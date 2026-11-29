@@ -105,6 +105,14 @@ namespace HRZeroDay.Game.Interaction
                 var d = _game.LastDay;
                 if (d != null) result.Add("DAY " + d.Day + " CLOSED   " + d.Approved + " IN   " + d.Rejected + " OUT");
                 result.Add(_game.SweepLine);
+                // v130.18 (docs/22 section 5): the night reports itself here, and so does what containing a
+                // person cost. Three lines, in that order, because that is the order the day happened in.
+                var night = _game.IncidentSummaryLine();
+                if (!string.IsNullOrEmpty(night)) result.Add(night);
+                var teaching = _game.IncidentTeachingLine();
+                if (!string.IsNullOrEmpty(teaching)) result.Add(teaching);
+                var ruin = _game.Ledger != null ? _game.Ledger.RuinLine() : null;
+                if (!string.IsNullOrEmpty(ruin)) result.Add(ruin);
                 return result;
             }
 

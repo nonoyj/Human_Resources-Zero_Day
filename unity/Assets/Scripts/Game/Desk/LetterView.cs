@@ -53,30 +53,15 @@ namespace HRZeroDay.Game
         public static int LetterGap => MonitorScreen.LetterGap;
         public static int LineGap => MonitorScreen.LineGap;
 
-        /// <summary>Wrap on words. Never splits a word unless it is longer than the whole line.</summary>
+        /// <summary>
+        /// Wrap on words, keeping the letter's blank lines. ONE RULE, ONE COPY (v130.18): the three cases live in
+        /// Core/Rules/TextWrap.cs. This used to append '~' and carry the rest of an over-long token to the next
+        /// line, which printed the tail as if it were a word -- the same hard split the player read on the
+        /// monitor as "CONTAIN / ED" (orders/09, H32).
+        /// </summary>
         public static List<string> Wrap(string text, int cols)
         {
-            var outp = new List<string>();
-            if (string.IsNullOrEmpty(text)) return outp;
-            foreach (var paragraph in text.Replace("\r\n", "\n").Split('\n'))
-            {
-                if (paragraph.Length == 0) { outp.Add(string.Empty); continue; }
-                var line = string.Empty;
-                foreach (var word in paragraph.Split(' '))
-                {
-                    if (word.Length == 0) continue;
-                    if (line.Length == 0) line = word;
-                    else if (line.Length + 1 + word.Length <= cols) line += " " + word;
-                    else { outp.Add(line); line = word; }
-                    while (line.Length > cols)                 // a URL or a pasted token
-                    {
-                        outp.Add(line.Substring(0, cols - 1) + "~");
-                        line = line.Substring(cols - 1);
-                    }
-                }
-                if (line.Length > 0) outp.Add(line);
-            }
-            return outp;
+            return HRZeroDay.Core.Rules.TextWrap.WrapParagraphs(text, cols);
         }
     }
 

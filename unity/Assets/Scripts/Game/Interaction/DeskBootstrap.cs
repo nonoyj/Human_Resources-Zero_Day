@@ -341,6 +341,15 @@ namespace HRZeroDay.Game.Interaction
         public void NumberKey(int n)
         {
             if (n < 1 || n > 6) return;
+            // THE NIGHT OWNS THE DIGITS WHILE IT IS UP (v130.18). A number pressed during an alarm answers the
+            // alarm; it must never also flag a letter the player is not looking at, and it must never reach a
+            // decision the player has already filed. The night is not the desk -- it interrupts it.
+            if (IncidentOpen)
+            {
+                if (n <= 3) AnswerIncidentSlot(n);
+                else Cue(Sfx.Deny);
+                return;
+            }
             if (LetterOpen)
             {
                 if (n > 5 || Session == null || Session.Paperwork == null) return;
@@ -397,13 +406,18 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
-        // ---- v130.17: the night (docs/22) -----------------------------------------------------------------
-        /// <summary>Is the alarm on screen? While it is, the answer card owns the desk.</summary>
+        // ---- v130.17/v130.18: the night (docs/22) -----------------------------------------------------------
+        /// <summary>Is the alarm on screen? While it is, the night's card owns the desk.</summary>
         public bool IncidentOpen { get; private set; }
         /// <summary>The outcome of the night, once answered. The day summary reads it.</summary>
         public Core.Rules.IncidentOutcome LastIncident { get; private set; }
+        /// <summary>Seconds left on the night's alarm. It runs while the player is still reading the log.</summary>
+        public int IncidentSecondsLeft { get; private set; }
+        /// <summary>Is the Field Manual page up? One page, and opening it is the ONLY way to spend the 8 s.</summary>
+        public bool IncidentHintOpen { get; private set; }
         private Core.Rules.IncidentPlan _incidentPlan;
         private Core.Rules.IncidentResponse _incidentAnswer;
+        private bool _incidentAnswered;
 
         /// <summary>The alarm's own copy, for the answer card. Null when no night is happening.</summary>
         public Core.Rules.IncidentPlan IncidentPlan { get { return IncidentOpen ? _incidentPlan : null; } }
@@ -421,29 +435,87 @@ namespace HRZeroDay.Game.Interaction
             if (kind == Core.Rules.IncidentKind.None) return;
             _incidentPlan = Core.Rules.IncidentRules.Plan(kind);
             _incidentAnswer = Core.Rules.IncidentResponse.None;
+            _incidentAnswered = false;
             LastIncident = null;
+            IncidentHintOpen = false;
+            IncidentSecondsLeft = Core.Rules.IncidentRules.NightSeconds;
             IncidentOpen = true;
             Cue(Sfx.Phone);
         }
 
+        /// <summary>One entry point for the night's clock, so the view, the gate and the rule cannot disagree.</summary>
+        private void TickNight(float deltaSeconds)
+        {
+            if (!IncidentOpen) return;
+            IncidentSecondsLeft -= (int)Mathf.Floor(deltaSeconds);   // whole seconds: the card prints M:SS
+            if (IncidentSecondsLeft > 0) return;
+            IncidentSecondsLeft = 0;
+            // THE ALARM RAN OUT, and the rule says that is the worst thing the player can do (docs/22: -8,
+            // against a wrong answer's -6). It is recorded exactly like an answer, with None as the answer.
+            AnswerIncident(Core.Rules.IncidentResponse.None);
+        }
+
         /// <summary>
-        /// v130.17: answer the night's incident. The clock is not running; the alarm either stops or runs out,
-        /// and both are recorded. Nothing here decides the numbers -- IncidentRules does that, and this method
-        /// only carries the answer to it.
+        /// v130.18: the manual key. Tab spends 8 of the night's 75 seconds to open one page of the concept
+        /// behind tonight's incident, and the same key closes it for free -- a key that costs time to CLOSE
+        /// would be a trap, and the point of the page is to teach, not to punish reading.
+        /// </summary>
+        public void ToggleIncidentHint()
+        {
+            if (!IncidentOpen) return;
+            if (IncidentHintOpen) { IncidentHintOpen = false; Cue(Sfx.Page); return; }
+            int cost = HRZeroDay.Core.Rules.HudRules.HintCostSeconds;
+            if (IncidentSecondsLeft <= cost) { Cue(Sfx.Deny); return; }   // it cannot be paid for
+            IncidentSecondsLeft -= cost;
+            IncidentHintOpen = true;
+            Cue(Sfx.Page);
+        }
+
+        /// <summary>Answers row 1, 2 or 3 (the same rows the card's plates show, in the same order).</summary>
+        public void AnswerIncidentSlot(int slot)
+        {
+            if (_incidentPlan == null) return;
+            if (slot < 1 || slot > 3) return;
+            AnswerIncident(_incidentPlan.Options[slot - 1]);
+        }
+
+        /// <summary>
+        /// v130.17: answer the night's incident. The rule decides the numbers; this carries the answer, records
+        /// it, and hands the trust and corruption to the run. Answering twice is impossible: the second call
+        /// is the same night's second press, and there is no second chance.
         /// </summary>
         public void AnswerIncident(Core.Rules.IncidentResponse answer)
         {
-            if (!IncidentOpen) return;
+            if (!IncidentOpen || _incidentAnswered) return;
             _incidentAnswer = answer;
+            _incidentAnswered = true;
             IncidentOpen = false;
+            IncidentHintOpen = false;
             var outcome = Core.Rules.IncidentRules.Answer(_incidentPlan, answer, null);
             LastIncident = outcome;
             if (Session != null) Session.ApplyIncident(outcome);
             // The night has no new sounds: a right answer is the confirm ding the desk already owns, a
-            // half answer is the page turn, and letting it all through is the deny buzz. Nothing new to mix.
+            // half answer is the page turn, and letting it all through is the deny buzz.
             Cue(outcome.Correct ? Sfx.Key : (outcome.DamageSuffered >= outcome.MaxDamage ? Sfx.Deny : Sfx.Page));
             if (outcome.CorruptionGained > 0)
                 RaiseAlert(SecurityRules.Alert(AlertKind.CorruptionRose, Session != null ? Session.Day : 0, null));
+            // The night is over; the day's own summary is what follows, and it carries the teaching line.
+            _showingDaySummary = true;
+            _summaryElapsed = 0f;
+        }
+
+        /// <summary>The night's outcome, as one line for the day summary. Empty when tonight was quiet.</summary>
+        public string IncidentSummaryLine()
+        {
+            if (LastIncident == null) return string.Empty;
+            return LastIncident.DebriefLine;
+        }
+
+        /// <summary>The concept behind the night, for the day summary. Empty when tonight was quiet.</summary>
+        public string IncidentTeachingLine()
+        {
+            if (LastIncident == null) return string.Empty;
+            return LastIncident.TeachingLine;
         }
 
         /// <summary>Space/Enter: advance the debrief, then the day summary, then the next applicant.</summary>
@@ -464,6 +536,10 @@ namespace HRZeroDay.Game.Interaction
                     RecordDay(LastDay, closedDay);
                     if (Session.CorruptionLevel > corruptionBefore)
                         RaiseAlert(SecurityRules.Alert(AlertKind.CorruptionRose, closedDay, null));
+                    // THE NIGHT FIRES WHEN THE DAY CLOSES (v130.18, P8.6). It is raised HERE, after the day's
+                    // counters are written and before the walk, because the walk is the day's receipt and the
+                    // night is what the receipt is for. The rule decides whether there is a night at all.
+                    BeginNight(closedDay);
                     CloseAlerts();          // a closed day is a closed popup; the summary owns the screen now
                     RecordArc(LastDay, closedDay);
                     CloseLetter();
@@ -1053,6 +1129,10 @@ namespace HRZeroDay.Game.Interaction
             // THE SUMMARY'S CLOCK (v119.7). One float, advanced only while the summary is up, so the
             // transition is a function of how long the player has been looking at it and not of frame count.
             if (_showingDaySummary) _summaryElapsed += Time.unscaledDeltaTime;
+            // THE NIGHT'S CLOCK (v130.18). It runs on unscaled time so a paused editor cannot give the player
+            // free seconds, and it runs HERE -- not in UpdateDesk -- because the night is not the desk: the
+            // shift clock, the applicant's patience and the observation timer are all stopped while it is up.
+            if (IncidentOpen) TickNight(Time.unscaledDeltaTime);
             UpdateDesk();
             SyncGlass();
         }
@@ -1081,7 +1161,7 @@ namespace HRZeroDay.Game.Interaction
             // their shift before they had even pressed START. A menu is a pause with furniture in it.
             if (ShowingMenu || ShowingIntro) return;
 
-            if (Session != null && !_showingDebrief && !_showingDaySummary && !ShowEnding)
+            if (Session != null && !_showingDebrief && !_showingDaySummary && !ShowEnding && !IncidentOpen)
             {
                 Session.Tick(Time.unscaledDeltaTime);
                 if (Decision != null) Decision.Tick(Mathf.RoundToInt(Session.ObservationSeconds));

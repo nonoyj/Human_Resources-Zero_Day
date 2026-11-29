@@ -147,10 +147,14 @@ namespace HRZeroDay.Tests
             True(string.Join(" ", wrapped.ToArray()).Replace("  ", " ") == line,
                  "wrapping lost or duplicated words: " + string.Join(" ", wrapped.ToArray()) + " vs " + line);
 
-            // a word longer than the column count must not be dropped
+            // A WORD LONGER THAN THE COLUMN COUNT IS MARKED, NOT SPLIT (v130.18, orders/09 H32). The old rule
+            // hard-split it into two lines that read as two words -- the "CONTAIN / ED" the player photographed.
             var hard = IntroScriptRules.Wrap("A " + new string('X', 70) + " B", 56);
-            True(string.Join("", hard.ToArray()).Contains(new string('X', 70)) ||
-                 hard.Count == 2, "a 70-char word vanished from the wrap");
+            string joinedHard = string.Join(" ", hard.ToArray());
+            True(joinedHard.StartsWith("A "), "the word before the long one was lost: " + joinedHard);
+            True(joinedHard.EndsWith(" B"), "the word after the long one was lost: " + joinedHard);
+            True(joinedHard.Contains("~"), "a 70-char word was neither marked nor kept, it vanished");
+            foreach (var w in hard) True(w.Length <= 56, "a wrapped line is " + w.Length + " chars, over 56");
             return "PASS  a beat becomes one wrapped, paintable block with its speaker in front";
         }
 

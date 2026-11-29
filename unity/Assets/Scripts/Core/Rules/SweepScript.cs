@@ -276,31 +276,10 @@ namespace HRZeroDay.Core.Rules
         /// because Core must not reference the Game assembly.</summary>
         public static List<string> Wrap(string text, int cols)
         {
-            var outp = new List<string>();
-            if (string.IsNullOrEmpty(text)) return outp;
-            if (cols < 1) cols = 1;
-            var line = new System.Text.StringBuilder();
-            foreach (var word in text.Split(' '))
-            {
-                if (word.Length == 0) continue;
-                if (line.Length == 0)
-                {
-                    if (word.Length <= cols) { line.Append(word); continue; }
-                    // a single word longer than the line: hard-split, never silently dropped
-                    string rest = word;
-                    while (rest.Length > cols) { outp.Add(rest.Substring(0, cols)); rest = rest.Substring(cols); }
-                    line.Append(rest);
-                    continue;
-                }
-                if (line.Length + 1 + word.Length <= cols) { line.Append(' ').Append(word); continue; }
-                outp.Add(line.ToString());
-                line.Length = 0;
-                string tail = word;
-                while (tail.Length > cols) { outp.Add(tail.Substring(0, cols)); tail = tail.Substring(cols); }
-                line.Append(tail);
-            }
-            if (line.Length > 0) outp.Add(line.ToString());
-            return outp;
+            // ONE RULE, ONE COPY (v130.18). This used to hard-split a word longer than the line, which is how
+            // the player came to read "CONTAIN / ED" on the monitor (orders/09, H32). TextWrap never cuts a
+            // word: it moves it down whole, or marks it with '~' if no line can hold it.
+            return TextWrap.Wrap(text, cols);
         }
 
         /// <summary>

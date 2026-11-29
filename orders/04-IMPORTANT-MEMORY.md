@@ -6,6 +6,23 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-30 (v130.18 -- the night on screen, and the wrap they photographed)
+
+- "Proceed, don't forget to read the must read files and remove unnecessary and old files then transfer to the
+  drive files that can be transferred to decrease memory on our workspace here"
+  -> the night was finished (P8.5-P8.9), the old v130.17 zip and the old read-me were deleted, this round's
+  bundle/read-me/gate log were uploaded to the Drive folder, and the workspace keeps one round's worth of files.
+- The screenshot they sent in v130.16 is the reason BUG-093 is now closed: the debrief card sat ON the monitor's
+  glass. The fix is not a nudge -- it is that the panel's placement and the test's measurement are now the SAME
+  function (`IncidentCard.DebriefPanelRect`), because a green run against a second copy of the maths is how the
+  bug survived.
+- THE CARD WAS IN THE WRONG PLACE TWICE, and each time the offline render caught it, not the tests. First draft
+  x 4..118 (the "empty" left column) -- the applicant's head ink starts at x 75, so the card covered his face.
+  Second draft 152..256, the band the composition actually leaves. `tools/comp/preview_night.py` now prints the
+  head-vs-card measurement, so the next draft cannot be argued about.
+- The wrap: five copies of one rule disagreed and the player read "CONTAIN / ED" off the monitor. There is now one
+  (`Core/Rules/TextWrap.cs`), and a gate fails if a sixth appears. orders/09 H32 is closed.
+
 ## 2026-11-30 (v130.17 -- the night shift, and the cost of containing a person)
 
 - "Is it possible for us to have events where the AI tries to compromise the companies data and the player has

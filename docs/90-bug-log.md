@@ -2492,5 +2492,23 @@ the empty band the walk pages already use, its copy is wrapped to the glass's ow
 asserts `no_callout_rect_overlaps_the_glass_or_the_applicant` for every text length the debrief can produce
 (the longest is 96 characters, which is the one in the screenshot).
 
-**Not fixed in v130.17 on purpose:** v130.17 is the night's rule and the human cost; mixing a layout fix into it
-is how a round with two subjects gets neither of them verified.
+**Fixed in v130.18.** The panel is placed by `IncidentCard.DebriefPanelRect`, which is the same function the gate
+`the_debrief_card_no_longer_reaches_the_glass` measures, and it hangs off (258, 236) y-up -- the band between the
+applicant's head ink (which ends at x 149) and the CRT's bezel (x 256). The gate also asserts that the OLD anchor
+(316, 214) still covers the glass, so the test cannot pass by accident if the copy is shortened some day.
+
+## BUG-094 -- the wrap split words in five places (v130.18, the player's H32)
+
+**What the player saw.** `CONTAIN` on one line and `ED` on the next, on the monitor: a hard split of a word the
+game wrote as one. On a verdict, two words is a different sentence.
+
+**Why it survived.** The project had FIVE wraps: `SweepScript.Wrap`, `IntroScriptRules.Wrap`, `LetterView.Wrap`,
+`IncidentCard.Wrap`, and a private one inside `DeskEvidenceOverlay`. Two moved a long word, two hard-split it,
+and one split it and carried the tail as if it were a word. Every one of them passed its own test.
+
+**The fix.** `Core/Rules/TextWrap.cs` -- three cases, one implementation: fits / moves down whole / alone and
+marked with `~`. All five call it. `every_surface_that_prints_shares_one_wrap` feeds the same string to three
+surfaces and fails if they disagree; `wrapping_never_splits_a_word` walks all six nights' copy. The two older
+gates that ASSERTED the hard split (`SweepScriptTests`, `IntroTests`) were rewritten, because a test that
+protects a bug is worse than no test.
+
