@@ -6,6 +6,27 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-02 (v130.28 -- three presses that did not do what they said)
+
+- "I can't click read letter" -> **BUG-111 + BUG-113, and they are one fault seen from two sides.** The CRT
+  printed a prompt row `> READ LETTER`, and a tap on the glass went to `ToggleMonitor` -- the tube's POWER
+  switch. So the one line that told the player to read the letter was the one control that switched the tube
+  off. His companion report, "Pressing F only makes the monitor flicker", is the same fault from the keyboard.
+  The prompt now names a key that works (`L OR LETTER PLATE`), and a tap on the lit glass with a letter still
+  to read opens the letter; the power switch keeps F and gets the tap when there is nothing to read.
+  **The rule this round adds, in force forever: a printed prompt is a promise -- whatever is painted in the
+  prompt row must be the thing the press on it does.** A gate now fails if the card prints a `>` prompt that
+  names no key.
+- "I can't click help" -> **BUG-113.** A flag with no painter: `HelpVisible` was written by three call sites
+  and read by none. Fixed and gated in the previous round's shape -- the page draws, owns the screen, prints
+  its own way out on both sheets, and HELP leaves exactly one pressable object behind it.
+- The blank cream page he photographed is measured as **one colour, edge to edge, 0.00% ink, and no border at
+  all** -- which rules out a paper with unprinted text on it, and points at the page's own failure path. That
+  path asked the SAME glyph painter, with the same missing glyphs, to print its failure message; the painter
+  returned null and the texture was never written. **The rule: a fallback that can fail in the same way as the
+  thing it replaces is not a fallback.** With no font there is no text, so the page now draws a mark out of
+  numbers alone, and a gate measures the sheet's colours instead of trusting the branch to run.
+
 ## 2026-12-02 (v130.27 -- the letter page, read at a size a person can read)
 
 - "Clicking the Letter btw fills the screen with white with no way out unless clicking in the same place as the

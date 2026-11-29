@@ -200,8 +200,13 @@ namespace HRZeroDay.Game
             if (facts.Count > 0) lines.Add(new LineSpec(string.Join("  ", facts), "textdim"));
 
             if (!string.IsNullOrEmpty(a.referral)) lines.Add(new LineSpec("REF " + a.referral, "paperdim"));
+            // v130.28 (BUG-113): the last row USED TO READ "> READ LETTER" -- a prompt the player could not
+            // press. A tap on the glass is the tube's power switch (v130.4), so the one row that told him to
+            // read the letter switched the monitor OFF when he pressed it. He reported the pair exactly:
+            // "I can't click read letter" and "Pressing F only makes the monitor flicker". The prompt now names
+            // the key that actually opens it, and it is printed in the letter's own warn ink.
             if (!string.IsNullOrEmpty(a.coverLetterId))
-                lines.Add(new LineSpec("> READ LETTER", "warn"));
+                lines.Add(new LineSpec("L OR LETTER PLATE", "warn"));
             return lines;
         }
 

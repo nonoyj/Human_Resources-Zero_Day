@@ -224,6 +224,28 @@ namespace HRZeroDay.Game
         public static Color32[] Paint(int w, int h, IList<string> lines, IList<string> colours,
                                       IGlyphSource glyphs, Color32 fill, Color32 border, int scale)
         {
+            int drawn;
+            return Paint(w, h, lines, colours, glyphs, fill, border, scale, out drawn);
+        }
+
+        /// <summary>
+        /// The painter, and the NUMBER OF GLYPHS IT ACTUALLY INKED (v130.28, BUG-111).
+        ///
+        /// The player sent a screenshot of the letter page: #f2e8d5 from edge to edge, not one glyph on it,
+        /// while every gate was green. Green because the gates asked "does the painter fit the rows" and
+        /// "does the page print a way out" -- questions about STRINGS and CONSTANTS -- and never "did a single
+        /// pixel come out". A blank page passed all of them.
+        ///
+        /// So the painter now reports what it drew, and the letter's own loader refuses a page that paints
+        /// zero glyphs instead of showing an empty sheet. A view that cannot say whether it drew anything is
+        /// a view that fails silently, and silent failure is what a player reads as a crash.
+        /// </summary>
+        public static Color32[] Paint(int w, int h, IList<string> lines, IList<string> colours,
+                                      IGlyphSource glyphs, Color32 fill, Color32 border, int scale,
+                                      out int glyphsInked)
+        {
+            glyphsInked = 0;
+            if (glyphs == null) return null;
             var buf = new Color32[w * h];
             for (int i = 0; i < buf.Length; i++) buf[i] = fill;
             for (int x = 0; x < w; x++)
@@ -250,6 +272,7 @@ namespace HRZeroDay.Game
                 {
                     int gx = left + ci * (MonitorScreen.GlyphW + MonitorScreen.LetterGap) * scale;
                     if (gx + MonitorScreen.GlyphW * scale > w - 2) break;
+                    bool anyInk = false;
                     for (int gy = 0; gy < MonitorScreen.GlyphH; gy++)
                     {
                         // THE BUG THIS LINE USED TO BE (2026-11-27): the row loop skipped any row whose
@@ -261,6 +284,7 @@ namespace HRZeroDay.Game
                         for (int px = 0; px < MonitorScreen.GlyphW; px++)
                         {
                             if (!glyphs.InkAt(text[ci], px, gy)) continue;
+                            anyInk = true;
                             Color32 ink = glyphs.Colour(colours[li]);
                             // one atlas pixel becomes a scale x scale block: nearest neighbour, never a
                             // resample, so the glyph keeps the exact shape the atlas drew
@@ -277,6 +301,7 @@ namespace HRZeroDay.Game
                             }
                         }
                     }
+                    if (anyInk) glyphsInked++;
                 }
             }
             return buf;

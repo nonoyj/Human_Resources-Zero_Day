@@ -248,6 +248,33 @@ namespace HRZeroDay.Game.Interaction
 
             if (kb != null)
             {
+                // ---- THE HELP PAGE SWALLOWS THE DESK KEYS WHILE IT IS UP (v130.28, BUG-112).
+                //
+                // It is a full-screen page, so the desk behind it must not answer: H or ESC closes it, and
+                // nothing else does anything except the deny cue saying "the press arrived". Without this,
+                // A on the help page would stamp the applicant the player has not read yet -- the exact
+                // failure the tap-window fix (BUG-105) exists to prevent, one screen over.
+                if (game.HelpVisible)
+                {
+                    if (kb.hKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame ||
+                        kb.xKey.wasPressedThisFrame)
+                    { game.ToggleHelp(); return; }
+                    // A and D turn the page, exactly as they turn the letter's sheets
+                    if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+                    { game.HelpPageTurn(-1); return; }
+                    if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
+                    { game.HelpPageTurn(1); return; }
+                    // every key the desk honours, asked one by one: a silent swallow is indistinguishable
+                    // from a crash, so a key that does nothing on this page still answers with the deny cue.
+                    if (kb.aKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
+                        kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame ||
+                        kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
+                        kb.digit1Key.wasPressedThisFrame || kb.digit2Key.wasPressedThisFrame ||
+                        kb.digit3Key.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame ||
+                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame)
+                        game.CueDeniedHold();
+                    return;
+                }
                 if (kb.lKey.wasPressedThisFrame) game.ToggleLetter();
                 if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) game.CloseLetter();
                 if (kb.hKey.wasPressedThisFrame) game.ToggleHelp();
@@ -504,13 +531,29 @@ namespace HRZeroDay.Game.Interaction
             if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty && bootstrap.HudObjects.Click(hx, hy))
                 return;
 
+            // ---- THE HELP PAGE IS A FULL-SCREEN MODE (v130.28, BUG-112). Its one object is CLOSE, and a press
+            // anywhere else on the page is a press on a page: it must not fall through to the monitor's power
+            // switch, the lamp, the applicant or a stamp pad standing behind it. (This block sits AFTER the
+            // object layer on purpose -- CLOSE is an object and it has to be able to answer.)
+            if (bootstrap.HelpVisible) return;
+
             // A TAP ON THE MONITOR IS ITS POWER BUTTON (v130.4). The glass is the one object on the desk that
             // the brief says the player must be able to switch, and a key alone is not discoverable on a
             // touchscreen. It comes after the HUD so a stamp pad over the glass still wins.
             if (hx >= DeskBootstrap.MonitorGlassL && hx <= DeskBootstrap.MonitorGlassR &&
                 hy >= DeskBootstrap.MonitorGlassT && hy <= DeskBootstrap.MonitorGlassB)
             {
-                bootstrap.ToggleMonitor();
+                // ---- THE GLASS DOES WHAT ITS OWN BOTTOM ROW SAYS (v130.28, BUG-113).
+                //
+                // The tube's last row is the prompt "> READ LETTER" (now "L OR LETTER PLATE"). A tap used to
+                // switch the tube off, so the one line that told the player to read the letter was the one
+                // control that hid it: his report was "I can't click read letter". While the tube is LIT and
+                // there is a letter he can still open, the glass opens it; the power switch keeps F, and it
+                // gets the tap whenever the letter is not openable (already read, already stamped, another
+                // screen up). Both behaviours are named in the help page.
+                bool litAndReadable = bootstrap.MonitorLit && bootstrap.LetterReadable;
+                if (litAndReadable) bootstrap.ToggleLetter();
+                else bootstrap.ToggleMonitor();
                 return;
             }
 

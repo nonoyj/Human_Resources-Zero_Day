@@ -2927,3 +2927,41 @@ with the manual open.
 
 Gates: `DeskReadTests.NeverADeadEnd` walks 64 reachable desk states and fails if any draws no pressable object;
 `HudTests.OverlaysSuppressTheDesk` now allows the popup its own controls and nothing else.
+
+## BUG-111 (v130.28) -- the letter page with nothing on it
+
+The player's screenshot (`uploads/image-1.png`) measured out as 847 x 450 px of exactly `#f2e8d5` inside the
+dark frame of the desk: **one colour edge to edge, 0.00% ink, and not even the 1 px paper-dim border the page
+has always drawn.** That last detail is the diagnosis. A page whose glyphs failed would still show its rule and
+its border; a page that is uniformly cream is a sprite wearing the fill it was created with, because the paint
+never reached `SetPixels32`.
+
+It never reached it because of the failure path itself. `Repaint` guarded `buf == null || inked == 0` by asking
+**the same painter, with the same glyph source**, to print `THE PAGE COULD NOT BE PRINTED.` -- so a missing or
+empty glyph source produced null twice, `SetPixels32(null)` threw inside Unity's binding, and the texture kept
+its blank fill. The guard existed and could not fire.
+
+Fix: `LetterView.FailurePage(w, h, fill, ink)` draws the sheet from numbers alone -- fill, rule, and a crossed
+band -- touching no glyph, so it cannot return null. `GlyphsOnThePage` is `-1` when the page failed, because 0
+is a legitimate count for a blank sheet and the two must not be the same number.
+
+Gates: `LetterViewTests.AFailedPageIsNeverABlankSheet` measures the sheet the way the eye does -- distinct
+colours and the share of the sheet in ink (19.6% now, 0.00% in his screenshot) -- and runs with no glyph source
+at all, which is the state the old fallback died in.
+
+## BUG-113 (v130.28) -- "I can't click read letter": the CRT's prompt was a power switch
+
+The tube's card ended with `> READ LETTER` (`MonitorScreen.cs:204`). A tap anywhere on the glass called
+`bootstrap.ToggleMonitor()` (`GameInputRouter:543-546`) -- the power switch. The line that told the player to
+read the letter was the control that switched the tube off, and its keyboard twin is the same complaint from
+the other hand: "Pressing F only makes the monitor flicker, how do I check emails?"
+
+Fix, both halves. The prompt names a key that works (`L OR LETTER PLATE`), and a tap on a LIT tube while a
+letter can still be read opens the letter; the power switch keeps `F` and takes the tap whenever the letter is
+not openable, so the tube can still always be switched off. `DeskBootstrap` now exposes `MonitorLit` and
+`LetterReadable` so the screen that offers the letter and the method that opens it cannot disagree.
+
+Gates: `MonitorScreenTests.TheTubesPromptNamesAKeyThatWorks` -- the first version of it passed vacuously (it
+only looked for lines beginning with `>`, which the fixed prompt no longer is), so it now finds the card's
+letter line by its subject, refuses to pass if there is none, and fails on either shape: a `>` prompt naming no
+key, or a letter line naming no key. Verified by putting the old string back: `FAIL glass_prompt_is_not_a_control`.

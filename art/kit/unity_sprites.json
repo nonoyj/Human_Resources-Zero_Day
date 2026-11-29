@@ -3238,6 +3238,7 @@
   "referenceSheets": [
     "art/kit/reference/audio_sheet.png",
     "art/kit/reference/contact_sheet.png",
+    "art/kit/reference/help_preview.png",
     "art/kit/reference/intro_beats_2x.png",
     "art/kit/reference/letter_preview.png",
     "art/kit/reference/letter_scam.png",
@@ -3248,6 +3249,9 @@
     "art/kit/reference/screen_preview.png",
     "art/kit/reference/sweep_composed_preview.png",
     "art/kit/reference/sweep_floors_preview.png",
-    "art/kit/reference/twin_desk_human_solid_a_f0_L0.png"
+    "art/kit/reference/twin_desk_human_solid_a_f0_L0.png",
+    "art/kit/reference/v130.28_letter_failure.png",
+    "art/kit/reference/v130.28_letter_page.png",
+    "art/kit/reference/v130.28_letter_pair.png"
   ]
 }

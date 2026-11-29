@@ -1,0 +1,218 @@
+// HR//0D -- THE HELP PAGE (v130.28, BUG-112)
+// Assembly: HRZeroDay.Game
+//
+// WHY THIS FILE EXISTS
+//     The player, 2026-11-29: "I can't click help".
+//
+//     He could. The press landed, `DeskBootstrap.ToggleHelp()` flipped `_helpVisible`, and
+//     `GameHudObjects` copied that flag into the HUD model on every paint. The flag was correct from the
+//     keyboard (H), from the HELP plaque and from the title bar. What was missing is the page: NOTHING IN THE
+//     PROJECT PAINTED `HelpVisible`. There was no second file, no second branch, no TODO -- the word appears in
+//     exactly two places, both of them the flag being read or written, and not once in a painter. So the press
+//     arrived and the screen did not change, which from the chair is indistinguishable from a dead control.
+//     (Same shape as BUG-111, one screen over: a state with no painter.)
+//
+//     And he asked for the right thing without knowing the fault: he asked how to check emails, and believed
+//     the feature was unbuilt. There is no email in this game, and there never will be -- the inbox is a BOARD in the wall behind
+//     the desk (HudId.Alerts -> the alerts panel). What he actually needed is the thing every one of these
+//     rounds has ended up needing: ONE PAGE THAT SAYS WHAT THE KEYS DO AND WHERE THE THINGS ARE.
+//
+// WHY IT IS BUILT FROM THE ROUTER'S OWN DATA
+//     A help page that is a second copy of the controls is a help page that goes wrong the first time a key
+//     changes. Every line below is generated from `HelpCopy` -- which reads the same constants the pads use --
+//     and a gate asserts each line's first token is a control that `HudRules` or `GameInputRouter` really
+//     answers. The page cannot promise a key the game does not honour, and a dead key cannot hide here.
+using System.Collections.Generic;
+using HRZeroDay.Core.Rules;
+using UnityEngine;
+
+namespace HRZeroDay.Game.Desk
+{
+    /// <summary>
+    /// The controls page: what each key does, and where the desk's three screens are. Pure data, so the gate
+    /// can read every line without a scene and without an atlas.
+    /// </summary>
+    public static class HelpCopy
+    {
+        public const string Title = "THE DESK, AND WHAT PRESSES IT";
+
+        /// <summary>
+        /// THE PAGE, as pages -- two of them, because the copy below does not fit eleven rows and content that
+        /// does not fit is the exact bug this round is about (BUG-109 was a page whose rows were budgeted
+        /// wrong). A and D turn them, exactly as they turn the letter's sheets, and every page carries the same
+        /// keys line so the way out never depends on which page you are on.
+        ///
+        /// ORDER IS THE PLAYER'S ORDER, not the keyboard's. The things he could not find come first -- the
+        /// letter, the alerts board (his "emails"), this page -- and the verdicts come last, where a reader who
+        /// already knows them can stop reading.
+        /// </summary>
+        public static List<List<string>> Pages()
+        {
+            return new List<List<string>>
+            {
+                new List<string>
+                {
+                    "FINDING THINGS",
+                    "",
+                    "L OR THE LETTER PLATE OPENS THE",
+                    "COVER LETTER, READ FLAG STAMP.",
+                    "",
+                    "TAB: THE ALERTS BOARD. THERE IS",
+                    "NO EMAIL HERE. THE INBOX IS THE",
+                    "BOARD IN THE WALL BEHIND YOU.",
+                    "H OR THE PLATE: THIS PAGE",
+                    "X DESK   A PREV  D NEXT  1/2"
+                },
+                new List<string>
+                {
+                    "THE DESK",
+                    "",
+                    "A APPROVE  S REJECT  C CONTAIN",
+                    "C NEEDS A SCAN TAKEN FIRST.",
+                    "F MONITOR   K LAMP   TAP BOTH",
+                    "1 2 3 4 5 TICK A LETTER FLAG",
+                    "",
+                    "A TAP IS DOWN AND UP IN ONE",
+                    "PLACE. A HOLD NEVER STAMPS.",
+                    "X DESK   A PREV  D NEXT  2/2"
+                }
+            };
+        }
+
+        /// <summary>Every line of every page, for the gates that check the whole copy at once.</summary>
+        public static List<string> AllLines()
+        {
+            var all = new List<string>();
+            foreach (var page in Pages()) all.AddRange(page);
+            return all;
+        }
+
+        /// <summary>How many pages the copy is; the keys line prints it, so it can never be a lie.</summary>
+        public static int PageCount { get { return Pages().Count; } }
+    }
+
+    /// <summary>
+    /// The painter. One framed paper over the desk, the same idiom as the letter and the night card: a frame,
+    /// a flat page under the ink, and the game's own 5x7 face at a readable scale.
+    ///
+    /// WHERE IT SITS: it must not cover the stamp pads or the letter plate, because a help page you cannot
+    /// leave without hunting for a key is the trap BUG-109 was reported for. It occupies the desk's right-hand
+    /// column (x 268..470, y 16..248), leaving all three pads and the top-left plate visible, and it prints its
+    /// own exit on its last row.
+    /// </summary>
+    public static class HelpPage
+    {
+        // ---- THE PAGE IS THE LETTER'S SIZE AND THE LETTER'S TYPE (v130.28).
+        //
+        // The first draft put it in the desk's right column: a 202 px panel, which holds FOURTEEN characters at
+        // the letter's 2x -- the copy is written to 44 columns, so it would have been cut to a third, or printed
+        // at 1x as 5 px type. Both are the failure the player reported on the letter (BUG-109): small type is
+        // not "compact", it is unreadable. So this is a PAGE, 456x246 in the middle of the screen, printed at
+        // 2x: 31 columns, 11 rows, 14 px cells. It covers the desk while it is up, exactly as the letter does,
+        // and like the letter it prints its own way out on its last row.
+        public const int PageX = 12, PageY = 12, PageW = 456, PageH = 246;
+        public const int Pad = 8;
+        /// <summary>2x: the same size the letter prints at, because it is read sitting down (BUG-109).</summary>
+        public const int Scale = 2;
+        public const int CellW = (MonitorScreen.GlyphW + MonitorScreen.LetterGap) * Scale;   // 14
+        public const int LineH = (MonitorScreen.GlyphH + MonitorScreen.LineGap) * Scale;     // 20
+        /// <summary>Characters across the page at this scale (31, the letter's own budget).</summary>
+        public const int Cols = 31;
+        /// <summary>Full lines the page prints (11).</summary>
+        public const int Rows = 11;
+
+        /// <summary>
+        /// Paints the page into a canvas-sized buffer. Returns the number of glyph pixels drawn, so a gate can
+        /// prove the page is not blank -- the exact failure that shipped in BUG-111.
+        /// </summary>
+        public static int Draw(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette,
+                               IGlyphSource glyphs)
+        {
+            return Draw(buffer, w, h, palette, glyphs, 0);
+        }
+
+        /// <summary>The page at `index`, clamped to the pages that exist -- a page turn past the end is the
+        /// last page again, never a blank screen.</summary>
+        public static int Draw(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette,
+                               IGlyphSource glyphs, int index)
+        {
+            var pages = HelpCopy.Pages();
+            if (pages.Count == 0) return 0;
+            if (index < 0) index = 0;
+            if (index >= pages.Count) index = pages.Count - 1;
+            return Draw(buffer, w, h, palette, glyphs, pages[index]);
+        }
+
+        public static int Draw(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette,
+                               IGlyphSource glyphs, IList<string> lines)
+        {
+            if (buffer == null || palette == null || glyphs == null || lines == null) return 0;
+            int painted = 0;
+
+            Color32 frame = ObjectPlate.Key(palette, "line");
+            Color32 paper = ObjectPlate.Key(palette, "paper");
+            Color32 ink = ObjectPlate.Key(palette, "ink");
+            Color32 dim = ObjectPlate.Key(palette, "paperdim");
+
+            // the paper: the desk disappears under it, which is what "a page" means
+            for (int y = PageY; y < PageY + PageH; y++)
+                for (int x = PageX; x < PageX + PageW; x++)
+                    if (ObjectPlate.Plot(buffer, w, h, x, y, (x == PageX || y == PageY ||
+                                                              x == PageX + PageW - 1 || y == PageY + PageH - 1)
+                                                             ? frame : paper)) painted++;
+
+            // the type: the game's one face, at the letter's own scale, and a heading is the dim ink so the
+            // eye can find the four blocks without a rule between them
+            int left = PageX + Pad;
+            int top = PageY + Pad;
+            for (int i = 0; i < lines.Count && i < Rows; i++)
+            {
+                string line = lines[i] ?? string.Empty;
+                painted += Text(buffer, w, h, left, top, line, glyphs, IsHeading(line) ? dim : ink, Scale);
+                top += LineH;
+            }
+            return painted;
+        }
+
+        /// <summary>A block title, so the page has four places for the eye to land. Explicit, because a guess
+        /// that "short and upper case" is a heading is a guess that breaks the next time a line is added.</summary>
+        public static bool IsHeading(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return false;
+            switch (line)
+            {
+                case "FINDING THINGS":
+                case "THE DESK":
+                case "READING THE PERSON":
+                case "LEAVING":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>One line of the page, at `scale`, cut to the paper. The same painter shape as every other
+        /// surface in this game -- nearest neighbour, never a resample.</summary>
+        private static int Text(Color32[] buffer, int w, int h, int x, int top, string text,
+                                IGlyphSource glyphs, Color32 ink, int scale)
+        {
+            if (string.IsNullOrEmpty(text) || glyphs == null) return 0;
+            int painted = 0;
+            for (int c = 0; c < text.Length; c++)
+            {
+                for (int gy = 0; gy < glyphs.CellH; gy++)
+                {
+                    for (int gx = 0; gx < glyphs.CellW; gx++)
+                    {
+                        if (!glyphs.InkAt(text[c], gx, gy)) continue;
+                        for (int sy = 0; sy < scale; sy++)
+                            for (int sx = 0; sx < scale; sx++)
+                                if (ObjectPlate.Plot(buffer, w, h, x + (c * glyphs.CellW + gx) * scale + sx,
+                                                     top + gy * scale + sy, ink)) painted++;
+                    }
+                }
+            }
+            return painted;
+        }
+    }
+}

@@ -393,7 +393,10 @@ namespace HRZeroDay.Game
             _page = LetterLayout.TextRect();
 
             _tex = new Texture2D(_page.w, _page.h, TextureFormat.RGBA32, false);
+            // POINT, like every other surface in this game. A bilinear paper page at 2x is not "softer", it
+            // is a second resample on top of art that was drawn to be read (v130.28).
             _tex.filterMode = FilterMode.Point;
+            _tex.wrapMode = TextureWrapMode.Clamp;
             textLayer.sprite = Sprite.Create(_tex, new Rect(0, 0, _page.w, _page.h),
                                              new Vector2(0.5f, 0.5f), 16f);
             textLayer.sortingOrder = 200;
@@ -401,9 +404,26 @@ namespace HRZeroDay.Game
             return true;
         }
 
+        /// <summary>
+        /// THE PAGE, PAINTED WHERE THE PLAYER CAN READ IT, AND NEVER LEFT BLANK (v130.28, BUG-111).
+        ///
+        /// Two things changed here, both because of the player's screenshot of a cream page with nothing on
+        /// it while every gate was green:
+        ///
+        /// 1. THE PAGE OWNS ITS INK. `_bg` is the paper fill and the border is the paper-dim rule, taken from
+        ///    the palette this view already holds. The previous line read `ink["warn"]` off a dictionary that
+        ///    `PaperInks` only fills in when it is non-empty, so a palette that failed to load did not throw
+        ///    -- it threw a KeyNotFound at the one moment the player wanted to read something.
+        ///
+        /// 2. THE PAINT IS COUNTED. `TextPanel.Paint` reports how many glyphs it inked; a page that inks zero
+        ///    is refused, logged by name, and the paper is drawn with a visible message instead of a blank
+        ///    sheet. A full-screen state that shows an empty surface is indistinguishable from a crash, and
+        ///    the player has now reported exactly that twice.
+        /// </summary>
         private void Repaint()
         {
             if (session == null || session.Current == null) return;
+            if (_tex == null) return;
             // ONE PAINTER, AT THE PAGE'S OWN SCALE (v130.27). TextPanel owns "a page of text on a solid
             // fill" everywhere else in this game; the letter used a different rasteriser at a different
             // scale, which is how it ended up the only unreadable page in the build.
@@ -411,12 +431,96 @@ namespace HRZeroDay.Game
             var copy = new List<string>();
             var colours = new List<string>();
             foreach (var l in session.Current.ToLines()) { copy.Add(l.text); colours.Add(l.colour); }
-            var buf = TextPanel.Paint(_page.w, _page.h, copy, colours, _glyphs, _bg,
-                                      ink["warn"], LetterLayout.TextScale);
+
+            Color32 border;
+            if (!ink.TryGetValue("paperdim", out border) && !ink.TryGetValue("ink", out border))
+                border = new Color32(0x8a, 0x6d, 0x3b, 0xff);
+
+            int inked;
+            var buf = TextPanel.Paint(_page.w, _page.h, copy, colours, _glyphs, _bg, border,
+                                     LetterLayout.TextScale, out inked);
+            GlyphsOnThePage = inked;
+
+            // ---- THE PAGE CANNOT BE LEFT BLANK, NOT EVEN BY ITS OWN FAILURE MESSAGE (v130.28, BUG-111).
+            //
+            // The old guard had a hole exactly the shape of the bug it was written for: `buf == null` means
+            // the painter got no glyphs at all, and the fallback then asked THE SAME painter, with THE SAME
+            // null glyphs, to print the failure message. It returned null again, `SetPixels32(null)` threw
+            // inside Unity's own binding, and Repaint died half-way with the texture still holding the blank
+            // fill it was created with -- a cream sheet, edge to edge, which is precisely the screenshot.
+            //
+            // A fallback that can fail the same way as the thing it replaces is not a fallback. When there is
+            // no font there is no text, so the page prints a MARK instead: the painter's own fill and border,
+            // plus two solid bars across the width of the sheet. That path touches no glyph and cannot return
+            // null, so whatever is wrong with the atlas, the player is told the page failed instead of being
+            // handed a blank cream rectangle that looks like the game has hung.
+            if (buf == null || inked == 0)
+            {
+                Debug.LogError("LetterView: the page painted " + (buf == null ? "no buffer" : "0 glyphs") +
+                               " (glyph source " + (_glyphs == null ? "MISSING" : "present") +
+                               ") -- showing the failure ON the page instead of a blank sheet.");
+                buf = FailurePage(_page.w, _page.h, _bg, border);
+                GlyphsOnThePage = -1;      // -1 reads as "failed", which 0 cannot (a blank page is 0)
+            }
+
             // the painter is PNG-ordered (row 0 = top); SetPixels32 is bottom-up
             MonitorScreenRaster.FlipToTextureOrder(buf, _page.w, _page.h);
             _tex.SetPixels32(buf);
             _tex.Apply(false);
         }
+
+        /// <summary>
+        /// The sheet the player gets when the letter cannot be printed (v130.28, BUG-111). No fonts, no
+        /// lines, no glyph source: a paper fill, its rule, and a bold mark that says the page is broken. It
+        /// is drawn from numbers alone so it cannot fail, which is the whole point of it existing.
+        /// </summary>
+        public static Color32[] FailurePage(int w, int h, Color32 fill, Color32 ink)
+        {
+            if (w <= 2 || h <= 2) return new Color32[Math.Max(1, w * h)];
+            var buf = new Color32[w * h];
+            for (int i = 0; i < buf.Length; i++) buf[i] = fill;
+            for (int x = 0; x < w; x++) { buf[x] = ink; buf[(h - 1) * w + x] = ink; }
+            for (int y = 0; y < h; y++) { buf[y * w] = ink; buf[y * w + w - 1] = ink; }
+
+            // A CROSSED-OUT BAND across the upper third: three bars, unmistakable at any scale, and not a
+            // shape anyone would read as "this page is simply still printing".
+            int bandTop = h / 3, bandH = h / 12;
+            if (bandH < 3) bandH = 3;
+            int inset = w / 8;
+            for (int b = 0; b < 3; b++)
+            {
+                int top = bandTop + b * (bandH * 2);
+                for (int y = top; y < top + bandH && y < h - 2; y++)
+                {
+                    if (y < 1) continue;
+                    for (int x = inset; x < w - inset; x++) buf[y * w + x] = ink;
+                }
+            }
+            // and the mark they cross: a diagonal slash, so the band reads as "no" rather than "loading".
+            // THE STROKE WIDTH IS DERIVED FROM THE SLOPE (v130.28). The sheet is wider than it is tall, so
+            // the slash advances about four pixels for every row; a fixed +/-1 pen left a dotted line that
+            // read as a printing artefact rather than a mark. The half-width is the step per row, so the
+            // stroke is continuous at any paper size.
+            int lo = h / 3, hi = h - h / 3;
+            int span = Math.Max(1, hi - lo);
+            int slope = (w - 2 * inset) / span;
+            int reach = slope + 1;
+            for (int y = lo; y < hi; y++)
+            {
+                int x = inset + (int)((long)(y - lo) * (w - 2 * inset) / span);
+                for (int d = -reach; d <= reach; d++)
+                {
+                    int xx = x + d;
+                    if (xx > 0 && xx < w - 1) buf[y * w + xx] = ink;
+                }
+            }
+            return buf;
+        }
+
+        /// <summary>
+        /// How many glyphs the page printed the last time it was painted (v130.28, BUG-111). Zero means the
+        /// sheet is blank, which is a failure, not a state; the gate reads this number.
+        /// </summary>
+        public int GlyphsOnThePage { get; private set; }
     }
 }

@@ -190,7 +190,11 @@ namespace HRZeroDay.Tests
                 case HudId.Answer3: return "3";
                 case HudId.Hint: return "TAB";
                 case HudId.Alerts: return "TAB / ESC";
-                case HudId.Help: return "F1";
+                case HudId.Help: return "H / F1";
+                // v130.28 (BUG-112): the help page's own CLOSE is H, ESC or X -- the same three keys the
+                // letter answers to, because it is the same kind of page. A page whose only exit is a plaque
+                // is the trap the player reported on the letter.
+                case HudId.HelpPage: return "H / ESC / X";
                 case HudId.Continue: return "SPACE";
                 default: return null;
             }

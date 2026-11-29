@@ -185,6 +185,7 @@ namespace HRZeroDay.Game.Interaction
             // v130.25: the panel's numbers, built by the rules, carried to the painter
             m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
+            m.HelpPageIndex = _game.HelpPageIndex;
             m.ShowingDebrief = _game.ShowDebrief;
             m.ShowingSummary = _game.ShowDaySummary;
             m.ShowingEnding = _game.ShowEnding;
@@ -240,7 +241,7 @@ namespace HRZeroDay.Game.Interaction
             sb.Append(m.Day).Append(',').Append(m.Subject).Append(',').Append(m.Security).Append(',').Append(m.Trust)
               .Append(',').Append(m.Name).Append(',').Append(m.Role)
               .Append(m.LetterOpen ? 'L' : '-').Append(m.StampedToday ? 'S' : '-')
-              .Append(m.AlertsOpen ? 'A' : '-').Append(m.HelpVisible ? 'H' : '-')
+              .Append(m.AlertsOpen ? 'A' : '-').Append(m.HelpVisible ? 'H' : '-').Append(m.HelpPageIndex)
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
               .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
               .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
@@ -273,6 +274,28 @@ namespace HRZeroDay.Game.Interaction
             // ONE PAINTER, ALSO USED BY THE OFFLINE DUMP (see ObjectPlate.DrawHud): if the dump and the
             // live layer had separate code, the screenshot would stop being evidence of what Unity draws.
             int painted;
+            // ---- THE HELP PAGE (v130.28, BUG-112). It is checked FIRST because it is the page the player opens
+            // when he does not know what anything is: whatever else is on the desk, a help page that draws
+            // under it is a help page that is not help. `HelpVisible` was set by three inputs and read by no
+            // painter at all, which is why pressing HELP changed nothing.
+            if (m.HelpVisible)
+            {
+                painted = HelpPage.Draw(_buffer, referenceWidth, referenceHeight, _palette, _glyphs,
+                                        m.HelpPageIndex);
+                if (painted == 0)
+                {
+                    // the same rule as the letter: a page that prints nothing says so, it does not go blank
+                    painted = HelpPage.Draw(_buffer, referenceWidth, referenceHeight, _palette, _glyphs,
+                                            new List<string> { "THE HELP PAGE COULD NOT BE PRINTED.", "",
+                                                               "H OR ESC: BACK TO THE DESK" });
+                }
+                _lastPaintEmpty = painted == 0;
+                MonitorScreenRaster.FlipToTextureOrder(_buffer, referenceWidth, referenceHeight);
+                _tex.SetPixels32(_buffer);
+                _tex.Apply(false);
+                _renderer.enabled = painted > 0;
+                return;
+            }
             if (m.IncidentOpen && _game != null && _game.IncidentPlan != null)
             {
                 // THE NIGHT IS ONE FRAME, PAINTED BY ONE FUNCTION (v130.23, BUG-102). The card is the
@@ -388,6 +411,7 @@ namespace HRZeroDay.Game.Interaction
                     if (_game.AlertsOpen) _game.CloseAlerts(); else _game.ToggleAlerts();
                     break;
                 case HudId.Help: _game.ToggleHelp(); break;
+                case HudId.HelpPage: _game.ToggleHelp(); break;   // v130.28: the page's own CLOSE
                 case HudId.Continue: _game.Continue(); break;
                 default:
                     // A DEAD CONTROL IS A BUG, NOT A NO-OP (v130.19, BUG-096). This switch used to fall through

@@ -35,15 +35,21 @@ namespace HRZeroDay.Tests
                 var rows = g.GetProperty("rows").EnumerateArray().Select(r => r.GetString()).ToArray();
                 if (!map.ContainsKey(text[0])) map[text[0]] = rows;
             }
-            return new AtlasGlyphs(cw, ch, map);
+            // THE SHIPPING PALETTE, not white (v130.28). The first version of this helper returned
+            // Color32(255,255,255) for every key and the page gate below painted with PaperInks over it, so
+            // it passed. A fake that cannot fail proves nothing: the atlas now hands back the same inks the
+            // game's FontAtlasGlyphSource does, and the gate uses them without a fallback.
+            return new AtlasGlyphs(cw, ch, map, ShippingPalette());
         }
 
         private sealed class AtlasGlyphs : IGlyphSource
         {
             private readonly Dictionary<char, string[]> _map;
+            private readonly Dictionary<string, Color32> _pal;
             public int CellW { get; private set; }
             public int CellH { get; private set; }
-            public AtlasGlyphs(int cw, int ch, Dictionary<char, string[]> map) { CellW = cw; CellH = ch; _map = map; }
+            public AtlasGlyphs(int cw, int ch, Dictionary<char, string[]> map, Dictionary<string, Color32> pal)
+            { CellW = cw; CellH = ch; _map = map; _pal = pal; }
             public bool InkAt(char c, int gx, int gy)
             {
                 string[] rows;
@@ -53,8 +59,36 @@ namespace HRZeroDay.Tests
                 var r = rows[gy];
                 return gx >= 0 && gx < r.Length && r[gx] == '#';
             }
-            /// <summary>Paper ink. The page flips every key to a paper-side ink, so any colour reads dark.</summary>
-            public Color32 Colour(string key) { return new Color32(20, 16, 12, 255); }
+            /// <summary>Exactly what the game answers: the palette's value, or the palette's `text`.</summary>
+            public Color32 Colour(string key)
+            {
+                Color32 c;
+                if (key != null && _pal.TryGetValue(key, out c)) return c;
+                if (_pal.TryGetValue("text", out c)) return c;
+                return new Color32(255, 255, 255, 255);
+            }
+        }
+
+        /// <summary>The shipping palette, read from the file the game reads.</summary>
+        private static Dictionary<string, Color32> ShippingPalette()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !(Directory.Exists(Path.Combine(dir.FullName, "art", "kit")) &&
+                                    Directory.Exists(Path.Combine(dir.FullName, "unity"))))
+                dir = dir.Parent;
+            var root = dir == null ? AppContext.BaseDirectory : dir.FullName;
+            var pal = new Dictionary<string, Color32>();
+            using var doc = System.Text.Json.JsonDocument.Parse(
+                File.ReadAllText(Path.Combine(root, "unity/Assets/Resources/palette.json")));
+            foreach (var e in doc.RootElement.EnumerateArray())
+            {
+                var k = e.GetProperty("key").GetString();
+                if (string.IsNullOrEmpty(k) || pal.ContainsKey(k)) continue;
+                var v = e.GetProperty("value");
+                pal[k] = new Color32(v.GetProperty("r").GetByte(), v.GetProperty("g").GetByte(),
+                                     v.GetProperty("b").GetByte(), 255);
+            }
+            return pal;
         }
 
         private const string CleanLetter =
@@ -83,6 +117,46 @@ namespace HRZeroDay.Tests
             yield return ThePrintedPagePutsEveryLineInsideThePaper();
             yield return EveryRealLetterKeepsItsSenderOnThePage();
             yield return NoSheetIsNearlyEmpty();
+            yield return AFailedPageIsNeverABlankSheet();
+        }
+
+        /// <summary>
+        /// BUG-111 (v130.28). The player sent a screenshot of a cream page with nothing on it: one colour
+        /// from edge to edge, no border, no text. The page's failure path could produce exactly that --
+        /// it asked the same glyph painter, with the same missing glyphs, to print its own failure message,
+        /// got null back, and threw before the texture was ever written.
+        ///
+        /// This gate measures the fallback the way the player's eye does: how many DISTINCT colours are on
+        /// the sheet, and whether any of them is ink. A blank page has one colour. Anything readable has an
+        /// edge and a mark on it. It also runs with NO glyph source at all, which is the state that made
+        /// the old fallback fail.
+        /// </summary>
+        private static string AFailedPageIsNeverABlankSheet()
+        {
+            var paper = new Color32(242, 232, 213, 255);
+            var ink = new Color32(42, 33, 24, 255);
+            int w = LetterLayout.PaperW, h = LetterLayout.PaperH;
+            var buf = LetterView.FailurePage(w, h, paper, ink);
+            if (buf == null || buf.Length != w * h)
+                return $"FAIL  failure_page_wrong_size  got {(buf == null ? "null" : buf.Length.ToString())} px, " +
+                       $"the paper is {w * h}";
+
+            var colours = new HashSet<Color32>();
+            int inkPx = 0;
+            for (int i = 0; i < buf.Length; i++)
+            {
+                colours.Add(buf[i]);
+                if (buf[i].r == ink.r && buf[i].g == ink.g && buf[i].b == ink.b) inkPx++;
+            }
+            // 0.5% of the sheet in ink is a border plus a mark; the screenshot he sent had 0.00%
+            double share = 100.0 * inkPx / (w * h);
+            if (colours.Count < 2)
+                return $"FAIL  failure_page_is_one_colour  the sheet is {share:F2}% ink in {colours.Count} " +
+                       "colour(s) -- that is the blank page the player photographed, not a failure message";
+            if (share < 0.5)
+                return $"FAIL  failure_page_barely_inked  {share:F2}% of the sheet is ink; the page reads as blank";
+            return $"PASS  a page that cannot be printed still shows {colours.Count} colours and {share:F1}% ink, " +
+                   "so a broken font is a visible fault, never a blank sheet";
         }
 
         private static ApplicantRecord Applicant(string referral = "WALK-IN") => new ApplicantRecord
@@ -179,16 +253,14 @@ namespace HRZeroDay.Tests
             var page = pages[pages.Count - 1];      // the sign-off lives on the last sheet
             var texts = page.ToLines().Select(l => (l.text ?? string.Empty).ToUpperInvariant()).ToList();
             var colours = page.ToLines().Select(l => l.colour).ToList();
-            var inks = new Dictionary<string, Color32>
-            {
-                ["warn"] = new Color32(138, 109, 59, 255),
-                ["line"] = new Color32(138, 109, 59, 255),
-                ["muted"] = new Color32(138, 109, 59, 255),
-                ["text"] = new Color32(20, 16, 12, 255),
-                ["textdim"] = new Color32(20, 16, 12, 255)
-            };
+            // THE REAL PATH (v130.28, BUG-111). This used to paint with glyphs whose Colour() returned a
+            // fixed dark ink, so it could not tell a page that prints from a page that prints NOTHING --
+            // which is exactly what shipped: the player's screen was #f2e8d5 edge to edge, with no glyph
+            // on it. The palette now comes from LetterView.PaperInks, the ink from the same source the game
+            // uses, and there is no fallback: a missing key paints nothing and the gate says so.
+            var inks = LetterView.PaperInks(ShippingPalette());
             var buf = TextPanel.Paint(w, h, texts, colours, glyphs, new Color32(242, 232, 213, 255),
-                                      new Color32(20, 16, 12, 255), LetterLayout.TextScale);
+                                      inks["warn"], LetterLayout.TextScale);
             MonitorScreenRaster.FlipToTextureOrder(buf, w, h);
             // back to raster order for measuring: row 0 = top of the page
             MonitorScreenRaster.FlipToTextureOrder(buf, w, h);
@@ -236,7 +308,7 @@ namespace HRZeroDay.Tests
             var noExit = new List<string>(texts);
             noExit[noExit.Count - 1] = string.Empty;
             var buf2 = TextPanel.Paint(w, h, noExit, colours, glyphs, new Color32(242, 232, 213, 255),
-                                       new Color32(20, 16, 12, 255), LetterLayout.TextScale);
+                                       inks["warn"], LetterLayout.TextScale);
             MonitorScreenRaster.FlipToTextureOrder(buf2, w, h);
             MonitorScreenRaster.FlipToTextureOrder(buf2, w, h);
             int last2 = -1;

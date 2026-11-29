@@ -85,6 +85,41 @@ namespace HRZeroDay.Game.Interaction
         public DecisionResult LastDecision { get; private set; }
         public DayResult LastDay { get; private set; }
         public bool HelpVisible { get { return _helpVisible; } }
+
+        /// <summary>
+        /// Is the tube lit? The glass's own switch, as the player last set it (v130.28, BUG-113). The pointer
+        /// needs to know because the tube's bottom row is a prompt: a lit tube with a letter still to read is
+        /// the thing you tap to read it, and a dark tube is the thing you tap to switch on.
+        /// </summary>
+        public bool MonitorLit { get { return !_monitorOff; } }
+
+        /// <summary>
+        /// Can the letter still be opened this shift? The same three conditions `ToggleLetter` refuses on,
+        /// asked once so a screen that offers the letter and the method that opens it cannot disagree
+        /// (v130.28, BUG-113).
+        /// </summary>
+        public bool LetterReadable
+        {
+            get
+            {
+                if (Session == null || Session.Paperwork == null) return false;
+                if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) return false;
+                if (_helpVisible) return false;
+                return Session.Paperwork.CanOpen;
+            }
+        }
+
+        /// <summary>Which help page is showing (v130.28). The copy is two pages; A and D turn them.</summary>
+        public int HelpPageIndex { get { return _helpPage; } }
+        private int _helpPage;
+
+        /// <summary>A and D while the help page is up: turn its page, clamped by the painter.</summary>
+        public void HelpPageTurn(int delta)
+        {
+            if (!_helpVisible) return;
+            _helpPage += delta;
+            if (_helpPage < 0) _helpPage = 0;
+        }
         public float DebriefLeft { get { return _debriefLeft; } }
         /// <summary>The body part under the mouse, for the HUD's pointer line. Null when nothing is hovered.</summary>
         public string HoveredArtifact { get; private set; }
@@ -218,7 +253,24 @@ namespace HRZeroDay.Game.Interaction
             Cue(Sfx.Drawer);            // the player just opened something on the desk
         }
 
-        public void ToggleHelp() { _helpVisible = !_helpVisible; }
+        /// <summary>
+        /// THE HELP PAGE (v130.28, BUG-112). The player: "I can't click help". He could -- the press flipped
+        /// this flag and nothing painted it, so the screen never changed.
+        ///
+        /// It is a MODE now, not a badge: opening it closes the letter and the alerts panel first, because a
+        /// help page with a letter open behind it would be two full-screen things at once (the rule the night
+        /// and the ending already obey). Closing it puts the desk back exactly as it was.
+        /// </summary>
+        public void ToggleHelp()
+        {
+            _helpVisible = !_helpVisible;
+            _helpPage = 0;                       // always opens on page one
+            if (_helpVisible)
+            {
+                CloseLetter();
+                if (_alertsOpen) _alertsOpen = false;
+            }
+        }
 
         // --------------------------------------------------------------- ALERTS (v119.6, docs/87 v110)
         /// <summary>
@@ -365,6 +417,7 @@ namespace HRZeroDay.Game.Interaction
         public void ToggleLetter()
         {
             if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) return;
+            if (_helpVisible) return;                    // the help page owns the screen (v130.28)
             if (LetterOpen) { CloseLetter(); return; }
             if (Letter == null || Session == null || Session.Paperwork == null) return;
             if (!Session.Paperwork.CanOpen) return;      // one read, then commit: no reopen after stamp

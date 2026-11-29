@@ -53,7 +53,10 @@ namespace HRZeroDay.Core.Rules
         // scene's serialised state, so inserting one above an existing id would silently reassign every
         // object below it. Append only, forever.
         Answer1, Answer2, Answer3,
-        Hint          // the Field Manual key: costs 8 of the night's 75 seconds (docs/22 section 3)
+        Hint,         // the Field Manual key: costs 8 of the night's 75 seconds (docs/22 section 3)
+        // v130.28 (BUG-112): the help page's own CLOSE plaque. Appended, never inserted -- a HudId is
+        // persisted in a scene's serialised state.
+        HelpPage
     }
 
     public enum HudState
@@ -146,6 +149,8 @@ namespace HRZeroDay.Core.Rules
         public HudId? Pressed;
         public float HeldSeconds;
         public bool AlertsOpen, HelpVisible;
+        /// <summary>Which help page is up (v130.28, BUG-112). Two pages; A and D turn them.</summary>
+        public int HelpPageIndex;
         /// <summary>
         /// THE ALERTS PANEL'S OWN NUMBERS (v130.25). The panel is a model in Core/Rules/SecurityPanel and the
         /// HUD carries it, rather than the painter reaching into the run: the same rule the night's card obeys.
@@ -498,6 +503,18 @@ namespace HRZeroDay.Core.Rules
                 return list;
             }
 
+            // ---- THE HELP PAGE OWNS THE SCREEN WHILE IT IS UP (v130.28, BUG-112).
+            //
+            // It is a page the player opened to find out how to press things; leaving the desk's pads live
+            // underneath it would mean a press meant for the page could stamp a person behind it. So the desk
+            // goes away entirely and the page puts ONE object on the screen: its own CLOSE plate, in the same
+            // place the LETTER plate lives, because that is where the player last pressed to get here.
+            if (m.HelpVisible)
+            {
+                list.Add(Make(HudId.HelpPage, PlateX, PlateY, PlateW, PlateH, "CLOSE PAGE", m));
+                return list;
+            }
+
             // ---- letter mode: the page is open. Its spine gets the five flag tabs, and the stamp pads stay
             // (a player must be able to stamp without closing the letter -- that is the whole gesture: read,
             // flag, stamp). The tray becomes CLOSE, in the same rect, because a tray you cannot close is a trap.
@@ -597,6 +614,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Flag5: case HudId.Approve: case HudId.Reject: case HudId.Contain:
                 case HudId.Answer1: case HudId.Answer2: case HudId.Answer3: case HudId.Hint:
                 case HudId.Alerts: case HudId.Help: case HudId.Continue:
+                case HudId.HelpPage:          // v130.28: the help page's own CLOSE
                     return true;
                 default:
                     return false;
@@ -651,6 +669,10 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Help:
                 case HudId.Continue:
                     return true;
+                case HudId.HelpPage:
+                    // v130.28: the help page's own CLOSE is pressable exactly while the page is up. Like the
+                    // letter's CLOSE FILE: a page you cannot leave is the trap BUG-109 was reported for.
+                    return m.HelpVisible;
                 default:
                     return false;
             }

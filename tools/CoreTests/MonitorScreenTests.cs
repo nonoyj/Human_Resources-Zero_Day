@@ -25,6 +25,47 @@ namespace HRZeroDay.Tests
             yield return YFlipIsReal();
             yield return SilentApplicantFieldsVanish();
             yield return TrustBarIsFixedWidthAndClamped();
+            yield return TheTubesPromptNamesAKeyThatWorks();
+        }
+
+        /// <summary>
+        /// BUG-113 (v130.28). The glass's last row told the player to READ LETTER and a tap on the glass
+        /// switched the tube off. His report: "I can't click read letter" / "Pressing F only makes the monitor
+        /// flicker". A printed prompt is a promise, so the row must name a control that exists: the key that
+        /// opens the letter. This gate reads the real card for a real applicant and fails if the prompt is a
+        /// bare "> READ ..." instruction again.
+        /// </summary>
+        private static string TheTubesPromptNamesAKeyThatWorks()
+        {
+            var a = new ApplicantRecord
+            {
+                id = "A-0004", day = 2, fullName = "Maria Santos", role = "Data Entry II",
+                idNumber = "8814-2231", university = "Cebu Normal University", graduationYear = 2019,
+                employer = "Northstar Logistics", yearsExperience = 6, referral = "WALK-IN",
+                coverLetterId = "CL-0004", archetypeRaw = (int)Archetype.HumanSolid,
+                groundTruthRaw = (int)GroundTruth.Human
+            };
+            var lines = MonitorScreen.BuildLines(new MonitorScreenModel { day = 2, trust = 80, applicant = a });
+            // FIRST RUN WAS A VACUOUS PASS. The gate only looked at lines starting with '>', and the fixed
+            // prompt does not start with '>' -- so it found nothing and said "nothing to press". A gate that
+            // cannot see the line it measures agrees with itself (the retained lesson). It now finds the
+            // card's LETTER line by its subject, and refuses to pass unless that line exists.
+            var letterLines = lines.Where(l => l.text != null && l.text.ToUpperInvariant().Contains("LETTER")).ToList();
+            if (letterLines.Count == 0)
+                return "FAIL  glass_letter_prompt_missing  the applicant has a cover letter but the card prints " +
+                       "no line about it, so nothing on the glass points at the letter";
+            foreach (var p in lines)
+            {
+                // a prompt that opens with '>' READS as a button. It must name the key that is one.
+                if (p.text.StartsWith(">") && !p.text.Contains(" OR ") && !p.text.Contains("PRESS "))
+                    return $"FAIL  glass_prompt_is_not_a_control  '{p.text}' tells the player to do something " +
+                           "without naming the key that does it";
+            }
+            var prompt = letterLines[0].text;
+            if (!prompt.StartsWith("L") && !prompt.Contains(" L "))
+                return $"FAIL  glass_letter_prompt_names_no_key  '{prompt}' points at the letter but not at a " +
+                       "control: the player pressed the glass instead and the tube went out (BUG-113)";
+            return $"PASS  the glass's letter prompt names the key that works ('{prompt}')";
         }
 
         // ------------------------------------------------------------------ helpers
