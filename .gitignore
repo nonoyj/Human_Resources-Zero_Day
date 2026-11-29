@@ -154,3 +154,6 @@ backend/.pytest_cache/
 # ---------- agent sandbox ----------
 # local toolchain paths for this workspace only; never part of the game
 .arena-env
+# built zips and the Drive READ-ME live outside the repo
+HR-ZeroDay-bundle-*.zip
+READ-ME-v*.txt
