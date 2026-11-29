@@ -50,7 +50,7 @@ if ($want) {
 else {
     # no hash in this copy: say exactly what WAS checked and nothing about a hash
     if ($len -lt 17500000) {
-        Die "the file is only $($len.ToString('N0')) bytes -- a full v130.9 bundle is 17.3 MB (18,119,039 bytes). Delete it and download again."
+        Die "the file is only $($len.ToString('N0')) bytes -- a full v130.9 bundle is about 17.3 MB. Delete it and download again."
     }
     Ok "full-size file ($($len.ToString('N0')) bytes); sha256 measured: $got"
     Write-Host "         compare that sha256 with the one in my message -- step 2 also proves it is this round" -ForegroundColor Yellow
