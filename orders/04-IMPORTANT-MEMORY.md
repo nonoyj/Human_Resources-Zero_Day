@@ -8,6 +8,15 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
 ## 2026-12-02 (v130.25 -- THE STANDING HYGIENE RULE)
 
+- THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `1z7_r2eJNkvkqIo7K7Rn9NQYJKXkUZj3Q` and the three-screen
+  render `1lio1v4W5wv_oDrLV5QYYmVDaC5UNizwa`, plus the untouched long-term archive
+  `HR-ZeroDay-archive-sources.zip` `1KUuyPe4joHWmApVTw-U4zD_FpD6mXEaZ`. Twenty-six superseded bundles,
+  read-mes, gate logs and renders (v130.13 -> v130.24) were moved to the Drive trash this round, so the folder
+  shows what is current and nothing else. Workspace: the v130.24 zip, the v130.18-era night renders and the
+  build output were deleted; THE LOCAL TOOLCHAIN (`devsdk/`, 753 MB) is kept but is now git-ignored, because the
+  gates cannot run without it and re-downloading it every round costs more than it saves.
+
+
 - "Maybe put in the must read file that you always have to clear storage spaces, save important ones on the
   drive and remove old and unnecessary ones"
   -> **A STANDING ORDER, NOT A ONE-ROUND TASK.** At the END of every round, before replying:
