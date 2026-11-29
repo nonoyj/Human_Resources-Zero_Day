@@ -51,7 +51,19 @@ namespace HRZeroDay.Game.Interaction
         private float _summaryElapsed;
         /// <summary>The after-hours walk is on screen. Input goes to the walk while this is true.</summary>
         public bool ShowingSweep { get { return Walk != null && Walk.IsOpen; } }
-        public bool ShowEnding { get { return Session != null && Session.Finished && !_showingDebrief; } }
+        /// <summary>
+        /// The ending is on screen: the run is over AND nothing else owns the frame. Asked of the rule, not
+        /// gathered here -- see HudRules.EndingNow for why (BUG-095: NEW RUN was being drawn mid-run, over
+        /// the night's card, and over the day's own summary).
+        /// </summary>
+        public bool ShowEnding
+        {
+            get
+            {
+                return Session != null && HudRules.EndingNow(Session.Finished, _showingDebrief,
+                                                             _showingDaySummary, IncidentOpen);
+            }
+        }
 
         /// <summary>
         /// Has the player already stamped the person in the chair (v120)? The HUD uses this to stop printing
@@ -201,7 +213,7 @@ namespace HRZeroDay.Game.Interaction
         // --------------------------------------------------------------- player actions
         public void OnHotspot(string artifact)
         {
-            if (_showingDebrief || _showingDaySummary || ShowEnding || LetterOpen) { Cue(Sfx.Deny); return; }
+            if (_showingDebrief || _showingDaySummary || ShowEnding || LetterOpen || IncidentOpen) { Cue(Sfx.Deny); return; }
             Presenter.Inspect(artifact);
             Cue(Sfx.Drawer);            // the player just opened something on the desk
         }
@@ -324,7 +336,7 @@ namespace HRZeroDay.Game.Interaction
 
         public void ToggleLetter()
         {
-            if (_showingDebrief || _showingDaySummary || ShowEnding) return;
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) return;
             if (LetterOpen) { CloseLetter(); return; }
             if (Letter == null || Session == null || Session.Paperwork == null) return;
             if (!Session.Paperwork.CanOpen) return;      // one read, then commit: no reopen after stamp
@@ -363,14 +375,14 @@ namespace HRZeroDay.Game.Interaction
 
         public void Approve()
         {
-            if (_showingDebrief || _showingDaySummary || ShowEnding) { Cue(Sfx.Deny); return; }
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) { Cue(Sfx.Deny); return; }
             CloseLetter();
             if (Decision != null) Decision.Approve();
         }
 
         public void Reject()
         {
-            if (_showingDebrief || _showingDaySummary || ShowEnding) { Cue(Sfx.Deny); return; }
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) { Cue(Sfx.Deny); return; }
             CloseLetter();
             if (Decision != null) Decision.Reject();
         }
@@ -382,7 +394,7 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         public void Contain()
         {
-            if (_showingDebrief || _showingDaySummary || ShowEnding) { Cue(Sfx.Deny); return; }
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) { Cue(Sfx.Deny); return; }
             // NO alert here. A refused pad is not an event: it is the pad saying no, which is what grey
             // means everywhere else in this game. Raising HumanContained for a press that did nothing would
             // have put the loudest alert in the game on a player who had not done anything yet.
@@ -521,6 +533,12 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>Space/Enter: advance the debrief, then the day summary, then the next applicant.</summary>
         public void Continue()
         {
+            // THE ENDING'S ONE CONTROL IS NEW RUN, AND IT IS THIS BUTTON (v130.19, BUG-095). The router sends
+            // SPACE/ENTER and the HUD's plate here, and this method used to fall off the end of the chain --
+            // neither the debrief nor the summary was open, so nothing happened and the monitor stayed dark.
+            // That is exactly what the player reported: "I can click new run button which turns off monitor and
+            // nothing happens."
+            if (ShowEnding) { Restart(); return; }
             if (_showingDebrief)
             {
                 _showingDebrief = false;
@@ -564,7 +582,9 @@ namespace HRZeroDay.Game.Interaction
             if (_showingDaySummary)
             {
                 _showingDaySummary = false;
-                if (Session.Finished) return;                // ending screen; R restarts
+                // the summary is done: a finished run hands over to the ending (ShowEnding is now true, so the
+                // NEXT press of this same button restarts), and a finished DAY opens the next morning.
+                if (Session.Finished) return;
                 if (Decision != null) Decision.NextApplicant();
             }
         }
@@ -733,6 +753,15 @@ namespace HRZeroDay.Game.Interaction
             _sweepLine = null;
             _showingDebrief = false;
             _showingDaySummary = false;
+            // A NEW RUN HAS NO YESTERDAY (v130.19). An alarm raised by the run that just ended must not still be
+            // on the screen of the one that is starting, and its answer must not leak into the new ledger.
+            IncidentOpen = false;
+            IncidentHintOpen = false;
+            IncidentSecondsLeft = 0;
+            _incidentAnswered = false;
+            _incidentPlan = null;
+            _incidentAnswer = Core.Rules.IncidentResponse.None;
+            LastIncident = null;
             CloseLetter();
             var stamps = FindStamp();
             if (stamps != null) stamps.Cancel();
@@ -1006,6 +1035,9 @@ namespace HRZeroDay.Game.Interaction
 
         /// <summary>A footstep. Called by SweepView per floor, so the walk has a body.</summary>
         public void CueStep() { Cue(Sfx.Step); }
+
+        /// <summary>A key the night does not answer still answers: silence reads as a broken game (v130.19).</summary>
+        public void DenyCue() { Cue(Sfx.Deny); }
 
         /// <summary>A page. Called by the walk's opening and by the desk's own page turns.</summary>
         public void CuePage() { Cue(Sfx.Page); }

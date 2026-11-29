@@ -601,6 +601,15 @@ namespace HRZeroDay.Tests
                 new { name = "the CRT card",        ink = p["text"],  fill = new Color32(0x0b, 0x0e, 0x13, 0xff) },
                 new { name = "an idle HUD plaque",  ink = p["white"], fill = p["steel_1"] },
                 new { name = "the paper letter",    ink = paper["text"], fill = p["paper"] },
+                // ---- AND THE NIGHT'S CARD (v130.19, BUG-097). This list is the whole point of the gate, and
+                // the card the player could not read was NOT on it: four surfaces were measured and the one that
+                // says FILES ARE BEING ENCRYPTED at 02:14 was not. Each pair below is a pair IncidentCard.Draw
+                // uses, key for key -- if the painter changes a key, this row has to change with it.
+                new { name = "the night card's body",       ink = p["paper"], fill = p["panel"] },
+                new { name = "the night card's clock",      ink = p["warn"],  fill = p["panel"] },
+                new { name = "the night card's answer row", ink = p["white"], fill = p["steel_1"] },
+                new { name = "the night card's plaque ink", ink = p["void"],  fill = p["warn"] },
+                new { name = "the greeting chip",           ink = p["white"], fill = p["panel"] },
             };
             string worst = "";
             double worstGap = 9;

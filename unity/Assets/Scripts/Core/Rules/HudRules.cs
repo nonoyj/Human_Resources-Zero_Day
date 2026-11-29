@@ -114,7 +114,12 @@ namespace HRZeroDay.Core.Rules
         public HudId? Hovered;              // which object the pointer is over, if any
         public HudId? KeyboardArmed;        // which object the keyboard would press
 
-        public bool AnyOverlay { get { return LetterOpen || AlertsOpen || ShowingDebrief || ShowingSummary || ShowingEnding; } }
+        /// <summary>
+        /// The night is an OVERLAY like the debrief and the walk: while it is up the desk is not being worked,
+        /// the chair is empty and the glass is off. Everything that asks "is a full-screen moment on?" must
+        /// include it, or the HUD keeps drawing a desk under a panel that covers it (v130.19).
+        /// </summary>
+        public bool AnyOverlay { get { return LetterOpen || AlertsOpen || ShowingDebrief || ShowingSummary || ShowingEnding || IncidentOpen; } }
     }
 
     public static class HudRules
@@ -142,6 +147,31 @@ namespace HRZeroDay.Core.Rules
         // they get their own band and no plate; an object drawn on top of them would be two things in one
         // place (the first draft did exactly that and the render showed LETTER inside SUBJECT 2/4).
         public const int ReadX = 8, ReadY1 = 6, ReadY2 = 16;
+
+        // ---- THE GREETING CHIP (v130.19, BUG-098). The name and the role used to be printed straight onto the
+        // room, so a two-word surname ran out of the left column and into the LETTER tab beside it: the player's
+        // first screenshot has "ENRIQUE GALLARDO / SYSTEMS ADMINISTRATOR" crossing a 74 px plate and covering
+        // the tab's own letter. A label that is printed on nothing has no edge to respect -- so it gets a CHIP,
+        // the box below, and the copy is wrapped into it by TextWrap, the same wrapper the card and the letter
+        // use. 74 px wide = 14 cells at the 5 px font, and the chip is as tall as three lines can be.
+        public const int GreetX = 6, GreetY = 4, GreetW = 112, GreetH = 20;
+        // 112 px is the widest the chip may be: the play band starts at 120 and a chip that reaches into the
+        // applicant's face is the bug it is meant to fix, one column over. At 21 cells the longest name in the
+        // roster ("MARIA CLARA DE LOS REYES") still wraps, and "ENRIQUE GALLARDO" fits on its own line.
+        /// <summary>How many 5 px cells fit inside the greeting chip, with a 2 px pad either side.</summary>
+        public static int GreetCols { get { return (GreetW - 4) / 5; } }
+        /// <summary>The greeting, wrapped to its own chip: the name, then the role.</summary>
+        public static List<string> GreetLines(string name, string role)
+        {
+            var lines = new List<string>();
+            var who = TextWrap.Wrap(string.IsNullOrEmpty(name) ? "APPLICANT" : name, GreetCols);
+            if (who.Count > 1) { who.RemoveRange(1, who.Count - 1); }   // the chip is 20 px: one line each
+            lines.AddRange(who);
+            var what = TextWrap.Wrap(string.IsNullOrEmpty(role) ? "OPEN ROLE" : role, GreetCols);
+            if (what.Count > 1) { what.RemoveRange(1, what.Count - 1); }
+            lines.AddRange(what);
+            return lines;
+        }
         public const int PlateX = 6, PlateY = 26, PlateW = 74, PlateH = 16;
         public const int BoardX = 372, BoardY = 6, BoardW = 102, BoardH = 30;
         // The plaques sit to the RIGHT of the play band's edge (x 380), under the board. They were at x 372
@@ -175,17 +205,68 @@ namespace HRZeroDay.Core.Rules
         //
         // The card's body is painted text; these four are the things in it a player can press, and they are
         // the LAST rects of the card, under the copy.
-        public const int CardX = 152, CardY = 42, CardW = 104, CardH = 180;
+        //
+        // WHY IT IS NOT AT 152 ANY MORE (v130.19). 152..256 x 42..222 is clear of the glass -- but it is drawn
+        // OVER THE BACK OF THE MONITOR'S OWN CABINET: monitor_M stands at anchor 256 and is 200 px wide, so the
+        // case occupies x 256..456 -- no. Read the measurement instead of the guess: on the player's Play-mode
+        // capture the card's right half lands on the CRT's dark case, and the whole of it sits in the middle of
+        // the frame, where a popup has no business being. The night is a full-screen moment (the chair is empty,
+        // the presenter is hidden), so the card owns the frame like the note and the read-out do, and the alarm
+        // plaque still sits where it always has -- this is the panel, not the button.
+        //
+        // The rect is now a framed panel with a 14 px margin: 8 px of wooden frame, 4 px of gutter, and the
+        // page inside. Nothing is behind it but the room, so the ink contrast is measurable and the copy can be
+        // printed at the size the monitor uses for everything else.
+        public const int CardX = 10, CardY = 10, CardW = 460, CardH = 250;
+
+        // ---- the card's BODY. The frame is the room's; the page is the surface the ink is measured against,
+        // which is the fix for the player's "text is not very readable" (v130.19): paper_2 ink on the room's
+        // steel measured 0.045, far under the 0.30 the rest of the game already enforces. The page is `panel`
+        // (0.010) and the ink is `paper` (0.814), the same pair the CRT's own card uses.
+        public const int PageX = CardX + 4, PageY = CardY + 4, PageW = CardW - 8, PageH = CardH - 8;
+
+        // the copy's own grid, inside the page
+        public const int TextX = PageX + 6, TextY = PageY + 6;
+        /// <summary>Where the log starts: under the clock (2x) and one blank line.</summary>
+        public const int LogY = 60;
+        /// <summary>The card's text column count: measured off the page, so a wider page prints longer lines.</summary>
+        public static int TextCols { get { return (PageW - 12) / 5; } }        // 86 cells at 452 px wide
+
+        // the three answers: one column of three full-width rows under the copy
+        public const int AnswerX = PageX + 6, AnswerY0 = 122, AnswerW = PageW - 12,
+                         AnswerH = 26, AnswerGap = 6;
+        // the manual's key, on the last line of the copy, right-aligned against it
+        // the manual's key sits on its own rule under the copy
+        public const int HintX = PageX + 6, HintY = 106, HintW = PageW - 12, HintH = 12;
         // v130.17: the ALARM sits bottom-right, in the desk's furniture band, clear of the play band's right
         // edge and clear of the CONTINUE arrow's row. It must never cover the applicant or the glass.
-        public const int AlarmX = 386, AlarmY = 236, AlarmW = 88, AlarmH = 26;
-        public const int AnswerX = 156, AnswerY0 = 164, AnswerW = 96, AnswerH = 14, AnswerGap = 3;
-        public const int HintX = 156, HintY = 150, HintW = 96, HintH = 12;
+        // v130.19: the night is a full-screen card now, so the alarm plaque is drawn ON the card's own page
+        // (bottom-right of the page) instead of in the desk's furniture band. Same size, same key, same place
+        // relative to the corner it has always owned -- it just belongs to the panel while the panel is up.
+        public const int AlarmX = PageX + PageW - 100, AlarmY = PageY + PageH - 30, AlarmW = 88, AlarmH = 24;
         /// <summary>What the Field Manual page costs out of the night's 75 seconds (docs/22 section 3). It
         /// lives in Core because the RULE that refuses the key when the clock cannot pay for it lives here.</summary>
         public const int HintCostSeconds = 8;
 
-        public const int ContinueX = 386, ContinueY = 240, ContinueW = 88, ContinueH = 24;
+        // v130.19: the night's card owns the whole frame, so the arrow that dismisses it is drawn ON the card,
+        // above the page's bottom edge (PageY+PageH = 250) instead of hanging off it. Same size, same corner.
+        public const int ContinueX = PageX + 6, ContinueY = PageY + PageH - 30, ContinueW = 88, ContinueH = 24;
+
+        /// <summary>
+        /// DOES THE ENDING OWN THE SCREEN? One rule, called by the bootstrap and by the gate, so a screen that
+        /// is drawable and a screen that is reachable cannot disagree (BUG-095).
+        ///
+        /// The player's report: "finishing night one ends on being stuck on the new run button", and "new run
+        /// is drawn mid-run at day 4". Both had one cause -- the ending was a property of the RUN being over,
+        /// and the run can be over while something else is on screen. The ending may only be drawn when the
+        /// run is over AND nothing else has the screen: not the debrief card, not the day summary (the day's
+        /// receipt, which is where the night's teaching line is printed), and not a night -- an alarm raised
+        /// by the last decision must be answered, not skipped by the run ending underneath it.
+        /// </summary>
+        public static bool EndingNow(bool runFinished, bool debriefOpen, bool daySummaryOpen, bool nightOpen)
+        {
+            return runFinished && !debriefOpen && !daySummaryOpen && !nightOpen;
+        }
 
         /// <summary>
         /// THE OBJECT LIST for this frame. Order is draw order (later on top). Resting positions depend only
@@ -222,7 +303,10 @@ namespace HRZeroDay.Core.Rules
                                   (i + 1).ToString() + " " + AnswerLabel(m, i), m));
                 }
                 list.Add(Make(HudId.Hint, HintX, HintY, HintW, HintH, "TAB", m));
-                list.Add(Make(HudId.Incident, AlarmX, AlarmY, AlarmW, AlarmH, "ALARM", m));
+                // THE PLAQUE IS NOT ON THIS LIST (v130.19, BUG-096). It was an object with no action: drawn as
+                // a button, pressable as far as the pointer was concerned, and `Act` had no case for it -- so a
+                // press on it did nothing at all. It is the alarm's own light and the card's title; IncidentCard
+                // paints it, and nothing clicks it.
                 return list;
             }
 
@@ -251,7 +335,6 @@ namespace HRZeroDay.Core.Rules
                 list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
                 list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
                 list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
-            if (m.IncidentOpen) list.Add(Make(HudId.Incident, AlarmX, AlarmY, AlarmW, AlarmH, "ALARM", m));
                 return list;
             }
 
@@ -310,6 +393,26 @@ namespace HRZeroDay.Core.Rules
             return HudState.Idle;
         }
 
+        /// <summary>
+        /// DOES THIS OBJECT DO ANYTHING WHEN PRESSED? (v130.19.) The night's ALARM plaque was drawn, hit-tested
+        /// and acted on by nothing: `Act` had no branch for it, so the click vanished. GameHudObjects.Act now
+        /// refuses an id that is not on this list (and answers with the deny cue), and a gate walks every state
+        /// the HUD can be in and fails on an object that is not here.
+        /// </summary>
+        public static bool HasAction(HudId id)
+        {
+            switch (id)
+            {
+                case HudId.Letter: case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4:
+                case HudId.Flag5: case HudId.Approve: case HudId.Reject: case HudId.Contain:
+                case HudId.Answer1: case HudId.Answer2: case HudId.Answer3: case HudId.Hint:
+                case HudId.Alerts: case HudId.Help: case HudId.Continue:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>Can this object's action be performed in this state at all?</summary>
         public static bool Available(HudId id, HudModel m)
         {
@@ -326,13 +429,14 @@ namespace HRZeroDay.Core.Rules
                     return m.LetterOpen && IndexOf(id) < m.FlagCount;
                 case HudId.Approve:
                 case HudId.Reject:
-                    return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding;
+                    return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding
+                           && !m.IncidentOpen;
                 case HudId.Contain:
                     // THE REFUSAL IS THE LESSON (docs/20 section 2). Not "you are out of charges" -- that
                     // would be a resource. It is "you have not looked at anything, so you cannot claim
                     // anything". Drawn always, clickable only once a surface is open.
                     return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding
-                           && m.EvidenceOpen;
+                           && !m.IncidentOpen && m.EvidenceOpen;
                 case HudId.Answer1:
                 case HudId.Answer2:
                 case HudId.Answer3:
@@ -342,7 +446,11 @@ namespace HRZeroDay.Core.Rules
                     return m.IncidentOpen;
                 case HudId.Hint:
                     // Only while the night is on, and only if the hint's cost leaves time on the clock.
-                    return m.IncidentOpen && !m.HintOpen && m.IncidentSecondsLeft > HintCostSeconds;
+                    // v130.19: ONCE IT IS OPEN IT IS ALWAYS PRESSABLE. Closing the page costs nothing (docs/22
+                    // section 3), so a clock that has fallen under the 8 s price must not lock the player inside
+                    // the page they already paid for -- that is a trap, and it was a dead control on the card.
+                    if (m.HintOpen) return true;
+                    return m.IncidentOpen && m.IncidentSecondsLeft > HintCostSeconds;
                 case HudId.Incident:
                     // v130.17: present only while the night is happening, and ALWAYS pressable while it is.
                     // There is no "you may not answer" state: ignoring the alarm is a legitimate move that
@@ -422,7 +530,10 @@ namespace HRZeroDay.Core.Rules
             // the presenter is already behind the door -- there is nobody in the chair at 02:14, so the card
             // may use the middle of the screen. The exemption is scoped to the four objects that exist only
             // while the alarm is up; every desk object still has to stay out of the band.
-            if (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 || o.Id == HudId.Hint)
+            // v130.19: the night is a full-screen moment, so its four controls AND the alarm plaque may sit in
+            // the middle band -- the applicant is behind the door at 02:14 and the band is the card's own page.
+            if (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 ||
+                o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue)
                 return true;
             bool inBand = o.X < MiddleX1 && o.X + o.W > MiddleX0 && o.Y < MiddleY1 && o.Y + o.H > MiddleY0;
             return !inBand;

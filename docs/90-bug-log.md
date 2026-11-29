@@ -2512,3 +2512,78 @@ surfaces and fails if they disagree; `wrapping_never_splits_a_word` walks all si
 gates that ASSERTED the hard split (`SweepScriptTests`, `IntroTests`) were rewritten, because a test that
 protects a bug is worse than no test.
 
+
+## BUG-095 -- the ending leaked onto every other screen (v130.19, found by the player on day 4)
+
+**What the player saw.** *"I can't move to another night because finishing night one ends on being stuck on the
+new run button if you approve everyone which does not work. But next day button does work."* And the screenshot:
+NEW RUN drawn on day 4 of 5, and again on top of the night's ALARM card. Pressing it turned the monitor off and
+did nothing.
+
+**Why it survived.** `DeskBootstrap.ShowEnding` was one line: `Session.Finished && !_showingDebrief`. The run can
+be over while something else owns the frame -- a night that the last decision raised, the day's own receipt --
+so the ending was drawn over them. Worse, the branch order in `Continue()` *and* in the router meant the day
+summary closed and `return`ed on a finished run, leaving NEW RUN as the only thing left with nothing behind it:
+the button was wired to `Continue()`, which had no ending case at all.
+
+**The fix.**
+- `HudRules.EndingNow(runFinished, debriefOpen, daySummaryOpen, nightOpen)` -- one rule, asked by the bootstrap
+  and by the gate, so a screen that is drawable and a screen that is reachable cannot disagree.
+- `Continue()` answers the ending with `Restart()`. NEW RUN does what it says, and SPACE/ENTER/R all reach it.
+- `Restart()` clears the night (an old alarm may not survive into a new run) and relights the desk.
+- The router no longer lets R restart anything but a finished run.
+
+**The gate.** `the_night_and_the_ending_never_own_the_screen_together` walks all sixteen combinations, plus the
+frame from the screenshot: run finished, night still open. That one must NOT show NEW RUN.
+
+## BUG-096 -- the card's controls answered nothing (v130.19)
+
+**What the player saw.** *"I can't click any of the buttons on the card. I can click new run button which turns
+off monitor and nothing happens."*
+
+**Why it survived.** Two causes, both ordering:
+1. The router handled the desk first -- `L`, `A`, `S`, `C`, `SPACE` and every hotspot were live behind a card that
+   covers the screen. The card's own four objects were reachable only if the press survived that far.
+2. The card's ALARM plaque was built as a HUD object with **no action**: `HudRules.Objects` created it,
+   `HudRules.Hit` returned it, and `GameHudObjects.Act` had no branch for it and no `default:` -- so the press
+   became nothing, silently. A control that is drawn like a button and answers nothing is the exact bug the
+   player described.
+
+**The fix.** The night (and the ending) take the keyboard and the pointer FIRST in `GameInputRouter`, and return:
+1/2/3 answer, TAB is the manual, SPACE moves on once the night is answered, and every other key gets the deny
+cue. `HudRules.HasAction` is the list of objects that do something; `Act` now has a `default:` that cues instead
+of swallowing. The plaque is painted by `IncidentCard` and is no longer an object at all -- it is a light.
+
+**The gate.** `every_control_on_the_night_card_answers_the_player`: every object the rules draw during a night
+must be inside the page, live at 75 s, have an action, and be stacked in 1-2-3 order.
+
+## BUG-097 -- the card's ink was under the contrast bar, and the gate did not look at it (v130.19)
+
+**What the player saw.** *"Text is not very readable."* Measured off his screenshot: field `void` (4,5,7), ink
+`paper_2` (84,80,72) -- a Rec.709 gap of 0.08 against a bar of 0.30 that the project has enforced since v130.4.
+
+**Why it survived.** `EverySurfaceInkClearsItsOwnFill` measured four surfaces: the read-out, the CRT card, an idle
+HUD plaque and the paper letter. The night's card -- the one panel the player has to read under a 75-second clock
+-- was not one of them. **A gate is only as good as the list it is given.** The card also painted its type
+straight onto the room, so there was no fill to measure even if someone had added it.
+
+**The fix.** The card is a framed panel with a `panel` page; `paper` (0.814) for the copy, `warn` (0.678) for the
+clock and the key, `white` on `steel_1` for the rows, `void` on `warn` for the plaque. Every pair the painter uses
+is now a row in the ink gate -- **and the greeting chip was added in the same commit that painted it**, which is
+the rule this round writes down: *any new painted panel joins the list in the commit that paints it.*
+
+## BUG-098 -- the greeting ran out of its own chip (v130.19)
+
+**What the player saw.** In his first screenshot, "ENRIQUE GALLARDO / SYSTEMS ADMINISTRATOR" crossed the LETTER
+tab, and the "FISTS ON THE..." callout was clipped at the glass.
+
+**Why it survived.** The greeting was two `DrawReading` calls printed directly on the room with a per-cell shadow
+-- technique borrowed from the readings, which are meant to sit on the dark background. A name plus a role is up
+to 30 cells; the left column is 14. There was nothing to overflow *from*, so nothing measured it.
+
+**The fix.** A 112 px greeting chip (x 6..118, above the letter tray, clear of the play band at 120), and the copy
+is wrapped into it by `Core/Rules/TextWrap` -- the one wrapper every surface in this game shares since v130.18.
+The callout side of the report is `CalloutPlacement`, which already keeps the callout inside the frame.
+
+**The gate.** `the_greeting_stays_inside_its_own_chip`: every name in the roster x four roles, measured line by
+line against the chip's cell count, plus the chip's own clearance from the tray and the play band.

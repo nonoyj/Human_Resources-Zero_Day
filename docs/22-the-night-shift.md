@@ -164,7 +164,55 @@ the ALARM plaque stays at 386,236            unchanged from v130.17
 
 ---
 
-## 10. Off the workspace
+## 10. What v130.19 shipped (the four things the player could not do)
+
+His words, in the order they arrived: *"What card do you mean? I can't move to another night because finishing
+night one ends on being stuck on the new run button if you approve everyone which does not work. But next day
+button does work."* / *"I reached night 4 and alarm poped out. Text is not very readable. I can't click any of
+the buttons on the card. I can click new run button which turns off monitor and nothing happens."*
+
+Four bugs, one screen. All four were the same class of mistake the last two rounds kept making: **a gate that
+measured the rect and not the verb.**
+
+| Bug | What it looked like | Why it happened | The rule now |
+|---|---|---|---|
+| BUG-095 | NEW RUN drawn on day 4/5, and over the card; pressing it darkens the monitor and nothing happens | `ShowEnding` was `Session.Finished && !_showingDebrief` -- a property of the RUN, blind to what was on screen; and the button was wired to nothing | `HudRules.EndingNow(runFinished, debriefOpen, daySummaryOpen, nightOpen)` is the ONE rule, asked by the bootstrap and by the gate; `Continue()` treats NEW RUN as a real action (`Restart()`), and `Restart()` clears the night |
+| BUG-096 | none of the card's rows answered; the ALARM plaque looked pressable and did nothing | the router's desk branch ran before any question about the night, and `GameHudObjects.Act` had no `default:` -- an unhandled id was silently swallowed | the night owns the keyboard and pointer FIRST in the router (1/2/3, TAB, SPACE, and a deny cue for everything else); `HudRules.HasAction` lists every object that does something, and a gate walks the card |
+| BUG-097 | grey-on-black; "text is not very readable" | the card printed `paper_2` ink (luma 0.081) straight onto the room's `void` (0.001) -- a 0.08 gap -- and the 0.30 ink gate did not measure the card | the card is a framed panel with a `panel` page; `paper` ink (0.814) and a `warn` clock (0.678) on it; the ink gate now lists all five of the card's own pairs |
+| BUG-098 | "ENRIQUE GALLARDO / SYSTEMS ADMINISTRATOR" ran across the LETTER tab | the greeting was two `DrawReading` calls with no chip and no wrap: printed on the room, with no edge to respect | a 112 px greeting chip, its copy wrapped by `Core/Rules/TextWrap`, and a gate that measures the widest line against the chip for every name in the roster |
+
+### The card, screen by screen
+
+The night is now a **full-screen panel** (460x250 in a 480x270 page), which is what a 02:14 alarm should have
+been from the start: the chair is empty, the monitor is dark, and nothing on the desk is being worked.
+
+```
+frame   10,10  460x250      `warn` on the top/left, `amber_2` on the far side, 3 px
+page    14,14  452x242      `panel` -- the surface every glyph in the card is measured against
+clock   20,20  ALARM 1:15   `warn`, 2x
+alarm   50,..  the one line the night is about      `paper`, 1x, wrapped to 86 cells
+log    60,..   what happened, up to four lines      `paper`, 1x
+key     20,106 TAB: FIELD MANUAL -8S                `warn`, on its own hairline
+rows    20,122 / 154 / 186   446x26 each            `white` on `steel_1`, number and label at 2x
+plaque 370,226 ALARM                                `void` on `warn` -- a light, not a button
+arrow   20,226 CONTINUE                             drawn once the night is answered
+```
+
+`ALARM 1:15` is the night's clock counting the 75 seconds (docs/22 section 3), not a time of day.
+
+### Why this round's gates are different
+
+Every one of the four is a **verb**, not a rect:
+
+- `every_control_on_the_night_card_answers_the_player` -- drawn, inside the page, live, laid out in 1-2-3 order.
+- `the_night_and_the_ending_never_own_the_screen_together` -- all sixteen combinations of finished/debrief/
+  summary/night, plus the exact frame the player screenshotted.
+- `the_greeting_stays_inside_its_own_chip` -- the widest wrapped line against the chip's width, for every name.
+- `EverySurfaceInkClearsItsOwnFill` now includes the card's body, clock, answer row, plaque and the greeting chip.
+
+---
+
+## 11. Off the workspace
 
 The last few rounds' source images now live on the Drive folder in `HR-ZeroDay-archive-sources.zip`
 (3,687,202 bytes, sha256 45693022001841d2a4b219c064a295f09c3b0f1d7cb8ad33d4ff787934b76b4d):

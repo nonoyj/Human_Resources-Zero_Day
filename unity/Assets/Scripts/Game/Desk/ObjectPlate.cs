@@ -237,14 +237,25 @@ namespace HRZeroDay.Game.Desk
             }
 
             // ---- the two READINGS: painted text, no plate, because they are not buttons
+            // v130.19: the night is a full-screen moment too. The card paints the run's own line on its page
+            // (IncidentCard draws TRUST/LOST/HIRED where the shift plate used to be), so the two readings that
+            // used to sit on the room are not drawn under it -- and, more to the point, they were being drawn
+            // through the card.
             bool readings = !m.ShowingWalk && !m.ShowingEnding && !m.ShowingSummary && !m.ShowingDebrief
-                            && !m.LetterOpen && !m.AlertsOpen;
+                            && !m.LetterOpen && !m.AlertsOpen && !m.IncidentOpen;
             if (readings)
             {
+                // ---- THE GREETING (v130.19, BUG-098). One chip, its own fill, its own wrapped copy. The old
+                // pair of DrawReading calls printed the name and role across the top of the room with a per-cell
+                // shadow and no edge at all, which is how a long name ended up on top of the LETTER tab.
+                painted += DrawChip(buffer, w, h, HudRules.GreetX, HudRules.GreetY, HudRules.GreetW,
+                                    HudRules.GreetH, palette);
+                var greet = HudRules.GreetLines(m.Name, m.Role);
+                for (int i = 0; i < greet.Count && i < 2; i++)     // two lines fit a 20 px chip, three do not
+                    painted += DrawReading(buffer, w, h, HudRules.GreetX + 2, HudRules.GreetY + 3 + i * 8,
+                                           greet[i], palette, glyphs, i == 0 ? "white" : "paper_2", "panel");
                 painted += DrawReading(buffer, w, h, HudRules.ReadX, HudRules.ReadY1,
                                        HudRules.PlateLine(m), palette, glyphs, "paper_2", "void");
-                painted += DrawReading(buffer, w, h, HudRules.ReadX, HudRules.ReadY2,
-                                       HudRules.NameLine(m), palette, glyphs, "white", "void");
                 painted += DrawReading(buffer, w, h, HudRules.BoardX + 4, HudRules.BoardY + 4,
                                        HudRules.BoardLine(m.Security), palette, glyphs, "cyan_2", "void");
                 // the pips, under the band word: five blocks, filled by score
@@ -260,6 +271,23 @@ namespace HRZeroDay.Game.Desk
                                        "TRUST " + m.Trust + " HIRED " + m.Hired + "/" + m.HireLimit,
                                        palette, glyphs, "paper_1", "void");
             }
+            return painted;
+        }
+
+        /// <summary>
+        /// A chip: a filled box with a lit top edge, no label, no action. Used by the greeting (v130.19) so the
+        /// copy printed on it has an edge to respect -- the same reason the night's card grew a page.
+        /// </summary>
+        public static int DrawChip(Color32[] buffer, int w, int h, int x, int top, int cw, int ch,
+                                   IDictionary<string, Color32> palette)
+        {
+            if (buffer == null || palette == null) return 0;
+            Color32 fill = Key(palette, "panel");
+            Color32 edge = Key(palette, "steel_2");
+            int painted = 0;
+            for (int yy = top; yy < top + ch; yy++)
+                for (int xx = x; xx < x + cw; xx++)
+                { Plot(buffer, w, h, xx, yy, yy == top ? edge : fill); painted++; }
             return painted;
         }
 

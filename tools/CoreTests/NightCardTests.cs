@@ -41,6 +41,118 @@ namespace HRZeroDay.Tests
             yield return Check("save_round_trip_keeps_contained_people", SaveRoundTripKeepsContainedPeople);
             yield return Check("a_contained_person_dulls_the_reference_line", AContainedPersonDullsTheReference);
             yield return Check("every_surface_that_prints_shares_one_wrap", OneWrapForEverySurface);
+            yield return Check("every_control_on_the_night_card_answers_the_player", EveryNightControlAnswers);
+            yield return Check("the_night_and_the_ending_never_own_the_screen_together", OneScreenAtATime);
+            yield return Check("the_greeting_stays_inside_its_own_chip", GreetingFitsItsChip);
+        }
+
+
+        /// <summary>
+        /// EVERY CONTROL ON THE CARD ANSWERS (v130.19, BUG-096). The player: "I can't click any of the buttons
+        /// on the card." Drawn is not pressable, and pressable is not answered: the ALARM plaque was drawn like a
+        /// button, hit-tested like a button, and the action table had no branch for it, so the press vanished.
+        ///
+        /// The night's three rows and its key must (a) sit inside the card's page, (b) have an action, (c) be
+        /// live at 75 seconds, and (d) answer the number printed on them in the order they are stacked.
+        /// </summary>
+        private static void EveryNightControlAnswers()
+        {
+            var page = IncidentCard.Page;
+            var m = new HudModel
+            {
+                IncidentOpen = true, IncidentSecondsLeft = 75,
+                IncidentAnswer1 = "RESTORE OFFLINE", IncidentAnswer2 = "ISOLATE THE HOST",
+                IncidentAnswer3 = "PAY THE DEMAND"
+            };
+            var list = HudRules.Objects(m);
+            True(list.Count == 4, "the night draws " + list.Count + " objects; the card has three rows and one key");
+
+            var seen = new Dictionary<HudId, Rect>();
+            foreach (var o in list)
+            {
+                True(HudRules.HasAction(o.Id), o.Id + " is drawn on the card and answers nothing when pressed");
+                True(o.Clickable, o.Id + " is drawn dead at 75 seconds left");
+                var r = new Rect(o.X, o.Y, o.W, o.H);
+                True(page.xMin <= r.xMin && page.yMin <= r.yMin && r.xMax <= page.xMax && r.yMax <= page.yMax,
+                     o.Id + " is not inside the card's page: " + r + " in " + page);
+                seen[o.Id] = r;
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var id = (HudId)((int)HudId.Answer1 + i);
+                True(seen.ContainsKey(id), id + " is not drawn on the card");
+                True(seen[id].yMin >= page.yMin + 100, "row " + (i + 1) + " is up in the copy, not on a row");
+                if (i > 0)
+                {
+                    var above = seen[(HudId)((int)HudId.Answer1 + i - 1)];
+                    True(seen[id].yMin >= above.yMax + 2, "rows " + i + " and " + (i + 1) + " are not separated");
+                }
+                True(seen[id].width >= 200, "row " + (i + 1) + " is only " + seen[id].width + " px wide");
+            }
+            foreach (var id in new[] { HudId.Approve, HudId.Reject, HudId.Contain, HudId.Letter, HudId.Alerts })
+                True(!seen.ContainsKey(id), id + " is still drawn while the night owns the screen");
+        }
+
+        /// <summary>
+        /// ONE SCREEN AT A TIME (v130.19, BUG-095). The player drew NEW RUN over the night's card and over day
+        /// 4 of 5, and pressing it "turns off monitor and nothing happens". The ending is a property of the RUN;
+        /// the screen is decided by what is open. This asks the rule in all sixteen combinations.
+        /// </summary>
+        private static void OneScreenAtATime()
+        {
+            for (int bits = 0; bits < 16; bits++)
+            {
+                bool finished = (bits & 1) != 0, debrief = (bits & 2) != 0,
+                     summary = (bits & 4) != 0, night = (bits & 8) != 0;
+                bool ending = HudRules.EndingNow(finished, debrief, summary, night);
+                if (!finished)
+                    True(!ending, "the ending is drawn on a run that has not finished (case " + bits + ")");
+                if (ending)
+                {
+                    True(!debrief && !summary && !night,
+                         "the ending is drawn over another screen (case " + bits + ")");
+                    var list = HudRules.Objects(new HudModel { ShowingEnding = true });
+                    True(list.Count == 1 && list[0].Id == HudId.Continue && list[0].Label == "NEW RUN",
+                         "the ending draws " + list.Count + " objects and its button is not NEW RUN");
+                }
+            }
+            // the frame the player reported: the run ends on a night. The night must win, and NEW RUN must wait.
+            True(!HudRules.EndingNow(true, false, true, true),
+                 "NEW RUN is reachable on the night that ended the run -- the alarm has to be answered first");
+            // ...and the day's receipt owns the screen before the ending does: that is where the teaching line is
+            True(!HudRules.EndingNow(true, false, true, false),
+                 "NEW RUN is drawn over the day summary, which is the only place the night's lesson is printed");
+            // after the summary closes, the ending is exactly what is left
+            True(HudRules.EndingNow(true, false, false, false), "a finished run with nothing open is not the ending");
+        }
+
+        /// <summary>
+        /// THE GREETING STAYS IN ITS CHIP (v130.19, BUG-098). The player's first screenshot: "ENRIQUE GALLARDO /
+        /// SYSTEMS ADMINISTRATOR" ran out of the left column and across the LETTER tab. The copy is now wrapped
+        /// by the same TextWrap every other surface uses, into a chip with a measured width -- so this measures
+        /// the widest line against the chip, for every name in the roster and for the longest role in the game.
+        /// </summary>
+        private static void GreetingFitsItsChip()
+        {
+            var names = new List<string> { "A", "ENRIQUE GALLARDO", "MARICEL DUMAGUETE",
+                                           "WENCESLAO BUENAVENTURA", "MARIA CLARA DE LOS REYES" };
+            var roles = new List<string> { "SYSTEMS ADMINISTRATOR", "OPEN ROLE", "NIGHT WATCH", "RECRUITER" };
+            foreach (var name in names)
+                foreach (var role in roles)
+                {
+                    var lines = HudRules.GreetLines(name, role);
+                    True(lines.Count == 2,
+                         "'" + name + "' / '" + role + "' prints " + lines.Count + " lines in a 2-line chip");
+                    foreach (var line in lines)
+                        True(line.Length <= HudRules.GreetCols,
+                             "'" + line + "' is " + line.Length + " cells in a " + HudRules.GreetCols +
+                             "-cell chip -- it runs into the tab beside it");
+                }
+            // the chip itself must clear the LETTER plate below it and the tab beside it
+            True(HudRules.GreetY + HudRules.GreetH <= HudRules.PlateY,
+                 "the greeting chip overlaps the letter tray");
+            True(HudRules.GreetX + HudRules.GreetW <= HudRules.MiddleX0,
+                 "the greeting chip reaches into the play band");
         }
 
         private static string Check(string name, Action test)
@@ -73,19 +185,42 @@ namespace HRZeroDay.Tests
             True(panel.width > 60 && panel.height > 60, "the card is " + panel.width + "x" + panel.height + ", too small to read");
             True(panel.xMin >= 0 && panel.yMin >= 0 && panel.xMax <= 480 && panel.yMax <= 270,
                  "the card leaves the page: " + panel);
+            // THE GLASS IS NOT ON THIS LIST, AND THAT IS THE DECISION (v130.19). The night is a full-screen
+            // moment: the monitor is dark, because the feed that would be on it is the thing that is being
+            // attacked. The card COVERS that rectangle on purpose -- what it may not do is cover anything the
+            // player still needs while the alarm is up: the security board, the alarm plaque, the arrow.
             foreach (var pair in IncidentCard.MustMiss())
             {
                 True(!IncidentCard.Overlaps(panel, pair.Value),
                      "the night's card covers " + pair.Key + ": card " + panel + " against " + pair.Value);
             }
-            // ...and it must stay clear of the CRT's bezel on the right: the glass is the screen the player
-            // reads, and the card is what they read DURING the alarm. It may use the middle band, because at
-            // night the chair is empty -- but never the glass.
-            True(panel.xMax <= IncidentCard.GlassLeft,
-                 "the card reaches x " + panel.xMax + ", over the CRT's bezel at " + IncidentCard.GlassLeft);
-            // the band it must keep out of is the ink of the person, for the record: measured off the art
-            True(!IncidentCard.Overlaps(panel, new Rect(75, 11, 149 - 75, 91)),
-                 "the card lands on where the applicant's head is drawn");
+            // the card's own controls must be inside the page, and the page inside the frame
+            var page = IncidentCard.Page;
+            True(page.xMin > panel.xMin && page.yMin > panel.yMin &&
+                 page.xMax < panel.xMax && page.yMax < panel.yMax,
+                 "the page does not sit inside the frame: page " + page + " frame " + panel);
+            foreach (var o in HudRules.Objects(new HudModel { IncidentOpen = true, IncidentSecondsLeft = 75 }))
+            {
+                True(o.X >= page.xMin && o.Y >= page.yMin &&
+                     o.X + o.W <= page.xMax && o.Y + o.H <= page.yMax,
+                     o.Id + " is drawn outside the card's page at " + o.X + "," + o.Y);
+            }
+            True(IncidentCard.Overlaps(panel, new Rect(IncidentCard.GlassLeft, IncidentCard.GlassTop,
+                                                       IncidentCard.GlassRight - IncidentCard.GlassLeft,
+                                                       IncidentCard.GlassBottom - IncidentCard.GlassTop)),
+                 "the card no longer covers the glass -- if the desk's screen is coming back at night, " +
+                 "the night is not a full-screen moment and this test must be rewritten, not patched");
+            // ...and it must be a real full-screen panel: wide enough that the log is ONE line per sentence,
+            // which is what made the copy readable. The old 104 px card wrapped a 72-character log into five
+            // 19-column rows and the player could not read it (v130.19).
+            True(panel.width >= 400, "the card is only " + panel.width + " px wide -- the copy will wrap to " +
+                 IncidentCard.Columns + " columns and the night will read as a paragraph");
+            True(IncidentCard.Columns >= 60, "the card's text column is " + IncidentCard.Columns + " cells");
+            // IT COVERS THE PERSON'S RECTANGLE ON PURPOSE, and this asserts the reason is still true: a night
+            // begins after the day has closed and DeskBootstrap has hidden the presenter, so the chair is empty
+            // and there is no head to cover. If the presenter ever comes back for the night, this fails.
+            True(IncidentCard.Overlaps(panel, new Rect(75, 11, 149 - 75, 91)),
+                 "the card no longer covers the applicant's rectangle -- is the presenter still hidden at night?");
         }
 
         // ------------------------------------------------------------------ 2. the three rows
@@ -303,7 +438,7 @@ namespace HRZeroDay.Tests
                  IncidentCard.DebriefMaxW + "x" + IncidentCard.DebriefMaxH);
             True(rect.xMin >= 0 && rect.yMin >= 0 && rect.xMax <= HudRules.CanvasW && rect.yMax <= HudRules.CanvasH,
                  "the debrief card leaves the page: " + rect);
-            foreach (var pair in IncidentCard.MustMiss())
+            foreach (var pair in IncidentCard.DebriefMustMiss())
                 True(!IncidentCard.Overlaps(rect, pair.Value),
                      "the debrief card covers " + pair.Key + ": card " + rect + " against " + pair.Value);
             True(rect.xMax <= IncidentCard.GlassLeft,
@@ -313,12 +448,12 @@ namespace HRZeroDay.Tests
             // if this ever passes, the copy got shorter, not the card smarter, and the test should be rewritten
             var oldBox = CalloutPlacement.Fit(316f, 214f, rect.width, rect.height, HudRules.CanvasW, HudRules.CanvasH);
             var oldRect = new Rect(oldBox.Left, HudRules.CanvasH - oldBox.Top, oldBox.Width, oldBox.Height);
-            True(IncidentCard.Overlaps(oldRect, IncidentCard.MustMiss()[0].Value),
+            True(IncidentCard.Overlaps(oldRect, IncidentCard.DebriefMustMiss()[0].Value),
                  "the OLD 316,214 anchor no longer covers the glass -- has the monitor moved?");
 
             // and a short debrief is still on the page and still off the glass
             var small = IncidentCard.DebriefPanelRect("CONTAINED", "NOBODY PLUGGED IT IN.");
-            foreach (var pair in IncidentCard.MustMiss())
+            foreach (var pair in IncidentCard.DebriefMustMiss())
                 True(!IncidentCard.Overlaps(small, pair.Value),
                      "a short debrief covers " + pair.Key + ": " + small);
         }

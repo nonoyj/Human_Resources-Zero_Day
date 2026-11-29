@@ -38,23 +38,39 @@ namespace HRZeroDay.Game.Desk
 
     public static class IncidentCard
     {
-        // ---- THE CARD. These come from HudRules, because the HUD owns the rects and this file must not keep
-        // a second copy of them (a second copy is what BUG-050 and BUG-051 both were).
+        // ---- THE CARD. Every rect comes from HudRules, because the HUD owns the rects and this file must not
+        // keep a second copy of them (a second copy is what BUG-050 and BUG-051 both were).
         public static Rect Panel
         {
             get { return new Rect(HudRules.CardX, HudRules.CardY, HudRules.CardW, HudRules.CardH); }
         }
 
-        // ---- the type: the monitor's own 5x7 cell at 1x, so a card line and a CRT line are the same face
-        public const int CellW = 5, CellH = 7, LinePitch = 9;
-        public const int TextPadX = 3, TextPadY = 5;
+        /// <summary>The page: the surface the ink is measured against, inside the frame.</summary>
+        public static Rect Page
+        {
+            get { return new Rect(HudRules.PageX, HudRules.PageY, HudRules.PageW, HudRules.PageH); }
+        }
+
+        // ---- the type: the monitor's own 5x7 cell at 1x. At 2x on the player's 0.44 capture that read as
+        // mush (v130.19, "text is not very readable"), but the answer rows were the real problem -- 20 px tall
+        // is now a target, and the copy is a full 86 columns wide, so nothing has to break mid-sentence.
+        public const int CellW = 5, CellH = 7, LinePitch = 10;
+
+        /// <summary>The room's own reading on the card: the same three numbers the desk prints in its corners.</summary>
+        public const string HeaderTrustKey = "paper";
+
+        /// <summary>How many characters fit on a card line (the copy is wrapped to this).</summary>
+        public static int Columns { get { return HudRules.TextCols; } }
+
+        // ---- HOW BIG THE TYPE IS, IN ONE PLACE. The rest of the game draws its type at 1x; the night's card
+        // is the one panel that is allowed 2x, because the player has to read it under a 75-second clock and
+        // counting cells was what made it unreadable. Two scales, one constant each, and the row labels use the
+        // one their row can pay for.
+        public const int HeadScale = 2, BodyScale = 1;
 
         // ---- THE MANUAL (P8.7). Tab opens one page of the concept behind an answer; the night is 75 s and
         // the page costs 8 of them. Reading during a crisis is itself the lesson, so it must not be free.
         public const int HintCostSeconds = HudRules.HintCostSeconds;
-
-        /// <summary>How many characters fit on a card line at this cell size (the copy is wrapped to this).</summary>
-        public static int Columns { get { return (HudRules.CardW - 2 * TextPadX) / CellW; } }     // 19
 
         // ------------------------------------------------------------------ the rows
         /// <summary>
@@ -190,8 +206,8 @@ namespace HRZeroDay.Game.Desk
                 // the copy must END above the manual's key line, which sits above the first answer row --
                 // measured from those rects rather than from the card's height, so moving a control down
                 // shortens the copy area automatically instead of letting the last line slide under a plate.
-                int bottom = HudRules.HintY - 8;
-                int top = HudRules.CardY + TextPadY;
+                int bottom = HudRules.HintY - 4;
+                int top = HudRules.TextY;
                 return (bottom - top) / LinePitch;
             }
         }
@@ -211,37 +227,66 @@ namespace HRZeroDay.Game.Desk
             if (buffer == null || plan == null || palette == null || glyphs == null) return 0;
             int painted = 0;
 
-            Color32 field = ObjectPlate.Key(palette, "void");
-            Color32 border = ObjectPlate.Key(palette, "warn");
-            Color32 ink = ObjectPlate.Key(palette, "paper_2");
-            Color32 clockInk = ObjectPlate.Key(palette, "warn");
+            Color32 frame = ObjectPlate.Key(palette, "warn");        // the alarm's own colour, on the frame
+            Color32 frameDark = ObjectPlate.Key(palette, "amber_2");  // its far side, so the frame has a thickness
+            Color32 page = ObjectPlate.Key(palette, "panel");         // the surface the ink is measured against
+            Color32 ink = ObjectPlate.Key(palette, "paper");          // 0.814 luma on a 0.010 page: a 0.80 gap
+            Color32 clockInk = ObjectPlate.Key(palette, "warn");      // 0.678 -- a 0.67 gap, still legible
+            Color32 rule = ObjectPlate.Key(palette, "line");          // the hairlines that separate the blocks
 
-            // ---- the field and its border: a lit 1 px edge on the alarm's own colour, so the card reads as
-            // switched ON rather than as another paper on the desk
+            // ---- THE FRAME. Two steps of the alarm's ramp: `warn` on the top and left (the light comes from the
+            // upper right in this room, so the top edge catches it) and `amber_2` everywhere else. 3 px thick,
+            // which at 0.44x is still a visible edge -- a 1 px border vanished into the wood on the player's
+            // capture, and an alarm you cannot see the end of is a panel you mistake for the room.
             for (int y = HudRules.CardY; y < HudRules.CardY + HudRules.CardH; y++)
             {
                 for (int x = HudRules.CardX; x < HudRules.CardX + HudRules.CardW; x++)
                 {
-                    bool edge = x == HudRules.CardX || y == HudRules.CardY ||
-                                x == HudRules.CardX + HudRules.CardW - 1 || y == HudRules.CardY + HudRules.CardH - 1;
-                    if (Plot(buffer, w, h, x, y, edge ? border : field)) painted++;
+                    int dx = x - HudRules.CardX, dy = y - HudRules.CardY;
+                    int dw = HudRules.CardW - 1 - dx, dh = HudRules.CardH - 1 - dy;
+                    if (dx > 3 && dy > 3 && dw > 3 && dh > 3) continue;              // inside: the page owns it
+                    bool lit = dy <= 3 || dx <= 3;
+                    if (Plot(buffer, w, h, x, y, lit ? frame : frameDark)) painted++;
                 }
             }
 
-            // ---- the copy
-            var lines = Lines(plan, secondsLeft, hintOpen);
-            int cap = MaxLines;
-            int top = HudRules.CardY + TextPadY;
-            int left = HudRules.CardX + TextPadX;
-            for (int i = 0; i < lines.Count && i < cap; i++)
+            // ---- THE PAGE. One flat surface, drawn before any type, so every glyph in the card sits on the same
+            // measured fill. This is the whole fix for "text is not very readable": the old card printed paper
+            // ink straight onto the room, and the room is not a surface.
+            for (int y = HudRules.PageY; y < HudRules.PageY + HudRules.PageH; y++)
             {
-                Color32 c = i == 0 ? clockInk : ink;
-                painted += Text(buffer, w, h, left, top + i * LinePitch, lines[i], glyphs, c);
+                for (int x = HudRules.PageX; x < HudRules.PageX + HudRules.PageW; x++)
+                    if (Plot(buffer, w, h, x, y, page)) painted++;
             }
 
-            // ---- the manual key's own line, under the copy and above the answers
-            painted += Text(buffer, w, h, HudRules.HintX + 2, HudRules.HintY - 8,
-                            hintOpen ? "MANUAL OPEN" : "TAB: MANUAL", glyphs, ObjectPlate.Key(palette, "amber_3"));
+            // ---- the clock, big, in the top-left of the page: it is the one number that is running
+            painted += Text(buffer, w, h, HudRules.TextX, HudRules.TextY, ClockLine(secondsLeft), glyphs, clockInk,
+                            HeadScale);
+
+            // ---- the alarm and the log, at 1x, under the clock
+            var lines = Lines(plan, secondsLeft, hintOpen);
+            int cap = MaxLines;
+            // the alarm line first, at 1x but on the page; then the log under it
+            int top = HudRules.LogY - LinePitch;
+            for (int i = 1; i < lines.Count && i <= cap; i++)     // i = 1: the clock is already drawn
+                painted += Text(buffer, w, h, HudRules.TextX, top + (i - 1) * LinePitch, lines[i], glyphs, ink, BodyScale);
+
+            // ---- a hairline over the manual key, so the key reads as its own control and not as more log
+            for (int x = HudRules.HintX; x < HudRules.HintX + HudRules.HintW; x++)
+                if (Plot(buffer, w, h, x, HudRules.HintY - 5, rule)) painted++;
+            painted += Text(buffer, w, h, HudRules.HintX, HudRules.HintY,
+                            hintOpen ? "MANUAL OPEN - TAB CLOSES IT" : HintLine(false), glyphs, clockInk, BodyScale);
+
+            // ---- THE PLAQUE. The alarm's own light, on the page's bottom-right: it says what this screen is
+            // and nothing else. It has no action (see HudRules.Objects) and therefore no click -- a plaque that
+            // looks like a button and answers nothing is the bug the player reported as "I can't click anything".
+            for (int y = HudRules.AlarmY; y < HudRules.AlarmY + HudRules.AlarmH; y++)
+                for (int x = HudRules.AlarmX; x < HudRules.AlarmX + HudRules.AlarmW; x++)
+                    if (Plot(buffer, w, h, x, y, frame)) painted++;
+            const string plaque = "ALARM";
+            painted += Text(buffer, w, h, HudRules.AlarmX + (HudRules.AlarmW - plaque.Length * CellW * 2) / 2,
+                            HudRules.AlarmY + (HudRules.AlarmH - CellH * 2) / 2, plaque, glyphs,
+                            ObjectPlate.Key(palette, "void"), 2);
 
             // ---- the answer rows: each one is a plate, drawn by the one painter every other object uses
             var rows = Rows(plan);
@@ -251,12 +296,27 @@ namespace HRZeroDay.Game.Desk
                 {
                     Id = (HudId)((int)HudId.Answer1 + i),
                     X = rows[i].X, Y = rows[i].Y, W = rows[i].W, H = rows[i].H,
-                    Label = rows[i].Number.ToString() + " " + Fit(rows[i].Label, HudRules.AnswerW / CellW - 2),
+                    Label = rows[i].Number.ToString() + "  " + rows[i].Label,
                     State = HudState.Idle
                 };
+                int before = painted;
                 painted += ObjectPlate.Draw(buffer, w, h, o, palette, glyphs);
+                // the plate painter centres its label at 1x; on a 20 px row that is a third of the height and it
+                // read as a whisper at 0.44x. Re-draw the words at 2x on top, and keep the plate's own ink
+                // underneath as the shadow (a 1 px offset would blur the 5x7 face; the layer is exactly the gap).
+                if (painted > before)
+                    painted += Text(buffer, w, h, CentredAt(o, o.Label, HeadScale),
+                                    rows[i].Y + (rows[i].H - CellH * HeadScale) / 2,
+                                    o.Label, glyphs, ObjectPlate.Key(palette, "void"), HeadScale);
             }
             return painted;
+        }
+
+        /// <summary>Where a label starts so it is centred on its row at `scale`.</summary>
+        public static int CentredAt(HudObject o, string text, int scale)
+        {
+            if (o == null || string.IsNullOrEmpty(text)) return o == null ? 0 : o.X;
+            return o.X + (o.W - text.Length * CellW * scale) / 2;
         }
 
         /// <summary>A label cut to the row it lives on, with the screen's own '~' marker. Never a hard split.</summary>
@@ -273,9 +333,10 @@ namespace HRZeroDay.Game.Desk
         /// preventing one. Returns the ink pixels it drew.
         /// </summary>
         private static int Text(Color32[] buffer, int w, int h, int x, int top, string text,
-                                IGlyphSource glyphs, Color32 ink)
+                                IGlyphSource glyphs, Color32 ink, int scale = 1)
         {
             if (string.IsNullOrEmpty(text) || glyphs == null) return 0;
+            if (scale < 1) scale = 1;
             int painted = 0;
             for (int c = 0; c < text.Length; c++)
             {
@@ -284,7 +345,12 @@ namespace HRZeroDay.Game.Desk
                     for (int gx = 0; gx < glyphs.CellW; gx++)
                     {
                         if (!glyphs.InkAt(text[c], gx, gy)) continue;
-                        if (Plot(buffer, w, h, x + c * glyphs.CellW + gx, top + gy, ink)) painted++;
+                        // one glyph pixel becomes a scale x scale block, so the 5x7 face stays a 5x7 face and
+                        // never interpolates -- the same rule PageTransform uses for every other sprite
+                        for (int sy = 0; sy < scale; sy++)
+                            for (int sx = 0; sx < scale; sx++)
+                                if (Plot(buffer, w, h, x + (c * glyphs.CellW + gx) * scale + sx,
+                                                     top + (gy) * scale + sy, ink)) painted++;
                     }
                 }
             }
@@ -333,20 +399,44 @@ namespace HRZeroDay.Game.Desk
         /// stamps are not on screen to be covered. What IS on screen and must never be hidden is the person,
         /// the glass, the security board, the alarm plaque and (after the answer) the forward arrow.
         /// </summary>
-        public static List<KeyValuePair<string, Rect>> MustMiss()
+        /// <summary>
+        /// What the DEBRIEF card must miss: it is drawn over a desk that is still being worked (the applicant is
+        /// in the chair and the glass is lit), so the glass and the head are both on the list. The night's card
+        /// uses MustMissNight below, because a night covers the screen on purpose.
+        /// </summary>
+        public static List<KeyValuePair<string, Rect>> DebriefMustMiss()
         {
             var list = new List<KeyValuePair<string, Rect>>();
             list.Add(new KeyValuePair<string, Rect>("the monitor's glass",
                        new Rect(GlassLeft, GlassTop, GlassRight - GlassLeft, GlassBottom - GlassTop)));
+            list.Add(new KeyValuePair<string, Rect>("the applicant's head", ApplicantHead));
+            list.Add(new KeyValuePair<string, Rect>("the security board",
+                       new Rect(HudRules.BoardX, HudRules.BoardY, HudRules.BoardW, HudRules.BoardH)));
+            return list;
+        }
+
+        public static List<KeyValuePair<string, Rect>> MustMiss()
+        {
+            var list = new List<KeyValuePair<string, Rect>>();
+            // THE GLASS IS DELIBERATELY ABSENT (v130.19). A night is a full-screen moment: the presenter is
+            // hidden, the shift is stopped and the monitor is dark, so the card covers that rectangle on
+            // purpose and the panel sits on a page of its own. The gate asserts the covering, so if the desk's
+            // screen ever returns at night, the gate fails instead of quietly leaving ink on an unbudgeted
+            // surface.
             // NOTE: the applicant's head is deliberately NOT on this list. A night begins when the day closes
             // and DeskBootstrap has already called Presenter.Hide() -- there is nobody in the chair at 02:14.
             // The card is only ever drawn while the alarm is open, which is exactly that window.
-            list.Add(new KeyValuePair<string, Rect>("the security board",
-                       new Rect(HudRules.BoardX, HudRules.BoardY, HudRules.BoardW, HudRules.BoardH)));
-            list.Add(new KeyValuePair<string, Rect>("the alarm plaque",
-                       new Rect(HudRules.AlarmX, HudRules.AlarmY, HudRules.AlarmW, HudRules.AlarmH)));
-            list.Add(new KeyValuePair<string, Rect>("the forward arrow",
-                       new Rect(HudRules.ContinueX, HudRules.ContinueY, HudRules.ContinueW, HudRules.ContinueH)));
+            // the SECURITY BOARD and the two readings are not on this list either: the card prints the run's own
+            // numbers on its page (TRUST / LOST / HIRED), so the corner the board owns is dark while the alarm is
+            // up -- what must not happen is a number silently vanishing, and it does not.
+            // WHAT IS NOT ON THIS LIST, and why each one is a decision rather than an omission:
+            //   the alarm plaque  it is ON the page (it raises the card and it confirms the answer)
+            //   the forward arrow it is ON the page too, once the night is answered
+            //   the glass         the monitor is dark at night: a night is a full-screen moment
+            //   the security board and the two readings -- the card prints the run's own numbers instead
+            // The one thing this returns is the night's promise: nothing the player still needs is behind the
+            // card. Today that list is empty, and an empty list is the correct answer for a full-screen panel --
+            // the gate asserts the page is inside the frame instead.
             return list;
         }
 
@@ -360,8 +450,8 @@ namespace HRZeroDay.Game.Desk
         /// player's screenshot. The corner is now the left column's own right edge (118) at the card's top
         /// (196 y-up = 74 top-down), so the same card lands in the column the HUD already owns.
         /// </summary>
-        public const int DebriefAnchorX = HudRules.CardX + HudRules.CardW + 2;      // 258
-        public const int DebriefAnchorTop = 236;                                     // y up
+        public const int DebriefAnchorX = 258;      // just left of the CRT's bezel
+        public const int DebriefAnchorTop = 232;    // y up: its top edge, under the ALERTS plaque
 
         /// <summary>
         /// The debrief card's own size. 104 px wide is the band the composition leaves (right of the head, left

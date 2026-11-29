@@ -328,6 +328,13 @@ namespace HRZeroDay.Game.Interaction
                     break;
                 case HudId.Help: _game.ToggleHelp(); break;
                 case HudId.Continue: _game.Continue(); break;
+                default:
+                    // A DEAD CONTROL IS A BUG, NOT A NO-OP (v130.19, BUG-096). This switch used to fall through
+                    // silently, so an object the rules drew and the pointer hit could answer nothing at all.
+                    // The deny cue at least tells the player the press arrived; the gate is what stops the
+                    // object from being drawn in the first place.
+                    _game.DenyCue();
+                    break;
             }
         }
 

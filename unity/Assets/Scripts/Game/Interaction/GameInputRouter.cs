@@ -126,6 +126,53 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
 
+            // THE NIGHT OWNS THE KEYBOARD WHILE IT IS UP (v130.19, BUG-096). It came fifteenth in this method:
+            // A stamped, S rejected, L opened a letter, SPACE advanced the day -- behind a card that covers the
+            // screen. The player's report was "I can't click any of the buttons on the card", and the cause was
+            // ordering: the desk was still taking every key because no branch had asked whether the card was up.
+            // One branch, first, and it returns: the night is not the desk.
+            if (game.IncidentOpen || game.ShowEnding)
+            {
+                if (kb != null)
+                {
+                    if (game.IncidentOpen)
+                    {
+                        if (kb.tabKey.wasPressedThisFrame) { game.ToggleIncidentHint(); return; }
+                        if (kb.digit1Key.wasPressedThisFrame) { game.AnswerIncidentSlot(1); return; }
+                        if (kb.digit2Key.wasPressedThisFrame) { game.AnswerIncidentSlot(2); return; }
+                        if (kb.digit3Key.wasPressedThisFrame) { game.AnswerIncidentSlot(3); return; }
+                        if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+                        { game.Continue(); return; }        // after an answer: on to the day's receipt
+                        if (kb.digit4Key.wasPressedThisFrame || kb.digit5Key.wasPressedThisFrame ||
+                            kb.digit6Key.wasPressedThisFrame || kb.aKey.wasPressedThisFrame ||
+                            kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
+                            kb.lKey.wasPressedThisFrame)
+                        { game.DenyCue(); return; }          // a dead key answers, and it says so
+                    }
+                    else
+                    {
+                        // the ending: SPACE/ENTER and R both start a new run, ESC does nothing (there is no
+                        // screen behind this one to go back to, and a half-restarted run is worse than a
+                        // restart the player can see).
+                        if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
+                            kb.rKey.wasPressedThisFrame)
+                        { game.Restart(); return; }
+                    }
+                }
+                // the pointer goes to the HUD (the card's rows, the plaque) and to nothing else: no hotspot
+                // behind the card may be inspected, and a click on the card's field is swallowed, not ignored
+                var nm = Mouse.current;
+                var nt = Touchscreen.current;
+                bool nightClick = (nm != null && nm.leftButton.wasPressedThisFrame) ||
+                                  (nt != null && nt.primaryTouch.press.wasPressedThisFrame);
+                if (nightClick)
+                {
+                    var at = nm != null ? nm.position.ReadValue() : nt.primaryTouch.position.ReadValue();
+                    HudClick(at);       // the card's rows, the plaque, the arrow -- and nothing behind them
+                }
+                return;
+            }
+
             if (kb != null)
             {
                 if (kb.lKey.wasPressedThisFrame) game.ToggleLetter();
@@ -160,7 +207,6 @@ namespace HRZeroDay.Game.Interaction
                 {
                     if (!game.SweepAdvance()) game.Continue();
                 }
-                if (kb.rKey.wasPressedThisFrame && game.ShowEnding) game.Restart();
 
                 if (kb.digit1Key.wasPressedThisFrame) game.NumberKey(1);
                 if (kb.digit2Key.wasPressedThisFrame) game.NumberKey(2);
@@ -192,6 +238,32 @@ namespace HRZeroDay.Game.Interaction
             }
             if (pressed) DispatchPointer(point);
             else if (mouse != null) UpdateHoverOnly(mouse.position.ReadValue());
+        }
+
+        /// <summary>
+        /// A press delivered ONLY to the HUD object layer (v130.19). The night and the ending are full-screen
+        /// moments: the rows, the plaque and the arrow are the only targets on the screen, and a press that
+        /// lands on the card's field must not reach the applicant behind it or switch the lamp.
+        /// It uses the same canvas conversion and the same debounce as DispatchPointer, so the two paths cannot
+        /// disagree about where a press landed.
+        /// </summary>
+        private void HudClick(Vector2 screenPoint)
+        {
+            float now = Time.unscaledTime;
+            if (now - _lastPressAt < PressDebounceSeconds) return;
+            _lastPressAt = now;
+
+            var game = bootstrap;
+            if (game == null || game.HudObjects == null || game.HudObjects.IsEmpty) return;
+
+            int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
+            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
+            var point = HotspotHitTest.ScreenToCanvasNdc(
+                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
+            int hx = Mathf.RoundToInt(point.X);
+            int hy = Mathf.RoundToInt(ReferenceHeight - point.Y);
+            game.HudObjects.Click(hx, hy);
+            if (game.HudObjects != null) game.HudObjects.Hover(hx, hy);
         }
 
         /// <summary>Two deliveries of one press inside this window are one press. See DispatchPointer.</summary>

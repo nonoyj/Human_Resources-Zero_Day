@@ -33,6 +33,7 @@ W, H = 480, 270
 CANVAS = (480, 270)
 MIDDLE = (120, 40, 380, 230)          # x0, y0, x1, y1 -- must stay empty
 READ = (8, 6)                          # ReadX, ReadY1 (painted text, no plate)
+GREET = (6, 4, 112, 20)                 # v130.19: the greeting chip -- name + role wrapped inside it
 PLATE = (6, 26, 74, 16)                # PlateX, PlateY, PlateW, PlateH
 BOARD = (372, 6, 102, 30)
 ALERTS = (406, 40, 32, 12)
@@ -41,7 +42,12 @@ FLAGS = (6, 46, 18, 13, 2)             # x, y0, w, h, gap -- five of them
 STAMP = (240, 74, 24)                  # y, w, h
 APPROVE_X, REJECT_X = 6, 86
 CONTAIN = (6, 212, 74, 20)              # v130.16: x, y, w, h -- its own strip above the stamps
-CONTINUE = (386, 240, 88, 24)
+# v130.19: the night's card is a full-screen panel, so the arrow that dismisses it is drawn ON the card
+NIGHT = (10, 10, 460, 250)             # CardX/Y/W/H
+PAGE = (14, 14, 452, 242)
+ANSWER = (20, 122, 446, 26, 6)         # x, y0, w, h, gap
+ALARM_AT = (370, 226, 88, 24)
+CONTINUE = (20, 226, 88, 24)
 
 # The reference's zones, read off That's Not My Neighbor's office screen (the doorman's desk):
 #   the SECURITY WINDOW owns the middle and it is BIG; everything else is margin furniture.
@@ -57,6 +63,7 @@ REF = {
 def objects(state='desk'):
     """(name, x, y, w, h) for the objects HudRules draws, in draw order."""
     out = []
+    out.append(('GREETING CHIP  name + role, wrapped', GREET[0], GREET[1], GREET[2], GREET[3]))
     out.append(('SHIFT PLATE  day/subject/name', PLATE[0], PLATE[1], PLATE[2], PLATE[3]))
     out.append(('SECURITY BOARD  5 pips + band + score', BOARD[0], BOARD[1], BOARD[2], BOARD[3]))
     out.append(('ALERTS', ALERTS[0], ALERTS[1], ALERTS[2], ALERTS[3]))

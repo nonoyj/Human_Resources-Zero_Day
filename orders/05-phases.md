@@ -157,10 +157,13 @@ and the reference line that stops answering. The only thing left is the player's
        Gate: the HUD coverage pair now walks it (`every clickable object has a key`).
 4. [x] the human cost of a wrongful contain -- trust -6, references -4, floor -1 per person, permanent.
        Gates: `containing_a_person_costs_the_rest_of_the_run`, `the_floor_never_forgives_two_in_the_same_night`.
-5. [x] `IncidentCard` -- the card at 152..256 x 42..222, three painted rows on `1/2/3`, the clock, the wrap.
-       Gates: `the_night_card_covers_neither_the_glass_nor_the_person`, `three_rows_three_answers_and_one_key_each`,
-       `every_answer_label_fits_its_row_and_is_paintable`, `every_nights_copy_fits_the_card`,
-       `the_clock_only_reads_zero_when_it_is_out`.
+5. [x] `IncidentCard` -- the card. v130.18 put it at 152..256 x 42..222; **v130.19 made it a full-screen panel**
+       (10,10 460x250, a `panel` page inside a `warn` frame, 26 px rows at 2x, the ALARM plaque painted by the
+       card) after the player reported it unreadable and unclickable. Gates: `the_night_card_covers_neither_the_
+       glass_nor_the_person` (rewritten: the card covers the glass ON PURPOSE at night and the test now asserts
+       that), `three_rows_three_answers_and_one_key_each`, `every_answer_label_fits_its_row_and_is_paintable`,
+       `every_nights_copy_fits_the_card`, `every_control_on_the_night_card_answers_the_player`,
+       `the_night_and_the_ending_never_own_the_screen_together`, `the_greeting_stays_inside_its_own_chip`.
 6. [x] fire the alarm -- `Continue()` calls `BeginNight(closedDay)` before the walk; the night owns the screen
        while it is up; the day summary prints the debrief, the teaching line and `RuinLine()`.
 7. [x] the 75 s clock and the `Tab` manual that costs 8 s, refused when the clock cannot pay.
@@ -169,8 +172,11 @@ and the reference line that stops answering. The only thing left is the player's
        line really rings out for some applicants. Gate: `a_contained_person_dulls_the_reference_line`.
 9. [x] save/resume the run's human cost (`peopleContained`, `incidentCorruption`).
        Gate: `save_round_trip_keeps_contained_people`.
-10. [ ] **BUG-093's last mile**: the debrief panel is now placed by the same function the gate measures and hangs
-        at 258 y-up, but the player has not seen it in Play mode. The screenshot is the verdict.
+10. [ ] **The card, in the player's hands (v130.19).** It is legible and pressable by gate and by render, but
+        only his Play-mode screenshot says whether it reads as an alarm. If it does not, the fix is a number in
+        `HudRules` -- the gate reads the same numbers, so it follows automatically.
+11. [ ] **BUG-093's last mile**: the debrief panel is placed by the same function the gate measures and hangs at
+        258 y-up, but the player has not seen it in Play mode. The screenshot is the verdict.
 
 ### And the wrap (orders/09 H32), which is now closed
 The player's "CONTAIN / ED" was a hard split, and the project had FIVE wraps that disagreed. `Core/Rules/TextWrap.cs`

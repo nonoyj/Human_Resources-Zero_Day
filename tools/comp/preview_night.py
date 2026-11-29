@@ -36,20 +36,32 @@ W, H = 480, 270
 
 # --------------------------------------------------------------------------- read the C# so nothing drifts
 def cs_constants(path: str, names) -> dict:
-    """Reads `public const int A = 1, B = 2;` out of a C# file. The preview must not keep a second copy of
-    numbers the game already owns -- that is what BUG-050 and BUG-051 both were."""
+    """Reads the int constants out of a C# file. The preview must not keep a second copy of numbers the game
+    already owns -- that is what BUG-050 and BUG-051 both were. A constant may be written as an arithmetic
+    expression over constants earlier in the same file (`PageX = CardX + 4`), which is how the card's page is
+    declared, so each name is evaluated in declaration order against the ones already known."""
     text = open(os.path.join(ROOT, path), encoding='utf-8').read()
     found = {}
+    for m in re.finditer(r'public const int ([A-Za-z0-9_,\s=+\-*/]+);', text):
+        body = m.group(1)
+        for part in body.split(','):
+            mm = re.match(r'\s*(\w+)\s*=\s*(.+?)\s*$', part)
+            if not mm:
+                continue
+            name, expr = mm.group(1), mm.group(2)
+            try:
+                found[name] = int(eval(expr, {'__builtins__': {}}, dict(found)))   # noqa: S307 - digits only
+            except Exception:
+                pass          # not a plain number yet (refers to something declared later); leave it out
     for name in names:
-        m = re.search(r'\b' + name + r'\s*=\s*(-?\d+)', text)
-        if not m:
+        if name not in found:
             raise SystemExit('  [FAIL] could not find %s in %s' % (name, path))
-        found[name] = int(m.group(1))
-    return found
+    return {n: found[n] for n in names}
 
 
 def hud() -> dict:
-    names = ['CardX', 'CardY', 'CardW', 'CardH', 'AnswerX', 'AnswerY0', 'AnswerW', 'AnswerH', 'AnswerGap',
+    names = ['CardX', 'CardY', 'CardW', 'CardH', 'PageX', 'PageY', 'PageW', 'PageH',
+             'TextX', 'TextY', 'LogY', 'AnswerX', 'AnswerY0', 'AnswerW', 'AnswerH', 'AnswerGap',
              'HintX', 'HintY', 'HintW', 'HintH', 'AlarmX', 'AlarmY', 'AlarmW', 'AlarmH']
     return cs_constants('unity/Assets/Scripts/Core/Rules/HudRules.cs', names)
 
@@ -127,21 +139,20 @@ def wrap(text: str, cols: int):
     return lines
 
 
-def text(d: ImageDraw.ImageDraw, g: Glyphs, x, y, s, colour, shadow=None):
-    if shadow:
-        for i, ch in enumerate(s):
-            for gy in range(g.h):
-                for gx in range(g.w):
-                    d.point((x + i * g.w + gx, y + gy), fill=shadow)
+def text(d: ImageDraw.ImageDraw, g: Glyphs, x, y, s, colour, shadow=None, scale=1):
     n = 0
     for i, ch in enumerate(s):
         for gy in range(g.h):
             for gx in range(g.w):
-                if g.ink(ch, gx, gy):
-                    px, py = x + i * g.w + gx, y + gy
-                    if 0 <= px < W and 0 <= py < H:
-                        d.point((px, py), fill=colour)
-                        n += 1
+                if not g.ink(ch, gx, gy):
+                    continue
+                for sy in range(scale):
+                    for sx in range(scale):
+                        px = x + (i * g.w + gx) * scale + sx
+                        py = y + gy * scale + sy
+                        if 0 <= px < W and 0 <= py < H:
+                            d.point((px, py), fill=colour)
+                            n += 1
     return n
 
 
@@ -173,53 +184,61 @@ def desk_image(frame=0):
     return canvas
 
 
-PALETTE = {
-    'void': (13, 15, 18), 'paper_2': (214, 224, 232), 'warn': (255, 176, 64),
-    'amber_3': (208, 148, 52), 'steel_1': (38, 44, 52), 'steel_2': (74, 86, 98),
-    'white': (240, 246, 250), 'cyan_2': (52, 176, 196), 'black': (0, 0, 0),
-}
+# read from the game's own palette file, so a render can never show a colour the game does not own
+def palette():
+    d = json.load(open(os.path.join(ROOT, 'art', 'kit', 'palette.json'), encoding='utf-8'))
+    return {e['key']: (e['value']['r'], e['value']['g'], e['value']['b']) for e in d}
+
+
+PALETTE = {}
 
 
 def draw_night(img, g, h, kind, plan, lab, teach, seconds=75, hint=False, asked=None):
     d = ImageDraw.Draw(img)
     x0, y0, cw, ch = h['CardX'], h['CardY'], h['CardW'], h['CardH']
 
-    # the field + the alarm's own border
-    d.rectangle([x0, y0, x0 + cw - 1, y0 + ch - 1], fill=PALETTE['void'], outline=PALETTE['warn'])
+    # ---- the frame: 3 px of the alarm's ramp, lit on the top/left like the rest of the room
+    d.rectangle([x0, y0, x0 + cw - 1, y0 + ch - 1], fill=PALETTE['amber_2'])
+    d.rectangle([x0, y0, x0 + cw - 1, y0 + 2], fill=PALETTE['warn'])
+    d.rectangle([x0, y0, x0 + 2, y0 + ch - 1], fill=PALETTE['warn'])
+    # ---- the page
+    d.rectangle([h['PageX'], h['PageY'], h['PageX'] + h['PageW'] - 1, h['PageY'] + h['PageH'] - 1],
+                fill=PALETTE['panel'])
 
-    cols = (cw - 6) // g.w                       # IncidentCard.TextPadX = 3
-    lines = ['ALARM %d:%02d' % (seconds // 60, seconds % 60), '']
-    lines += wrap(plan['alarm'], cols) + ['']
-    lines += wrap(teach if hint else plan['detail'], cols)
-
-    ty = y0 + 5
     ink = 0
-    for i, line in enumerate(lines):
-        ink += text(d, g, x0 + 3, ty + i * 9, line, PALETTE['warn'] if i == 0 else PALETTE['paper_2'], PALETTE['black'])
+    # the clock at 2x
+    ink += text(d, g, h['TextX'], h['TextY'], 'ALARM %d:%02d' % (seconds // 60, seconds % 60),
+                PALETTE['warn'], scale=2)
 
-    # the manual's own key line
-    ink += text(d, g, h['HintX'] + 2, h['HintY'] - 8, 'MANUAL OPEN' if hint else 'TAB: MANUAL',
-                PALETTE['amber_3'], PALETTE['black'])
+    cols = (h['PageW'] - 12) // 5
+    body = [''] + wrap(plan['alarm'], cols) + [''] + wrap(teach if hint else plan['detail'], cols)
+    top = h['LogY'] - 10
+    for i, line in enumerate(body[1:]):
+        ink += text(d, g, h['TextX'], top + i * 10, line, PALETTE['paper'])
 
-    # the three answers, as the plates the HUD draws
+    # the manual's rule and its key
+    d.line([h['HintX'], h['HintY'] - 5, h['HintX'] + h['HintW'], h['HintY'] - 5], fill=PALETTE['line'])
+    ink += text(d, g, h['HintX'], h['HintY'],
+                'MANUAL OPEN - TAB CLOSES IT' if hint else 'TAB: FIELD MANUAL -8S', PALETTE['warn'])
+
+    # the three answers, plates with 2x labels
     for i, resp in enumerate(plan['options']):
         ry = h['AnswerY0'] + i * (h['AnswerH'] + h['AnswerGap'])
         wrong = asked is not None and i == asked
-        fill = PALETTE['steel_1'] if not wrong else (176, 62, 62)
         d.rectangle([h['AnswerX'], ry, h['AnswerX'] + h['AnswerW'] - 1, ry + h['AnswerH'] - 1],
-                    fill=fill, outline=PALETTE['white'] if wrong else PALETTE['steel_2'])
-        # the plate holds AnswerW/5 cells; the game fits the WORDS to (cells - 2) and prefixes the number.
-        words = lab.get(resp, resp)
-        cols_words = h['AnswerW'] // g.w - 2
-        if len(words) > cols_words:
-            words = words[:cols_words - 1] + '~'
-        label = '%d %s' % (i + 1, words)
-        ink += text(d, g, h['AnswerX'] + 4, ry + (h['AnswerH'] - g.h) // 2, label, PALETTE['white'])
+                    fill=(176, 62, 62) if wrong else PALETTE['steel_1'],
+                    outline=PALETTE['white'] if wrong else PALETTE['steel_2'])
+        d.rectangle([h['AnswerX'], ry, h['AnswerX'] + h['AnswerW'] - 1, ry + 1], fill=PALETTE['steel_2'])
+        label = '%d  %s' % (i + 1, lab.get(resp, resp))
+        tx = h['AnswerX'] + (h['AnswerW'] - len(label) * 5 * 2) // 2
+        ink += text(d, g, tx, ry + (h['AnswerH'] - 7 * 2) // 2, label, PALETTE['white'], scale=2)
 
-    # the alarm plaque HudRules already places, and the play band it must not enter
+    # the alarm plaque, on the page
     d.rectangle([h['AlarmX'], h['AlarmY'], h['AlarmX'] + h['AlarmW'] - 1, h['AlarmY'] + h['AlarmH'] - 1],
                 fill=PALETTE['warn'], outline=PALETTE['white'])
-    ink += text(d, g, h['AlarmX'] + 28, h['AlarmY'] + 9, 'ALARM', PALETTE['black'])
+    lab_alarm = 'ALARM'
+    ink += text(d, g, h['AlarmX'] + (h['AlarmW'] - len(lab_alarm) * 10) // 2, h['AlarmY'] + 5,
+                lab_alarm, PALETTE['void'], scale=2)
     return ink
 
 
@@ -230,6 +249,7 @@ def main() -> int:
     ap.add_argument('--hint', action='store_true')
     args = ap.parse_args()
 
+    PALETTE.update(palette())
     h, g = hud(), Glyphs()
     plans, lab, teach = nights(), labels(), teaching()
 
@@ -272,8 +292,16 @@ def main() -> int:
     print('applicant frame 0 %s (drawn only while a day is being worked; at night the chair is empty)'
           % (body,))
     head = (75, 11, 149, 102)
-    print("card vs the applicant HEAD ink (x 75..149): %s" % ('OVERLAPS' if hits(card, head) else 'clear'))
-    print('card right edge x=%d, the CRT bezel starts x=256' % card[2])
+    # v130.19: a night is a FULL-SCREEN moment. The card covers the person and the glass on purpose -- the
+    # presenter is hidden and the monitor is dark -- and both facts are asserted, so a later round that brings
+    # the desk back at night fails here instead of shipping the card over a working desk.
+    print("card vs the applicant HEAD ink (x 75..149): %s (must be OVERLAPS: the chair is empty at night)"
+          % ('OVERLAPS' if hits(card, head) else 'CLEAR -- is the presenter still hidden?'))
+    glass = (272, 66, 456, 166)
+    print('card vs the CRT glass %s: %s (must be OVERLAPS: the monitor is dark at night)'
+          % (glass, 'OVERLAPS' if hits(card, glass) else 'CLEAR -- has the desk screen come back at night?'))
+    print('the card is %dx%d of the 480x270 page, page %dx%d at %d,%d'
+          % (card[2]-card[0], card[3]-card[1], h['PageW'], h['PageH'], h['PageX'], h['PageY']))
     print('wrote %s' % args.out)
     return 0
 

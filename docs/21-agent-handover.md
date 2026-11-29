@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.18. Written because the player asked, on 2026-11-30:
+**Status:** v130.19. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -104,9 +104,31 @@ Files: `IncidentRules.cs` (new), `IncidentTests.cs` (new, 7 gates), `ContainTest
 `HudRules.cs` (`HudId.Incident`, alarm rect, 3 colour keys), `DeskBootstrap.cs` (`BeginNight`, `AnswerIncident`,
 `SecurityNow` -floor), `DeskSession.cs` (`HumanRuin`, `ApplyIncident`), `HudTests.cs` (fixtures + `Y`).
 
+## 4c. What v130.19 added (the four things the player could not do)
+
+The player ran v130.18 and reported four faults, all on one screen. They were shipped as one round because
+they share one cause: **a gate that measured the rect and not the verb.**
+
+| Bug | What he saw | Root cause | The rule now |
+|---|---|---|---|
+| BUG-095 | NEW RUN on day 4/5 and over the card; pressing it darkens the monitor and nothing happens | `ShowEnding` was a property of the RUN, blind to what was open; `Continue()` had no ending case | `HudRules.EndingNow(...)` is the one rule; `Continue()` -> `Restart()`; `Restart()` clears the night |
+| BUG-096 | no row on the card answered; the ALARM plaque did nothing | the router's desk branch ran first; `Act` had no `default:` | the night owns keyboard+pointer first; `HudRules.HasAction` lists every live object; the plaque is painted, not built |
+| BUG-097 | "text is not very readable" (0.08 ink gap against a 0.30 bar) | the ink gate measured four surfaces and the card was not one of them; the card printed on the room | a framed panel with a `panel` page; `paper`/`warn`/`white` ink; the ink gate lists all five pairs |
+| BUG-098 | the name ran across the LETTER tab | the greeting was two `DrawReading` calls with no chip and no wrap | a 112 px greeting chip, copy wrapped by `TextWrap`, measured per name |
+
+Files: `HudRules.cs` (card geometry + `EndingNow` + `HasAction` + `GreetLines`), `IncidentCard.cs` (the painter:
+frame, page, 2x type, 26 px rows, the plaque), `ObjectPlate.cs` (`DrawChip`, readings off during a night),
+`DeskBootstrap.cs` (`ShowEnding`, `Continue`, `Restart`, `DenyCue`), `GameInputRouter.cs` (`HudClick`, the night
+branch), `GameHudObjects.cs` (`Act` default), `NightCardTests.cs` (+3 gates), `LightingTests.cs` (+5 pairs),
+`tools/comp/preview_night.py` (frame + page + 2x), `tools/comp/preview_hud.py` (the greeting chip).
+
 ## 5. What is NOT built (do not claim otherwise)
 
-0. **The night HAS NOT BEEN SEEN IN PLAY MODE.** Everything in P8.5-P8.9 is built and gated -- the card, the
+0. **v130.19 HAS NOT BEEN SEEN IN PLAY MODE.** The card is a full-screen panel now, its ink is measured, its
+   rows are gated to answer the mouse, and the ending is gated to appear only at the end of a run -- but the
+   player's screenshot is still the only verdict on whether it reads as an alarm. Everything below about the
+   night's placement (the band between the head and the CRT) is v130.18 history: the card covers the desk now.
+0b. **The night HAS NOT BEEN SEEN IN PLAY MODE.** Everything in P8.5-P8.9 is built and gated -- the card, the
    clock, the manual, the firing, the summary, the save, the reference line -- and an offline render
    (`tools/comp/preview_night.py`) shows it landing in the band between the applicant's head and the CRT. But the
    player has never seen it run, and their screenshot is the only verdict. Do not call it verified.
