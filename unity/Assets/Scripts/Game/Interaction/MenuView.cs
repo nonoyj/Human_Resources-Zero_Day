@@ -309,6 +309,11 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
             int movedPx = 0, tried = 0;
+            // per prop, counted in the pass itself: ink that belongs to a prop, and how much of it moved.
+            // Counting it HERE is the point -- a report assembled after the fact from sample points is how
+            // the previous line ended up naming the desk and a rubber stamp as the mouse and the papers.
+            var famInk = new int[4];
+            var famMoved = new int[4];
 
             // the lamp can be switched off (v119): the room then keeps its two cold sources and loses the
             // only warm one, which is precisely the demonstration that the warm side is LIGHT
@@ -345,8 +350,14 @@ namespace HRZeroDay.Game.Interaction
                     // 64 px of keyboard at x300..363 -- the two places the lamp's pool lands. Measured: the
                     // lamp changed 0 of the mug's 443 px, 0 of the keyboard's 350, and 16% of everything
                     // else, because the only surface it could reach was the paper stack on the far right.
-                    if (x >= MenuLayout.GlassX && x < MenuLayout.GlassX + MenuLayout.GlassW &&
-                        y >= MenuLayout.GlassY && y < MenuLayout.GlassY + MenuLayout.GlassH) continue;
+                    //
+                    // BUG-091 (v130.12): AND THE RECTANGLE STILL EATS THE DESK. The glass spans
+                    // y=GlassY..GlassY+GlassH, i.e. rows 22..174 -- but the DESK layer is blitted at y=150
+                    // and drawn AFTER the CRT, so rows 150..174 of that rectangle are not glass at all,
+                    // they are desk. Measured on the shipped art: 5,472 px, of which the mug's base and
+                    // the keyboard's top row are inside it. A rectangle can only ever be an approximation
+                    // of a sprite; the reveal is what the glass actually covers, so that is what is skipped.
+                    if (AtGlassInk(x, y)) continue;
 
                     // ...AND SO IS THE LAMP (v130.10, BUG-089). "The menu lamp still lights up background
                     // instead of desk space / the lamp lights itself and the table side but not the objects."
@@ -387,15 +398,34 @@ namespace HRZeroDay.Game.Interaction
                     // Under a sum cap of 1 the lamp added nothing on any surface the tube already reached.
                     if (add > MenuLayout.MaxTotalLift) add = MenuLayout.MaxTotalLift;
 
+                    // BUG-091 (v130.12): THIS MEASUREMENT WAS THE LIE, NOT THE LIGHT.
+                    //
+                    // `movedPx` used to be incremented when `once != lifted`, and `once` was ASSIGNED to
+                    // `lifted` one line earlier and then, at most, turned into lifted's OWN next step. It
+                    // could never differ from the value the pass had just overwritten. So the counter could
+                    // only ever reach zero, and "0 of 2908 surface px moved" was produced by a line that was
+                    // incapable of reporting anything else. The room was fine; the instrument was broken.
+                    //
+                    // Measure the WRITE: keep the colour the pixel had before this pass and compare the
+                    // result to that. Also measure it per property, because "the desk moved" is not the
+                    // claim the player made -- he named four objects.
+                    Color32 before = _room[idx];
+                    int fam = FamilyOf(before);
+                    if (fam >= 0) famInk[fam]++;
                     Color32 once = lifted;
-                    if (add > 1)
+                    for (int extra = 1; extra < add; extra++)
                     {
                         Color32 twice;
-                        once = up.TryGetValue(lifted, out twice) ? twice : lifted;
+                        if (!up.TryGetValue(once, out twice)) break;   // the ramp tops out here
+                        once = twice;
                     }
                     _room[idx] = once;
                     tried++;
-                    if (!Same(once, lifted)) movedPx++;
+                    if (!Same(once, before))
+                    {
+                        movedPx++;
+                        if (fam >= 0) famMoved[fam]++;
+                    }
                 }
             }
             // THE ROOM SAYS WHAT IT DID (v130.11, BUG-090). Five rounds of "the lamp does nothing" ran with no
@@ -403,12 +433,119 @@ namespace HRZeroDay.Game.Interaction
             // looks at, so the objects are what this names.
             _lastLiftTried = tried;
             _lastLiftMoved = movedPx;
+            // BUG-091 (v130.12): THE FOUR PROBES WERE SAMPLING WOOD AND A STAMP.
+            //
+            // The old line asked for the colour at four hard-coded points. At the shipped art those points
+            // are: the mug's cup_1 (right), steel/key_0 (a keyboard key that is SHARED with the steel ramp),
+            // wood_1 (the DESK, 12 px above the mouse), and `stamp` -- the red REJECT stamp, an emitter that
+            // has no rung above it and never could. So "mug NO, keyboard NO, mouse NO, papers NO" was
+            // reporting the mouse as unlit because the desk behind it was unlit, and the papers as unlit
+            // because a rubber stamp does not brighten.
+            //
+            // An object is its INK (BUG-089's lesson, third time). Measure every pixel of each prop's own
+            // ramp and say what fraction of it moved. A prop that the eye cannot see change is a prop whose
+            // own materials did not move, and that is now what this line reports.
             Debug.Log("[HR//0D] menu light: " + movedPx + " of " + tried + " surface px moved a step, " +
-                      MenuLayout.Lights().Length + " sources, ladder " + up.Count + " rungs. Objects: " +
-                      (MovedAt(up, lights, 282, 188) ? "mug YES" : "mug NO") + ", " +
-                      (MovedAt(up, lights, 330, 195) ? "keyboard YES" : "keyboard NO") + ", " +
-                      (MovedAt(up, lights, 373, 184) ? "mouse YES" : "mouse NO") + ", " +
-                      (MovedAt(up, lights, 454, 193) ? "papers YES" : "papers NO"));
+                      MenuLayout.Lights().Length + " sources, ladder " + up.Count + " of " +
+                      MenuLayout.Ramps.GetLength(0) + " rungs resolve. Objects: " +
+                      Family("mug", famInk, famMoved, 0) + ", " +
+                      Family("keyboard", famInk, famMoved, 1) + ", " +
+                      Family("mouse", famInk, famMoved, 2) + ", " +
+                      Family("papers", famInk, famMoved, 3));
+        }
+
+        /// <summary>
+        /// The ramp families that belong to one prop, as the player names them. A prop is the INK of its own
+        /// materials -- never a bounding box, and never a single sample point.
+        /// </summary>
+        internal static class Movers
+        {
+            public static readonly string[] Cup = { "cup_0", "cup_1", "cup_2", "cup_3" };
+            public static readonly string[] Key = { "key_0", "key_1", "key_2", "key_3" };
+            public static readonly string[] MouseKey = { "mouse_0", "mouse_1", "mouse_2", "mouse_3" };
+            public static readonly string[] Paper = { "paper_0", "paper_1", "paper_2", "paper_3" };
+        }
+
+        /// <summary>
+        /// "mug 100% of 425 px". A prop whose materials are SHARED with another surface is reported as such:
+        /// the mouse is drawn in steel_1/steel_2, which are the SAME COLOURS as key_1/key_2, so in the raster
+        /// a mouse pixel and a key pixel cannot be told apart by colour at all. Saying that out loud is the
+        /// difference between a measurement and another guess.
+        /// </summary>
+        private string Family(string name, int[] ink, int[] moved, int i)
+        {
+            if (ink[i] == 0) return name + " (no ink of its own reached)";
+            string shared = SharedWith(i);
+            return name + " " + (100 * moved[i] / ink[i]) + "% of " + ink[i] + " px" +
+                   (shared == null ? "" : " [" + shared + "]");
+        }
+
+        /// <summary>The other prop this family's colours are indistinguishable from, or null.</summary>
+        private string SharedWith(int i)
+        {
+            var pal = MonitorScreenView.PaletteReadOnly;
+            if (pal == null) return null;
+            var mine = new HashSet<Color32>();
+            var fam = i == 0 ? Movers.Cup : i == 1 ? Movers.Key : i == 2 ? Movers.MouseKey : Movers.Paper;
+            for (int k = 0; k < fam.Length; k++)
+            {
+                Color32 c;
+                if (pal.TryGetValue(fam[k], out c)) mine.Add(c);
+            }
+            for (int j = 0; j < 4; j++)
+            {
+                if (j == i) continue;
+                var other = j == 0 ? Movers.Cup : j == 1 ? Movers.Key : j == 2 ? Movers.MouseKey : Movers.Paper;
+                for (int k = 0; k < other.Length; k++)
+                {
+                    Color32 c;
+                    if (!pal.TryGetValue(other[k], out c)) continue;
+                    if (!mine.Contains(c)) continue;
+                    // only worth saying when the OTHER family owns most of the shared colour's ink
+                    return "shared colours with " + (j == 0 ? "the mug" : j == 1 ? "the keyboard" :
+                                                     j == 2 ? "the mouse" : "the papers");
+                }
+            }
+            return null;
+        }
+
+
+
+        /// <summary>
+        /// Which prop does this colour belong to? -1 for the desk, the wall, the steel of the monitor: taking a
+        /// step on those is real light, but it is not what the player asked about.
+        /// </summary>
+        private int FamilyOf(Color32 c)
+        {
+            for (int f = 0; f < 4; f++)
+            {
+                var fam = f == 0 ? Movers.Cup : f == 1 ? Movers.Key : f == 2 ? Movers.MouseKey : Movers.Paper;
+                for (int i = 0; i < fam.Length; i++)
+                    if (MoverColour[f, i].Equals(c)) return f;
+            }
+            return -1;
+        }
+
+        private Color32[,] _moverColours;
+
+        private Color32[,] MoverColour
+        {
+            get
+            {
+                if (_moverColours != null) return _moverColours;
+                var pal = MonitorScreenView.PaletteReadOnly;
+                _moverColours = new Color32[4, 4];
+                for (int f = 0; f < 4; f++)
+                {
+                    var fam = f == 0 ? Movers.Cup : f == 1 ? Movers.Key : f == 2 ? Movers.MouseKey : Movers.Paper;
+                    for (int i = 0; i < fam.Length; i++)
+                    {
+                        Color32 c;
+                        if (pal != null && pal.TryGetValue(fam[i], out c)) _moverColours[f, i] = c;
+                    }
+                }
+                return _moverColours;
+            }
         }
 
         /// <summary>Did the light move the pixel at this canvas point? Asked of the room after the pass ran.</summary>
@@ -620,6 +757,60 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>Is this canvas pixel part of the lamp's own painted body?</summary>
+        /// <summary>
+        /// Is this canvas pixel the tube's GLASS -- the thing that emits, and therefore must never be a
+        /// surface? Read from menu/crt.png's own reveal, not from a rectangle over it (BUG-091). Where the
+        /// sprite cannot be read the rectangle is still the fallback, so the behaviour degrades to the old
+        /// one instead of lighting the screen.
+        /// </summary>
+        private bool AtGlassInk(int x, int y)
+        {
+            if (_glassInk == null)
+            {
+                var g = new bool[W * H];
+                var tex = Resources.Load<Texture2D>(KitRoot + "menu/crt");
+                bool read = false;
+                if (tex != null)
+                {
+                    try
+                    {
+                        var px = tex.GetPixels32();
+                        int tw = tex.width, th = tex.height;
+                        for (int yy = 0; yy < th; yy++)
+                        {
+                            int dy = MenuLayout.CrtY + yy;
+                            if (dy < MenuLayout.GlassY || dy >= MenuLayout.GlassY + MenuLayout.GlassH) continue;
+                            for (int xx = 0; xx < tw; xx++)
+                            {
+                                int dx = MenuLayout.CrtX + xx;
+                                if (dx < MenuLayout.GlassX || dx >= MenuLayout.GlassX + MenuLayout.GlassW) continue;
+                                if (px[(th - 1 - yy) * tw + xx].a == 0) continue;   // the sprite is not here
+                                g[dy * W + dx] = true;
+                                read = true;
+                            }
+                        }
+                    }
+                    catch (Exception) { read = false; }
+                }
+                if (read) _glassInk = g;
+                else
+                {
+                    // no sprite: fall back to the rectangle, but tell the truth about it
+                    for (int yy = MenuLayout.GlassY; yy < MenuLayout.GlassY + MenuLayout.GlassH; yy++)
+                        for (int xx = MenuLayout.GlassX; xx < MenuLayout.GlassX + MenuLayout.GlassW; xx++)
+                            g[yy * W + xx] = true;
+                    _glassInk = g;
+                    Debug.LogWarning("[HR//0D] menu light: could not read menu/crt, so the glass is skipped " +
+                                     "as its RECTANGLE. That rectangle also covers desk rows " +
+                                     MenuLayout.DeskY + ".." + (MenuLayout.GlassY + MenuLayout.GlassH) +
+                                     ", so those will not take light until the sprite is readable.");
+                }
+            }
+            return _glassInk[y * W + x];
+        }
+
+        private bool[] _glassInk;
+
         private bool AtLampInk(int x, int y)
         {
             if (_lampInk == null) return MenuLayout.InLamp(x, y);   // no sprite: fall back to the click box

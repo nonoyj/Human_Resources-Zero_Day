@@ -2359,3 +2359,46 @@ Two defects, and neither one was reachable by tuning a light.
   drew the runtime's glow layer at all. Every picture and every number it produced for five rounds
   described a room the player does not have. That is this whole bug in miniature: a measurement that
   does not run the game's own code cannot be evidence about the game.
+
+### BUG-091 (v130.12): the console line was the thing that was broken
+
+The player ran v130.11 and sent the line I asked for:
+
+    [HR//0D] menu light: 82 of 5081 surface px moved a step, 6 sources, ladder 21 rungs.
+      Objects: mug NO, keyboard NO, mouse NO, papers NO
+    [HR//0D] menu light: 0 of 2908 surface px moved a step, 6 sources, ladder 21 rungs.   <- after K
+
+Four defects, all in the INSTRUMENT. The light pass underneath was working.
+
+  THE COUNTER COULD NOT COUNT. `movedPx` incremented when `once != lifted` -- but `once` had been
+  ASSIGNED to `lifted` in the statement above, and at most turned into lifted's own next step. The
+  comparison could only ever be false. "0 of 2908 moved" was produced by a line incapable of saying
+  anything else. It now captures `before = _room[idx]` and compares the write against that, per prop.
+
+  THE FOUR PROBES WERE SAMPLING THE DESK AND A RUBBER STAMP. At the shipped art:
+      (282,188) mug       -> cup_1   correct
+      (330,195) keyboard  -> key_0/steel_0, a shared colour, and a key edge
+      (373,184) "mouse"   -> wood_1  THE DESK, 12 px above the mouse
+      (454,193) "papers"  -> stamp   the RED REJECT STAMP, an emitter with no rung above it
+  So "mouse NO" was a report about the desk behind the mouse, and "papers NO" was a report about a
+  stamp. Both could never have said anything else. Replaced with per-prop ink counters filled inside
+  the pass, and the line now says when two props are drawn in the same colours (the mouse is steeltinted
+  and shares key_1/key_2's exact values, so it cannot be separated from the keyboard in the raster).
+
+  THE GLASS RECTANGLE STILL ATE THE DESK. v130.10 fixed the CRT CASE->GLASS confusion, but the glass
+  is still skipped as a RECTANGLE: rows 22..174, while the desk layer is blitted at y=150 and drawn
+  after the CRT. Rows 150..174 are desk: 5,472 px, of which 47 are the mug's base, the keyboard's top
+  row and two rows of the papers. Skipped by the glass's own reveal now (`AtGlassInk`), with the
+  rectangle kept as a logged fallback.
+
+  `ladder 21` WAS CORRECT, and is not a bug. 26 rungs are declared; five of them cannot resolve
+  because the palette has 95 keys but only 89 COLOURS -- key_0/steel_0, key_1/mouse_0/steel_1 and
+  key_2/mouse_1/steel_2 are the same RGB, and the runtime's table is keyed by colour. Checked what
+  that costs: key_2 still walks to (64,75,76), which IS key_3, so the keyboard's top step is right;
+  mouse_1 walks to key_2's value instead of its own brighter one -- a hue drift on one step of the
+  mouse, not the "mouse never brightens" defect. Left alone deliberately; the line now says
+  "ladder 21 of 26 rungs resolve" so nobody has to deduce it again.
+
+Three gates, and the first one is a gate about the INSTRUMENT rather than the light: Light() must
+capture the before-colour, must compare against it, must count per prop, and must not still contain
+`!Same(once, lifted)`. A measurement that cannot fail is not a measurement.

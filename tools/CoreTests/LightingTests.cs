@@ -56,6 +56,9 @@ namespace HRZeroDay.Tests
             yield return Check("every_prop_pixel_can_take_the_light", EveryPropPixelCanTakeTheLight);
             yield return Check("the_menu_lamp_lights_its_own_objects", TheMenuLampLightsItsOwnObjects);
             yield return Check("the_lamp_halo_switches_with_the_lamp", TheLampHaloSwitchesWithTheLamp);
+            yield return Check("the_light_report_can_report_a_change", TheLightReportCanReportAChange);
+            yield return Check("every_prop_the_report_names_is_drawn_in_its_own_materials", EveryPropTheReportNamesIsItsOwnInk);
+            yield return Check("the_glass_skip_cannot_eat_the_desk", TheGlassSkipCannotEatTheDesk);
             yield return Check("the_lamp_lights_the_desk_band_and_not_the_wall", TheLampLightsTheDeskBandNotTheWall);
         }
 
@@ -947,6 +950,119 @@ namespace HRZeroDay.Tests
         }
 
 
+
+
+        /// <summary>
+        /// BUG-091 (v130.12): "0 of 2908 surface px moved" was produced by a line that could not say anything
+        /// else. The counter incremented when `once != lifted`, and `once` had been ASSIGNED to `lifted` one
+        /// statement earlier, so the two differed only if the assignment had not happened. A measurement that
+        /// cannot fail is not a measurement; this one is the reason the round before it looked like a fix and
+        /// its console line looked like a total failure.
+        ///
+        /// The rule, in the only form a test can hold: the token that counts a move must compare against the
+        /// colour the pixel HELD BEFORE the pass, and it must be incremented inside the pass.
+        /// </summary>
+        private static string TheLightReportCanReportAChange()
+        {
+            string src = File.ReadAllText(Path.Combine("unity", "Assets", "Scripts", "Game", "Interaction",
+                                                       "MenuView.cs"));
+            int i = src.IndexOf("private void Light()", StringComparison.Ordinal);
+            True(i >= 0, "MenuView.Light() not found");
+            int end = src.IndexOf("private bool MovedAt(", i, StringComparison.Ordinal);
+            True(end > i, "the end of Light() not found");
+            string body = src.Substring(i, end - i);
+
+            True(body.Contains("Color32 before = _room[idx];"),
+                 "Light() does not capture the colour the pixel held before the pass, so it cannot say whether " +
+                 "the pass changed anything. That is exactly BUG-091.");
+            int cmp = body.IndexOf("if (!Same(once, before))", StringComparison.Ordinal);
+            True(cmp > 0, "the moved-pixel counter is not comparing the result against the colour BEFORE the " +
+                          "pass; comparing it against anything the pass itself computed can only report zero.");
+            True(body.IndexOf("movedPx++", cmp, StringComparison.Ordinal) > 0,
+                 "movedPx is not incremented at the comparison");
+            True(!body.Contains("!Same(once, lifted)"),
+                 "the counter still compares the result to the value it overwrote -- it can never move");
+
+            // ...and the props it names must be counted IN the pass, not sampled afterwards
+            True(body.Contains("famInk[fam]++"), "no per-prop ink is counted in the pass");
+            True(body.Contains("famMoved[fam]++"), "no per-prop movement is counted in the pass");
+            return "PASS  Light() counts the write, not the intent, and counts it per prop";
+        }
+
+        /// <summary>
+        /// The four names in the console line were sampled at four fixed points, and at the shipped art those
+        /// points are the mug (right), a keyboard key, THE DESK BEHIND THE MOUSE, and the red REJECT STAMP.
+        /// "papers NO" was a report about a rubber stamp, which has no rung above it and never will.
+        ///
+        /// The rule now: a prop is the INK of its own ramp, every pixel of it, and no stock name may be
+        /// reported through a colour that belongs to something else -- or the line must say so.
+        /// </summary>
+        private static string EveryPropTheReportNamesIsItsOwnInk()
+        {
+            string src = File.ReadAllText(Path.Combine("unity", "Assets", "Scripts", "Game", "Interaction",
+                                                       "MenuView.cs"));
+            True(!src.Contains("MovedAt(up, lights, 282, 188)"),
+                 "the console line still samples the mug at one fixed point");
+            True(!src.Contains("MovedAt(up, lights, 373, 184)"),
+                 "the console line still samples the mouse at (373,184), which the shipped desk draws as WOOD");
+            True(!src.Contains("MovedAt(up, lights, 454, 193)"),
+                 "the console line still samples the papers at (454,193), which the shipped desk draws as the " +
+                 "REJECT STAMP -- an emitter with no rung above it");
+            True(src.Contains("SharedWith("), "the line cannot say when two props are drawn in the same colours");
+
+            // and the families it names must be real ramp keys
+            foreach (var fam in new[] { "Cup", "Key", "MouseKey", "Paper" })
+            {
+                int at = src.IndexOf("public static readonly string[] " + fam, StringComparison.Ordinal);
+                True(at > 0, "Movers." + fam + " is missing");
+            }
+            // the mouse and the keyboard really are the same colours in the raster; the report must admit it
+            // the overlap is OFFSET: key_1 is mouse_0's colour and key_2 is mouse_1's, because the mouse's ramp
+            // starts one steel step higher. Any cross-index match counts.
+            var dup = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                for (int j = 0; j < 4; j++)
+                {
+                    int[] a, b;
+                    if (!Pal.TryGetValue("mouse_" + i, out a)) continue;
+                    if (!Pal.TryGetValue("key_" + j, out b)) continue;
+                    if (a[0] == b[0] && a[1] == b[1] && a[2] == b[2]) dup++;
+                }
+            }
+            True(dup > 0, "expected the mouse and key ramps to share colours; if they no longer do, the " +
+                          "shared-colour note can be simplified");
+            return "PASS  the line names props by their own ink, and admits when two props share a colour";
+        }
+
+        /// <summary>
+        /// BUG-091 (v130.12), the last of the three. The glass is a SOURCE and must never be lit -- that part
+        /// was right. But it was skipped as a RECTANGLE, GlassY..GlassY+GlassH = rows 22..174, while the desk
+        /// layer is blitted at y=150 and drawn after the CRT. Rows 150..174 of that rectangle are DESK, and the
+        /// mug's base and the keyboard's top row are inside them: 5,472 px of desk that could never take a
+        /// step, in the exact place the player was looking.
+        ///
+        /// It is skipped by the glass's own reveal now. This holds the arithmetic that made it visible: the
+        /// rectangle really does extend below the desk's top edge, so a future round cannot quietly put it back.
+        /// </summary>
+        private static string TheGlassSkipCannotEatTheDesk()
+        {
+            int glassBottom = MenuLayout.GlassY + MenuLayout.GlassH;
+            True(glassBottom > MenuLayout.DeskY,
+                 "if the glass rectangle no longer reaches the desk, this check can be retired");
+            string src = File.ReadAllText(Path.Combine("unity", "Assets", "Scripts", "Game", "Interaction",
+                                                       "MenuView.cs"));
+            True(src.Contains("AtGlassInk(x, y)"), "Light() does not skip the glass by its ink");
+            True(!src.Contains("y >= MenuLayout.GlassY && y < MenuLayout.GlassY + MenuLayout.GlassH) continue;"),
+                 "Light() still skips the glass as a RECTANGLE, which eats " +
+                 "desk rows " + MenuLayout.DeskY + ".." + glassBottom);
+
+            // and the sprite it reads must be there, or the fallback is the rectangle again
+            string p = Path.Combine("art", "kit", "menu", "crt.png");
+            True(File.Exists(p), "menu/crt.png is missing, so the glass would fall back to its rectangle");
+            return "PASS  the glass is skipped as its ink: rows " + MenuLayout.DeskY + ".." + glassBottom +
+                   " of desk are a surface again";
+        }
 
         /// <summary>
         /// BUG-090 (v130.11): "the lamp lights itself and the table side but not the objects". Half of that
