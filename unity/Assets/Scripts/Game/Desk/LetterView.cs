@@ -25,16 +25,52 @@ namespace HRZeroDay.Game
 {
     public static class LetterLayout
     {
-        // Everything is derived from the page, never guessed:
-        //   paper  456x246 at canvas (12,12)
-        //   inset  6 px            -> text area 444x234 at canvas (18,18)
-        //   cols   (444 + 2) / 7 = 63      rows (234 + 3) / 10 = 23
-        // Two earlier versions were wrong and the tests caught both: a 68-column rule truncated to
-        // '-----~', and a 0-inset page clipped the title's first glyph against the paper edge.
-        public const int Inset = 6;
-        public const int Cols = 63;
-        public const int BodyRows = 16;
-        public const int TotalRows = 23;
+        /// <summary>
+        /// THE PAGE IS PRINTED AT A READABLE LEVEL (v130.27, BUG-109).
+        ///
+        /// The CRT escapes the "tiny text" problem by rasterising 5x7 glyphs into a 175x116 glass and letting
+        /// the camera scale that sprite up. The letter's page is 456x246 -- full screen -- so the texture is
+        /// drawn 1:1 and a 5 px glyph stays 5 px. A page of prose at 5 px is a wash of ink; the player's
+        /// words for it were "fills the screen with white with no way out". The page now draws each atlas
+        /// pixel as a 2x2 block, and every number below is DERIVED from that, so the columns and rows can
+        /// never drift from the pen.
+        /// </summary>
+        public const int TextScale = 2;
+        /// <summary>Painted width of one character cell: (5 + 2) * 2 = 14 px.</summary>
+        public const int CellStep = (MonitorScreen.GlyphW + MonitorScreen.LetterGap) * TextScale;
+        /// <summary>Painted height of one line: (7 + 3) * 2 = 20 px.</summary>
+        public const int LineStep = TextPanel.LineAdvance * TextScale;
+
+        // THE PAPER, and what the painter can actually put on it. These are asked of the painter at the
+        // painter's own scale (TextPanel.ColumnsThatFit / RowsThatFit) instead of being written down here,
+        // because every previous drift in this file came from a hand-counted number outliving the pen:
+        //   * 63 columns became a 68-column rule that truncated to '-----~';
+        //   * a 0 px inset clipped the title's first glyph against the paper edge;
+        //   * a 12-row budget at 2x claimed a row the painter silently dropped (BUG-109).
+        // The count is 31 cells of 14 px across 440 px of text, and 11 lines of 20 px down 230 px of text.
+        public const int PaperW = 456;
+        public const int PaperH = 246;
+        public const int Inset = 8;
+        /// <summary>
+        /// Characters across the paper at TextScale. The painter's own geometry allows 32; 31 is CHOSEN, so
+        /// that the right margin matches the 8 px the pen leaves on the left. The gate asserts 31 <= what the
+        /// painter can paint, so the pen can never be asked for a column it will refuse.
+        /// </summary>
+        public const int Cols = 31;
+        /// <summary>Characters the painter would allow at this scale -- the gate compares Cols against it.</summary>
+        public static readonly int ColsThatFit = TextPanel.ColumnsThatFit(PaperW, TextScale);
+        /// <summary>Full lines the paper holds at TextScale (11), by the painter's own geometry.</summary>
+        public static readonly int RowsThatFit = TextPanel.RowsThatFit(PaperH, TextScale);
+        /// <summary>
+        /// THE ROW BUDGET IS ONE SUM (v130.27). At 2x the page holds 11 rows, and they are spent as:
+        ///   title 1 + rule 1 + body 5 + gap 1 + sign-off 1 + prompt 1 + way out 1 = 11.
+        /// The gap is not padding -- a letter whose sender line is welded to the last sentence reads like a
+        /// form, and the first 2x preview showed exactly that. The letter gate asserts this sum, because the
+        /// earlier version kept BodyRows as a separate guess and the sign-off silently overwrote a prose
+        /// line when the two disagreed. Change the body and the total together or the gate stops you.
+        /// </summary>
+        public const int BodyRows = 5;
+        public const int TotalRows = 11;
 
         /// <summary>The paper in canvas px (y up). The editor places the paper sprite on this rect.</summary>
         public static MonitorScreen.GlassRect PaperRect()
@@ -80,8 +116,13 @@ namespace HRZeroDay.Game
         public bool HasNext => page < pageCount;
         public bool HasPrev => page > 1;
 
-        /// <summary>Total rows this page needs, so the caller can assert it fits before drawing.</summary>
-        public int RequiredRows => 1 + 1 + body.Count + 2 + 3;
+        /// <summary>
+        /// Total rows this page needs, so the caller can assert it fits before drawing.
+        /// v130.27: this USED to be a hand-kept reflection of ToLines (1 + 1 + body + 2 + 3) and the two
+        /// drifted the moment the row budget changed -- a gate that counts its own arithmetic instead of
+        /// the painter's is a gate that agrees with itself. It now counts the rows ToLines actually returns.
+        /// </summary>
+        public int RequiredRows => ToLines().Count;
 
         public List<MonitorScreen.LineSpec> ToLines()
         {
@@ -93,18 +134,30 @@ namespace HRZeroDay.Game
             for (int i = 0; i < body.Count; i++)
                 lines.Add(new MonitorScreen.LineSpec(body[i], "text"));
 
-            // signature sits directly under the body, where a sign-off belongs
+            // THE SIGN-OFF SITS UNDER THE PROSE, WHERE A SIGN-OFF BELONGS (v130.27, BUG-109). The first cut
+            // of the 2x page appended it after six full body rows, which pushed it into the prompt's row --
+            // the preview read "AT NINE IN / REGARDS," and the sender was gone, while every constant still
+            // claimed to fit. It now takes the row after the last body line, and only when that row is free.
             if (!string.IsNullOrEmpty(signature))
+            {
+                if (lines.Count + 2 <= LetterLayout.TotalRows - 2)
+                    lines.Add(new MonitorScreen.LineSpec(string.Empty, "text"));   // the gap above the sign-off
                 lines.Add(new MonitorScreen.LineSpec(signature, "textdim"));
+            }
 
-            int wanted = LetterLayout.TotalRows - 2;                    // reserve prompt (+ pager)
+            int wanted = LetterLayout.TotalRows - 2;                    // reserve the prompt and the way out
             while (lines.Count < wanted) lines.Add(new MonitorScreen.LineSpec(string.Empty, "text"));
 
             lines.Add(new MonitorScreen.LineSpec(
                 flagPrompt ?? "> FLAG WHAT IS WRONG", "warn"));
 
-            if (pageCount > 1)
-                lines.Add(new MonitorScreen.LineSpec("< PREV    > NEXT    PAGE " + page + "/" + pageCount, "muted"));
+            // THE WAY OUT IS PART OF THE PAGE (v130.27, BUG-109). The player's own words: "no way out unless
+            // clicking in the same place as the letter button". A page that covers the desk and does not say
+            // how to leave it is a trap whatever its contrast is. Two exits are honoured (X, ESC) and the
+            // LETTER plate toggles it; this line is the shortest true sentence about them.
+            lines.Add(new MonitorScreen.LineSpec(
+                pageCount > 1 ? "X DESK   A PREV  D NEXT  " + page + "/" + pageCount
+                              : "X OR ESC: BACK TO THE DESK", "muted"));
             return lines;
         }
     }
@@ -114,15 +167,41 @@ namespace HRZeroDay.Game
     {
         public static List<LetterPage> Paginate(string title, string body, string signature,
                                                 string flagPrompt, int bodyRows = LetterLayout.BodyRows,
-                                                int cols = LetterLayout.Cols)
+                                                int cols = 0)
         {
+            // cols = 0 means "as many as the paper holds", asked of the painter rather than defaulted to a
+            // constant that could outlive it
+            if (cols <= 0) cols = LetterLayout.Cols;
             var wrapped = LetterLayout.Wrap(body, cols);
             var pages = new List<LetterPage>();
             if (wrapped.Count == 0) wrapped.Add(string.Empty);
-            for (int i = 0; i < wrapped.Count; i += bodyRows)
+
+            // PAGES ARE BALANCED, NOT FILLED TO THE BRIM (v130.27). Filling each sheet to `bodyRows` and
+            // letting the last one take what is left produced a final page holding a single line of prose --
+            // "Thank you." alone on a sheet, which reads as a printing fault. The 2x page makes this worse
+            // because the sheet holds five rows instead of sixteen. Even shares fix it: 54 lines still make
+            // 11 pages, but they are 5,5,5,4,... instead of 5,5,5,1.
+            int count = wrapped.Count;
+            int sheets = Math.Max(1, (count + bodyRows - 1) / bodyRows);
+            // never fewer than two lines on a sheet while another sheet has room to give
+            while (sheets > 1 && count / sheets < 2 && (count + sheets - 1) / sheets <= bodyRows) sheets--;
+            int baseLen = count / sheets;
+            int extra = count % sheets;
+            int at = 0;
+            for (int sheet = 0; sheet < sheets; sheet++)
             {
-                var page = new LetterPage { title = title, signature = signature, flagPrompt = flagPrompt };
-                for (int j = i; j < wrapped.Count && j < i + bodyRows; j++) page.body.Add(wrapped[j]);
+                int take = baseLen + (sheet < extra ? 1 : 0);
+                // THE SIGN-OFF BELONGS TO THE LAST PAGE (v130.27). A signature repeated at the foot of every
+                // sheet is not how a letter reads, and each repeat costs a prose row on a page whose rows
+                // are now scarce enough to matter.
+                var page = new LetterPage
+                {
+                    title = title,
+                    signature = sheet == sheets - 1 ? signature : null,
+                    flagPrompt = flagPrompt
+                };
+                for (int j = at; j < at + take && j < count; j++) page.body.Add(wrapped[j]);
+                at += take;
                 pages.Add(page);
             }
             for (int i = 0; i < pages.Count; i++)
@@ -325,10 +404,16 @@ namespace HRZeroDay.Game
         private void Repaint()
         {
             if (session == null || session.Current == null) return;
-            var lines = MonitorScreen.LinesToRects(session.Current.ToLines(), _page);
-            var buf = new Color32[_page.w * _page.h];
-            MonitorScreenRaster.Render(buf, _page.w, _page.h, lines, _glyphs, _bg);
-            // the raster is PNG-ordered (row 0 = top); SetPixels32 is bottom-up
+            // ONE PAINTER, AT THE PAGE'S OWN SCALE (v130.27). TextPanel owns "a page of text on a solid
+            // fill" everywhere else in this game; the letter used a different rasteriser at a different
+            // scale, which is how it ended up the only unreadable page in the build.
+            var ink = PaperInks(MonitorScreenView.PaletteReadOnly);
+            var copy = new List<string>();
+            var colours = new List<string>();
+            foreach (var l in session.Current.ToLines()) { copy.Add(l.text); colours.Add(l.colour); }
+            var buf = TextPanel.Paint(_page.w, _page.h, copy, colours, _glyphs, _bg,
+                                      ink["warn"], LetterLayout.TextScale);
+            // the painter is PNG-ordered (row 0 = top); SetPixels32 is bottom-up
             MonitorScreenRaster.FlipToTextureOrder(buf, _page.w, _page.h);
             _tex.SetPixels32(buf);
             _tex.Apply(false);

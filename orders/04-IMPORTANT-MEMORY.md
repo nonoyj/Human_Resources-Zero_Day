@@ -6,6 +6,18 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-02 (v130.27 -- the letter page, read at a size a person can read)
+
+- "Clicking the Letter btw fills the screen with white with no way out unless clicking in the same place as the
+  letter button." -> **BUG-109 + BUG-110.** Two faults, one sentence. The page was printed at the CRT's 1x
+  scale (5 px glyphs across a full screen = a pale wash, not text) and the page printed no key for leaving it.
+  The page is now 31 columns x 11 rows at 2x (14 px cells, 20 px lines) through the game's one text painter,
+  and its last row prints "X OR ESC: BACK TO THE DESK" (or "X DESK  A PREV  D NEXT  1/3" when it has sheets).
+  **The rule this round adds, in force forever: a full-screen state prints its own exit on the screen.** A key
+  that works but is written only in a chat reply has not been given to the player.
+- Carried, unchanged: the desk layout is confirmed and is not to be re-opened; the four headings; the 3-line
+  box above them; order 38 (clear the workspace, offload to Drive every round).
+
 ## 2026-12-02 (v130.26 -- "state what we are doing in every response", and the board he asked for)
 
 - "This is becoming a little confusing, kindly state what we are doing in every response from now on"

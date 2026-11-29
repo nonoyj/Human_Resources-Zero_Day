@@ -18,6 +18,60 @@ Severity: **P0** blocks the event - **P1** breaks a core loop - **P2** cosmetic/
 
 ---
 
+### BUG-109 -- the letter page is a wash of white with no way out
+- **Found:** 2026-12-02 by the player: "Clicking the Letter btw fills the screen with white with no way out
+  unless clicking in the same place as the letter button."   **Severity:** P1 (hard failure -- illegible copy,
+  and a full-screen state with no visible exit)
+- **Symptom:** pressing `L` (or the `LETTER` plate) replaces the desk with a page of prose that reads as a pale
+  wash with no legible words and no printed instruction. The only thing that gets the player back is finding
+  the `LETTER` plate again, on a screen that no longer shows the desk.
+- **Repro:** press Play, then `L`. Look at the page. Try to find, on the page itself, how to leave it.
+- **Root cause (measured, two faults):**
+  1. **The page was printed at the CRT's scale.** `MonitorScreenView`/`LetterView` rasterise the 5x7 atlas at
+     1x; the CRT can do that because it renders into a 175x116 glass and the CAMERA scales the sprite up. The
+     letter's page is a 456x246 texture drawn 1:1 on a 480x270 canvas, so each glyph stayed 5 px tall and the
+     page held 63 columns x 23 rows of 5 px prose. At that size text is not small, it is unreadable: the ink
+     averages out to a pale field -- the "white".
+  2. **The page never printed its own exit.** `X`, `ESC` and the `LETTER` plate all closed it, but
+     `LetterPage.ToLines` printed only the flag prompt. A screen that covers the desk and says nothing about
+     leaving it is a trap regardless of contrast.
+- **Fix (v130.27):**
+  - `TextPanel.Paint` gained a `scale` overload that blocks each lit atlas pixel into `scale x scale` px
+    (nearest neighbour -- never a resample, so a 5x7 glyph keeps its exact shape). Integer scale only; 1.5x
+    would turn the atlas into mush.
+  - `LetterLayout`: `TextScale = 2`, `CellStep = (5+2)*2 = 14`, `LineStep = (7+3)*2 = 20`, `Inset = 8`,
+    **31 columns x 11 rows**, and the rows are declared as ONE sum -- title 1 + rule 1 + body 5 + gap 1 +
+    sign-off 1 + prompt 1 + way out 1 = 11.
+  - `LetterView.Repaint` paints through `TextPanel.Paint(..., LetterLayout.TextScale)` -- the same painter as
+    the rest of the game -- instead of `MonitorScreenRaster.Render`.
+  - The page prints `X OR ESC: BACK TO THE DESK`, or `X DESK   A PREV  D NEXT   1/3` when there are sheets.
+  - Pagination is **balanced** (5,5,5,4 rather than 5,5,5,1) and the sign-off belongs to the last sheet only.
+- **Regression test:** four gates in `tools/CoreTests/LetterViewTests.cs`:
+  `ThePageIsPrintedAtAReadableSize` (cell >= 12x16 px, columns and rows fit the paper, and the row budget adds
+  up), `ThePageSaysHowToLeaveIt`, `ThePrintedPagePutsEveryLineInsideThePaper` (drives the real
+  `TextPanel.Paint` into a 456x246 buffer and walks the ink rows: nothing clipped at the floor, the way-out
+  line paints the last of them, and the sign-off has not eaten the prose above it), and
+  `EveryRealLetterKeepsItsSenderOnThePage` (24 letters from the real `Paperwork.For` across six archetypes x
+  four seeds, 72 pages: every page fits its rows, prints its way out, and keeps its sender). Plus
+  `NoSheetIsNearlyEmpty`.
+- **Prevention rule:** a full-screen state prints its own exit on the screen, not in a read-me. And: a
+  rasterised page must be painted at the size it will be READ at -- if a texture is drawn 1:1, its glyphs need
+  the pixels a sitting reader needs, and a gate must measure the cell in pixels, not the column count.
+
+### BUG-110 -- a page that covers the desk printed nothing about leaving it
+- **Found:** 2026-12-02, from the same report (the back half of BUG-109)   **Severity:** P1
+- **Symptom:** `X`, `ESC` and a second press of `LETTER` all close the letter, but nothing on the page said so.
+- **Root cause:** the page's last row was the flag prompt; the keys existed only in the input router and in the
+  player's memory of the last round's reply.
+- **Fix:** the page prints its keys on its last row (`X OR ESC: BACK TO THE DESK`, or the pager line), inside
+  the row budget, on every sheet.
+- **Regression test:** `ThePageSaysHowToLeaveIt` and, on generated letters, `EveryRealLetterKeepsItsSenderOnThePage`
+  (which asserts the last row of all 72 pages carries `X OR ESC` / `X DESK`).
+- **Prevention rule:** every full-screen state names its exit ON SCREEN. A key that works but is only written
+  in a chat reply has not been given to the player.
+
+---
+
 ### BUG-107 -- a blank cream card is painted over the monitor's readings
 - **Found:** 2026-12-02 by the player (a Play-mode screenshot with a pale panel over REF)   **Severity:** P1
 - **Symptom:** a cream rectangle with ruled lines and a small teal box sits over the CRT, covering `REF`, the

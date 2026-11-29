@@ -171,12 +171,58 @@ namespace HRZeroDay.Game
             return palette != null && palette.TryGetValue(key, out value) ? value : fallback;
         }
 
+        // WHERE THE PEN STARTS, and how far it advances. These are the numbers that decide whether a page of
+        // text prints inside its own paper, so they are named once and used by the painter AND by any layout
+        // that has to reserve rows. v130.27, BUG-109.
+        public const int TextLeft = 8;                                                    // px from the edge
+        public const int TextTop = 6;                                                     // px to the first line
+        public const int LineAdvance = MonitorScreen.GlyphH + MonitorScreen.LineGap;      // 10 px at 1x
+
+        /// <summary>
+        /// How many full lines of `scale` fit in a `h`-tall panel: the ones whose glyph ENDS above the border
+        /// at h - 1. A layout that claims more rows than this is claiming rows the painter will drop.
+        /// </summary>
+        public static int RowsThatFit(int h, int scale)
+        {
+            if (scale < 1) scale = 1;
+            int pitch = LineAdvance * scale;
+            int first = TextTop * scale;
+            int glyph = MonitorScreen.GlyphH * scale;
+            if (h - 1 - first - glyph < 0) return 0;
+            return (h - 1 - first - glyph) / pitch + 1;
+        }
+
+        /// <summary>
+        /// How many characters of `scale` fit across a `w`-wide panel, before the border at w - 1.
+        /// </summary>
+        public static int ColumnsThatFit(int w, int scale)
+        {
+            if (scale < 1) scale = 1;
+            int cell = (MonitorScreen.GlyphW + MonitorScreen.LetterGap) * scale;
+            int glyph = MonitorScreen.GlyphW * scale;
+            if (w - 1 - TextLeft - glyph < 0) return 0;
+            return (w - 1 - TextLeft - glyph) / cell + 1;
+        }
+
         /// <summary>
         /// Paints `lines` into a w x h buffer, top row first. Row 0 of the buffer is the TOP of the panel
         /// in PNG order -- the caller flips once if its texture wants bottom-up.
         /// </summary>
         public static Color32[] Paint(int w, int h, IList<string> lines, IList<string> colours,
                                       IGlyphSource glyphs, Color32 fill, Color32 border)
+        {
+            return Paint(w, h, lines, colours, glyphs, fill, border, 1);
+        }
+
+        /// <summary>
+        /// The same painter at `scale`. v130.27, BUG-109: the letter painted 5x7 glyphs 1:1 onto a 456x246
+        /// texture that is then drawn at 1:1 on a 480x270 page, so a page of prose came out as an unreadable
+        /// wash of tiny ink -- the player's "fills the screen with white with no way out". The CRT escapes
+        /// it because it rasterises at 1x into a 175x116 glass and the SPRITE is scaled up by the camera;
+        /// the letter's page is full-screen, so its glyphs must be drawn at the size they are read at.
+        /// </summary>
+        public static Color32[] Paint(int w, int h, IList<string> lines, IList<string> colours,
+                                      IGlyphSource glyphs, Color32 fill, Color32 border, int scale)
         {
             var buf = new Color32[w * h];
             for (int i = 0; i < buf.Length; i++) buf[i] = fill;
@@ -191,17 +237,19 @@ namespace HRZeroDay.Game
                 buf[y * w + w - 1] = border;
             }
 
-            int step = MonitorScreen.GlyphH + MonitorScreen.LineGap;
+            if (scale < 1) scale = 1;
+            int step = LineAdvance * scale;
+            int top0 = TextTop * scale;
+            int left = TextLeft;
             for (int li = 0; li < lines.Count; li++)
             {
                 var text = lines[li];
                 if (string.IsNullOrEmpty(text)) continue;
-                int top = 6 + li * step;
-                int left = 8;
+                int top = top0 + li * step;
                 for (int ci = 0; ci < text.Length; ci++)
                 {
-                    int gx = left + ci * (MonitorScreen.GlyphW + MonitorScreen.LetterGap);
-                    if (gx + MonitorScreen.GlyphW > w - 2) break;
+                    int gx = left + ci * (MonitorScreen.GlyphW + MonitorScreen.LetterGap) * scale;
+                    if (gx + MonitorScreen.GlyphW * scale > w - 2) break;
                     for (int gy = 0; gy < MonitorScreen.GlyphH; gy++)
                     {
                         // THE BUG THIS LINE USED TO BE (2026-11-27): the row loop skipped any row whose
@@ -213,9 +261,20 @@ namespace HRZeroDay.Game
                         for (int px = 0; px < MonitorScreen.GlyphW; px++)
                         {
                             if (!glyphs.InkAt(text[ci], px, gy)) continue;
-                            int y = top + gy;
-                            if (y < 1 || y >= h - 1) continue;
-                            buf[y * w + gx + px] = glyphs.Colour(colours[li]);
+                            Color32 ink = glyphs.Colour(colours[li]);
+                            // one atlas pixel becomes a scale x scale block: nearest neighbour, never a
+                            // resample, so the glyph keeps the exact shape the atlas drew
+                            for (int sy = 0; sy < scale; sy++)
+                            {
+                                int y = top + gy * scale + sy;
+                                if (y < 1 || y >= h - 1) continue;
+                                for (int sx = 0; sx < scale; sx++)
+                                {
+                                    int x = gx + px * scale + sx;
+                                    if (x < 1 || x >= w - 1) continue;
+                                    buf[y * w + x] = ink;
+                                }
+                            }
                         }
                     }
                 }
