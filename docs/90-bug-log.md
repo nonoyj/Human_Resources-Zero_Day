@@ -2949,7 +2949,7 @@ Gates: `LetterViewTests.AFailedPageIsNeverABlankSheet` measures the sheet the wa
 colours and the share of the sheet in ink (19.6% now, 0.00% in his screenshot) -- and runs with no glyph source
 at all, which is the state the old fallback died in.
 
-## BUG-113 (v130.28) -- "I can't click read letter": the CRT's prompt was a power switch
+## BUG-112 (v130.28) -- "I can't click read letter": the CRT's prompt was a power switch
 
 The tube's card ended with `> READ LETTER` (`MonitorScreen.cs:204`). A tap anywhere on the glass called
 `bootstrap.ToggleMonitor()` (`GameInputRouter:543-546`) -- the power switch. The line that told the player to
@@ -2965,3 +2965,21 @@ Gates: `MonitorScreenTests.TheTubesPromptNamesAKeyThatWorks` -- the first versio
 only looked for lines beginning with `>`, which the fixed prompt no longer is), so it now finds the card's
 letter line by its subject, refuses to pass if there is none, and fails on either shape: a `>` prompt naming no
 key, or a letter line naming no key. Verified by putting the old string back: `FAIL glass_prompt_is_not_a_control`.
+
+## BUG-113 (v130.28) -- "I can't click help": the flag had no painter
+
+`DeskBootstrap.ToggleHelp` set `_helpVisible`, `GameHudObjects` carried it into the model on every frame and
+`GameInputRouter` bound `H`, and **nothing read the flag to draw anything.** So HELP greyed the desk down and
+showed the desk it had greyed. The `grep` that found it -- every read of `HelpVisible` -- returned three
+writes and no painter.
+
+Fix: `Game/Desk/HelpPage.cs` owns the whole surface -- two pages of ten lines, every line inside 31 columns,
+each page printing its own key row last (`X DESK   A PREV  D NEXT  1/2`), painted through the same `TextPanel`
+pen as the letter and the CRT. `HudRules` emits exactly one object while it is up (a `CLOSE PAGE` plate in the
+LETTER plate's own rect) and returns early, so nothing behind it is pressable; `A`/`D` turn the pages; `H`/`ESC`/
+`X` leave. If the painter ever inks nothing, the page says so in words rather than going blank.
+
+Gates: `HelpPageTests` -- 5 checks against the real 480x270 buffer, the real atlas and the shipped palette:
+both pages ink inside the paper, the longest line is 31 of 31 columns and every page is within 11 rows, each
+page prints its own way out on its last row, HELP leaves exactly one pressable object and it is in the LETTER
+plate's rect, and every full-screen state (4) has something pressable with a real action.

@@ -1,7 +1,7 @@
 # HR//0D -- working state
 
-**One page. If you read only one file, read this one.** Updated 2026-11-29 (bundle **v130.27**,
-commit `65acf92`, `main` pushed; `front-end` is fast-forwarded by the round's own handover).
+**One page. If you read only one file, read this one.** Updated 2026-11-29 (bundle **v130.28**,
+commit `93ab085`, `main` pushed; `front-end` is fast-forwarded by the round's own handover).
 
 > **Three files outrank this one:**
 > `AGENTS.md` -- the rules an AI agent must follow (gates, the replace rule, the contracts, the work queues).
@@ -10,6 +10,30 @@ commit `65acf92`, `main` pushed; `front-end` is fast-forwarded by the round's ow
 >
 > **The team can pull `main` today.** Client gates green, backend 22/22 green, `AGENTS.md` written for
 > their agents, `backend/README.md` with its own work queue. See "Handover" at the bottom.
+
+---
+
+## What this is
+
+*Human Resources: Zero Day* -- you are an HR screener on a deadline, interview applicants, and decide who
+is a person and who is a synthetic. 480x270, Unity 6, painterly pixel art. Windows.
+
+- Repo root: `C:\users\user\HR-ZeroDay` - Unity project: `unity\` - Remote: pushed, `main` at `93ab085`
+  (v130.28)
+- **From here on: `git pull` / `git push`. Bundles are only for a machine with no clone.**
+
+---
+
+## Current state
+
+**v130.28 is the build to play.** It fixes three presses that did not do what they said, all of them the
+player's own words:
+
+| his words | bug | what was wrong | what it does now |
+|---|---|---|---|
+| "I can't click read letter" | BUG-111 | the letter page's failure path asked the same glyph painter, with the same missing glyphs, to print its own error; it returned null and the texture was never written, so the sheet stayed blank cream | `LetterView.FailurePage` draws the failure from numbers -- fill, rule, crossed band -- touching no glyph, and the page reports -1, not 0 |
+| "Pressing F only makes the monitor flicker" + the CRT printing `> READ LETTER` | BUG-112 | the tube's prompt read as a button, and a tap on the glass ran `ToggleMonitor` -- the power switch | the prompt reads `L OR LETTER PLATE`, and a tap on a lit tube with a readable letter opens the letter; F and the tap still switch the tube when there is nothing to read |
+| "I can't click help" | BUG-113 | `HelpVisible` was written by three call sites and read by no painter: HELP greyed the desk and showed the desk | `Game/Desk/HelpPage.cs`: two sheets, 31 cols x 11 rows at 2x, each ending in its own key row, owning the screen while up; `H`/`ESC`/`X` leave, `A`/`D` turn |
 
 ---
 

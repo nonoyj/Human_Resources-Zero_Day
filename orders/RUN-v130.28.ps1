@@ -1,68 +1,67 @@
 <#
 .SYNOPSIS
-    v130.27, one paste: verify the bundle, extract it, apply it, push, MERGE TO main, and capture every gate
+    v130.28, one paste: verify the bundle, extract it, apply it, push, MERGE TO main, and capture every gate
     to a log.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    THIS ROUND: THE LETTER PAGE IS PRINTED AT A SIZE A PERSON CAN READ, AND IT SAYS HOW TO GET OUT.
+    THIS ROUND: THREE PRESSES THAT DID NOT DO WHAT THEY SAID.
 
     You said:
 
-        "Clicking the Letter btw fills the screen with white with no way out unless clicking in the same
-         place as the letter button."
+        "I can't click read letter"
+        "I can't click help"
+        "Pressing F only makes the monitor flicker, how do I check emails? I believe not built yet into"
 
-    Both halves of that were real, and they had the same cause and a second one behind it.
+    Three reports, and all three are the same fault seen from three sides: something on the screen promised a
+    control, and the press did not keep the promise.
 
-    BUG-109  THE LETTER WAS PAINTED AT THE MONITOR'S SCALE ON A FULL-SCREEN PAGE.
-             Measured. The CRT gets away with 5x7 glyphs because it rasterises at 1x into a 175x116 glass and
-             the CAMERA scales that sprite up. The letter's page is a 456x246 texture drawn 1:1 on a 480x270
-             canvas, so a 5 px glyph stayed 5 px: 63 columns of 5 px prose across the whole screen. A page of
-             prose at that size is a wash of ink with no shapes in it, which is what you saw.
-             FIX: the page now draws each atlas pixel as a 2x2 block -- 14 px per cell, 20 px per line, 31
-             columns, 11 rows -- through the SAME TextPanel painter the rest of the game uses, so the letter
-             has one pen, not two. Integer scale only: 1.5x would resample a 5x7 glyph into mush.
+    BUG-111  THE LETTER PAGE COULD OPEN WITH NOTHING ON IT.
+             Your screenshot measured out as ONE colour from edge to edge -- #f2e8d5, 0.00% ink -- and not even
+             the paper's own 1 px rule. That detail is the whole diagnosis: text that failed to print would
+             still leave the rule, so what you were looking at was a texture that was never written at all.
+             The page's failure path asked THE SAME painter, with the same missing glyphs, to print its own
+             failure message; the painter returned null twice, the texture call threw, and the sheet kept the
+             blank fill it was born with. The page now draws its failure from NUMBERS -- fill, rule, a crossed
+             band -- touching no glyph, so it cannot fail the same way as the thing it was standing in for.
 
-    BUG-110  NOTHING ON THE PAGE SAID HOW TO LEAVE IT.
-             X and ESC closed it and the LETTER plate toggled it, but the page printed only the flag prompt.
-             A full-screen state with no visible exit is a trap however well it contrasts. The page now
-             prints its own way out on the last row: "X OR ESC: BACK TO THE DESK" on a one-page letter, and
-             "X DESK   A PREV  D NEXT   1/3" when there are sheets to turn.
+    BUG-112  THE CRT SAID "> READ LETTER" AND THE GLASS WAS THE POWER SWITCH.
+             The tube's bottom row printed a prompt that read as a button, and a tap anywhere on the glass ran
+             ToggleMonitor. The line that told you to read the letter was the one control that switched the
+             tube off -- and "F only makes the monitor flicker" is the same press from the keyboard. The prompt
+             now names the key that works ("L OR LETTER PLATE"), and a tap on a LIT tube while a letter can
+             still be read OPENS THE LETTER. The power switch keeps F, and takes the tap when there is nothing
+             to read, so the tube can always still be switched off.
 
-    THE TWO FAULTS THE FIX CAUSED, BOTH CAUGHT BEFORE YOU SAW THEM (this is why the round took a second pass):
-      * At 2x the sign-off no longer fitted. Appended after six full body rows it landed on the row above the
-        keys and the sender disappeared -- the preview read "AT NINE IN / REGARDS," and then no sender at all.
-        Rows are now one sum, title 1 + rule 1 + body 5 + gap 1 + sign-off 1 + prompt 1 + way out 1 = 11, and
-        the letter gate FAILS if that sum stops adding up.
-      * Filling every sheet to the brim left a last page carrying one line ("Thank you." alone on a sheet,
-        which reads as a printing fault). Pagination is balanced now: 5,5,5,4 instead of 5,5,5,1.
+    BUG-113  HELP WAS A FLAG NOBODY DREW.
+             H set the flag, the HUD carried it every frame, the router bound the key -- and no painter ever
+             read it. HELP greyed the desk and showed you the desk. There is now a help page: two sheets, ten
+             lines each, every line inside 31 columns, each sheet printing its own key row last. It owns the
+             screen while it is up (nothing behind it is pressable), A and D turn the sheets, H / ESC / X leave,
+             and if the painter ever inks nothing the page SAYS SO instead of going blank.
 
-    WHAT THE GATES NOW MEASURE (not the constants -- the pixels):
-      * the printed page is driven through TextPanel.Paint at the page's own scale, and every ink row must sit
-        inside the paper, with the way-out line painting the LAST of them;
-      * the sign-off and the prose line above it must both be on the page and not sharing a row;
-      * 24 letters generated by the real Paperwork.For (6 archetypes x 4 seeds, 72 pages) must all fit their
-        rows, print their way out, and keep their sender;
-      * no sheet may carry fewer than two body lines.
+    WHAT THE GATES MEASURE (pixels and colours, not constants):
+      * a page that cannot be printed must still show more than one colour and at least 0.5% ink, with NO glyph
+        source at all -- the state the old fallback died in (19.6% ink now; your screenshot had 0.00%);
+      * the CRT's letter line must name a key, and must not be a '>' prompt that names none. Put the old string
+        back and the gate prints FAIL glass_prompt_is_not_a_control;
+      * both help sheets ink inside the paper, the longest help line is 31 of 31 columns, every sheet prints its
+        own way out on its last row, and HELP leaves exactly one pressable object -- in the LETTER plate's rect;
+      * 24 generated letters still fit their rows, keep their sender and print their way out.
 
-    WHAT TO LOOK AT IN PLAY MODE -- four things, in this order:
-      1. press L. The letter is LARGE now -- 14 px per character -- and the last row says how to get out.
-      2. press X, then L again, then ESC. All three leave the page and come back to the desk.
-      3. a letter with more than one sheet: the keys line reads "X DESK  A PREV  D NEXT  1/3".
-      4. the desk itself is untouched: the monitor, the pads and the hover are exactly as v130.26 left them.
     WHAT TO LOOK AT IN PLAY MODE -- five things, in this order:
-      1. the monitor: the case text reads CLEAN, and there is NO cream card over REF or the right-hand lines.
-      2. the top-left corner: two lines, clear of the LETTER plate (v130.27).
-      3. hover / hold / tap on APPROVE: lifts, sinks, then stamps. A hold never stamps.
-      4. ALERTS: the panel opens with CLOSE in its own corner.
-      5. the night: three answer rows, hover then hold then tap.
+      1. press L. The letter is large, and its last row says how to leave (X DESK / A PREV / D NEXT / 1/2).
+      2. press ESC, then TAP THE MONITOR GLASS. The letter opens. Press F: the tube goes out and on again.
+      3. press H. The help page fills the screen with words, and its last row says CLOSE. Press D, then A.
+      4. press X. The desk comes back exactly as it was, and everything on it is pressable again.
+      5. the letter page never comes up blank -- if it ever does, it comes up with a crossed band on it.
 
     THEN IT MERGES. After the gates it checks out main, fast-forwards it onto front-end, pushes both. It
     REFUSES rather than forcing if main has anything front-end lacks. Undo is printed at the end.
 
     What it leaves behind for me:
-        <repo>\gate-v130.27.log     every gate's full output, plus the ERROR/FAIL lines at the end
+        <repo>\gate-v130.28.log     every gate's full output, plus the ERROR/FAIL lines at the end
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -92,9 +91,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.27.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.28.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.27'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.28'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -102,12 +101,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.27 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.28 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.27 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.28 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -118,12 +117,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.27.ps1') {
-    Die ("this zip is not the v130.27 bundle -- it has no HR-ZeroDay/orders/RUN-v130.27.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.28.ps1') {
+    Die ("this zip is not the v130.28 bundle -- it has no HR-ZeroDay/orders/RUN-v130.28.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.27 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.28 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -172,7 +171,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27). -------------------------------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.28). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -221,7 +220,7 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.27.log'
+$log = Join-Path $repo 'gate-v130.28.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -237,70 +236,49 @@ function Try-Run ($label, $block) {
     git -C $repo log --oneline -3
     git -C $repo status --short
 
-    '=== the round is where I said it is (expect: the 2x letter page + its printed way out) ==='
+    '=== the round is where I said it is (expect: the three fixes, each named) ==='
     $lv   = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\LetterView.cs'
-    $mview= Join-Path $repo 'unity\Assets\Scripts\Game\Desk\MonitorScreenView.cs'
-    # 1. the page prints at 2x, and the budget is ONE sum: 2 + body + 1 + 1 + 2 == TotalRows
-    Select-String -Path $lv -Pattern 'public const int TextScale = 2|public const int BodyRows = 5|public const int TotalRows = 11' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 2. the way out is printed by the page itself, and the pager line appears when there is more than one sheet
-    Select-String -Path $lv -Pattern 'X OR ESC: BACK TO THE DESK|X DESK   A PREV  D NEXT' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 3. the page is painted by the game's ONE text painter, at its own scale -- not by the CRT rasteriser
-    Select-String -Path $lv -Pattern 'TextPanel.Paint\(_page.w, _page.h|LetterLayout.TextScale\)' | ForEach-Object { '    ' + $_.Line.Trim() }
-    if (Select-String -Path $lv -Pattern 'MonitorScreenRaster.Render\(' -Quiet) { 'FAIL the letter still rasterises through MonitorScreenRaster.Render -- it is painting at 1x again' }
-    else { '    the letter no longer uses the CRT rasteriser (one pen, not two)' }
-    # 4. balanced pagination: a sheet never gets one line while another has room
-    Select-String -Path $lv -Pattern 'int baseLen = count / sheets' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 5. the painter's scale overload exists and blocks each atlas pixel instead of resampling it
-    Select-String -Path $mview -Pattern 'IGlyphSource glyphs, Color32 fill, Color32 border, int scale|for \(int sy = 0; sy < scale; sy\+\+\)' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 6. the bug log carries this round
-    $map2 = Join-Path $repo 'docs\90-bug-log.md'
-    if (Test-Path $map2) {
-        if (Select-String -Path $map2 -Pattern 'BUG-109' -Quiet) { '    BUG-109 is in the bug log' } else { 'FAIL BUG-109 is not in the bug log' }
-    }
+    $mon  = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\MonitorScreen.cs'
+    $hp   = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\HelpPage.cs'
     $hud  = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs'
-    $card = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\IncidentCard.cs'
     $boot = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\DeskBootstrap.cs'
     $rt   = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\GameInputRouter.cs'
-    # 1. the card is a full-screen page (BUG-097, BUG-096)
-    Select-String -Path $hud  -Pattern 'CardX = 10, CardY = 10|PageX = CardX \+ 4|AnswerH = 26' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 2. the ink is light on a dark page, and the plaque is painted by the card, not built as a dead button
-    Select-String -Path $card -Pattern 'ObjectPlate.Key\(palette, "paper"\)|ObjectPlate.Key\(palette, "panel"\)|const string plaque' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 3. the ending has ONE rule and the night wins over it
-    Select-String -Path $hud  -Pattern 'public static bool EndingNow' | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $boot -Pattern 'HudRules.EndingNow\(Session.Finished|if \(ShowEnding\) \{ Restart\(\); return; \}' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 4. the night owns the keyboard, and every object on the card has an action
-    Select-String -Path $rt   -Pattern 'if \(game.IncidentOpen \|\| game.ShowEnding\)' | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $hud  -Pattern 'public static bool HasAction' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 5. v130.27: the readings are two rows of 21 cells, above the plate
-    Select-String -Path $hud  -Pattern 'public const int ReadRows = 2|public const int ReadCols = 21|public const int ReadBottom = 26' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # 6. v130.27: the pointer has three gestures and only one of them commits
-    $ptr  = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\PointerRules.cs'
-    if (Test-Path $ptr) { '    PointerRules.cs present'; Select-String -Path $ptr -Pattern 'LongPressSeconds = 0.45f|TapSeconds = 0.30f|public static bool IsTap' | ForEach-Object { '    ' + $_.Line.Trim() } } else { 'FAIL PointerRules.cs MISSING' }
-    # 7. v130.27: the ALERTS panel is PAINTED, and the HUD carries its model
-    $panel = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\AlertsPanel.cs'
-    if (Test-Path $panel) { '    AlertsPanel.cs present' } else { 'FAIL AlertsPanel.cs MISSING' }
-    Select-String -Path $hud  -Pattern 'public const int PanelX = 258' | ForEach-Object { '    ' + $_.Line.Trim() }
-    $plate = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\ObjectPlate.cs'
-    Select-String -Path $plate -Pattern 'AlertsPanel.Draw\(buffer' | ForEach-Object { '    ' + $_.Line.Trim() }
-    # these two are RENDERS, not code: a player's tree that has them is fine, one that does not is not a
-    # code failure. Named as a note so a green run cannot be read as "the render was seen".
-    if (Test-Path (Join-Path $repo 'art\preview\hudalerts.png')) { '    alerts render present (art\preview\hudalerts.png)' } else { '    [note] alerts render not in this tree (not a code failure)' }
-    if (Test-Path (Join-Path $repo 'art\preview\hudnight.png')) { '    night render present (art\preview\hudnight.png)' } else { '    [note] night render not in this tree (not a code failure)' }
-    if (Test-Path (Join-Path $repo 'art\preview\v130.27-monitor-fixed.png')) { '    the fixed monitor render is present (art\preview\v130.27-monitor-fixed.png)' } else { '    [note] the fixed monitor render is not in this tree' }
-    # 8. v130.27: NOTHING is painted over the glass. The paper prop must sort BEHIND the tube.
+    $map  = Join-Path $repo 'docs\90-bug-log.md'
+    # 1. BUG-111: the failure page is drawn from numbers and the page can say it failed
+    Select-String -Path $lv -Pattern 'public static Color32\[\] FailurePage|GlyphsOnThePage = -1' | ForEach-Object { '    ' + $_.Line.Trim() }
+    if (Select-String -Path $lv -Pattern 'buf = TextPanel.Paint\(_page.w, _page.h,\s*$' -Quiet) { 'FAIL the failure path still asks the glyph painter to print its own error message (BUG-111 back)' }
+    else { '    the failure page touches no glyph, so a missing font cannot blank the sheet again' }
+    # 2. BUG-112: the prompt names a key, and the glass opens the letter
+    Select-String -Path $mon -Pattern 'L OR LETTER PLATE' | ForEach-Object { '    ' + $_.Line.Trim() }
+    if (Select-String -Path $mon -Pattern '"> READ LETTER"' -Quiet) { 'FAIL the CRT still prints the bare prompt that was the power switch (BUG-112 back)' }
+    else { '    the CRT no longer prints a prompt that names no key' }
+    Select-String -Path $rt  -Pattern 'bootstrap.MonitorLit && bootstrap.LetterReadable' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $boot -Pattern 'public bool MonitorLit|public bool LetterReadable' | ForEach-Object { '    ' + $_.Line.Trim() }
+    # 3. BUG-113: help has a painter, owns the screen, and turns its pages
+    if (Test-Path $hp) { '    HelpPage.cs present'; Select-String -Path $hp -Pattern 'X DESK   A PREV  D NEXT' | ForEach-Object { '    ' + $_.Line.Trim() } } else { 'FAIL HelpPage.cs MISSING -- the help page has no painter again' }
+    Select-String -Path $rt  -Pattern 'HelpVisible\) return;' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $hud -Pattern 'HudId.HelpPage|m.HelpVisible' | ForEach-Object { '    ' + $_.Line.Trim() } | Select-Object -First 4
+    # 4. the three bugs are in the log, and the log carries this version
+    foreach ($id in @('BUG-111', 'BUG-112', 'BUG-113')) {
+        if (Test-Path $map) { if (Select-String -Path $map -Pattern $id -Quiet) { "    $id is in the bug log" } else { "FAIL $id is not in the bug log" } }
+    }
+    # 5. carried: the pointer has three gestures and only a tap commits; nothing is painted over the glass
+    $ptr = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\PointerRules.cs'
+    if (Test-Path $ptr) { Select-String -Path $ptr -Pattern 'LongPressSeconds = 0.45f|TapSeconds = 0.30f' | ForEach-Object { '    ' + $_.Line.Trim() } } else { 'FAIL PointerRules.cs MISSING' }
     $lay = Join-Path $repo 'unity\Assets\Resources\desk_layout.json'
     $layTxt = Get-Content -LiteralPath $lay -Raw
-    $docAt = $layTxt.IndexOf('"document"')
-    $docChunk = if ($docAt -ge 0) { $layTxt.Substring($docAt, [Math]::Min(400, $layTxt.Length - $docAt)) } else { '' }
-    if ($docChunk -match '"sortingOrder":\s*(-?\d+)') {
-        $docOrder = [int]$Matches[1]
-        $monBlock = $layTxt.Substring($layTxt.IndexOf('"monitor"'))
-        $monOrder = if ($monBlock -match '"sortingOrder":\s*(-?\d+)') { [int]$Matches[1] } else { 0 }
-        if ($docOrder -lt $monOrder) { "    document sorts at $docOrder, monitor at $monOrder -- the paper is BEHIND the glass (BUG-107 fixed)" }
-        else { "FAIL document sorts at $docOrder, monitor at $monOrder -- the paper is still painted OVER the readings" }
-    } else { 'FAIL could not read the document layer ordering' }
-    $map = Join-Path $repo 'docs\90-bug-log.md'
-    if (Test-Path $map) { if (Select-String -Path $map -Pattern 'BUG-107' -Quiet) { '    BUG-107 is in the bug log' } else { 'FAIL BUG-107 is not in the bug log' } }
+    if ($layTxt.IndexOf('"document"') -ge 0) {
+        $docChunk = $layTxt.Substring($layTxt.IndexOf('"document"'), [Math]::Min(400, $layTxt.Length - $layTxt.IndexOf('"document"')))
+        if ($docChunk -match '"sortingOrder":\s*(-?\d+)') {
+            $docOrder = [int]$Matches[1]
+            $monBlock = $layTxt.Substring($layTxt.IndexOf('"monitor"'))
+            $monOrder = if ($monBlock -match '"sortingOrder":\s*(-?\d+)') { [int]$Matches[1] } else { 0 }
+            if ($docOrder -lt $monOrder) { "    document sorts at $docOrder, monitor at $monOrder -- the paper is BEHIND the glass" }
+            else { "FAIL document sorts at $docOrder, monitor at $monOrder -- the paper is over the readings again" }
+        }
+    }
+    # these two are RENDERS, not code: named as a note so a green run cannot be read as "the render was seen"
+    if (Test-Path (Join-Path $repo 'art\preview\v130.27-letter-on-screen.png')) { '    last round''s letter render is present' } else { '    [note] last round''s letter render is not in this tree (not a code failure)' }
 
     '=== CoreTests (expect: ALL TESTS PASSED) ==='
     if (Have dotnet) { Try-Run 'dotnet run tools\CoreTests' { dotnet run --project tools/CoreTests -c Release } }
@@ -309,7 +287,7 @@ function Try-Run ($label, $block) {
     '=== CompileCheck (expect: 0 Error(s)) ==='
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release } }
 
-    '=== ArtPipeline (expect: ART PIPELINE OK) ==='
+    '=== ArtPipeline (expect: 0 failed) ==='
     Try-Run 'Test-ArtPipeline.ps1' { & '.\scripts\Test-ArtPipeline.ps1' }
 
     '=== the standing orders are intact (expect: PASS) ==='
@@ -374,13 +352,13 @@ if ($fe.Code -ne 0) {
 
 # ---------------------------------------------------------------- 6. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|TextScale|BodyRows|TotalRows|X OR ESC|X DESK|TextPanel.Paint|one pen|letter|MISSING|BUG-109|main onto front-end|REFUSED|front-end fast-forwarded|push skipped' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|FailurePage|L OR LETTER PLATE|HelpPage|CLOSE PAGE|BUG-111|BUG-112|BUG-113|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
-Write-Host 'Send me that file AND one screenshot of the LETTER page, open, with the way-out line visible.' -ForegroundColor Cyan
-Write-Host 'If the letter is still small, or the last row does not say how to leave, that is the whole reply.' -ForegroundColor Cyan
+Write-Host 'Send me that file, plus two shots: the LETTER open, and the HELP page open.' -ForegroundColor Cyan
+Write-Host 'Then try the one press this round is about: ESC, then TAP THE CRT GLASS. The letter should open, not the tube go out.' -ForegroundColor Cyan
 
 # ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------
 Write-Host ''

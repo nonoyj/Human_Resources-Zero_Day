@@ -8,7 +8,7 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
 ## 2026-12-02 (v130.28 -- three presses that did not do what they said)
 
-- "I can't click read letter" -> **BUG-111 + BUG-113, and they are one fault seen from two sides.** The CRT
+- "I can't click read letter" -> **BUG-111 + BUG-112, and they are one fault seen from two sides.** The CRT
   printed a prompt row `> READ LETTER`, and a tap on the glass went to `ToggleMonitor` -- the tube's POWER
   switch. So the one line that told the player to read the letter was the one control that switched the tube
   off. His companion report, "Pressing F only makes the monitor flicker", is the same fault from the keyboard.
@@ -18,8 +18,9 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
   prompt row must be the thing the press on it does.** A gate now fails if the card prints a `>` prompt that
   names no key.
 - "I can't click help" -> **BUG-113.** A flag with no painter: `HelpVisible` was written by three call sites
-  and read by none. Fixed and gated in the previous round's shape -- the page draws, owns the screen, prints
-  its own way out on both sheets, and HELP leaves exactly one pressable object behind it.
+  and read by none, so HELP greyed the desk and showed the desk. The page now draws, owns the screen, prints its
+  own way out on BOTH sheets, and HELP leaves exactly one pressable object behind it.
+  **The rule: a flag with no painter is a dead control -- grep where a flag is DRAWN before believing a menu.**
 - The blank cream page he photographed is measured as **one colour, edge to edge, 0.00% ink, and no border at
   all** -- which rules out a paper with unprinted text on it, and points at the page's own failure path. That
   path asked the SAME glyph painter, with the same missing glyphs, to print its failure message; the painter
