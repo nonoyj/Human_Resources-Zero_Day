@@ -1,7 +1,9 @@
 # ---- HR//0D v130.27: extract, apply, push, MERGE, capture the gate log ----------------------------
-# This round kills the cream card that is painted over the monitor (BUG-107: the paper prop sorted in FRONT
-# of the CRT glass instead of behind it) and it does the merge itself, from a block that cannot die on a git
-# message (BUG-108: "Already on 'front-end'" is stderr, and stderr stopped the old block).
+# This round fixes the LETTER PAGE: it was printed at the monitor's 1x scale onto a full-screen texture (a
+# pale wash of 5 px glyphs) and it printed nothing about how to leave it (BUG-109, BUG-110). It now prints at
+# 2x through the game's one text painter and its last row reads X OR ESC: BACK TO THE DESK.
+# The handover itself also changed: it fast-forwards front-end onto the installed commit BEFORE checking it
+# out, because checking out a stale front-end would silently walk this round back off the disk.
 # Paste this whole block into a PowerShell window. It hands over to RUN-v130.27.ps1 in a window that
 # stays open, so the log cannot be lost. Nothing here needs editing.
 #
