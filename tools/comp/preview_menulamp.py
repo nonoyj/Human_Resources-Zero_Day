@@ -19,7 +19,7 @@ TWO MEASUREMENTS, AND THE SECOND IS THE ONE THAT MATTERS
 
 USAGE
     python tools/comp/preview_menulamp.py --report
-    python tools/comp/preview_menulamp.py            # writes art/preview/v130.10-menu-lamp.png
+    python tools/comp/preview_menulamp.py            # writes art/preview/v130.11-menu-lamp.png
 """
 from __future__ import annotations
 
@@ -39,6 +39,7 @@ W, H = 480, 270
 DESK_Y, DESK_TOP = 150, 176
 GLASS = (130, 22, 228, 152)                # MenuLayout.GlassX/Y/W/H: the GLASS is a source, never a surface
 GLASS_BOX = (GLASS[0], GLASS[1], GLASS[0] + GLASS[2], GLASS[1] + GLASS[3])
+BAND_T, BAND_B = 148, 224                          # the desk band, for the 4x strip at the top
 FIXTURE = (420, 62, 478, 194)              # menu/lamp.png 56x132 at (422,62) plus a px of slack
 MAX_LIFT = 1          # MenuLayout.MaxLift: one step per source
 MAX_TOTAL_LIFT = 2    # MenuLayout.MaxTotalLift: two where sources overlap
@@ -242,7 +243,7 @@ def bands(off, on):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default=os.path.join(ROOT, 'art', 'preview', 'v130.10-menu-lamp.png'))
+    ap.add_argument('--out', default=os.path.join(ROOT, 'art', 'preview', 'v130.11-menu-lamp.png'))
     ap.add_argument('--report', action='store_true')
     args = ap.parse_args()
 
@@ -262,7 +263,23 @@ def main() -> int:
     sheet.paste(on, (0, H + 8))
     d = ImageDraw.Draw(sheet)
     d.text((6, H + 2), 'MENU  top: LAMP OFF   bottom: LAMP ON   (the tube is on in both)', fill=(235, 235, 235))
-    sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(args.out)
+    del d
+    # The player judges this at the scale he plays at, but a 1x lamp is a 30 px fixture and a whole-step
+    # prop lift is ~12 of 255 -- both are judgements his eye cannot make on a downscaled screenshot. Crop
+    # the desk band at 4x and put it UNDER the two full panels, so the sheet answers "can I see it" as
+    # well as "does the room look right".
+    band = Image.new('RGB', (W, (BAND_B - BAND_T) * 2 + 8), (255, 0, 255))
+    band.paste(off.crop((0, BAND_T, W, BAND_B)), (0, 0))
+    band.paste(on.crop((0, BAND_T, W, BAND_B)), (0, BAND_B - BAND_T + 8))
+    band = band.resize((band.width * 4, band.height * 4), Image.NEAREST)
+    sheet.paste(band, (0, 0))
+    full = Image.new('RGB', (W * 2, H * 4 + 8), (255, 0, 255))
+    full.paste(off.resize((W * 2, H * 2), Image.NEAREST), (0, 0))
+    full.paste(on.resize((W * 2, H * 2), Image.NEAREST), (0, H * 2 + 8))
+    out = Image.new('RGB', (max(band.width, full.width), band.height + full.height + 8), (255, 0, 255))
+    out.paste(band, (0, 0))
+    out.paste(full, (0, band.height + 8))
+    out.save(args.out)
     print('wrote %s' % args.out)
     return 0
 
