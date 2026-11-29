@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.19. Written because the player asked, on 2026-11-30:
+**Status:** v130.20. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -121,6 +121,16 @@ frame, page, 2x type, 26 px rows, the plaque), `ObjectPlate.cs` (`DrawChip`, rea
 `DeskBootstrap.cs` (`ShowEnding`, `Continue`, `Restart`, `DenyCue`), `GameInputRouter.cs` (`HudClick`, the night
 branch), `GameHudObjects.cs` (`Act` default), `NightCardTests.cs` (+3 gates), `LightingTests.cs` (+5 pairs),
 `tools/comp/preview_night.py` (frame + page + 2x), `tools/comp/preview_hud.py` (the greeting chip).
+
+## 4d. BUG-099 -- the handover is code, so the handover is gated (v130.20)
+
+v130.19 shipped `orders/RUN-v130.19.ps1` with its header comment unclosed. The player's console refused the file
+at line one and the round did not run. Two gates were green: the syntax gate globbed `scripts/` and the repo
+root (never `orders/`), and the bundle build checked the file's NAME but not its CONTENTS.
+
+Now: `tools/check_powershell_syntax.py` globs `**/*.ps1` (24 files), and `scripts/Build-Bundle.ps1` extracts the
+archive it just wrote and parses every `.ps1` inside it with the real PowerShell parser, refusing to deliver a
+bundle that cannot run. Both were proved by breaking the file on purpose.
 
 ## 5. What is NOT built (do not claim otherwise)
 

@@ -2587,3 +2587,42 @@ The callout side of the report is `CalloutPlacement`, which already keeps the ca
 
 **The gate.** `the_greeting_stays_inside_its_own_chip`: every name in the roster x four roles, measured line by
 line against the chip's cell count, plus the chip's own clearance from the tray and the play band.
+
+## BUG-099 -- the handover script was unparseable, and no gate looked at it (v130.20)
+
+**What the player saw.** He downloaded the v130.19 bundle, pasted the block, and got this and nothing else:
+
+```
+At C:\Users\User\AppData\Local\Temp\hrd-130.19\HR-ZeroDay\orders\RUN-v130.19.ps1:1 char:1
++ <#
++ ~~
+The terminator '#>' is missing from the multiline comment.
+```
+
+**Why it survived -- two gates, both green, both looking at the wrong file.**
+
+1. `tools/check_powershell_syntax.py` globbed `scripts/*.ps1` and `*.ps1` at the repo root. Every round quoted
+   its `PASS: 17 PowerShell file(s)` as proof. `orders/RUN-v<ver>.ps1` -- **the one file the player executes** --
+   is in neither of those places, so it had never been parsed by any gate in any round.
+2. `scripts/Build-Bundle.ps1` checked that the handover file's **name** carried this round's version (BUG-034) and
+   that the paste block carried no hash (BUG-049). It never checked that the file's **contents** parsed.
+
+Together those two facts shipped a bundle whose archive was perfect -- the hash I quoted matched -- and whose
+first line of script was a syntax error. A handover is the one artefact whose whole job is to run.
+
+**The fix.**
+- The syntax gate globs the whole tree (`**/*.ps1`, `.git` excluded): 22 -> 24 files, and a new script anywhere
+  is covered by default rather than by remembering to add its folder.
+- `Build-Bundle.ps1` now extracts the archive it has just written and parses **every .ps1 inside the zip** with
+  `[System.Management.Automation.Language.Parser]`, the same parser the player's console uses. A bundle whose
+  scripts cannot be parsed is not written.
+- The terminator is restored in `orders/RUN-v130.19.ps1` (kept in the tree for the record) and the round was
+  re-issued as **v130.20** with identical game code.
+
+**Both checks were proved by breaking the file on purpose**: with the terminator removed the syntax gate prints
+`orders/RUN-v130.19.ps1:1 MissingTerminatorMultiLineComment ... FAIL`, and with it back, `PASS: 24 file(s)`.
+
+**The lesson, and it is the third time this project has learned it in a different costume:** a gate is only as
+good as the list it is given. v130.19's own bug log entry says it about the ink gate ("the card was not on the
+list"). One round later the same sentence was true of the parse gate. When you add a check, the first question
+is not "does it pass" but "which files did it actually open".

@@ -200,6 +200,13 @@ arrow   20,226 CONTINUE                             drawn once the night is answ
 
 `ALARM 1:15` is the night's clock counting the 75 seconds (docs/22 section 3), not a time of day.
 
+### And it shipped twice, because the handover could not run
+
+The first delivery (v130.19) was a bundle whose archive was correct and whose `RUN` script had an unclosed header
+comment. PowerShell refused it at line one. The game code was fine; the thing that installs it was not, and it
+was the one file no gate had ever opened. See `docs/90` BUG-099. **v130.20 is the same round, re-issued**, with
+the parse check moved into the bundle build so the artefact a player runs is the artefact that was verified.
+
 ### Why this round's gates are different
 
 Every one of the four is a **verb**, not a rect:
