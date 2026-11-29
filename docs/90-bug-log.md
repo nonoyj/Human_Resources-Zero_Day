@@ -2402,3 +2402,36 @@ Four defects, all in the INSTRUMENT. The light pass underneath was working.
 Three gates, and the first one is a gate about the INSTRUMENT rather than the light: Light() must
 capture the before-colour, must compare against it, must count per prop, and must not still contain
 `!Same(once, lifted)`. A measurement that cannot fail is not a measurement.
+
+### BUG-091, part 2: the lamp-off line reports 82 moved pixels, which cannot happen
+
+The player's console, after pressing K:
+
+    [HR//0D] menu light: 0 of 2908 surface px moved a step ...       (the line said 0)
+    (and the previous build's: 82 of 5081, then 82 of 2908)
+
+Both of those numbers are impossible, and this time it is arithmetic rather than suspicion:
+
+  - The pass writes `_room` in place, one step UP a ramp, and `BuildRoom()` rebuilds `_room` from the
+    sprites immediately before it (line 191: `_room = new Color32[W*H]`).
+  - Turning the lamp OFF can only remove light. Every candidate is therefore walked the same number of
+    steps or fewer, so its new value is either IDENTICAL to what is already in the buffer (and the
+    `add <= 0` guard `continue`s before `tried++`), or HIGHER on the ramp.
+  - A fresh buffer can never hold `lifted` at a candidate, so `once != lifted` cannot fire.
+
+  => A freshly built room with the lamp OFF MUST report 0. It reported 82, twice.
+
+That means on his machine either `BuildRoom()` is not what the pass runs against, or `_room[idx]` is not
+what the sprite put there. **This cannot be settled from the art and I am not going to guess at it
+again.** The line now carries the discriminator:
+
+    [HR//0D] menu light: ... Room rebuilt from N of 7 sprites. Objects: ...
+
+`N` is counted inside `Blit()` (a sprite increments it only if at least one of its pixels actually
+landed) and reset at the top of `BuildRoom()`. It also resolves the size question: his denominator was
+5081 where the shipped sprites give 14,729 tileable px in the same rectangle, which is what a partially
+composited room would look like.
+
+DELIBERATELY NOT DONE: the 5 collapsed ladder rungs (95 palette keys, 89 distinct colours) are left
+alone. Checked their cost -- the keyboard's top step is exact, one step of the mouse drifts in hue. The
+line now prints "21 of 26 rungs resolve" so it stops being re-discovered as a mystery.

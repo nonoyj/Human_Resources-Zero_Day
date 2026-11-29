@@ -73,6 +73,7 @@ namespace HRZeroDay.Game.Interaction
 
         /// <summary>What the last Light() pass measured (v130.11, BUG-090): printed, and readable by the HUD.</summary>
         private int _lastLiftTried, _lastLiftMoved;
+        private int _builtFrom;
 
         // HOW MANY room sprites Unity refused to hand over pixels for (BUG-082). Zero in a correct build.
         // Anything else means the room could not be composited and the fallback below is running.
@@ -187,6 +188,7 @@ namespace HRZeroDay.Game.Interaction
         {
             _room = new Color32[W * H];
             _roomMissing = 0;
+            _builtFrom = 0;                                  // how many room sprites landed, this build
             // BACK TO FRONT. The order is the room's depth order, not the draw order of the concept:
             // wall, window (the cold key's source), the rail of screens, the lamp (the warm key), the
             // monitor, the server in the corner, and the desk in front of all of it.
@@ -447,7 +449,8 @@ namespace HRZeroDay.Game.Interaction
             // own materials did not move, and that is now what this line reports.
             Debug.Log("[HR//0D] menu light: " + movedPx + " of " + tried + " surface px moved a step, " +
                       MenuLayout.Lights().Length + " sources, ladder " + up.Count + " of " +
-                      MenuLayout.Ramps.GetLength(0) + " rungs resolve. Objects: " +
+                      MenuLayout.Ramps.GetLength(0) + " rungs resolve. Room rebuilt from " + _builtFrom +
+                      " of 7 sprites. Objects: " +
                       Family("mug", famInk, famMoved, 0) + ", " +
                       Family("keyboard", famInk, famMoved, 1) + ", " +
                       Family("mouse", famInk, famMoved, 2) + ", " +
@@ -713,6 +716,7 @@ namespace HRZeroDay.Game.Interaction
             }
 
             int tw = tex.width, th = tex.height;
+            bool laid = false;
             for (int y = 0; y < th; y++)
             {
                 int dy = y0 + y;
@@ -724,8 +728,10 @@ namespace HRZeroDay.Game.Interaction
                     var c = px[(th - 1 - y) * tw + x];   // GetPixels32 is bottom-up; the buffer is top-down
                     if (c.a == 0) continue;
                     _room[dy * W + dx] = c;
+                    laid = true;
                 }
             }
+            if (laid) _builtFrom++;
             return true;
         }
 
