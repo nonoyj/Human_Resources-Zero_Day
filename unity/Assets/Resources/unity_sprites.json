@@ -21,7 +21,7 @@
     "stamps": 2,
     "desk": 25,
     "backgrounds": 4,
-    "menu": 8,
+    "menu": 9,
     "fx": 3,
     "fonts": 1,
     "sweep": 5
@@ -2938,7 +2938,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "menu",
-      "sha256_16": "31c2cfa709810378",
+      "sha256_16": "8249df78ca7ebf08",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -2958,6 +2958,25 @@
       "spriteMode": "Single",
       "kind": "menu",
       "sha256_16": "510010dd6344972a",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/menu/lamp_glow.png",
+      "assetPath": "Assets/Art/Kit/menu/lamp_glow.png",
+      "width": 480,
+      "height": 270,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "menu",
+      "sha256_16": "70ad5b820eba7482",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",

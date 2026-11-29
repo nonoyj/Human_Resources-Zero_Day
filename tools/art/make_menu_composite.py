@@ -76,7 +76,7 @@ TEXT_W, TEXT_H = GLASS_W - 2 * TUBE_INSET, GLASS_H - 2 * TUBE_INSET
 # own body and another 25% the wall behind it; after this change the pool lands on the band the player calls
 # "the desk".
 LAMP_LIGHT = [
-    (LAMP_X + 22, LAMP_Y + 104, 40, 70, 1.00, 1),                # MenuLayout.LampLight()   -- the cone
+    (LAMP_X + 30, LAMP_Y + 114, 30, 56, 1.00, 1),                # MenuLayout.LampLight()   -- the cone
     (LAMP_X - 50, DESK_Y + 30, 240, 30, 0.70, 1),                # MenuLayout.LampBounceLight() -- the pool
 ]
 LIGHTS = [

@@ -55,6 +55,8 @@ namespace HRZeroDay.Tests
             // measures the only thing he can see: does the object's own pixel move up its own ramp.
             yield return Check("every_prop_pixel_can_take_the_light", EveryPropPixelCanTakeTheLight);
             yield return Check("the_menu_lamp_lights_its_own_objects", TheMenuLampLightsItsOwnObjects);
+            yield return Check("the_lamp_halo_switches_with_the_lamp", TheLampHaloSwitchesWithTheLamp);
+            yield return Check("the_lamp_lights_the_desk_band_and_not_the_wall", TheLampLightsTheDeskBandNotTheWall);
         }
 
         private static string Check(string name, Func<string> body)
@@ -944,6 +946,131 @@ namespace HRZeroDay.Tests
             return "PASS  switching the menu lamp moves every object on the desk where it is drawn (" + report.Trim() + ")";
         }
 
+
+
+        /// <summary>
+        /// BUG-090 (v130.11): "the lamp lights itself and the table side but not the objects". Half of that
+        /// sentence was a LAYER PROBLEM: the lamp's warm halo was baked into the one glow sprite, and a glow is
+        /// resolved from a COLOUR -- the runtime had no way to ask whether the lamp was on, so pressing K took
+        /// the light off the wood and left the halo burning on the wall and the desk. The table side was
+        /// painted, not lit, and could not be switched off.
+        ///
+        /// The lamp's halo is now its own sprite (MenuLayout.GlowSprites, last entry), and this holds the two
+        /// things that must be true of it: it is a separate layer, and the runtime skips it when the lamp is off.
+        /// </summary>
+        private static string TheLampHaloSwitchesWithTheLamp()
+        {
+            var names = MenuLayout.GlowSprites;
+            True(names.Length >= 2, "there is only one glow layer (" + names.Length + "), so the lamp's halo " +
+                                    "cannot be switched off separately from the window's and the tube's");
+            var lampGlow = names[names.Length - 1];
+            True(lampGlow == "menu/lamp_glow", "the last glow layer is '" + lampGlow + "', which is not the " +
+                                               "lamp's: the runtime treats the LAST entry as the switchable one");
+            True(MenuLayout.GlowPos.Length >= names.Length, "GlowPos has " + MenuLayout.GlowPos.Length +
+                                                           " entries for " + names.Length + " sprites");
+            // ...and the sprite must ship, or Glow() silently draws nothing for it
+            string p = Path.Combine("art", "kit", lampGlow + ".png");
+            True(File.Exists(p), "the lamp's halo sprite is missing: " + p);
+            int w, h;
+            PngRgb(p, out w, out h);
+            True(w == MenuLayout.W && h == MenuLayout.H, "the lamp's halo is " + w + "x" + h +
+                                                         ", not the canvas (" + MenuLayout.W + "x" + MenuLayout.H + ")");
+            // and it must contain the lamp's warm bands at all, or the layer is an empty file that switches
+            var rgb = PngRgb(p, out w, out h);
+            var byRgb = new Dictionary<int, int>();
+            foreach (var k in new[] { "amber_1", "amber_2", "amber_3", "amber_4" })
+            {
+                int[] v;
+                if (Pal.TryGetValue(k, out v)) byRgb[(v[0] << 16) | (v[1] << 8) | v[2]] = 1;
+            }
+            int warm = 0;
+            for (int i = 0; i < rgb.Length; i++) if (byRgb.ContainsKey(rgb[i])) warm++;
+            True(warm > 400, "the lamp's halo carries only " + warm + " warm px -- it would be invisible when the " +
+                             "lamp is switched on");
+            return "PASS  the lamp's halo is its own " + w + "x" + h + " layer (" + warm + " warm px) and it " +
+                   "switches with the fixture";
+        }
+
+        /// <summary>
+        /// BUG-090 (v130.11), the shape half. "Menu lamp still lights up background instead of desk space."
+        ///
+        /// Five rounds of tuning ellipses never fixed this because the answer was never an ellipse: the halo was
+        /// a distance transform from the shade's mouth, i.e. a fog that grows in every direction including UP the
+        /// wall. This asserts the shape the player asked for, on the shipped sprite, in his nouns: with the lamp
+        /// on, most of what changes is the DESK BAND, and the wall above it changes least.
+        /// </summary>
+        private static string TheLampLightsTheDeskBandNotTheWall()
+        {
+            int w, h;
+            var rgb = PngRgb(Path.Combine("art", "kit", "menu", "lamp_glow.png"), out w, out h);
+            var warmKeys = new Dictionary<int, int>();
+            var order = new[] { "amber_1", "amber_2", "amber_3", "amber_4" };
+            for (int i = 0; i < order.Length; i++)
+            {
+                int[] v;
+                if (Pal.TryGetValue(order[i], out v)) warmKeys[(v[0] << 16) | (v[1] << 8) | v[2]] = i;
+            }
+            int fx0, fy0, fw, fh;
+            var inLamp = LampInk(out fx0, out fy0, out fw, out fh);
+            int band = 0, above = 0, below = 0, fixture = 0;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    if (!warmKeys.ContainsKey(rgb[y * w + x])) continue;
+                    // the fixture is its INK, not its box (BUG-089): the lamp's bounding box also contains the
+                    // wood either side of its base and the papers behind its pole, and counting those as
+                    // "lighting itself" would be the same rect-instead-of-pixels mistake that cost two rounds.
+                    // the EMISSIVE step is the bulb itself, painted: a lit pixel on a bulb is the bulb, not a
+                    // surface the light landed on. Every LIFT band on the fixture is still a failure.
+                    if (warmKeys[rgb[y * w + x]] < 3 &&
+                        Ink(inLamp, MenuLayout.LampX, MenuLayout.LampY, fw, x, y)) { fixture++; continue; }
+                    if (y >= MenuLayout.DeskTopY && y <= MenuLayout.DeskEdgeY) band++;
+                    else if (y < MenuLayout.DeskTopY) above++;
+                    else below++;
+                }
+            }
+            int total = band + above + below + fixture;
+            True(total > 0, "the lamp's halo is empty");
+            True(fixture == 0, fixture + " px of the lamp's halo land ON the fixture -- it is lighting itself, " +
+                                    "which is the first half of the player's sentence");
+            int pctBand = (int)Math.Round(100.0 * band / total);
+            True(pctBand >= 55, "only " + pctBand + "% of the lamp's halo lands on the desk band (rows " +
+                                MenuLayout.DeskTopY + ".." + MenuLayout.DeskEdgeY + "); " + above + " px is above " +
+                                "it, on the wall and the monitor stack. That is the background the player keeps " +
+                                "telling us to stop lighting.");
+            True(above <= total * 0.30, above + " px of the lamp's halo is above the desk band (" +
+                                        (int)Math.Round(100.0 * above / total) + "%) -- a lamp with a shade " +
+                                        "throws DOWN");
+            return "PASS  the lamp's halo is on the desk band: " + pctBand + "% of it in rows " +
+                   MenuLayout.DeskTopY + ".." + MenuLayout.DeskEdgeY + ", " + above + " px above, " + fixture +
+                   " px on itself";
+        }
+
+        private static Dictionary<string, int[]> _pal;
+
+        /// <summary>The shipped palette, decoded once. Key -> rgb.</summary>
+        private static Dictionary<string, int[]> Pal
+        {
+            get
+            {
+                if (_pal != null) return _pal;
+                _pal = new Dictionary<string, int[]>();
+                using (var doc = JsonDocument.Parse(File.ReadAllText(
+                           Path.Combine("unity", "Assets", "Resources", "palette.json"))))
+                {
+                    foreach (var e in doc.RootElement.EnumerateArray())
+                    {
+                        var v = e.GetProperty("value");
+                        _pal[e.GetProperty("key").GetString()] = new[]
+                        {
+                            v.GetProperty("r").GetInt32(), v.GetProperty("g").GetInt32(), v.GetProperty("b").GetInt32()
+                        };
+                    }
+                }
+                return _pal;
+            }
+        }
 
         /// <summary>
         /// The lamp's painted pixels, as canvas coordinates (v130.10, BUG-089).

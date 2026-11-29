@@ -101,12 +101,19 @@ namespace HRZeroDay.Core.Rules
             // gives it. Splitting it per-object would mean three overlapping band maps fighting at their
             // intersections; one map has one answer everywhere.
             "menu/glow",
+            // v130.11 (BUG-090): the lamp's own halo is a SECOND sprite, so it can be switched. The warm bands
+            // used to be baked into the map above, and a glow is read from a COLOUR -- the runtime had no way to
+            // ask whether the lamp was on, so K took the light off the desk and left the halo burning. The two
+            // layers now also have different shapes: `glow` is the distance map of the window and the tubes,
+            // `lamp_glow` is a CAST (apex at the shade's mouth, widening as it falls, landing on the wood).
+            "menu/lamp_glow",
         };
 
         /// <summary>The canvas position of each GlowSprites entry.</summary>
         public static readonly int[][] GlowPos =
         {
             new[] { 0, 0 },        // 480x270
+            new[] { 0, 0 },        // 480x270 -- the lamp's cast, same canvas
         };
 
         /// <summary>
@@ -379,7 +386,11 @@ namespace HRZeroDay.Core.Rules
             // The cone now hangs from the shade's mouth (sprite rows 8..28) down to row 236, so it is the
             // light FALLING, and it stops one row short of LampY + 132: a cone may not reach the wood, that
             // is the pool's job, and the tests say so.
-            return new LightSource(LampX + 22, LampY + 104, 40, 70, 1.00, 1);
+            // v130.11 (BUG-090): narrower and lower. At (444,166) 40x70 the cone's left edge (x404) reached
+            // the monitor stack at x366..436 and lit the wall the player says should stay dark. (452,176) 30x56
+            // covers x422..482, rows 120..232: still under the shade's mouth, still off the wood (that is the
+            // pool's job), and no longer touching the stack.
+            return new LightSource(LampX + 30, LampY + 114, 30, 56, 1.00, 1);
         }
 
         /// <summary>

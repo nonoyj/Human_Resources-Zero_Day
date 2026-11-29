@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
 from PIL import Image, ImageDraw  # noqa: E402
 
 import make_menu_composite as mc  # noqa: E402
+import make_menu_room as mr  # noqa: E402          # the glow sprite is generated there
 
 W, H = 480, 270
 DESK_Y, DESK_TOP = 150, 176
@@ -92,6 +93,104 @@ def _walk(up, c, steps):
     return c
 
 
+_GLOW = None
+
+
+def _glow(lamp=False):
+    """menu/glow.png (cold only) and menu/lamp_glow.png (the lamp's cast), as the game loads them."""
+    global _GLOW
+    if _GLOW is None:
+        _GLOW = (mr.glow(lamp=False).load(), mr.lamp_glow().load())
+    return _GLOW[1] if lamp else _GLOW[0]
+
+
+# MenuLayout.GlowRamp, weakest first. Indices 3..5 are the lamp's warm bands and 7 is its hot specular.
+GLOW_RAMP = ['teal_2', 'cyan_0', 'cyan_1', 'amber_1', 'amber_2', 'amber_3', 'cyan_2', 'amber_4']
+GLOW_WARM = (3, 4, 5, 7)
+
+
+def glow_pass(px, lamp_on: bool):
+    """
+    MenuView.Glow(): the third pass, and until v130.11 this tool did not model it at all -- so every picture it
+    drew and every number it printed described a room with two light passes when the game runs three.
+
+    The layer is a STRENGTH map: each glow pixel ranks in GlowRamp, and the rank says how far to lift the
+    surface UNDER it along that surface's own ramp. Rank >= 6 is EMISSIVE and is painted as-is.
+
+    It also never asked whether the lamp was on: the warm bands were baked into the sprite, so switching the
+    lamp off left its halo burning on the wall and the wood. That is half of "the lamp lights the table side but
+    not the objects" -- the half that DOES light the table side, and could not be switched off.
+    """
+    g = _glow(lamp=False)
+    gl = _glow(lamp=True)
+    palette = mc.PALETTE
+    up = {}
+    for a, b in mc.RAMPS:
+        if a in palette and b in palette:
+            up.setdefault(palette[a], palette[b])
+    strength = {}
+    for i, k in enumerate(GLOW_RAMP):
+        if k in palette:
+            strength.setdefault(palette[k], i)
+    layers = [(g, True)] + ([(gl, False)] if lamp_on else [])   # layer, and whether it survives the lamp switch
+    for y in range(H):
+        for x in range(W):
+            c = px[x, y]
+            if c[3] == 0:
+                continue
+            if GLASS_BOX[0] <= x < GLASS_BOX[2] and GLASS_BOX[1] <= y < GLASS_BOX[3]:
+                continue                                    # never wash the tube
+            _paint_glow_at(px, palette, up, strength, layers, x, y)
+
+
+def glow_pass(px, lamp_on: bool):
+    """
+    MenuView.Glow(), all of it: TWO layers now (v130.11). `menu/glow` is the cold map the window and the tubes
+    own; `menu/lamp_glow` is the lamp's cast and it is only composited while the lamp is on. Each pixel is a
+    STRENGTH -- its rank in GlowRamp -- and the rank says how far to lift the surface under it along that
+    surface's own ramp; rank >= 6 is emissive and is painted as-is.
+    """
+    palette = mc.PALETTE
+    up = {}
+    for a, b in mc.RAMPS:
+        if a in palette and b in palette:
+            up.setdefault(palette[a], palette[b])
+    strength = {}
+    for i, k in enumerate(GLOW_RAMP):
+        if k in palette:
+            strength.setdefault(palette[k], i)
+
+    layers = [_glow(lamp=False)]
+    if lamp_on:
+        layers.append(_glow(lamp=True))
+
+    for layer in layers:
+        for y in range(H):
+            for x in range(W):
+                c = px[x, y]
+                if c[3] == 0:
+                    continue
+                if GLASS_BOX[0] <= x < GLASS_BOX[2] and GLASS_BOX[1] <= y < GLASS_BOX[3]:
+                    continue                                # never wash the tube
+                gc = layer[x, y]
+                if not gc[3]:
+                    continue
+                rank = strength.get(gc[:3])
+                if rank is None:
+                    continue
+                now = c[:3]
+                if rank >= 6:
+                    px[x, y] = gc[:3] + (255,)               # emissive: a specular is painted
+                    continue
+                steps = 1 if rank in (0, 3) else 2
+                for _ in range(steps):
+                    nxt = up.get(now)
+                    if nxt is None:
+                        break
+                    now = nxt
+                px[x, y] = now + (255,)
+
+
 def build(lamp_on: bool):
     img = mc.compose().convert('RGBA')
     px = img.load()
@@ -113,6 +212,7 @@ def build(lamp_on: bool):
             if lit is None:
                 continue
             px[x, y] = lit + (255,)
+    glow_pass(px, lamp_on)                                  # ...and the glow, exactly as BuildRoom does
     return img.convert('RGB')
 
 

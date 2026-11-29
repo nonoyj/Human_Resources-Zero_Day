@@ -75,6 +75,9 @@ WIN_W, WIN_H = 88, 160
 STACK_W, STACK_H = 70, 108
 SRV_W, SRV_H = 26, 112
 LAMP_W, LAMP_H = 56, 132
+LAMP_X, LAMP_Y = 422, 62        # where the lamp sprite is blitted (MenuLayout.LampX/LampY)
+DESK_Y = 150                    # MenuLayout.DeskY
+GLASS_X, GLASS_Y = 104 + 26, 10 + 12      # MenuLayout.GlassX / GlassY
 DESK_H = 120
 DESK_TOP = 26          # the slab starts here: above it is transparent headroom for the steam
 GROUND_X0 = 406               # the desk's right end: only right of it can you see the floor
@@ -1188,9 +1191,10 @@ def kit_rgba(rel):
     return Image.open(os.path.join(ROOT, 'art', 'kit', rel)).convert('RGBA')
 
 
-def glow():
+def glow(lamp=True):
     """
-    The glow layer: ONE sprite, the size of the canvas.
+    The glow layer: ONE sprite, the size of the canvas. `lamp=False` strips the lamp's own bands, leaving the
+    cold map: this is menu/glow.png, the layer the TUBE and the WINDOW own.
 
     Built from distance transforms of the emitters' own silhouettes (so the light hugs the tall window, the
     cluster's tubes and the lamp's mouth), then banded and ORDERED-DITHERED, never outlined: v119.0 gave the
@@ -1199,6 +1203,8 @@ def glow():
     them one or two steps up that surface's own ramp, and no pixel of this layer is painted as a colour.
     """
     cold, warm, solid, w, h = _emitters()
+    if not lamp:
+        warm = [[False] * w for _ in range(h)]      # the lamp's map is lamp_glow(), not this one
     dc = _distance(cold, w, h)
     dw = _distance(warm, w, h)
     img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
@@ -1225,11 +1231,11 @@ def glow():
             if BAYER4[y & 3][x & 3] / 16.0 >= dens:
                 continue
             out[x, y] = rgba(key)
-    _highlights(out, w, h)
+    _highlights(out, w, h, lamp=lamp, cold=cold, dc=dc)
     return img
 
 
-def _highlights(out, w, h):
+def _highlights(out, w, h, lamp=True, cold=None, dc=None):
     """
     THE HIGHLIGHTS (v119.1). The player asked for stronger highlights and this is the honest version of that
     request: not a brighter wash, but the handful of places where a real light source would produce a
@@ -1257,10 +1263,12 @@ def _highlights(out, w, h):
     # (inside the glass, at least 3 px from its frame: the sprite is 88x160 and its glazing starts at 5,5)
     dot(8 + 56, 10 + 74, hot, 2)
     dot(8 + 22, 10 + 60, hot, 1)
-    # the lamp: the rim of the shade where the bulb's light escapes, and the bulb itself
-    dash(430, 62 + 88, 10, warm)
-    dot(437, 62 + 92, warm, 2)
-    dot(439, 62 + 90, warm, 1)
+    # the lamp: the rim of the shade where the bulb's light escapes, and the bulb itself. These belong to the
+    # lamp's OWN layer now (v130.11), so they switch with the fixture instead of burning on in the cold map.
+    if lamp:
+        dash(430, 62 + 88, 10, warm)
+        dot(437, 62 + 92, warm, 2)
+        dot(439, 62 + 90, warm, 1)
     # the tube's glass: one glint in the top-left corner of the picture area, the way a CRT photographs
     dot(MenuGlassX() + 8, MenuGlassY() + 6, hot, 3)
     dot(MenuGlassX() + 8, MenuGlassY() + 8, hot, 2)
@@ -1349,6 +1357,118 @@ def DesktopCupY():
     return DESK_TOP + 2 + 23
 
 
+# ===================================================================================== lamp halo
+#  THE LAMP'S OWN LAYER (v130.11, BUG-090). Two things were wrong with having the lamp baked into the one glow
+#  sprite, and both are the player's complaint:
+#
+#    1. It could not be switched off. The warm bands were art, and the runtime's Glow() reads a colour, not a
+#       lamp state -- so pressing K took the light off the desk and left the halo burning on the wall and the
+#       wood. That is exactly "it lights itself and the table side": the table side was painted, not lit.
+#    2. It had no SHAPE. The halo was a distance transform from the shade's mouth: a soft round fog that grew
+#       outward in every direction, including UP the wall. Five rounds of "the lamp still lights up background"
+#       is a player describing a fog. A lamp with a shade throws a CONE, and it throws it DOWN.
+#
+#  So this is a second switchable layer, and it is drawn as a cast: an apex at the shade's mouth, a cone that
+#  widens as it falls, landing as an ellipse on the wood, plus a short warm spill up the wall AROUND the shade
+#  (the light that bounces off the shell) but never a band across the top of the room.
+LAMP_APEX = (446, 96)          # the shade's mouth
+LAMP_LANDING = (392, 190)      # where the cone lands on the wood
+LAMP_CAST_HALF = (86, 16)      # half-width, half-height of that landing on the desk band
+LAMP_WALL_Y = 150              # below this the wall is over; the band the player points at starts here
+
+
+def lamp_glow():
+    """
+    menu/lamp_glow.png -- the lamp's own switchable halo, in the same STRENGTH format as menu/glow.png.
+
+    Three parts, and the constraint that matters is WHERE they stop:
+
+      1. A BEAM from the shade's mouth down to the desk: narrow (8 px at the mouth, 26 px at the wood), and
+         only ever the weakest band. It is the visible path of the light, not a wash.
+      2. A POOL on the desk band -- an ellipse centred under the shade, widening to the objects. This is the
+         part the player has been asking for since v126: light on the wood, not on the wall behind it.
+      3. The bulb, one painted specular at the mouth.
+
+    WHAT IT DELIBERATELY DOES NOT DO: reach above the desk band. The previous version was a distance transform
+    from the mouth, i.e. a fog that grew in every direction including up the wall -- and "the lamp still lights
+    up background instead of desk space" is a player describing exactly that shape. The wall above the band is
+    lit by the tube and the window; the lamp's job starts at the wood.
+    """
+    w, h = W, H
+    img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    out = img.load()
+    bands = WARM_RAMP                                    # amber_1 -> amber_3, weakest first
+    ax, ay = LAMP_APEX
+    lx, ly = LAMP_LANDING
+    rhx, rhy = LAMP_CAST_HALF
+
+    # the fixture is where the light leaves from: it is not a surface
+    solid = [[False] * w for _ in range(h)]
+    sp = kit_rgba('menu/lamp.png')
+    for yy in range(sp.height):
+        for xx in range(sp.width):
+            if sp.getpixel((xx, yy))[3]:
+                cx2, cy2 = LAMP_X + xx, LAMP_Y + yy
+                if 0 <= cx2 < w and 0 <= cy2 < h:
+                    solid[cy2][cx2] = True
+
+    def band_at(strength, x, y, levels=3, top=0.62, mid=0.40, low=0.22):
+        """Ordered-dithered band choice: strength 0..1 -> one of the warm steps, or nothing."""
+        if strength <= 0.0:
+            return None
+        level = int(strength * (levels + 0.34) + (BAYER4[y & 3][x & 3] / 16.0 - 0.5) * 1.2)
+        if level < 0:
+            return None
+        level = min(levels - 1, level)
+        dens = (top, mid, low)[level]
+        if BAYER4[y & 3][x & 3] / 16.0 >= dens:
+            return None
+        return bands[level]
+
+    # 1. the BEAM: straight down from the mouth, widening as it falls, weakest band only
+    # THE BEAM IS SHORT ON PURPOSE. It starts at the shade's mouth and is visible only for the last stretch
+    # before the wood (rows 122 on): a full-length beam from row 96 is 54 rows of lit WALL, which is the thing
+    # the player has asked five times to stop happening.
+    for y in range(LAMP_WALL_Y - 28, LAMP_WALL_Y + 34):
+        t = (y - ay) / float(ly - ay)
+        if t > 1.0:
+            break
+        cx = ax + (lx - ax) * t
+        half = 8.0 + 18.0 * t
+        for x in range(int(cx - half) - 1, int(cx + half) + 2):
+            if not (0 <= x < w) or solid[y][x]:
+                continue
+            edge = 1.0 - abs(x - cx) / (half + 1.0)
+            if edge <= 0:
+                continue
+            key = band_at(0.26 * edge, x, y, levels=1, top=0.34, mid=0.20, low=0.10)
+            if key:
+                out[x, y] = rgba(key)
+
+    # 2. the POOL on the desk band
+    for y in range(LAMP_WALL_Y - 4, min(h, ly + rhy + 8)):
+        for x in range(max(0, lx - rhx - 6), min(w, lx + rhx + 6)):
+            if solid[y][x]:
+                continue
+            dx = (x - lx) / float(rhx)
+            dy = (y - ly) / float(rhy)
+            d = (dx * dx + dy * dy) ** 0.5
+            if d >= 1.0:
+                continue
+            # ONE step of warmth at the core, not two: the second step is daylight in this room. The pool is a
+            # lamp on a desk, and the props under it should look warm, not bleached.
+            key = band_at((1.0 - d) ** 0.9, x, y, levels=2, top=0.68, mid=0.34)
+            if key:
+                out[x, y] = rgba(key)
+
+    # 3. the bulb: the only painted pixel in this layer
+    for i in range(3):
+        px2, py2 = LAMP_X + 14 + i, LAMP_Y + 30
+        if 0 <= px2 < w and 0 <= py2 < h:
+            out[px2, py2] = PALETTE['amber_4'] + (255,)
+    return img
+
+
 def main():
     if not HAVE_PIL:
         if '--check' in sys.argv:
@@ -1368,7 +1488,8 @@ def main():
         'menu/lamp.png': lamp(),
         'menu/desk.png': desk(),
         # the glow layer: a SEPARATE set of sprites, blitted after the light pass and the vignette
-        'menu/glow.png': glow(),
+        'menu/glow.png': glow(lamp=False),           # the tube's and the window's map only
+        'menu/lamp_glow.png': lamp_glow(),           # the lamp's own switchable cast
     }
     bad = palette_gate(pieces.values())
     problems = structural_gate(pieces)

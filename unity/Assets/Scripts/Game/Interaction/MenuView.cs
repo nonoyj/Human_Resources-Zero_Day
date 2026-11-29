@@ -453,6 +453,12 @@ namespace HRZeroDay.Game.Interaction
 
             for (int i = 0; i < MenuLayout.GlowSprites.Length; i++)
             {
+                // THE LAMP'S HALO SWITCHES (v130.11, BUG-090). MenuLayout lists the lamp's cast LAST; it is the
+                // only glow layer that belongs to a fixture the player can turn off, and until this round the
+                // two were one baked sprite, so pressing K left a warm halo on the wall and the wood with no
+                // light under it. That is what "it lights itself and the table side" meant.
+                bool isLampGlow = i == MenuLayout.GlowSprites.Length - 1;
+                if (isLampGlow && !_lampOn) continue;
                 var tex = Resources.Load<Texture2D>(KitRoot + MenuLayout.GlowSprites[i]);
                 if (tex == null) continue;                       // a missing glow is a soft failure
                 Color32[] px;

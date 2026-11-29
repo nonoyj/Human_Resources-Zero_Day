@@ -70,6 +70,7 @@ READABLE = (
     'Art/Kit/menu/desk.png',
     'Art/Kit/menu/lamp.png',
     'Art/Kit/menu/glow.png',
+    'Art/Kit/menu/lamp_glow.png',          # v130.11: the lamp's own halo, read by Glow() with GetPixels32
     'Art/Kit/menu/glow_lamp.png',
     'Art/Kit/menu/glow_tube.png',
     'Art/Kit/menu/glow_window.png',
