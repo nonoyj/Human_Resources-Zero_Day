@@ -11,7 +11,9 @@
 #
 # THE TWO-VARIANT RULE (BUG-049). This copy keeps $want EMPTY: any hash written here becomes a lie the
 # moment the zip is rebuilt. The OTHER copy, the one inside the zip, is the same file.
-# The delivery message quotes the sha256, and this block PRINTS the one it measured so the two can be compared.
+# The zip is NOT byte-reproducible (the build stamps times into it), so the delivery message quotes its SIZE and
+# the commit it was built from, and this block PRINTS the sha256 of the bytes you actually have. Same size, same
+# commit, same game. A different size is a different build -- download again.
 $want = ''
 
 $ErrorActionPreference = 'Stop'

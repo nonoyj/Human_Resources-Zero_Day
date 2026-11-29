@@ -29,6 +29,11 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
   zip carries build timestamps. So: the COMMIT identifies the build; the md5 identifies the upload only. Never call a
   player's copy stale on an md5 difference alone -- compare the commit the zip reports.
 
+- ONE UNBREAKABLE LAG: a file inside the zip cannot record the size/md5/Drive id of the upload that contains it.
+  So the numbers below are always the numbers of the PREVIOUS build, and the repo's HEAD is always at least one
+  docs-only commit ahead of the zip. The game code, the gates and every script are identical; only those numbers
+  differ. Do not "fix" this by rebuilding after writing the numbers -- that regenerates the problem forever.
+
 - THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `15J13FO2boTzgI3GJhAJ0sEer__Inrx2q` (20,641,771 B, md5
   `f83b9bf07e6ced90dab7adcdbfb16e12`, commit `a579f0c`), the three-screen
   render `1lio1v4W5wv_oDrLV5QYYmVDaC5UNizwa`, plus the untouched long-term archive
