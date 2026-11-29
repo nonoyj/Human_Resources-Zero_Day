@@ -150,3 +150,7 @@ backend/.pytest_cache/
 .cache/
 .dotnet/
 .npm/
+
+# ---------- agent sandbox ----------
+# local toolchain paths for this workspace only; never part of the game
+.arena-env
