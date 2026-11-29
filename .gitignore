@@ -57,6 +57,7 @@ Unselected files/
 bin/
 *.dll
 .dotnet/
+.dotnet-sdk/
 .local/
 .cache/
 uploads/
