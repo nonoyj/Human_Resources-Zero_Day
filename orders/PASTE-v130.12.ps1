@@ -12,7 +12,7 @@
 # working. Press K once and paste the new line; it now counts every pixel of each prop's own materials.
 # ==========================================================================================
 $ErrorActionPreference = 'Stop'
-$name = 'HR-ZeroDay-bundle-v130.11.zip'
+$name = 'HR-ZeroDay-bundle-v130.12.zip'
 # THE TWO-VARIANT RULE (BUG-049). This loose copy keeps $want EMPTY: any hash written here becomes a lie the
 # moment the next bundle is built. Build-Bundle.ps1 stamps THE PACKAGED COPY inside the zip with the hash of the
 # zip it is in, and reads it back to prove it. With an empty stamp this block still refuses a short file and a
@@ -28,7 +28,7 @@ $base = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOM
 if (-not $base) { Write-Host '  [FAIL] I cannot find your home folder, so I cannot find Downloads.' -ForegroundColor Red; exit 1 }
 $zip   = Join-Path (Join-Path $base 'Downloads') $name
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.11'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.12'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -45,14 +45,14 @@ $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
 $len = (Get-Item -LiteralPath $zip).Length
 if ($want) {
     if ($got -ne $want) {
-        Die ("this is NOT the v130.11 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")
+        Die ("this is NOT the v130.12 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")
     }
-    Ok "sha256 matches -- this is the v130.11 bundle ($($len.ToString('N0')) bytes)"
+    Ok "sha256 matches -- this is the v130.12 bundle ($($len.ToString('N0')) bytes)"
 }
 else {
     # no hash in this copy: say exactly what WAS checked and nothing about a hash
     if ($len -lt 17500000) {
-        Die "the file is only $($len.ToString('N0')) bytes -- a full v130.11 bundle is about 17.3 MB. Delete it and download again."
+        Die "the file is only $($len.ToString('N0')) bytes -- a full v130.12 bundle is about 17.8 MB. Delete it and download again."
     }
     Ok "full-size file ($($len.ToString('N0')) bytes); sha256 measured: $got"
     Write-Host "         compare that sha256 with the one in my message -- step 2 also proves it is this round" -ForegroundColor Yellow
@@ -62,14 +62,14 @@ Step "2/5  the build inside it"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $z = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $names = @($z.Entries | ForEach-Object { $_.FullName }) } finally { $z.Dispose() }
-if ($names -notcontains 'HR-ZeroDay/orders/RUN-v130.11.ps1') { Die 'the archive has no orders/RUN-v130.11.ps1 -- it is a bundle from another round.' }
-Ok "the handover script for v130.11 is inside it ($($names.Count) entries)"
+if ($names -notcontains 'HR-ZeroDay/orders/RUN-v130.12.ps1') { Die 'the archive has no orders/RUN-v130.12.ps1 -- it is a bundle from another round.' }
+Ok "the handover script for v130.12 is inside it ($($names.Count) entries)"
 
 Step "3/5  extracting"
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
-$handover = Join-Path $stage 'HR-ZeroDay\orders\RUN-v130.11.ps1'
-if (-not (Test-Path -LiteralPath $handover)) { Die 'extracted, but orders\RUN-v130.11.ps1 is not there -- delete the zip and download it again.' }
+$handover = Join-Path $stage 'HR-ZeroDay\orders\RUN-v130.12.ps1'
+if (-not (Test-Path -LiteralPath $handover)) { Die 'extracted, but orders\RUN-v130.12.ps1 is not there -- delete the zip and download it again.' }
 Ok "extracted to $stage"
 
 Step "4/5  applying, pushing to front-end, running the gates (2-4 minutes)"
@@ -86,13 +86,21 @@ Write-Host ("  branch now : " + (git rev-parse --abbrev-ref HEAD)) -ForegroundCo
 Write-Host ("  main is at : " + (git rev-parse --short main) + "   <- untouched until you say so") -ForegroundColor Cyan
 Write-Host ("  front-end  : " + (git rev-parse --short front-end)) -ForegroundColor Cyan
 Write-Host ""
-Write-Host "  Send back: $(Join-Path $repo 'gate-v130.11.log')" -ForegroundColor Yellow
+Write-Host "  Send back: $(Join-Path $repo 'gate-v130.12.log')" -ForegroundColor Yellow
 
 # ============================== THEN LOOK AT THESE FIVE THINGS ==============================
 #   1. THE NEW LINE. In Play mode, before touching anything, find:
-#          [HR//0D] menu light: N of M surface px moved a step, 6 sources, ladder 21 of 26 rungs resolve.
-#            Objects: mug X% of N px, keyboard ..., mouse ..., papers ...
+#          [HR//0D] menu light: N of M surface px moved a step, 6 sources, ladder 21 of 26 rungs
+#            resolve. Room rebuilt from N of 7 sprites. Objects: mug X% of N px, keyboard ...
 #      That is the whole round in one line. Paste it.
+#      TWO THINGS TO LOOK AT IN IT:
+#        * "Room rebuilt from 7 of 7 sprites" -- if that says fewer, the room itself is not being drawn
+#          on your machine and the light has nothing to land on. That is the one thing I still cannot
+#          see from here.
+#        * with the lamp OFF, "N moved" must be 0. It was 82 on your machine, and 82 cannot happen: the
+#          pass walks pixels one step UP and only counts what it actually wrote. So if it says anything
+#          but 0 with the lamp off, the room is not being rebuilt before the light runs, and the line
+#          now tells us which half of that is true.
 #   2. PRESS K ONCE, then read the line again. The numbers should be DIFFERENT between the two states.
 #      If they are, the lamp is doing work and the question moves to whether a palette step is big
 #      enough for your eye (one step is 11.8 of 255 -- small but not invisible).
