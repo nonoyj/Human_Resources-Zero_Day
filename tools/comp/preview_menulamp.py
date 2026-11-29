@@ -19,7 +19,7 @@ TWO MEASUREMENTS, AND THE SECOND IS THE ONE THAT MATTERS
 
 USAGE
     python tools/comp/preview_menulamp.py --report
-    python tools/comp/preview_menulamp.py            # writes art/preview/v130.11-menu-lamp.png
+    python tools/comp/preview_menulamp.py            # writes art/preview/v130.12-menu-lamp.png
 """
 from __future__ import annotations
 
@@ -243,7 +243,7 @@ def bands(off, on):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default=os.path.join(ROOT, 'art', 'preview', 'v130.11-menu-lamp.png'))
+    ap.add_argument('--out', default=os.path.join(ROOT, 'art', 'preview', 'v130.12-menu-lamp.png'))
     ap.add_argument('--report', action='store_true')
     args = ap.parse_args()
 
