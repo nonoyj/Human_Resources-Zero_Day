@@ -22,6 +22,22 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
   Rule: ONE bundle, ONE read-me, ONE RUN/PASTE pair in the workspace at a time. The workspace is what we are
   working on; Drive is the archive.
 
+- v130.16 Drive receipts (the archive; the workspace holds only this round):
+  `HR-ZeroDay/` = `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`, 13 files.
+    bundle v130.16        `1RH31WW-C0RMcozxgGKfCtZeZ4LzH23G3`  19,521,979 B
+    read-me v130.16       `1GtEjFl0t6H4HEp3kyL7c2Ym89nfmOp3p`
+    gate log (agent)      `1UxCpLloA4oOjmKHI_BVp1SmLqXR3V3aq`
+    hud with contain      `1YlP5S-KdQT7tF_r3uCs2w9tGQ4aFysdE`
+    21-agent-handover.md  `1oA7Mcg6Ivjf1F50aMNzp5KrVZ2dnc4Y6`
+    20-the-contain...     `1w-bkDp6ZUgBIzoRe6__sqn7XwLLGU4fR`
+    19-hud-study          `1rf-2NLIHa0F2AS-OqYhBJKssO5ErH-d_`
+    hud-vs-reference.png  `1KEBit6HCRZY0OmGzU8SSSeNLk2496R18`
+    v130.15 bundle+readme `1NGQT4zHMS000am-2P4mxX_JlZJbu69xV` / `1b2r5sY3lGjDSWeUHdcJEFR-l1VKU8xnL`
+    v130.13 readme, two v130.13 pictures, and the v130.13 bundle (trashed): keep the read-me and pictures.
+  **Three zips were built for v130.16 in one round** (the C key, then the cleanup). Only the LAST hash is
+  quoted anywhere. The lesson: do not build until the round is finished -- every rebuild changes the bytes and
+  every quoted hash downstream goes stale.
+
 ## 2026-11-29 (v130.15 -- the contain mechanic, and the MUST READ I skipped)
 
 - "I got this idea, where there is an option where the player could actually capture if the applicant is
