@@ -1,50 +1,52 @@
-﻿<#
+<#
 .SYNOPSIS
-    v130.7, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
+    v130.9, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). It does NOT need the repo to be healthy first.
 
     WHAT THIS ROUND IS (read me, then run me):
 
-      Five answers came back last round. Three were yes. This round is about the two that were not, and both
-      of them turned out to be one old mistake wearing two hats: LIGHT THAT IS COMPUTED BUT NEVER DRAWN.
+      You said, for the fourth time: "the lamp still is not hitting the objects and only its background."
+      You were right, and your own console proved it -- this line:
 
-      * THE MUG, THE FORMS, THE KEYBOARD, THE WOOD -- "still no". I measured the bake itself first, on your
-        own desk_slab_M.png: with the lamp on, 57% of the slab's pixels change; with the tube off, 42%
-        change back. The maths was never the problem. The DELIVERY was: the lamp wrote its lit texture into a
-        new sprite, and anything that re-assigned that slot afterwards (the monitor redrawing its glass, the
-        applicant swapping a frame) silently orphaned it -- the picture was baked every frame and shown never,
-        with no error. It now re-attaches itself on every upload and PRINTS what it lit:
-            [HR//0D] the lamp's light baked 4 surface(s): KeyBoard, Forms, Cup, Desk
-        If it printed that, the light reached the screen; if it printed nothing, it says so in red and the
-        count is the answer. That line is the whole point of this round -- it can no longer fail quietly.
+            [HR//0D] the lamp's light lands on 0 of them   (then 1, 2, 3, in step with the tube)
 
-      * THE LAMP'S HALO. It was 96x120 of warm ramp, four solid bands, and it sat on top of the mug. It is
-        now 64x88, three steps, and only 4 of every 16 cells at the rim are filled -- a rim of light instead
-        of a second, smaller lamp.
+      was counting the SURFACES the bake owns, not the objects. `L_background, L_monitor, L_document,
+      L_lamp, L_desk_slab` -- five backgrounds. It grew with the TUBE because the tube is what bakes those
+      surfaces. The lamp was never mentioned in its own report.
 
-      * K / A TAP SEEMS RANDOM. It was: your click reached the router twice (the old Input.mousePresent path
-        and the Input System both delivered it), so one press flipped the lamp on and immediately off. Any
-        press inside 0.12 s of the last one is now ignored. One press, one change.
+      What changed, in the light itself:
 
-      * THE MENU'S MAIN MONITOR, in your words: "I meant the main monitor to light up and produce light to
-        the surrounding objects." It was one ellipse centred in the middle of the GLASS -- 98 px up the wall
-        from the desk it was meant to light, so the wall glowed and the wood did not. It is two sources now:
-        a wide wash laid flat on the desk in front of the tube, and a short glow up its own bezel. Measured
-        on the menu's own props: keyboard +1.96 ramp steps, mouse +1.23, forms +1.78, cup +1.30, all from
-        the tube alone. The room is also re-lit while you are on that screen, so it is drawn, not just
-        computed. It also has a switch of its own now -- **T**, or a click on the glass (not on the four rows,
-        which still belong to the door) -- so you can prove the light by taking it away.
+      * THE LAMP IS NOW THREE SOURCES WITH THREE JOBS -- the light leaving the shade painted on the wall
+        (444,116  66x46), the pool on the wood (390,205  120x40 @2.00), and the bounce that crosses the
+        table to the mug and the forms (170,196  300x50 @1.15). One switch still drives all three. Before,
+        one ellipse had to be both the wall glow and the desk light, and it sat at the fixture's foot on
+        the wall side with a 100 px reach starting at x 344 -- the mug (x 21..46) was outside it.
+      * THE POOL IS MEASURED WHERE YOU LOOK. With the tube on, pressing K now gains: coffee +1, forms +1,
+        keyboard +2, mouse +2 ramp steps, at the pixel each prop is drawn on.
+      * THE DISTANCE IS REAL. With the tube off, the lamp adds 2 steps at the mouse by the shade and 1 at
+        the coffee -- so the light has a near side and a far side instead of a flat wash.
+      * THE CONSOLE NOW ANSWERS YOUR SENTENCE. Next to the tube's line you will see
+
+            [HR//0D] the lamp on the objects: 4 of 4 gain a step when K is pressed (coffee +1.0 ...)
+
+        and, separately, the pool's surface count, labelled as the wall-side count. If the first line ever
+        says 0 of 4, the lamp is lighting the air again and it says so.
+
+      * AND YOUR DRIVE FOLDER IS FINALLY FILLED. Last round nothing was ever uploaded -- two folders named
+        HR-ZeroDay existed and both were empty. This round the zip is put INTO the folder you created, with
+        the gate log and the lamp preview beside it.
 
         What it leaves behind for me:
-        <repo>\gate-v130.7.log     every gate's full output, plus the ERROR/FAIL lines at the end
+        <repo>\gate-v130.9.log     every gate's full output, plus the ERROR/FAIL lines at the end
 
     Change $zip / $repo below if your paths differ. Nothing else needs editing.
 #>
+
 $ErrorActionPreference = 'Stop'
 
-# ---- BUG-049 (v130.7): THE WINDOW THAT CLOSES HAS NO REPORT -------------------------------------
+# ---- BUG-049 (carried since v130.8): THE WINDOW THAT CLOSES HAS NO REPORT -------------------------------------
 # The player pasted the block, the console ran the gates, and the window shut before the log could be read:
 # "The powershell automatically closes after pasting this command". A handover that destroys its own evidence
 # is not a handover. This script is a FILE, so it can hand itself to a console window that is told to stay
@@ -69,9 +71,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.7.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.9.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.7'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.9'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -79,12 +81,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.7 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.9 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.7 bundle is ~18 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.9 bundle is ~18 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -95,12 +97,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.7.ps1') {
-    Die ("this zip is not the v130.7 bundle -- it has no HR-ZeroDay/orders/RUN-v130.7.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.9.ps1') {
+    Die ("this zip is not the v130.9 bundle -- it has no HR-ZeroDay/orders/RUN-v130.9.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is ~17.9 MB (17,500,000 bytes or more).")
 }
-Ok "this is the v130.7 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.9 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -131,11 +133,11 @@ if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
 # ---------------------------------------------------------------- 3. push (no force, ever)
 Step "pushing to GitHub"
 Set-Location $repo
-# v130.7: TO A BRANCH, NOT TO main. The player asked for a front-end branch so that this round cannot land on
+# v130.9: TO A BRANCH, NOT TO main. The player asked for a front-end branch so that this round cannot land on
 # main before it has been looked at. `front-end` already holds every commit from main, so this is a
 # fast-forward and Push.ps1's no-force rule still holds. If the branch does not exist yet on your side, the
 # first line creates it from the bundle's history (which already contains it).
-# BUG-050 (v130.7): native git writes its ordinary chatter ("Already on 'front-end'") to STDERR, and under
+# BUG-050 (carried since v130.8): native git writes its ordinary chatter ("Already on 'front-end'") to STDERR, and under
 # $ErrorActionPreference='Stop' PowerShell 5.1 turns native stderr into a terminating error. The player's run
 # died on that line -- after the apply had already succeeded, so it looked like a failed round when nothing had
 # failed. Every git call below is given an exit code to check, never an error to throw.
@@ -165,7 +167,7 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.7.log'
+$log = Join-Path $repo 'gate-v130.9.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -190,6 +192,10 @@ function Try-Run ($label, $block) {
 
     '=== ArtPipeline (expect: ART PIPELINE OK) ==='
     Try-Run 'Test-ArtPipeline.ps1' { & '.\scripts\Test-ArtPipeline.ps1' }
+
+    '=== the standing orders are intact (expect: PASS) ==='
+    if (Have python) { Try-Run 'check_orders' { python tools/check_orders.py } }
+    else { '    python not on PATH -- skip (the art gate above already imports these files)' }
 
     '=== PowerShell parses (expect: PASS) ==='
     if (Have python) { Try-Run 'check_powershell_syntax' { python tools/check_powershell_syntax.py } }

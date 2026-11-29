@@ -108,3 +108,27 @@ states the COST in numbers the player made ("You approved 14. Nine of them were 
    archetypes, tells and paperwork.
 3. **The agent that worked the desk before you** -- is the previous officer's absence a thread that pays off in
    the ending film, or is DISPATCH's intro line just atmosphere?
+
+---
+
+## 5. v130.9 -- the lamp, settled by measurement (not by taste)
+
+**Received 2026-11-29, the player's fourth report of one sentence:** "the lamp still is not hitting the objects
+and only its background." Two findings, both from his own console, both recorded in `docs/90` as BUG-087.
+
+1. **A prop is not a surface.** `the lamp's light lands on N of them` was counting the surfaces the bake owns
+   (`L_background, L_monitor, L_document, L_lamp, L_desk_slab`) and grew in lockstep with the tube, because the
+   tube is what bakes them. The sentence was true and the number was answering a different question.
+2. **One ellipse cannot be both a wall glow and a desk light.** It sat at the fixture's foot on the wall side
+   `(444,180)` with a 100 px reach, so it began at x 344; the mug (x 21..46) and the forms (x 96..158) were
+   outside it in every configuration.
+
+**The decided shape of the fixture (rule, not a one-off tune):** a desk lamp is three sources -- **cone** painted
+on the wall behind the shade, **pool** on the wood where the shade points, **bounce** crossing the table to the
+far objects -- and ONE switch drives all three. Landed steps with the tube on: coffee +1, forms +1, keyboard +2,
+mouse +2. With the tube off the lamp is +2 at the mouse and +1 at the coffee, so the distance survives the
+3-step ceiling.
+
+**The rule this adds to every future light:** a gate must be written in the nouns the player uses (objects) at
+the pixels those objects are drawn on, and a difference measured with another light on must be measured again
+with it off, or the clamp to `Levels = 3` will report two different lights as equal.

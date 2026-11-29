@@ -21,6 +21,12 @@ USAGE
     python3 tools/check_powershell_syntax.py FILE ...   # just these
     PWSH=/tmp/pwsh/pwsh python3 tools/check_powershell_syntax.py
 
+    v130.9 NOTE (bug found by this round): the fallback had two false failures and would never print PASS on a
+    box without pwsh -- it looked for the `catch` INSIDE the try block (it belongs after the closing brace,
+    at depth 0), and its string stripper knew @'..'@ but not @".."@, so every here-string full of YAML braces
+    read as an unclosed `{`. Both are fixed; the fallback now reports balance only, as its label says. It went
+    unnoticed because every earlier round had pwsh on the path.
+
 EXIT
     0  PowerShell parsed every file.     1  at least one file does not parse.
     2  no pwsh found and the fallback check ran (NOT a pass, NOT a failure).
@@ -90,7 +96,12 @@ def strip_code(text):
         ch = text[i]
         two = text[i:i + 2]
         if in_here:
-            m = re.match(r"\n\s*" + re.escape(here_tag or "") + r"\s*'@", text[i - 1:])
+            # BOTH here-string forms (v130.9). PowerShell has @' ... '@ and @" ... "@; this stripper only knew
+            # the single-quoted one, so the body of every @" ... "@ -- full of `{` and `}` in YAML and JSON --
+            # was read as CODE and reported as an unclosed brace. A false FAIL on a correct script is the worst
+            # kind of gate: it teaches you to ignore the gate.
+            close = "'@" if (here_tag or "@'") == "@'" else '"@'
+            m = re.match(r"\n\s*" + re.escape(close), text[i - 1:])
             if m:
                 out.append("\n" * text[i - 1:i - 1 + len(m.group(0))].count("\n"))
                 i = i - 1 + len(m.group(0))
@@ -146,8 +157,8 @@ def strip_code(text):
             out.append(" ")
             i += 1
             continue
-        if two == "@'":
-            in_here, here_tag = True, "@'"
+        if two == "@'" or two == '@"':
+            in_here, here_tag = True, two
             out.append("  ")
             i += 2
             continue
@@ -192,19 +203,27 @@ def fallback_check(path):
                 stack.pop()
     for o, ol in stack:
         rows.append((path, ol, "Unclosed", "'%s' opened here is never closed" % o))
-    # every `try` needs a catch or a finally somewhere inside its own block
+    # every `try` needs a catch or a finally to go with it.
+    #
+    # v130.9: this used to look for the catch at depth 1 -- i.e. INSIDE the try block -- which is not where a
+    # catch lives. `try { ... } catch { ... }` puts the catch after the try block's closing brace, at depth 0.
+    # The check therefore reported every single honest try/catch in the repo as a structural error, and on a
+    # box without pwsh (no real parser) the gate could never print PASS at all.
     for m in re.finditer(r"\btry\b\s*\{", code):
         depth, i, found = 0, m.end() - 1, False
         while i < len(code):
             if code[i] == "{":
                 depth += 1
-            elif code[i] == "}":
+            elif code[i] == "}" and depth > 0:
                 depth -= 1
                 if depth == 0:
-                    break
-            elif depth == 1 and re.match(r"(catch|finally)\b", code[i:]):
-                found = True
-                break
+                    # step over whitespace only, so `} catch {` and `}\ncatch {` both count
+                    j = i + 1
+                    while j < len(code) and code[j] in " \t\r\n;":
+                        j += 1
+                    if re.match(r"(catch|finally)\b", code[j:]):
+                        found = True
+                        break
             i += 1
         if not found:
             rows.append((path, code[:m.start()].count("\n") + 1, "MissingCatchOrFinally",

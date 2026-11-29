@@ -50,7 +50,26 @@ PROJECT_Y = 205        # on the wood in front of the tube, never on the wall (Sc
 # canvas rects of the four props, from make_desk_room.desk_slab_sprite
 # v129: cup x34, forms x96, keyboard x262, mouse x352 (the coffee swapped with the keyboard/mouse);
 # tops are canvas rows -- 176 for the three small props, 172 for the mouse.
-PROPS = [(34, 44, 176, 30), (96, 62, 176, 26), (262, 84, 176, 20), (356, 20, 173, 32)]
+# v130.9 (BUG-051): measured off desk_slab_M.png, not off the layout's prop list -- the mug is x21..46.
+PROPS = [(21, 26, 170, 30), (96, 63, 176, 29), (262, 84, 176, 20), (356, 14, 172, 17)]
+
+# ---- THE LAMP (v130.9, BUG-087) ------------------------------------------------------------------------
+# The player's fourth report: "the lamp still is not hitting the objects and only its background". The
+# fixture is now THREE sources with three jobs, and the numbers below are LightRig.ForDesk's, to the digit:
+#   cone   (444,116) 66x46 @0.90, decays UPWARD  -- the light leaving the shade, painted on the wall. It must
+#                                                  never touch the wood; it is here so the shade looks lit.
+#   pool   (390,205) 120x40 @1.15              -- the wash on the wood, and the light that reaches an object
+#   bounce (170,196) 300x50 @1.25              -- the fill that crosses the table to the mug and the forms
+LAMP_CONE = (444, 116, 66, 46, 0.90, -0.2, -1.0)   # decays UP the wall, by direction not by brightness
+LAMP_POOL = (390, 205, 120, 40, 2.00, -0.9, 1.0)
+LAMP_BOUNCE = (170, 196, 300, 50, 1.15, 0.0, 1.0)
+# the tube, unchanged since v130.8: core + one wider, weaker spill
+TUBE_CORE = (364, 194, 118, 50, 1.05, -0.3, 1.0)
+TUBE_SPILL = (364, 194, 360, 70, 0.25, -0.3, 1.0)
+WINDOW = (52, 71, 116, 128, 1.95, 1.0, 0.35)
+CLOCK = (404, 40, 54, 38, 1.00, -0.4, 1.0)
+LEVELS = 3              # LightRig.Levels -- the renderer's ceiling. Stated here because it is the bug:
+                        # every switch has to leave the desk BELOW 3 or a second light cannot be seen.
 
 
 def ramps():
@@ -77,47 +96,81 @@ def ramps():
     return up, down
 
 
-def apply(img: Image.Image, level: float, dither=True) -> Image.Image:
+def _contribution(src, x, y):
+    """One LightSource, exactly as LightRig.LightSource.Contribution computes it.
+
+    NOTE the shape of the tuple: (x, y, rx, ry, strength, dirX, dirY). dirX/dirY are the SHADOW direction --
+    they say which way a prop's shadow stretches, never how bright the light is. An earlier draft of this file
+    read them as "floor" and "fade" and multiplied the lamp's cone by -1.0, which is a preview that darkens
+    what the game brightens. Nothing in the tuple scales the light except `strength`.
+    """
+    cx, cy, rx, ry, strength = src[0], src[1], src[2], src[3], src[4]
+    dx = (x - cx) / rx
+    dy = (y - cy) / ry
+    d = dx * dx + dy * dy
+    if d >= 1.0:
+        return 0.0
+    return strength * (1.0 - d) ** 0.5
+
+
+def steps_at(x, y, tube, lamp):
+    """LightRig.LightAt: every source ADDS, then one floor and one clamp to LEVELS."""
+    total = _contribution(WINDOW, x, y) + _contribution(CLOCK, x, y)
+    if tube:
+        total += _contribution(TUBE_CORE, x, y) + _contribution(TUBE_SPILL, x, y)
+    if lamp:
+        total += _contribution(LAMP_CONE, x, y) + _contribution(LAMP_POOL, x, y) + _contribution(LAMP_BOUNCE, x, y)
+    if total <= 0.0:
+        return 0
+    return min(LEVELS, int(total))
+
+
+def apply(img: Image.Image, tube: float, lamp: float, dither=True) -> Image.Image:
+    """The offline twin of ScreenLight's bake, v130.9: N lights, one palette step each.
+
+    `tube` and `lamp` are 0..1 levels (the two things the player can switch), not the old single `level`.
+    The old signature is why this preview could never show the lamp bug: it had ONE light in it, so every
+    picture it produced was a picture of the tube. Now a switch is a picture.
+    """
     out = img.convert('RGB').copy()
     px = out.load()
     w, h = out.size
     up, down = ramps()
-    # THE POOL IS ON THE DESK, not on the wall (v120, second pass). A screen faces the player, so its light
-    # lands on the surface BETWEEN the tube and the viewer and on the props standing there. Centring the
-    # ellipse on the glass lit the wall behind the monitor -- the same mistake as the lamp -- and left the
-    # keyboard, the mug and the folders at their authored value, which is why the first pass looked off.
-    rx = GLASS_RX * (1.30 + 0.75 * level)
-    ry = GLASS_RY * (0.86 + 0.34 * level)
-    cy = PROJECT_Y          # ON the desk (row 205), not 104 px below the glass centre
-    lit = 0
+    tube_on, lamp_on = tube >= 0.5, lamp >= 0.5
     for y in range(h):
         for x in range(w):
-            dx = (x - GLASS_X) / rx
-            dy = (y - cy) / ry
-            r = (dx * dx + dy * dy) ** 0.5
-            if r >= 1.0:
+            n = steps_at(x, y, tube_on, lamp_on)
+            # the fractional part is a 1-in-32 dither, exactly as the renderer draws it -- without it a
+            # brightness under one whole step is invisible (BUG-053), which is how four rounds of "nothing
+            # changed" happened with the math under it being right.
+            frac = 0.0
+            if lamp_on:
+                frac += _contribution(LAMP_POOL, x, y) + _contribution(LAMP_BOUNCE, x, y)
+            if tube_on:
+                frac += _contribution(TUBE_CORE, x, y) + _contribution(TUBE_SPILL, x, y)
+            frac -= n
+            if dither and frac > 0.62 and n < LEVELS:
+                n += 1
+            elif dither and frac > 0.30 and ((x + y) & 1) == 0 and n < LEVELS:
+                n += 1
+            if n <= 0:
                 continue
-            on_desk = 1.0 if y >= DESK_ROW else 0.30
-            amount = (1.0 - r) ** 2 * level * on_desk
-            whole = int(amount * 2.4)
-            frac = amount * 2.4 - whole
-            if dither and (frac > 0.62 or (frac > 0.30 and ((x + y) & 1) == 0)):
-                whole += 1
             c = px[x, y]
-            for _ in range(whole):
+            for _ in range(n):
                 if c not in up:
                     break
                 c = up[c]
             if c != px[x, y]:
                 px[x, y] = c
-                lit += 1
-    # shadows: to the LEFT of each prop (the tube is on the RIGHT since composition N)
+    # shadows: to the LEFT of each prop (the tube is on the RIGHT since composition N). The lamp is on the
+    # right too, so a prop's shadow is the same shape whether the tube or the lamp is casting it.
+    cast = max(tube, lamp)
     for (pxt, pw, ptop, ph) in PROPS:
-        length = int(ph * 0.55 * level)
+        length = int(ph * 0.55 * cast)
         for i in range(length):
             x = pxt - length + i
-            if x >= w:
-                break
+            if x < 0 or x >= w:
+                continue
             k = 1.0 - i / max(1, length)
             if k < 0.35:
                 continue
@@ -130,13 +183,32 @@ def apply(img: Image.Image, level: float, dither=True) -> Image.Image:
     return out
 
 
+def lamp_report(tube: float, lamp: float) -> str:
+    """The sentence the player has been asking for, in the same words the game's console now prints."""
+    names = ('coffee', 'forms', 'keyboard', 'mouse')
+    text, lit = '', 0
+    for i, (pxt, pw, ptop, ph) in enumerate(PROPS):
+        cx, cy = pxt + pw // 2, ptop + ph // 2
+        gain = steps_at(cx, cy, tube >= 0.5, lamp >= 0.5) - steps_at(cx, cy, tube >= 0.5, False)
+        if gain >= 1:
+            lit += 1
+        text += '%s %+d  ' % (names[i], gain)
+    return '%d of %d props gain a step from the lamp (%s)' % (lit, len(PROPS), text.strip())
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument('--state', choices=('on', 'idle', 'off'), default='on')
+    ap.add_argument('--tube', choices=('on', 'idle', 'off'), default='on')
+    ap.add_argument('--lamp', choices=('on', 'off'), default='on')
+    ap.add_argument('--state', choices=('on', 'idle', 'off'), default=None,
+                    help='v130.8 and older: sets BOTH lights at once')
     ap.add_argument('--out', default='/tmp/tube.png')
     ap.add_argument('--applicant', default='human_solid_a')
     ap.add_argument('--once', action='store_true', help='skip the side-by-side sheet')
     args = ap.parse_args()
+    if args.state:                       # old spelling: one switch for the whole room
+        args.tube = args.state
+        args.lamp = 'on' if args.state != 'off' else 'off'
 
     _manifest, layout, by_path = load()
     base = render(layout, by_path, applicant=args.applicant)
@@ -144,17 +216,18 @@ def main() -> int:
     for (r, g, b, a) in base.px:
         flat += bytes((r, g, b, a))
     raw = Image.frombytes('RGBA', (base.w, base.h), bytes(flat)).convert('RGB')
-    level = {'on': 1.0, 'idle': 0.45, 'off': 0.0}[args.state]
-    lit = apply(raw, level)
-    if args.once or args.state == 'off':
-        lit.resize((lit.width * 3, lit.height * 3), Image.NEAREST).save(args.out)
-        print('wrote %s (%dx%d)' % (args.out, lit.width * 3, lit.height * 3))
-        return 0
+    tube = {'on': 1.0, 'idle': 0.45, 'off': 0.0}[args.tube]
+    lamp = 1.0 if args.lamp == 'on' else 0.0
+    lit = apply(raw, tube, lamp)
+    print(lamp_report(tube, lamp))
+    # THE PICTURE HAS TO ISOLATE THE SWITCH. A side-by-side of "the room" against "the room" proves nothing
+    # -- that is the shape of every round where he said "still the same". So: no lamp, then lamp.
+    no_lamp = apply(raw, tube, 0.0)
     sheet = Image.new('RGB', (raw.width, raw.height * 2 + 4), (255, 0, 255))
-    sheet.paste(raw, (0, 0))
+    sheet.paste(no_lamp, (0, 0))
     sheet.paste(lit, (0, raw.height + 4))
     sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(args.out)
-    print('wrote %s -- top: no tube light, bottom: %s (level %.2f)' % (args.out, args.state, level))
+    print('wrote %s -- top: lamp OFF, bottom: lamp ON (tube %s)' % (args.out, args.tube))
     return 0
 
 

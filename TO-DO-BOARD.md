@@ -18,20 +18,21 @@ confirmed it.** There are two DONE words, and they are not the same:
 
 ## A. Waiting on the player -- nothing else can close these
 
-**v130.7 verdicts:** the window stayed open (yes), the gates needed no re-run, and **the lamp still failed**:
-"the light stays the same even if I press K, or only a very small amount in the center of the lamp lights up."
-That is what v130.8 is, and this time it was measured rather than tuned: the lamp's pool could not physically
-reach the mug (its ellipse began at x 344; the mug is at x 21..46), and the tube had already pinned the wood
-at the 3-step ceiling so nothing could show through.
+**v130.8 verdict (in his words):** the window stayed open, but the two things that mattered did not land:
+**the Drive folder `HR-ZeroDay` was empty** (nothing was ever uploaded -- two folders carried that name and
+neither had a child), and **"the lamp still is not hitting the objects and only its background."** His console
+explained the second one: `the lamp's light lands on N of them` was counting baked SURFACES and grew with the
+tube. That is BUG-087, and this round is the fix plus the upload that never happened.
 
 | # | Item | State |
 |---|---|---|
-| A1 | Run the **v130.8** paste, send `gate-v130.8.log` | **BLOCKED (player)** |
-| A2 | **The lamp**: press K -- do the mug, the forms, the keyboard and the wood each change now? Paste the console line `[HR//0D] the lamp's light lands on N of them`. | **BLOCKED (player)** |
+| A1 | Run the **v130.9** paste, send `gate-v130.9.log` | **BLOCKED (player)** |
+| A2 | **The lamp**: press K -- do the coffee, the forms, the keyboard and the mouse each step brighter now, and the mouse more than the coffee? Paste the console line `[HR//0D] the lamp on the objects: ...` | **BLOCKED (player)** |
 | A3 | **The halo**: thin warm rim at the shade's mouth, or still a blob on the wall? | **BLOCKED (player)** |
 | A4 | **K / tap** ten slow presses: deterministic every time? | **BLOCKED (player)** |
 | A5 | **The tube**: press T -- does the wood in front of the monitor dim at once and come back? | **BLOCKED (player)** |
 | A6 | **120 s or 180 s** per applicant, now that a day is six? (I recommend 120.) | **BLOCKED (decision)** |
+| A7 | **Drive**: confirm `HR-ZeroDay` now holds `HR-ZeroDay-bundle-v130.9.zip`, the gate log and the lamp picture. If it is still empty, tell me and I will re-upload before we talk about the game. | **BLOCKED (player)** |
 
 ## B. Closed this round (v130.7) -- and what the player has now confirmed
 

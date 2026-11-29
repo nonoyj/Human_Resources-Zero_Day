@@ -487,12 +487,32 @@ namespace HRZeroDay.Tests
             True(nearGain >= 1,
                  "the object nearest the lamp (" + spots[0].name + ") gains " + nearGain +
                  " steps when the lamp is switched on -- less than one whole step is not a visible light");
-            True(nearGain > farGain,
-                 "the lamp lights the far end of the desk (" + farGain + " steps) as hard as its own foot (" +
-                 nearGain + ") -- that is a wash, not a light with a distance");
+            // v130.9: the ceiling is the reason this read 2 vs 2 for a whole round. Both ends measured 2 of
+            // a 3-step ceiling with the TUBE ON, so the two ends were being compared after both had been
+            // clipped against the same wall -- a difference of +1.7 and +0.9 both print as "2", and the
+            // distance vanishes into the clamp, not into the art. The lamp's distance is measured with the
+            // tube OFF, where nothing is pinned: then the pool under the shade and the bounce at the far end
+            // cannot both round to the same step unless the light really is a wash.
+            var lampOnlyOn = LightRig.ForDesk(tubeOn: false, lampOn: true, roomLevel: 1f);
+            var lampOnlyOff = LightRig.ForDesk(tubeOn: false, lampOn: false, roomLevel: 1f);
+            int nearOnly = lampOnlyOn.LightAt(spots[0].x, spots[0].y) - lampOnlyOff.LightAt(spots[0].x, spots[0].y);
+            int farOnly = lampOnlyOn.LightAt(spots[spots.Length - 1].x, spots[spots.Length - 1].y) -
+                          lampOnlyOff.LightAt(spots[spots.Length - 1].x, spots[spots.Length - 1].y);
+            True(nearOnly >= 2,
+                 "with the tube off the lamp adds only " + nearOnly + " step(s) at the " + spots[0].name +
+                 " -- the light nearest the shade has to be at least two steps or the fixture has no near side");
+            True(nearOnly > farOnly,
+                 "with the tube off the lamp lights the far end of the desk (" + farOnly +
+                 " steps) as hard as the end under the shade (" + nearOnly +
+                 ") -- that is a wash, not a light with a distance");
+            // and with everything on, switching the lamp must still be VISIBLE on the nearest object, which is
+            // the player's actual complaint. Under the ceiling that is one step, and one step is enough.
+            True(nearGain >= 1, "with every light on, the lamp's nearest object gains " + nearGain + " step(s)");
 
-            // and the light must be MONOTONIC away from the lamp, so nothing pokes out brighter further off
-            var pool = on.Find(LightKind.Glow);
+            // and the light must be MONOTONIC away from the lamp, so nothing pokes out brighter further off.
+            // v130.9: the lamp's wash is its own kind now (LampBounce), not the room fill's Glow -- the
+            // fixture owns every source it throws, which is the whole point of the split.
+            var pool = on.Find(LightKind.LampBounce);
             float prev = float.MaxValue;
             int y = LightRig.DeskRow + 14;
             for (int dx = 0; dx <= 260; dx += 20)
@@ -701,7 +721,20 @@ namespace HRZeroDay.Tests
                                        " ramp steps when the lamp is switched -- under one step it cannot be seen");
                 report += p.name.Replace("the ", "") + "+" + (lit - dark).ToString("0.0") + " ";
             }
-            return "PASS  the lamp lands a whole step on every prop at the pixel it is drawn (" + report.Trim() + ")";
+            // v130.9 (BUG-087): and the CONE must land on NONE of them. The player's console said the fixture
+            // "lands on 0..3 of them" while it was counting baked SURFACES; the cone is the light that belongs
+            // to the wall behind the lamp, and if it ever moves a step on an object the fixture is back to
+            // lighting its own background. Asserted by name so the log cannot grow with the tube again.
+            var cone = on.ConeLight();
+            foreach (var p in props)
+            {
+                int cx = (p.x0 + p.x1) / 2, cy = (p.y0 + p.y1) / 2;
+                float byCone = cone == null ? 0f : cone.Contribution(cx, cy);
+                True(byCone < 0.05f, "the lamp's cone reaches " + p.name + " at (" + cx + "," + cy + ") by " +
+                                     byCone.ToString("0.00") + " -- that is the fixture lighting the wall, not the wood");
+            }
+            return "PASS  the lamp lands a whole step on every prop at the pixel it is drawn (" + report.Trim() +
+                   ") and its cone lands on none of them";
         }
     }
 }

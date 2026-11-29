@@ -312,3 +312,16 @@ add the entry here.
   middle". The player's words were "it still covers its background instead of being a light". Anchor an
   emitter's glow at the MOUTH the light leaves from, keep the steps in the texture, and make the switch a
   switch.
+
+### H27. COUNT THE NOUNS THE PLAYER NAMES, AND MEASURE A LIGHT WITH THE OTHER LIGHT OFF
+- Four rounds of "the lamp lights only its background" survived because the read-out answered a different
+  question: `the lamp's light lands on N of them` counted BAKED SURFACES, and the tube bakes them, so the
+  number grew when he pressed T and named nothing he could see. A prop is painted INTO the slab; it is not a
+  surface. The gate and the console line must both speak in objects, at the pixel each object is drawn on.
+- And with `Levels = 3`, a difference measured while another light is on can be eaten by the clamp: the mouse
+  read +1.7 and the mug +0.9 -- two very different lights -- and both printed "2", so `light_falls_off_with_
+  distance` called the lamp a wash while the light had a real distance. Switch the other light off before
+  comparing two ends, then switch it back on to check the switch is still visible.
+- A preview that has only ONE light in it can never show a bug about which light is on. `preview_screenlight.py`
+  took a single `--state`; it now takes `--tube` and `--lamp`, and renders lamp-OFF over lamp-ON so the
+  difference is the picture.

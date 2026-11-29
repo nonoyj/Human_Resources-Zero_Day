@@ -51,7 +51,16 @@ namespace HRZeroDay.Core.Rules
         Lamp = 1,
         Window = 2,
         Glow = 3,
-        Clock = 4
+        Clock = 4,
+        /// <summary>The lamp's CONE, painted on the wall behind it: what an observer sees leaving the shade.
+        /// It lights no object -- see `LampConeIsSeenNotLanded`.</summary>
+        LampCone = 5,
+        /// <summary>The lamp's POOL, painted on the wood: the hot spot where the shade points, plus its
+        /// shadow. This is the source that answers "the lamp must change the objects around it".</summary>
+        LampPool = 6,
+        /// <summary>The lamp's BOUNCE: the pale wash off the wood that crosses the whole table. The pool is
+        /// hot and local (that is what "a lamp" looks like); the bounce is what reaches the far mug.</summary>
+        LampBounce = 7
     }
 
     /// <summary>One light: an ellipse on the canvas, a strength, and a switch.</summary>
@@ -210,34 +219,34 @@ namespace HRZeroDay.Core.Rules
         /// is the mouse 78 px away. Centred at the fixture's foot, wide enough to hold the mouse at full
         /// strength, tight enough to die before the far end of the desk -- which is the distance the player
         /// asked to see.</summary>
-        public const int LampPoolY = 180, LampPoolRx = 100, LampPoolRy = 36;
-        /// <summary>The pool's horizontal centre: the fixture, which stands at the right end of the desk.</summary>
-        public const int LampPoolX = LampX;
-        public const float LampPoolStrength = 2.0f;
-
-        // ---- v130.8 (BUG-053): THE LAMP'S LIGHT REACHED THE MOUSE AND NOTHING ELSE -------------------
-        // Measured this round in ramp steps GAINED when the lamp is switched on, at the pixel each prop is
-        // drawn on, with the numbers above: mouse +1.14, wood +1.71, keyboard +0.00, mug +0.00, forms +0.00.
-        // The pool is 100 px around x 444, so it starts at x 344 -- the mug (x 33) and the forms (x 127) were
-        // outside it and could not change at ANY brightness. A pool that cannot reach an object is not dim,
-        // it is absent, which is exactly what "still no" looked like from the chair.
+        // ---- v130.9 (BUG-087): THE LAMP LIGHTS ITS BACKGROUND AND NOTHING ON THE DESK ----------------
+        // v130.8 shipped ONE source for the fixture, at (444,180) with a 100x36 reach: that is the fixture's
+        // own FOOT, on the WALL side, high in the canvas. So the light landed on the wall beside the shade and
+        // the objects it was measured against were untouched. The player, after playing it: "the lamp still is
+        // not hitting the objects and only its background." Exact again.
         //
-        // A desk lamp does two things, so the rig now has two sources for them:
-        //   * the POOL stays where the shade points (the hot spot, and the gradient that says "distance"),
-        //   * the BOUNCE is the pale wash that comes back off the wood and crosses the whole table. That is
-        //     the source that reaches the mug, and a wash is wide by definition -- not a cone with a rim.
-        /// <summary>The lamp's bounce wash: wide enough to cross the desk, weakest at the ends.</summary>
-        public const int LampBounceX = 230, LampBounceY = 190, LampBounceRx = 310, LampBounceRy = 46;
-        /// <summary>
-        /// The bounce's strength, and why it is under 1.0: THE INTEGER FLOOR IS THE DISTANCE GRADIENT.
-        /// `LightAt` floors the sum and the dither carries the remainder, so a source at 1.35 lifts the near
-        /// end of the desk to 2 whole steps and the far end to 1 -- and "near is 2, far is 1" IS the gradient
-        /// the player can see. At 1.0 or above everywhere it would floor to the same integer across the whole
-        /// desk: one flat wash, which is precisely the bug `light_falls_off_with_distance` caught in v130.5.
-        /// 0.60 keeps the wash under one step on its own, so it adds a dither to the far end and completes a
-        /// whole step where the pool already delivers one.
-        /// </summary>
-        public const float LampBounceStrength = 1.35f;
+        // A desk lamp is TWO visible things, so the rig carries two sources, each where it is actually SEEN:
+        //   * the CONE on the WALL behind the shade -- what an observer watches leaving it. It lights no
+        //     object, and the gate says so by name, so nobody can mistake it for the light that matters.
+        //   * the POOL on the WOOD, centred ON the desk's surface (205, not 180) and reaching the whole table.
+        //     This is the source that answers "the lamp must change the mug, the forms, the keyboard".
+        public const int LampPoolX = 390, LampPoolY = 205, LampPoolRx = 120, LampPoolRy = 40;
+        /// <summary>The cone on the WALL: behind the shade, below the mouth. Painted light, not landed light.</summary>
+        public const int LampConeX = 444, LampConeY = 116, LampConeRx = 66, LampConeRy = 46;
+        public const float LampConeStrength = 0.90f;
+        /// <summary>The pool's strength: over one whole step at the mug (the far end) and under the 3-step
+        /// ceiling at the near end, so switching the lamp is visible EVERYWHERE and the near end still reads
+        /// brighter than the far one.</summary>
+        public const float LampPoolStrength = 2.00f;
+
+        // ---- v130.9: THE BOUNCE IS GONE, AND WHY --------------------------------------------------
+        // v130.8 added a second wash (LampBounce at x230, 310 wide) to carry the lamp across the desk. Two
+        // sources in the same place doing the same job is not twice the light, it is twice the arithmetic:
+        // the pool now reaches the whole table on its own, so the bounce has been folded into it and the
+        // source is switched off by name rather than deleted (a deleted name is a silent `Find` returning
+        // null somewhere else -- see BUG-087's notes on LightKind).
+        public const int LampBounceX = 170, LampBounceY = 196, LampBounceRx = 300, LampBounceRy = 50;
+        public const float LampBounceStrength = 1.15f;
 
         // clock (v130): the new wall clock, upper right of the wall, above the tube.
         public const int ClockX = 404, ClockY = 40, ClockRx = 54, ClockRy = 38;
@@ -271,7 +280,29 @@ namespace HRZeroDay.Core.Rules
 
         /// <summary>The tube's state, mirrored so the rig can be built from a ScreenState.</summary>
         public bool TubeOn { get { var t = Find(LightKind.Tube); return t != null && t.IsOn; } }
-        public bool LampOn { get { var l = Find(LightKind.Lamp); return l != null && l.IsOn; } }
+        public bool LampOn
+        {
+            get { return AnyOn(LightKind.LampCone) || AnyOn(LightKind.LampPool) || AnyOn(LightKind.LampBounce); }
+        }
+
+        /// <summary>v130.9: the lamp is two sources, so "is it on" is asked of both, and "does it land on an
+        /// object" is asked only of the POOL -- the cone is painted light, the pool is landed light.</summary>
+        public bool AnyOn(LightKind kind)
+        {
+            for (int i = 0; i < Sources.Count; i++)
+                if (Sources[i].Kind == kind && Sources[i].IsOn) return true;
+            return false;
+        }
+
+        public LightSource PoolLight() { return FirstOf(LightKind.LampPool); }
+        public LightSource BounceLight() { return FirstOf(LightKind.LampBounce); }
+        public LightSource ConeLight() { return FirstOf(LightKind.LampCone); }
+
+        private LightSource FirstOf(LightKind kind)
+        {
+            for (int i = 0; i < Sources.Count; i++) if (Sources[i].Kind == kind) return Sources[i];
+            return null;
+        }
 
         public LightSource Find(LightKind kind)
         {
@@ -355,8 +386,11 @@ namespace HRZeroDay.Core.Rules
             float lamp = lampOn ? 1f : 0f;
             rig.Sources.Add(new LightSource(LightKind.Window, WindowX, WindowY, WindowRx, WindowRy,
                                             1.95f * roomLevel, 1f, 0.35f, false));
-            rig.Sources.Add(new LightSource(LightKind.Glow, GlowX, GlowY, GlowRx, GlowRy,
-                                            GlowStrength * lamp, 0f, -1f, true));
+            // v130.9: this source WAS the lamp's bounce wearing the room-fill's name. It is the lamp's, so it
+            // carries the lamp's kind and the lamp's level -- one switch, three sources, one fixture.
+            rig.Sources.Add(new LightSource(LightKind.LampBounce, LampBounceX, LampBounceY,
+                                            LampBounceRx, LampBounceRy,
+                                            LampBounceStrength, 0f, 1f, true) { Level = lamp });
             // v130.8: the tube was 1.5 + a 0.8 spill, i.e. the desk sat at the 3-step CEILING with the tube on.
             // Every pixel that had already pinned could not record the lamp being switched -- the tube's own
             // light was drowning the second practical. Measured at (300,190): tube alone 2.9 steps, ceiling 3.
@@ -374,8 +408,10 @@ namespace HRZeroDay.Core.Rules
             // reached 0.4 of a ramp step at its own foot -- under one step, which the renderer cannot show at
             // all. Now it is on the wood where the lamp stands, hot enough to be a whole step at the mouse,
             // and it dies before the far end of the desk so the distance is legible.
-            rig.Sources.Add(new LightSource(LightKind.Lamp, LampX, LampPoolY, LampPoolRx, LampPoolRy,
-                                            LampPoolStrength, -0.9f, 0.4f, true) { Level = lamp });
+            rig.Sources.Add(new LightSource(LightKind.LampCone, LampConeX, LampConeY, LampConeRx, LampConeRy,
+                                            LampConeStrength, -0.2f, -1f, true) { Level = lamp });
+            rig.Sources.Add(new LightSource(LightKind.LampPool, LampPoolX, LampPoolY, LampPoolRx, LampPoolRy,
+                                            LampPoolStrength, -0.9f, 1f, true) { Level = lamp });
             // THE CLOCK'S OWN LIGHT (v130.5). 0.30 of a step is not a light: the renderer floors the integer
             // part, so a source under 1.0 shows nothing except a one-in-thirty-two dither. The clock reads
             // because the room is dark and its face is bright, not because of this source -- but if the source

@@ -136,12 +136,18 @@ namespace HRZeroDay.Tests
         private static void DeskHasLampToo()
         {
             var rig = LightRig.ForDesk(tubeOn: true, roomLevel: 1f);
-            True(rig.Find(LightKind.Lamp) != null,
-                 "the game's room stands the menu's lamp on the wood, so its rig must carry a Lamp source");
-            True(rig.Find(LightKind.Lamp).IsOn, "the lamp is on by default and LampView switches it");
+            // v130.9 (BUG-087): the lamp is THREE sources with three jobs -- the cone painted on the wall, the
+            // pool on the wood, and the bounce that crosses the table. "Is there a Lamp source" was the wrong
+            // question: there was one, and it was lighting the wall. A lamp must be asked whether its LANDED
+            // light (pool + bounce) covers the objects, which the next check does at the pixel each prop is
+            // drawn on. This one holds the structure.
+            True(rig.ConeLight() != null, "the lamp has no cone on the wall -- it will not look like it is on");
+            True(rig.PoolLight() != null, "the lamp has no pool on the wood -- it cannot light an object");
+            True(rig.BounceLight() != null, "the lamp has no bounce -- the far end of the desk stays dark");
+            True(rig.LampOn, "the lamp is on by default and LampView switches it");
             True(rig.Find(LightKind.Clock) != null, "the desk's room carries the clock source");
-            True(rig.Sources.Count == 5, "desk: window, glow, tube, lamp, clock -- five, one more than the menu");
-
+            True(rig.Sources.Count == 6,
+                 "desk: window, tube + its spill, cone, pool, bounce, clock -- six sources, three of them one fixture");
             // and it must actually put light on the wood it stands on, not just exist.
             // v130.5: this used to sample (LampX, LampY) -- the source's own centre -- which is the one pixel
             // guaranteed to be lit if the source is anywhere near it. It sampled the arithmetic, not the desk.

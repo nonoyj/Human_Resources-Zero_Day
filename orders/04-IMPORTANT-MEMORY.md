@@ -6,6 +6,20 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-29 (v130.9 -- "still not hitting the objects", and the Drive folder that was empty)
+
+- "the lamp still is not hitting the objects and only its background" (FOURTH report of this sentence).
+  -> his console proved the accounting was wrong, not just the art: `the lamp's light lands on N of them` was
+  counting baked SURFACES (`L_background, L_monitor, ...`) and grew with the tube. The words "of them" meant
+  surfaces, and he was reading them as objects. The fixture is now three sources (cone on the wall / pool on
+  the wood / bounce across the table) and the console prints **the lamp on the objects: 4 of 4 gain a step**
+  (BUG-087).
+- His Drive report, this round: the folder `HR-ZeroDay` was **empty** -- two folders carried that name and
+  neither had a single child. Nothing had ever been uploaded, only described. -> this round the zip, the gate
+  log and the lamp picture go INTO `HR-ZeroDay` (`1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`), not into `bundles/`.
+- Standing rule restated by that report: **"transfer" is a verb that needs a receipt.** A round is not
+  delivered until a file exists in his folder and I can name its id.
+
 ## 2026-11-29 (v130.8 -- the six answers, and the lamp that lit the air)
 
 - "In game the light stays the same even if I press K or press it only very small amount in the center of the

@@ -283,15 +283,20 @@ namespace HRZeroDay.Game
                 // lamp twice and seen nothing change, while the bake math measured fine. A light whose pool
                 // overlaps no surface it owns cannot be seen no matter how bright it is, so the count is
                 // printed next to the tube's. If this says 0, the lamp is lighting the air.
+                // v130.9 (BUG-087): the line above counts SURFACES, which is why the player's console read
+                // "the lamp's light lands on N of them" and N grew with the TUBE -- it was counting the
+                // backgrounds the tube baked, and never mentioned a single prop. A prop is not a surface: it
+                // is painted into the slab, so it is measured here, at the pixel it is drawn, against the
+                // lamp's landed light (pool + bounce) with the lamp off. That is the sentence the player has
+                // been asking for four rounds: does the mug change when I press K.
                 if (_lampSurfaces == 0)
                 {
                     Debug.LogError("[HR//0D] the lamp is lit but its pool covers 0 of these surfaces -- " +
                                    "nothing on the desk can change when K is pressed. Report this line.");
                 }
-                else
-                {
-                    Debug.Log("[HR//0D] the lamp's light lands on " + _lampSurfaces + " of them");
-                }
+                Debug.Log("[HR//0D] the lamp's pool touches " + _lampSurfaces + " surface(s) (the wall-side " +
+                          "count, not objects)");
+                Debug.Log("[HR//0D] the lamp on the objects: " + LampOnProps());
             }
 
             // ---- ONE TEXTURE, NOT TWO (v130.7, BUG-047).
@@ -561,6 +566,34 @@ namespace HRZeroDay.Game
                 System.Array.Copy(part.litPixels, bot, part.litPixels, top, part.w);
                 System.Array.Copy(tmp, 0, part.litPixels, bot, part.w);
             }
+        }
+
+        /// <summary>
+        /// v130.9 (BUG-087). The player has reported the same sentence four times -- "the lamp is still not
+        /// hitting the objects and only its background" -- and every round we answered with numbers that
+        /// described the SURFACES. This is the one measurement that answers his sentence in his words: with
+        /// the tube fixed on, switch the lamp and read the ramp step at the pixel each prop is drawn on.
+        /// Anything at +0.5 or better is visible on screen; "-" is a prop the lamp does not reach at all.
+        /// </summary>
+        private static string LampOnProps()
+        {
+            var on = LightRig.ForDesk(tubeOn: true, lampOn: true, roomLevel: 1f);
+            var off = LightRig.ForDesk(tubeOn: true, lampOn: false, roomLevel: 1f);
+            string[] names = { "coffee", "forms", "keyboard", "mouse" };
+            string text = "";
+            int lit = 0;
+            for (int i = 0; i < Props.Length; i++)
+            {
+                var pr = Props[i];
+                int cx = pr.X + pr.W / 2, cy = pr.Top + pr.Height / 2;
+                float step = on.LightAt(cx, cy) - off.LightAt(cx, cy);
+                bool reached = step >= 0.5f;
+                if (reached) lit++;
+                text += names[i] + (reached ? " +" : " (dark) ") + step.ToString("0.0") + "  ";
+            }
+            if (lit == 0)
+                return "0 of " + Props.Length + " -- K changes nothing an object can see (" + text.Trim() + ")";
+            return lit + " of " + Props.Length + " gain a step when K is pressed (" + text.Trim() + ")";
         }
     }
 }

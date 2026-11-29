@@ -2230,3 +2230,26 @@ props, and props placed by hand against a desk whose perspective was drawn separ
   80-100 % night), crossfaded over the first 20 s of an interview; the wall clock reads the same progress.
   `docs/89` section 2. With six applicants a day this needs a FOURTH stop, because `Daylight` has three.
 - **Round:** v133.
+
+### BUG-087 -- the lamp lights its own background, and the log said so in the wrong words  (v130.9)
+- **Found:** 2026-11-29, the player's FOURTH report of one sentence: "the lamp still is not hitting the objects
+  and only its background". His console agreed with him and proved why nobody caught it:
+  `the lamp's light lands on 0/1/2/3 of them` grew in lockstep with `the tube's light baked N surface(s)`
+  (`L_background, L_monitor, L_document, L_lamp, L_desk_slab`). The line was counting the SURFACES the bake
+  owns, not the PROPS, so it could never name the mug, the forms, the keyboard or the mouse.
+  **Severity:** P1 (the fixture the player switches does nothing to the objects he is looking at)
+- **Root cause, two halves:**
+  1. ONE source had to be both the light leaving the shade and the light on the wood. It sat at `(444,180)` --
+     the fixture's foot, on the wall side -- with a 100x36 reach, so it grazed the wall beside the shade and
+     began at x 344: the mug (x 21..46) and the forms (x 96..158) were outside it in every configuration.
+  2. The measurement was aimed at the wrong noun. A prop is not a surface: it is painted INTO `desk_slab_M`,
+     so a bake that lists its surfaces will always be green while the props are black.
+- **Fix:** the lamp is three sources with three jobs -- `LampCone` (444,116) 66x46 @0.90 painted on the wall,
+  `LampPool` (390,205) 120x40 @2.00 on the wood, `LampBounce` (170,196) 300x50 @1.15 crossing the table.
+  `LampOn` = any of the three, so one switch still drives one fixture. Two new gates: the cone must land on
+  NONE of the props, and every prop must gain a whole step at the pixel it is drawn on (measured 1/1/2/2).
+  The console now prints `the lamp on the objects: 4 of 4 gain a step when K is pressed (...)`, in the
+  player's words, next to the surface count.
+- **Prevention rule:** count the nouns the PLAYER names (objects), not the nouns the renderer has (surfaces).
+  And with `Levels = 3`, never measure a light difference at 2 vs 2 -- clip the comparison by switching the
+  other light off, or the clamp eats the distance (this is what kept `light_falls_off_with_distance` red).
