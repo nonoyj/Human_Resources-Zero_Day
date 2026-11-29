@@ -24,6 +24,11 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
        Drive and rebuildable with `scripts/Build-Bundle.ps1 -Version <v>`.
   MEASURED AFTER THE CLEANUP: workspace 860 MB -> 58 MB (`.git` 47 MB of history, nothing else over 6 MB).
 
+- THE BUNDLE ZIP IS NOT BYTE-REPRODUCIBLE. Building the same commit twice gives the same content and a different
+  md5 (measured: 20,641,771 B / `f83b9bf0...` then 20,642,179 B / `d326a6f8...` from commit `a579f0c`), because the
+  zip carries build timestamps. So: the COMMIT identifies the build; the md5 identifies the upload only. Never call a
+  player's copy stale on an md5 difference alone -- compare the commit the zip reports.
+
 - THE DRIVE FOLDER NOW HOLDS: the v130.25 bundle `15J13FO2boTzgI3GJhAJ0sEer__Inrx2q` (20,641,771 B, md5
   `f83b9bf07e6ced90dab7adcdbfb16e12`, commit `a579f0c`), the three-screen
   render `1lio1v4W5wv_oDrLV5QYYmVDaC5UNizwa`, plus the untouched long-term archive
