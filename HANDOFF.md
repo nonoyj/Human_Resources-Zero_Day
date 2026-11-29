@@ -1,15 +1,34 @@
 # HR//0D -- working state
 
-**One page. If you read only one file, read this one.** Updated 2026-11-29 (bundle **v130.28**,
-commit `93ab085`, `main` pushed; `front-end` is fast-forwarded by the round's own handover).
+**One page. If you read only one file, read this one.** Updated 2026-11-25 (bundle **v130.29**,
+`main` = `front-end` = this round's commit).
 
 > **Three files outrank this one:**
 > `AGENTS.md` -- the rules an AI agent must follow (gates, the replace rule, the contracts, the work queues).
 > `docs/80-COMMAND-BOOK.md` -- **every command, verbatim** (bundle, push, Unity, gates, art pipeline).
 > `docs/90-bug-log.md` -- every failure and its *class*. If your bug is not in there, add it.
->
-> **The team can pull `main` today.** Client gates green, backend 22/22 green, `AGENTS.md` written for
-> their agents, `backend/README.md` with its own work queue. See "Handover" at the bottom.
+
+---
+
+## What this is
+
+*Human Resources: Zero Day* -- you are an HR screener on a deadline, interview applicants, and decide who
+is a person and who is a synthetic. 480x270, Unity 6, painterly pixel art. **It ships on a phone.**
+
+- Repo root: `C:\users\user\HR-ZeroDay` - Unity project: `unity\`
+- **From here on: `git pull` / `git push`. Bundles are only for a machine with no clone.**
+
+---
+
+## Current state
+
+**v130.29 is the build to play.** The player reported (v130.28's build):
+
+| his words | bug | what was wrong | what it does now |
+|---|---|---|---|
+| (the blank cream page, second screenshot -- 381,150 px, 0 ink, identical to the first) | BUG-111 | the letter painted into its own `SpriteRenderer`; the help page on the same screen, painted into the HUD's texture, was perfect | `LetterView.Paint` fills the HUD's buffer; the letter owns no texture and no sprite; a gate fails if it ever gets one back |
+| "We have no actual button to the letter? Don't forget this is a mobile game" | BUG-114 | the LETTER plate became CLOSE FILE in the same rect the moment the page opened, and the page's way out named three KEYS | NEXT and PREV pads on the sheet's bottom-right corner (392,240 / 428,240), dead-and-grey where they cannot act; one `LetterTurn(delta)` behind both pads and keys |
+| the log's red line on a green build | BUG-115 | the handover script searched for a string the fix's own comment quotes | it matches the code, not the comment |
 
 ---
 

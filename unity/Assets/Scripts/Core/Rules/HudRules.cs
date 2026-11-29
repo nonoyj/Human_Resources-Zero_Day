@@ -56,7 +56,10 @@ namespace HRZeroDay.Core.Rules
         Hint,         // the Field Manual key: costs 8 of the night's 75 seconds (docs/22 section 3)
         // v130.28 (BUG-112): the help page's own CLOSE plaque. Appended, never inserted -- a HudId is
         // persisted in a scene's serialised state.
-        HelpPage
+        HelpPage,
+        // v130.29: the letter's own page-turn pads. On a phone there is no A/D key, and the page's printed
+        // way out ("X DESK  A PREV  D NEXT") named keys only -- a promise with no control under it.
+        PrevPage, NextPage
     }
 
     public enum HudState
@@ -149,6 +152,15 @@ namespace HRZeroDay.Core.Rules
         public HudId? Pressed;
         public float HeldSeconds;
         public bool AlertsOpen, HelpVisible;
+        /// <summary>
+        /// The open letter page, when there is one (v130.29, BUG-111). The HUD paints it into its own plate
+        /// instead of the letter owning a sprite, because the HUD's plate is the ONLY path on which a
+        /// full-screen page has ever been readable on the player's machine (the help page, same screenshot).
+        /// Typed `object` so this file stays pure C#; a null simply means "no letter open".
+        /// </summary>
+        public object LetterPage;
+        /// <summary>Which sheet of the letter is showing, and how many there are (v130.29, the turn pads).</summary>
+        public int LetterPageIndex, LetterPageCount;
         /// <summary>Which help page is up (v130.28, BUG-112). Two pages; A and D turn them.</summary>
         public int HelpPageIndex;
         /// <summary>
@@ -270,6 +282,31 @@ namespace HRZeroDay.Core.Rules
         public const int PlaqueW = 32, PlaqueH = 12;
 
         public const int FlagX = 6, FlagY0 = 46, FlagW = 18, FlagH = 13, FlagGap = 2;
+        /// <summary>
+        /// The letter's page-turn pads (v130.29). They sit INSIDE the page's own paper (the page is 12..468 by
+        /// 12..258), on the row the printed key line occupies, one at each end so a thumb reaches either without
+        /// crossing the page. 56x16 is a real thumb target at 480x270 and it is above the stamp rack, so no pad
+        /// covers another.
+        /// </summary>
+        // WHERE THE TURN PADS GO, measured off the other objects rather than chosen (two earlier drafts landed
+        // on the prose and on CONTAIN, and the overlap gate named it both times):
+        //
+        //   the prose owns x 20..454, y 12..232   (11 printed rows of 20 px)
+        //   the disabled flag tabs run x 6..24, y 46..178
+        //   CONTAIN is x 6..80 y 212..232, the stamps x 6..160 y 240..264
+        //
+        // so the only strip that touches none of them is the SPINE under the last flag tab: x 6..72,
+        // y 182..208. Two pads of 32x12 fit there one above the other, and that column is the letter's own
+        // edge -- the same edge the flag tabs hang off -- so a thumb finds them without crossing the page.
+        //
+        // THE BOTTOM-RIGHT CORNER OF THE SHEET is the one band that is empty in every letter state:
+        //   the prose ends at y 232, the stamps are x 6..160, CONTAIN is x 6..80 -- so x 388..464, y 240..252
+        // is clear of all of them, sits inside the paper (12..258), and is where a right thumb already rests.
+        // (The spine under the flag tabs was tried first; the render showed it sitting on the last two text
+        // rows, because the prose runs to y 232 and the flags only to 178.)
+        public const int TurnW = 32, TurnH = 12, TurnY = 240;
+        public const int TurnNextX = 392, TurnPrevX = 428;
+
         public const int StampY = 240, StampW = 74, StampH = 24;
         public const int ApproveX = 6, RejectX = 86;
         // v130.16: the CONTAIN pad gets its OWN STRIP above the stamps (y 212..234), not a third slot in the
@@ -528,6 +565,12 @@ namespace HRZeroDay.Core.Rules
                                   (i + 1).ToString(), m));
                 }
                 list.Add(Make(HudId.Letter, PlateX, PlateY, PlateW, PlateH, "CLOSE FILE", m));
+                // ---- THE PAGE TURNS WITH A THUMB (v130.29). The page prints "X DESK   A PREV  D NEXT" and on a
+                // phone two of those three are unreachable words. These two pads sit on the page's bottom edge,
+                // where the printed line is, so the words and the controls are in the same place. PREV is drawn
+                // dead on page 1 and NEXT dead on the last page -- grey means dead, it never vanishes.
+                list.Add(Make(HudId.NextPage, TurnNextX, TurnY, TurnW, TurnH, "NEXT", m));
+                list.Add(Make(HudId.PrevPage, TurnPrevX, TurnY, TurnW, TurnH, "PREV", m));
                 list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
                 list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
                 list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
@@ -615,6 +658,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Answer1: case HudId.Answer2: case HudId.Answer3: case HudId.Hint:
                 case HudId.Alerts: case HudId.Help: case HudId.Continue:
                 case HudId.HelpPage:          // v130.28: the help page's own CLOSE
+                case HudId.PrevPage: case HudId.NextPage:   // v130.29: the letter's turn pads
                     return true;
                 default:
                     return false;
@@ -669,6 +713,8 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Help:
                 case HudId.Continue:
                     return true;
+                case HudId.PrevPage:  return m.LetterOpen && m.LetterPageIndex > 0;
+                case HudId.NextPage:  return m.LetterOpen && m.LetterPageIndex + 1 < Math.Max(1, m.LetterPageCount);
                 case HudId.HelpPage:
                     // v130.28: the help page's own CLOSE is pressable exactly while the page is up. Like the
                     // letter's CLOSE FILE: a page you cannot leave is the trap BUG-109 was reported for.

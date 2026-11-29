@@ -295,11 +295,12 @@ namespace HRZeroDay.Game
         // Unity look for x.json.json and returns null -- caught in Play mode, not by syntax checks.
 
         public GameObject root;              // the panel that gets shown/hidden
-        public SpriteRenderer paper;         // the page background (UI/panel 9-slice, stretched)
-        public SpriteRenderer textLayer;     // the composited text
+        // v130.29: the page owns NO renderer. The HUD's own plate paints it (see Paint below), because the
+        // only full-screen page that has ever been readable on the player's box is the one painted that way.
+        public SpriteRenderer paper;         // the page background -- kept for scenes that still assign it
+        public SpriteRenderer textLayer;     // unused since v130.29; assigned by old scenes, never read
 
         public LetterSession session { get; private set; }
-        private Texture2D _tex;
         private IGlyphSource _glyphs;
         private Color32 _bg = new Color32(0xf2, 0xe8, 0xd5, 0xff);   // paper
         private MonitorScreen.GlassRect _page;
@@ -389,84 +390,26 @@ namespace HRZeroDay.Game
             var palette = PaperInks(MonitorScreenView.PaletteReadOnly);
             _glyphs = MonitorScreenView.Load("fonts/monitor_font_5x7", palette);
 
-            // the TEXT area inside the paper: the paper sprite itself is placed by the editor
+            // THE TEXT AREA (v130.29). The page is painted by the HUD into the HUD's own buffer, so this
+            // view no longer creates a texture, a sprite, or a renderer of its own -- those were the three
+            // things that could fail silently between a correct buffer and a blank screen on the player's box.
             _page = LetterLayout.TextRect();
 
-            _tex = new Texture2D(_page.w, _page.h, TextureFormat.RGBA32, false);
-            // POINT, like every other surface in this game. A bilinear paper page at 2x is not "softer", it
-            // is a second resample on top of art that was drawn to be read (v130.28).
-            _tex.filterMode = FilterMode.Point;
-            _tex.wrapMode = TextureWrapMode.Clamp;
-            textLayer.sprite = Sprite.Create(_tex, new Rect(0, 0, _page.w, _page.h),
-                                             new Vector2(0.5f, 0.5f), 16f);
-            textLayer.sortingOrder = 200;
             _ready = true;
             return true;
         }
 
         /// <summary>
-        /// THE PAGE, PAINTED WHERE THE PLAYER CAN READ IT, AND NEVER LEFT BLANK (v130.28, BUG-111).
+        /// THE PAGE CHANGED: nothing to push, because the HUD asks for the page every frame it is open.
         ///
-        /// Two things changed here, both because of the player's screenshot of a cream page with nothing on
-        /// it while every gate was green:
-        ///
-        /// 1. THE PAGE OWNS ITS INK. `_bg` is the paper fill and the border is the paper-dim rule, taken from
-        ///    the palette this view already holds. The previous line read `ink["warn"]` off a dictionary that
-        ///    `PaperInks` only fills in when it is non-empty, so a palette that failed to load did not throw
-        ///    -- it threw a KeyNotFound at the one moment the player wanted to read something.
-        ///
-        /// 2. THE PAINT IS COUNTED. `TextPanel.Paint` reports how many glyphs it inked; a page that inks zero
-        ///    is refused, logged by name, and the paper is drawn with a visible message instead of a blank
-        ///    sheet. A full-screen state that shows an empty surface is indistinguishable from a crash, and
-        ///    the player has now reported exactly that twice.
+        /// This used to composite a texture and hand it to a SpriteRenderer. It no longer can fail, and it no
+        /// longer has to be called: `Paint` reads the session when the HUD paints (v130.29, BUG-111).
         /// </summary>
         private void Repaint()
         {
             if (session == null || session.Current == null) return;
-            if (_tex == null) return;
-            // ONE PAINTER, AT THE PAGE'S OWN SCALE (v130.27). TextPanel owns "a page of text on a solid
-            // fill" everywhere else in this game; the letter used a different rasteriser at a different
-            // scale, which is how it ended up the only unreadable page in the build.
-            var ink = PaperInks(MonitorScreenView.PaletteReadOnly);
-            var copy = new List<string>();
-            var colours = new List<string>();
-            foreach (var l in session.Current.ToLines()) { copy.Add(l.text); colours.Add(l.colour); }
-
-            Color32 border;
-            if (!ink.TryGetValue("paperdim", out border) && !ink.TryGetValue("ink", out border))
-                border = new Color32(0x8a, 0x6d, 0x3b, 0xff);
-
-            int inked;
-            var buf = TextPanel.Paint(_page.w, _page.h, copy, colours, _glyphs, _bg, border,
-                                     LetterLayout.TextScale, out inked);
-            GlyphsOnThePage = inked;
-
-            // ---- THE PAGE CANNOT BE LEFT BLANK, NOT EVEN BY ITS OWN FAILURE MESSAGE (v130.28, BUG-111).
-            //
-            // The old guard had a hole exactly the shape of the bug it was written for: `buf == null` means
-            // the painter got no glyphs at all, and the fallback then asked THE SAME painter, with THE SAME
-            // null glyphs, to print the failure message. It returned null again, `SetPixels32(null)` threw
-            // inside Unity's own binding, and Repaint died half-way with the texture still holding the blank
-            // fill it was created with -- a cream sheet, edge to edge, which is precisely the screenshot.
-            //
-            // A fallback that can fail the same way as the thing it replaces is not a fallback. When there is
-            // no font there is no text, so the page prints a MARK instead: the painter's own fill and border,
-            // plus two solid bars across the width of the sheet. That path touches no glyph and cannot return
-            // null, so whatever is wrong with the atlas, the player is told the page failed instead of being
-            // handed a blank cream rectangle that looks like the game has hung.
-            if (buf == null || inked == 0)
-            {
-                Debug.LogError("LetterView: the page painted " + (buf == null ? "no buffer" : "0 glyphs") +
-                               " (glyph source " + (_glyphs == null ? "MISSING" : "present") +
-                               ") -- showing the failure ON the page instead of a blank sheet.");
-                buf = FailurePage(_page.w, _page.h, _bg, border);
-                GlyphsOnThePage = -1;      // -1 reads as "failed", which 0 cannot (a blank page is 0)
-            }
-
-            // the painter is PNG-ordered (row 0 = top); SetPixels32 is bottom-up
-            MonitorScreenRaster.FlipToTextureOrder(buf, _page.w, _page.h);
-            _tex.SetPixels32(buf);
-            _tex.Apply(false);
+            // the scale is a property of the page, not of the paint, so keep the one number the gates read
+            _page = LetterLayout.TextRect();
         }
 
         /// <summary>
@@ -522,5 +465,71 @@ namespace HRZeroDay.Game
         /// sheet is blank, which is a failure, not a state; the gate reads this number.
         /// </summary>
         public int GlyphsOnThePage { get; private set; }
+
+        /// <summary>
+        /// THE PAGE IS PAINTED BY THE HUD, NOT BY A SPRITE OF ITS OWN (v130.29, BUG-111 -- the third attempt,
+        /// and the first one grounded in a measurement).
+        ///
+        /// Why this had to change. The player's blank page was measured twice, a version apart, and came back
+        /// IDENTICAL: 381,150 cream pixels inside the dark frame, 0 ink, not even the 1 px rule the page has
+        /// always drawn. A page whose text failed would still show its rule; a page that is uniformly cream is
+        /// a renderer drawing an untextured fill. Meanwhile the HELP page -- which he sent me at the same time,
+        /// reading perfectly -- is painted into the HUD's own texture, and it is the only full-screen page in
+        /// this game that has ever been readable on his machine.
+        ///
+        /// So the letter stops owning a SpriteRenderer at all. `DeskBootstrap` hands the HUD a reference to the
+        /// open page (`HudModel.LetterPage`) and the HUD paints it, in the same buffer, through the same
+        /// SetPixels32 call, as every surface the player has confirmed works. One painter, one texture, one
+        /// place a page can fail -- and that place already shows its failure instead of going blank.
+        ///
+        /// Returns the number of glyphs inked, or -1 when there is no page to paint.
+        /// </summary>
+        public int Paint(Color32[] buffer, int w, int h, Dictionary<string, Color32> palette, IGlyphSource glyphs)
+        {
+            if (buffer == null || palette == null || glyphs == null) return -1;
+            if (session == null || session.Current == null) return -1;
+
+            // the page's own inks, built from the shipped palette and never written back to it (BUG-046)
+            var ink = PaperInks(palette);
+            Color32 border;
+            if (!ink.TryGetValue("paperdim", out border) && !ink.TryGetValue("ink", out border))
+                border = new Color32(0x8a, 0x6d, 0x3b, 0xff);
+
+            int inked;
+            var page = TextPanel.Paint(w, h, PageLines(), PageColours(), glyphs, _bg, border,
+                                       LetterLayout.TextScale, out inked);
+            if (page == null || inked == 0)
+            {
+                Debug.LogError("LetterView: the page painted " + (page == null ? "no buffer" : "0 glyphs") +
+                               " -- showing the failure ON the page instead of a blank sheet.");
+                page = FailurePage(w, h, _bg, border);
+                inked = -1;
+            }
+            GlyphsOnThePage = inked;
+            // the painter is PNG-ordered and the HUD's buffer is too: the HUD flips once, for everyone
+            Array.Copy(page, buffer, Math.Min(page.Length, buffer.Length));
+            return inked;
+        }
+
+        /// <summary>The page's lines, top row first. One list, so the painter and the gates read the same one.</summary>
+        public List<string> PageLines()
+        {
+            var copy = new List<string>();
+            if (session == null || session.Current == null) return copy;
+            foreach (var l in session.Current.ToLines()) copy.Add(l.text);
+            return copy;
+        }
+
+        /// <summary>The colour key for each of those lines, in the same order.</summary>
+        public List<string> PageColours()
+        {
+            var colours = new List<string>();
+            if (session == null || session.Current == null) return colours;
+            foreach (var l in session.Current.ToLines()) colours.Add(l.colour);
+            return colours;
+        }
+
+        /// <summary>true while a page is open. The HUD asks this before painting it.</summary>
+        public bool HasPage { get { return session != null && session.Current != null; } }
     }
 }

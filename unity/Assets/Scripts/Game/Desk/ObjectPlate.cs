@@ -256,6 +256,31 @@ namespace HRZeroDay.Game.Desk
         /// drew the HUD with separate code, the dump would stop being evidence -- and the dump is the only
         /// thing between a change and the player's next screenshot. Returns the ink-pixel count.
         /// </summary>
+        /// <summary>
+        /// THE OBJECT PLATES, and nothing else (v130.29). Split out of DrawHud because the letter is a
+        /// full-screen page painted into this same buffer, and its own pads have to be drawn AFTER it -- a
+        /// controls-first, content-second order is how a page ends up sitting on top of its own buttons.
+        /// </summary>
+        public static int DrawObjects(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,
+                                      IDictionary<string, Color32> palette, IGlyphSource glyphs)
+        {
+            if (buffer == null || m == null || objects == null) return 0;
+            int painted = 0;
+            for (int i = 0; i < objects.Count; i++)
+            {
+                var o = objects[i];
+                bool flagged = false;
+                if (IsFlag(o.Id))
+                {
+                    int idx = HudRules.IndexOf(o.Id);
+                    flagged = idx >= 0 && idx < 5 && m.Flagged[idx];
+                }
+                painted += Draw(buffer, w, h, o, palette, glyphs, flagged,
+                                HudRules.DrawnHeld(o.Id, o.State, m));
+            }
+            return painted;
+        }
+
         public static int DrawHud(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,
                                   IDictionary<string, Color32> palette, IGlyphSource glyphs)
         {
@@ -270,18 +295,7 @@ namespace HRZeroDay.Game.Desk
             if (m.AlertsOpen && m.SecurityPanel != null)
                 painted += AlertsPanel.Draw(buffer, w, h, m.SecurityPanel, palette, glyphs);
 
-            for (int i = 0; i < objects.Count; i++)
-            {
-                var o = objects[i];
-                bool flagged = false;
-                if (IsFlag(o.Id))
-                {
-                    int idx = HudRules.IndexOf(o.Id);
-                    flagged = idx >= 0 && idx < 5 && m.Flagged[idx];
-                }
-                painted += Draw(buffer, w, h, o, palette, glyphs, flagged,
-                                HudRules.DrawnHeld(o.Id, o.State, m));
-            }
+            painted += DrawObjects(buffer, w, h, m, objects, palette, glyphs);
 
             // ---- THE TRAY: SAID ONCE (v130.25, UI pass). The desk drew its readings twice -- `HIRED 1/3` in
             // the top-left column and again on the security board, the same number in two places at two

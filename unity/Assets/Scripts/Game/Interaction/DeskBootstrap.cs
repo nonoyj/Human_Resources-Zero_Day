@@ -425,6 +425,26 @@ namespace HRZeroDay.Game.Interaction
             Presenter.Hide();
         }
 
+        /// <summary>Which sheet of the open letter is showing, and how many there are (v130.29). The page's turn
+        /// pads read these; the keyboard's A and D drive the same two numbers, so there is one page index.</summary>
+        public int LetterPageIndex { get { return Letter != null && Letter.session != null ? Letter.session.pageIndex : 0; } }
+        public int LetterPageCount { get { return Letter != null && Letter.session != null ? Letter.session.pages.Count : 0; } }
+
+        /// <summary>
+        /// Turn the letter's page by one sheet (v130.29). Negative is back. This is what the two pads on the page
+        /// press, and what A / D press: ONE method, so the printed line "A PREV  D NEXT" and the controls under
+        /// it can never drift apart. It refuses with the deny cue when there is nothing to turn to, because a
+        /// press that does nothing silently reads as a broken control.
+        /// </summary>
+        public void LetterTurn(int delta)
+        {
+            if (!LetterOpen || Letter == null || Letter.session == null) return;
+            int want = Letter.session.pageIndex + delta;
+            if (want < 0 || want >= Letter.session.pages.Count) { Cue(Sfx.Deny); return; }
+            if (delta < 0) Letter.PrevPage(); else Letter.NextPage();
+            Cue(Sfx.Page);
+        }
+
         public void CloseLetter()
         {
             if (Letter != null) Letter.Close();

@@ -185,6 +185,10 @@ namespace HRZeroDay.Game.Interaction
             // v130.25: the panel's numbers, built by the rules, carried to the painter
             m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
+            // v130.29: the letter is a PAGE THE HUD DRAWS, not a sprite beside it (BUG-111).
+            m.LetterPage = _game.LetterOpen && _game.Letter != null ? _game.Letter : null;
+            m.LetterPageIndex = _game.LetterPageIndex;
+            m.LetterPageCount = _game.LetterPageCount;
             m.HelpPageIndex = _game.HelpPageIndex;
             m.ShowingDebrief = _game.ShowDebrief;
             m.ShowingSummary = _game.ShowDaySummary;
@@ -241,7 +245,8 @@ namespace HRZeroDay.Game.Interaction
             sb.Append(m.Day).Append(',').Append(m.Subject).Append(',').Append(m.Security).Append(',').Append(m.Trust)
               .Append(',').Append(m.Name).Append(',').Append(m.Role)
               .Append(m.LetterOpen ? 'L' : '-').Append(m.StampedToday ? 'S' : '-')
-              .Append(m.AlertsOpen ? 'A' : '-').Append(m.HelpVisible ? 'H' : '-').Append(m.HelpPageIndex)
+              .Append(m.AlertsOpen ? 'A' : '-').Append(m.HelpVisible ? 'H' : '-')
+              .Append(m.LetterOpen ? 'P' : '-').Append(m.LetterPage != null ? 'p' : '-').Append(m.HelpPageIndex)
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
               .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
               .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
@@ -296,7 +301,30 @@ namespace HRZeroDay.Game.Interaction
                 _renderer.enabled = painted > 0;
                 return;
             }
-            if (m.IncidentOpen && _game != null && _game.IncidentPlan != null)
+            // ---- THE LETTER (v130.29, BUG-111). Checked after help -- help is the page you open when you do
+            // not know what anything is, so it wins -- and before the night, because the night closes the
+            // letter on its way in. Painted into THIS plate: measured twice, the player's blank sheet was the
+            // letter's own sprite, and the help page on the same screen, same frame, was perfect.
+            var letterPage = m.LetterPage as LetterView;
+            if (letterPage != null && m.LetterOpen)
+            {
+                painted = letterPage.Paint(_buffer, referenceWidth, referenceHeight, _palette, _glyphs);
+                if (painted <= 0)
+                {
+                    Debug.LogError("[HR//0D] the letter page painted nothing (" + painted + "). " +
+                                   "The desk is shown instead of a blank sheet.");
+                    painted = ObjectPlate.DrawHud(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
+                }
+                else
+                {
+                    // THE PADS GO ON TOP OF THE PAGE (v130.29). The page fills the whole buffer (it copies its
+                    // own sheet over every pixel), so drawing the object plates first and the page second would
+                    // erase them -- which is exactly what the first render showed. The page is the BACKGROUND
+                    // here; the pads are the controls, and controls are always the last thing painted.
+                    painted += ObjectPlate.DrawObjects(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
+                }
+            }
+            else if (m.IncidentOpen && _game != null && _game.IncidentPlan != null)
             {
                 // THE NIGHT IS ONE FRAME, PAINTED BY ONE FUNCTION (v130.23, BUG-102). The card is the
                 // surface and its three rows sit on top of it -- and that order is decided INSIDE
@@ -413,6 +441,10 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.Help: _game.ToggleHelp(); break;
                 case HudId.HelpPage: _game.ToggleHelp(); break;   // v130.28: the page's own CLOSE
                 case HudId.Continue: _game.Continue(); break;
+                // v130.29: the letter's own turn pads. On a phone there is no A or D, and the page prints
+                // "A PREV  D NEXT" -- words with no control under them. These give the printed line teeth.
+                case HudId.PrevPage: _game.LetterTurn(-1); break;
+                case HudId.NextPage: _game.LetterTurn(+1); break;
                 default:
                     // A DEAD CONTROL IS A BUG, NOT A NO-OP (v130.19, BUG-096). This switch used to fall through
                     // silently, so an object the rules drew and the pointer hit could answer nothing at all.

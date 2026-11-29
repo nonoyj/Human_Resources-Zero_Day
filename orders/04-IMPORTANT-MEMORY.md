@@ -6,6 +6,28 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-02 (v130.29 -- the button a phone does not have, and a page that was never painted)
+
+- **"We have no actual button to the letter? Don't forget this is a mobile game and implement mobile necessary
+  features"** -> **BUG-114.** Two faults a keyboard hides: the LETTER plate turned into CLOSE FILE in the same
+  rect the moment the page opened (so the open-the-letter control only existed while the letter was closed),
+  and the page's own way out named three KEYS -- `X DESK  A PREV  D NEXT` -- with nothing to tap. There are now
+  two pads on the sheet's bottom-right corner that turn the page, PREV and NEXT, driving the same
+  `LetterTurn(delta)` the keys drive, dead-and-grey where they cannot act.
+  **THE RULE THIS ROUND ADDS, IN FORCE FOREVER: every printed key must have a tappable control on the same
+  screen.** The game ships to a phone; a key is a shortcut, never a control. A page that prints "A PREV" and
+  cannot be turned by a thumb has not been given to the player.
+- **The blank letter page was never the letter's text.** Measured from his second screenshot: 381,150 cream
+  pixels, 0 ink, byte-identical to the first. The help page in the same message, painted into the HUD's own
+  texture, was perfect. So the letter stops owning a SpriteRenderer and is painted into the HUD's buffer
+  (BUG-111, third attempt, and the first one that starts from a measurement rather than a theory).
+  **THE RULE: when the same fault survives a fix, measure whether the fault is literally the same fault. An
+  identical number is not a coincidence, it is a different cause.**
+- **"Everything else works"** -- recorded, and it is why this round changed nothing else: no layout re-open, no
+  art pass, no new screen. The desk he approved stays exactly as it is.
+- **A wider "always-on action bar" was designed and then thrown away.** Nine existing gates rejected it in one
+  run: this game's accepted design is that a full-screen page owns its screen. Do not re-open it.
+
 ## 2026-12-02 (v130.28 -- three presses that did not do what they said)
 
 - "I can't click read letter" -> **BUG-111 + BUG-112, and they are one fault seen from two sides.** The CRT

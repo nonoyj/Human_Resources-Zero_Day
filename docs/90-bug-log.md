@@ -2983,3 +2983,65 @@ Gates: `HelpPageTests` -- 5 checks against the real 480x270 buffer, the real atl
 both pages ink inside the paper, the longest line is 31 of 31 columns and every page is within 11 rows, each
 page prints its own way out on its last row, HELP leaves exactly one pressable object and it is in the LETTER
 plate's rect, and every full-screen state (4) has something pressable with a real action.
+
+## BUG-111 (v130.29, third attempt) -- THE PAGE WAS NEVER PAINTED AT ALL, and the measurement was in his own screenshot
+
+v130.28 fixed a real hole (a failure path that could fail the same way as the thing it replaced) and the page
+came back blank anyway. The second screenshot measured **381,150 cream pixels and 0 ink -- byte for byte the
+same page as the first.** So the theory was wrong, and the identical number was the proof: nothing about the
+text had changed because the text was never the thing failing.
+
+What the same pair of screenshots proved instead: the HELP page, sent in the same message, rendered perfectly.
+Help is painted into the HUD's own texture. The letter painted into a SpriteRenderer of its own, sized
+`456x246` from `LetterLayout.TextRect()`, created through `Sprite.Create(_tex, ..., 16f)` and placed by the
+scene builder. On the player's machine that sprite drew its fill and none of its texture. Three rounds of
+reading the letter's own code could never have found it, because the letter's own code was right.
+
+Fix: **the letter no longer owns a renderer.** `LetterView.Paint(buffer, w, h, palette, glyphs)` fills the
+buffer the HUD hands it, `HudModel.LetterPage` carries the open page, and `GameHudObjects.Paint` draws the
+page and then the page's own controls over it (a page is the background; controls are painted last). One
+buffer, one SetPixels32, one place a full-screen page can fail -- the path the player has confirmed works.
+
+Gates: `LetterViewTests.TheLetterIsDrawnByTheHudAndNotByItsOwnSprite` asserts the architecture (a `Paint`
+that fills a caller's buffer, returns its glyph count, and no private `Texture2D`), because the architecture
+IS the fix. Any future change that gives the letter a private sprite again fails it.
+
+## BUG-114 (v130.29) -- A DESK WITH NO BUTTON FOR THE THING THE GAME IS ABOUT
+
+The player: *"We have no actual button to the letter? Don't forget this is a mobile game and implement mobile
+necessary features."*
+
+Two faults, both invisible on a keyboard. (1) The LETTER plate at `PlateX/PlateY` says LETTER until the page
+opens, at which point the object list returned early and the plate was replaced by CLOSE FILE **in the same
+rect** -- so the control that opens the letter existed only while the letter was closed, and nothing on screen
+said how to open it. (2) The open letter printed `X DESK   A PREV  D NEXT`, and **A, D and X are keys.** On a
+phone two of those three are words with no control under them; the page-turn gesture did not exist as a
+tappable thing at all.
+
+Fix: `HudId.PrevPage` / `HudId.NextPage`, two 32x12 pads drawn on the sheet's own bottom-right corner
+(`392,240` and `428,240`) -- the one band that is clear of the prose (ends y 232), the stamps (x 6..160) and
+CONTAIN (x 6..80) in every letter state. They drive the same `LetterTurn(delta)` the keys drive, so the printed
+line and the pads cannot drift. PREV is drawn DEAD on sheet 1 and NEXT dead on the last sheet (grey means dead;
+it never vanishes), and a press past the end is the deny cue, not silence.
+
+A first draft put them at the page's foot and then on the spine under the flag tabs; the overlap gate and the
+render each caught a draft, which is why the final numbers are the corner. A wider "always-on action bar" was
+tried and **abandoned**: this game's accepted design is that a full-screen page owns its screen, and nine
+existing gates said so in one run (`no object without an action, no action without an object`, the night
+card's, the ending's, the debrief's). The pads belong on the page, not on top of the game.
+
+Gates: `LetterViewTests.APhoneCanTurnAndCloseTheLetter` walks the real object list for a two-sheet letter and
+asserts both pads exist, sit on the canvas, overlap nothing, are dead exactly where they cannot act, and that
+something answers them (`HudRules.HasAction`).
+
+## BUG-115 (v130.29) -- THE HANDOVER SCRIPT FAILED A CORRECT BUILD, AND THE GATE READS ITS OWN SOURCE
+
+`gate-v130.28.log` printed `FAIL the CRT still prints the bare prompt that was the power switch (BUG-112 back)`
+on a build whose CRT reads `L OR LETTER PLATE`, and 302 green tests on the same commit. The check was
+`Select-String -Pattern '"> READ LETTER"'` against the whole file -- and the fix's own explanatory comment
+quotes that string. **A gate that searches comments cannot tell a fix from the bug it describes.** It now
+matches the code (`LineSpec( "> READ LETTER"`), so the comment is free to explain.
+
+The lesson is not new (orders/09: a check that passes because it never ran is not a check) but the direction is:
+a check that FAILS because it read a comment is just as blind, and it costs the player trust in every other
+line of the log.

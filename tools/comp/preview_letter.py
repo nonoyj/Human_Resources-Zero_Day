@@ -137,6 +137,49 @@ def render(scam=False, short=False, title='COVER LETTER  MARIA SANTOS'):
     return img
 
 
+# ---- v130.29: THE MOBILE PADS. The numbers are HudRules' own, copied here for the render only --
+# TurnY 184, TurnW 56, TurnH 16, TurnPrevX 20, TurnNextX 392, inside the page's paper.
+TURN_W, TURN_H, TURN_Y = 32, 12, 240
+TURN_NEXT_X, TURN_PREV_X = 392, 428
+MARGIN_X = MARGIN
+PLATE_X, PLATE_Y, PLATE_W, PLATE_H = 6, 26, 74, 16
+
+
+def with_pads(page, metrics, pal, sheet=1, sheets=2):
+    """The 480x270 canvas with the paper in it and the three pads a thumb needs, in canvas coords."""
+    from PIL import ImageDraw
+    canvas = Image.new('RGBA', (480, 270), (14, 14, 22, 255))
+    canvas.paste(page, (MARGIN_X, MARGIN))
+    atlas = Image.open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.png')).convert('RGBA')
+    rects = {g['ch']: (g['x'], g['y']) for g in metrics['glyphs']}
+
+    def text(x, y, word, ink):
+        pen = x
+        for ch in word:
+            o = rects.get(ch)
+            if o:
+                g = atlas.crop((o[0], o[1], o[0] + GLYPH_W, o[1] + GLYPH_H))
+                canvas.paste(Image.new('RGBA', (GLYPH_W, GLYPH_H), ink), (pen, y), g)
+            pen += GLYPH_W + 1
+
+    def pad(x, y, w, h, label, live=True):
+        fill = (58, 52, 40, 255) if live else (36, 34, 30, 255)
+        ink = pal['paper'] if live else pal['paperdim']
+        ImageDraw.Draw(canvas).rectangle([x, y, x + w - 1, y + h - 1], fill=fill, outline=pal['line'])
+        text(x + 6, y + 4, label, ink)
+
+    # HudRules' object Y is TOP-DOWN, the same as every other plate on the desk (PlateY 26 is the top of the
+    # screen). The first draft of this preview flipped it and drew the pads over the letterhead -- the code was
+    # right and the picture was lying, which is why the render is checked against the gate's own numbers.
+    def top(y, h):
+        return y
+
+    pad(TURN_NEXT_X, top(TURN_Y, TURN_H), TURN_W, TURN_H, 'NEXT', live=sheet < sheets)
+    pad(TURN_PREV_X, top(TURN_Y, TURN_H), TURN_W, TURN_H, 'PREV', live=sheet > 1)
+    pad(PLATE_X, top(PLATE_Y, PLATE_H), PLATE_W, PLATE_H, 'CLOSE FILE')
+    return canvas
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scam', action='store_true')
@@ -145,10 +188,15 @@ def main():
     ap.add_argument('--out', default=None,
                     help='file name under art/kit/reference; default: letter_preview.png, '
                          'letter_scam.png with --scam, letter_short.png with --short')
+    ap.add_argument('--pads', action='store_true',
+                    help='v130.29: draw the 480x270 canvas with the page AND its mobile pads (PREV / NEXT / CLOSE)')
     a = ap.parse_args()
     if not HAVE_PIL:
         print('Pillow required'); return 2
     img = render(scam=a.scam, short=a.short)
+    if a.pads:
+        metrics, pal = load()
+        img = with_pads(img, metrics, pal)
     # the two default sheets are the reference renders that live in the manifest; anything else is scratch
     name = a.out or ('letter_scam.png' if a.scam else 'letter_short.png' if a.short else 'letter_preview.png')
     dest = os.path.join(KIT, 'reference', name)

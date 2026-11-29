@@ -10,7 +10,7 @@ rows (which I did on 2026-12-02) is a defect, and the player caught it.
 
 | # | Phase | Bar | State |
 |---|---|---|---|
-| P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[########..]` 8/10 | playable end to end; **the letter is legible at 2x and prints its own exit since v130.27** (BUG-109/110) |
+| P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[#########.]` 9/10 | playable end to end; the letter is legible at 2x (v130.27), is **painted by the HUD** (v130.29, BUG-111) and **turns and closes by touch** (v130.29, BUG-114) |
 | P2 | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[#########.]` 9/10 | arc + 3 endings tested (v101); reason list still short |
 | P3 | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | **done v97** |
 | P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; spoken intro waits on BE2 |
@@ -42,6 +42,21 @@ inherited it. The player has now ruled that the game room must be the menu's roo
 
 - **v129 belongs to P1** (the desk is P1's subject), and it does not close P1.
 - P1's two remaining items are **audio hooks** and **the Android build handoff** -- both untouched by v129.
+
+## MOBILE -- the standing list (v130.29, opened by the player)
+
+The player: *"Don't forget this is a mobile game and implement mobile necessary features."* Order 09 H32 and
+the OWED list above record the same instruction reaching me twice. This is the list, kept here so it is never
+lost again:
+
+| # | Item | State |
+|---|---|---|
+| 1 | **every printed key has a tappable control** | [x] the letter's PREV / NEXT / CLOSE FILE (v130.29); the help page's CLOSE PAGE and A/D (v130.28) |
+| 2 | thumb-sized targets | [ ] the flag tabs are 18x13 -- under the 24 px a thumb needs; the pads added in v130.29 are 32x12 |
+| 3 | no hover-only affordance | [x] a tap commits, hover is decoration (PointerRules, v130.25) |
+| 4 | the desk must not need a keyboard for any verdict | [x] APPROVE / REJECT / CONTAIN are pads; keys are shortcuts |
+| 5 | safe area / notch | [ ] nothing accounts for a phone's cutout or gesture bar yet |
+| 6 | the Android build itself | [ ] P1 step 9, still the oldest untouched item |
 
 ## P1 -- steps left
 

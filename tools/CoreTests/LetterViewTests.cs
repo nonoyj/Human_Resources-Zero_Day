@@ -9,6 +9,7 @@ using System.Linq;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Game;
 using HRZeroDay.Game.Desk;
+using HRZeroDay.Core.Rules;
 using UnityEngine;
 
 namespace HRZeroDay.Tests
@@ -118,6 +119,100 @@ namespace HRZeroDay.Tests
             yield return EveryRealLetterKeepsItsSenderOnThePage();
             yield return NoSheetIsNearlyEmpty();
             yield return AFailedPageIsNeverABlankSheet();
+            yield return TheLetterIsDrawnByTheHudAndNotByItsOwnSprite();
+            yield return APhoneCanTurnAndCloseTheLetter();
+        }
+
+        /// <summary>
+        /// BUG-111, THE THIRD ATTEMPT -- and the first one that starts from a measurement instead of a theory.
+        ///
+        /// The player sent a second blank page a version after the first, and it measured IDENTICAL: 381,150
+        /// cream pixels, 0 ink, no rule. So the failure-path theory was wrong (the fallback was a real hole, but
+        /// it is not what he is looking at). What the same screenshot proves is that the HELP page, painted into
+        /// the HUD's own plate, renders perfectly on his machine. So the letter is painted that way now.
+        ///
+        /// This gate asserts the ARCHITECTURE, because that is the fix: the view must expose a Paint that fills
+        /// a buffer it is handed, and it must not own a renderer of its own any more. If a future change gives
+        /// the letter a private sprite again, this fails.
+        /// </summary>
+        private static string TheLetterIsDrawnByTheHudAndNotByItsOwnSprite()
+        {
+            var view = typeof(LetterView);
+            var paint = view.GetMethod("Paint", new[] { typeof(Color32[]), typeof(int), typeof(int),
+                                                       typeof(Dictionary<string, Color32>), typeof(IGlyphSource) });
+            if (paint == null)
+                return "FAIL  letter_has_no_hud_painter  LetterView.Paint(buffer, w, h, palette, glyphs) is gone, " +
+                       "so the HUD cannot be the thing that draws the page (BUG-111)";
+            if (paint.ReturnType != typeof(int))
+                return "FAIL  letter_painter_cannot_report  Paint must return the glyph count, so a page that " +
+                       "prints nothing can say so";
+            var field = view.GetField("_tex", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (field != null)
+                return "FAIL  letter_owns_a_texture_again  LetterView still has a private Texture2D; the page " +
+                       "must be painted into the HUD's buffer, which is the only path that renders on his box";
+            return "PASS  the letter is painted into a buffer the HUD owns: no private texture, no private sprite";
+        }
+
+        /// <summary>
+        /// A PHONE CAN TURN AND CLOSE THE LETTER (v130.29). His words: "We have no actual button to the letter?
+        /// Don't forget this is a mobile game and implement mobile necessary features".
+        ///
+        /// On the page, "A PREV  D NEXT" was two keys and no controls, and CLOSE FILE sat where the tray is.
+        /// This gate walks the real object list for a two-sheet page and checks the three pads a thumb needs
+        /// are present, inside the page's paper, clear of every other object, and that the pad which cannot act
+        /// on the current sheet is DRAWN DEAD rather than missing (rule 4: grey means dead).
+        /// </summary>
+        private static string APhoneCanTurnAndCloseTheLetter()
+        {
+            var first = new HudModel { Day = 1, Subject = 1, LetterOpen = true, LetterPageIndex = 0, LetterPageCount = 2 };
+            var objs = HudRules.Objects(first);
+            HudObject prev = null, next = null, close = null;
+            foreach (var o in objs)
+            {
+                if (o.Id == HudId.PrevPage) prev = o;
+                if (o.Id == HudId.NextPage) next = o;
+                if (o.Id == HudId.Letter) close = o;
+            }
+            if (prev == null || next == null) return "FAIL  no_turn_pads  the open letter has no PREV/NEXT pad, so a " +
+                                                    "phone cannot turn its page (A and D are keys)";
+            if (close == null) return "FAIL  no_close_pad  the open letter has no CLOSE pad";
+            if (prev.State != HudState.Disabled)
+                return "FAIL  prev_is_live_on_sheet_one  PREV on the first sheet is a control that cannot act";
+            if (next.State == HudState.Disabled)
+                return "FAIL  next_is_dead_on_sheet_one  NEXT on the first of two sheets cannot be pressed";
+
+            var last = new HudModel { Day = 1, Subject = 1, LetterOpen = true, LetterPageIndex = 1, LetterPageCount = 2 };
+            HudObject lastNext = null, lastPrev = null;
+            foreach (var o in HudRules.Objects(last))
+            {
+                if (o.Id == HudId.NextPage) lastNext = o;
+                if (o.Id == HudId.PrevPage) lastPrev = o;
+            }
+            if (lastNext != null && lastNext.State != HudState.Disabled)
+                return "FAIL  next_is_live_on_the_last_sheet  NEXT is pressable on the last sheet";
+            if (lastPrev == null || lastPrev.State == HudState.Disabled)
+                return "FAIL  prev_is_dead_on_the_last_sheet  the last sheet cannot be turned back";
+
+            // NO PAD TOUCHES ANOTHER OBJECT, and each sits on a band nothing else owns. The turn pads live on the
+            // letter's SPINE (x 6..40, under the last flag tab) because that is the only strip of the 480x270
+            // frame that the prose, the flags, CONTAIN and the stamps all leave alone -- the two earlier drafts
+            // landed on the prose and on CONTAIN, and this loop named them.
+            foreach (var pad in new[] { prev, next })
+            {
+                if (pad.X < 0 || pad.X + pad.W > HudRules.CanvasW || pad.Y < 0 || pad.Y + pad.H > HudRules.CanvasH)
+                    return $"FAIL  pad_off_the_canvas  {pad.Id} sits at {pad.X},{pad.Y} {pad.W}x{pad.H}";
+                foreach (var other in objs)
+                {
+                    if (other.Id == pad.Id) continue;
+                    bool overlap = pad.X < other.X + other.W && other.X < pad.X + pad.W &&
+                                   pad.Y < other.Y + other.H && other.Y < pad.Y + pad.H;
+                    if (overlap) return $"FAIL  pad_overlaps  {pad.Id} overlaps {other.Id}";
+                }
+            }
+            if (!HudRules.HasAction(HudId.PrevPage) || !HudRules.HasAction(HudId.NextPage))
+                return "FAIL  turn_pads_have_no_action  a pad is drawn and nothing answers it";
+            return $"PASS  a phone can run the letter: PREV {prev.X},{prev.Y} and NEXT {next.X},{next.Y} on the sheet, " +
+                   "dead where they cannot act, and CLOSE where the tray was";
         }
 
         /// <summary>
