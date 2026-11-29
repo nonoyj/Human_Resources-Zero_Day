@@ -267,7 +267,13 @@ namespace HRZeroDay.Tests
                 {
                     True(o.Label == null || o.Label.IndexOf('[') < 0,
                          o.Id + " still prints a key legend: " + o.Label);
-                    True(o.Label == null || o.Label.Length <= 10,
+                    // A LABEL IS SHORT -- except the three answer rows, which are the one place in the game
+                    // where the words ARE the object: "2  ISOLATE THE HOST" is an instruction, not a caption,
+                    // and the player cannot answer a night he cannot read (v130.23, BUG-102). Every other
+                    // object is still capped at a plaque's worth of characters.
+                    int cap = (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3) ? 24
+                            : (o.Id == HudId.Hint ? 24 : 10);
+                    True(o.Label == null || o.Label.Length <= cap,
                          o.Id + " carries a sentence instead of a label: " + o.Label);
                 }
             }

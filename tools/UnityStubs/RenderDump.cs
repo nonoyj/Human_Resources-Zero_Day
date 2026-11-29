@@ -91,6 +91,62 @@ public static class RenderDump
             Trust = 62, Security = 62, Hired = 1, HireLimit = 3,
             LetterAvailable = true
         };
+        if (mode == "hudnightreceipt")
+        {
+            var rPlan = IncidentRules.Plan(IncidentKind.Ransomware);
+            var rm = new HudModel
+            {
+                Day = 4, DayCount = 5, IncidentOpen = true, IncidentSettled = true, IncidentSecondsLeft = 0,
+                IncidentReceipt = "THE BACKUPS HELD. THE SHARED DRIVE CAME BACK THIS MORNING. NOTHING WAS PAID."
+            };
+            var rbuf = new Color32[480 * 270];
+            var rroom = RoomBuffer(glyphs);
+            if (rroom != null) Array.Copy(rroom, rbuf, Math.Min(rroom.Length, rbuf.Length));
+            int rp = HRZeroDay.Game.Desk.IncidentCard.DrawFrame(rbuf, 480, 270, rm, rPlan, palette, glyphs);
+            Console.WriteLine("receipt frame, painted px: " + rp);
+            Write(rbuf, 480, 270, outPath);
+            Console.WriteLine("wrote " + outPath);
+            return 0;
+        }
+        if (mode == "hudnight" || mode == "hudnightmanual")
+        {
+            // ---- THE NIGHT'S CARD, over the room (v130.23, BUG-102).
+            // The player's screenshot of night 4 showed every answer row printed twice and smeared, which the
+            // gates could not see because they only asserted rects. This renders the frame he photographed:
+            // the room, the HUD's own objects, and IncidentCard.Draw on top -- the same order GameHudObjects
+            // paints in. If the card is unreadable again, it is unreadable HERE first.
+            m = new HudModel
+            {
+                Day = 4, DayCount = 5, Subject = 3, SubjectCount = 5,
+                Name = "", Role = "",
+                Trust = 58, Security = 55, Hired = 2, HireLimit = 3,
+                LetterAvailable = false,
+                IncidentOpen = true, IncidentSecondsLeft = 75, HintOpen = mode == "hudnightmanual",
+                IncidentAnswer1 = "RESTORE OFFLINE", IncidentAnswer2 = "ISOLATE THE HOST",
+                IncidentAnswer3 = "PAY THE DEMAND"
+            };
+            var nightPlan = IncidentRules.Plan(IncidentKind.Ransomware);
+            // the room behind it
+            var nightView = new MenuView();
+            typeof(MenuView).GetField("_glyphs", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(nightView, glyphs);
+            var nflags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(MenuView).GetMethod("BuildRoom", nflags).Invoke(nightView, null);
+            var nightRoom = typeof(MenuView).GetField("_room", nflags).GetValue(nightView) as Color32[];
+            var nbuf = new Color32[480 * 270];
+            if (nightRoom != null) Array.Copy(nightRoom, nbuf, Math.Min(nightRoom.Length, nbuf.Length));
+
+            var nightObjs = HudRules.Objects(m);
+            // the ONE function the game paints with -- not a copy of the order
+            int nightPainted = HRZeroDay.Game.Desk.IncidentCard.DrawFrame(nbuf, 480, 270, m, nightPlan,
+                                                                         palette, glyphs);
+            Console.WriteLine("night objects: " + nightObjs.Count + ", painted px: " + nightPainted);
+            foreach (var o in nightObjs)
+                Console.WriteLine("  " + o.Id + " " + o.X + "," + o.Y + " " + o.W + "x" + o.H +
+                                  " scale " + o.Scale + " [" + o.Label + "] " + o.State);
+            Write(nbuf, 480, 270, outPath);
+            Console.WriteLine("wrote " + outPath);
+            return 0;
+        }
         if (mode == "hudletter")
         {
             m.LetterOpen = true;
@@ -117,6 +173,20 @@ public static class RenderDump
         Write(buf, 480, 270, outPath);
         Console.WriteLine("wrote " + outPath);
         return 0;
+    }
+
+    /// <summary>The menu's room, composed by its own builder -- the background every HUD dump is judged on.</summary>
+    private static Color32[] RoomBuffer(HRZeroDay.Game.IGlyphSource glyphs)
+    {
+        var view = new MenuView();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(MenuView).GetField("_glyphs", flags).SetValue(view, glyphs);
+        typeof(MenuView).GetMethod("BuildRoom", flags).Invoke(view, null);
+        var room = typeof(MenuView).GetField("_room", flags).GetValue(view) as Color32[];
+        if (room == null) return null;
+        var copy = new Color32[480 * 270];
+        Array.Copy(room, copy, Math.Min(room.Length, copy.Length));
+        return copy;
     }
 
     private static Texture2D LoadPng(string file)

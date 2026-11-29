@@ -171,6 +171,8 @@ namespace HRZeroDay.Game.Interaction
             // v130.18: the night. Read from the bootstrap's own live state so the card, the click and the
             // clock cannot disagree -- the same rule the CONTAIN pad already obeys.
             m.IncidentOpen = _game.IncidentOpen;
+            m.IncidentSettled = _game.IncidentSettled;              // v130.23: the card is a receipt now
+            m.IncidentReceipt = _game.IncidentReceiptLine();
             m.IncidentSecondsLeft = _game.IncidentSecondsLeft;
             m.HintOpen = _game.IncidentHintOpen;
             if (_game.IncidentPlan != null)
@@ -252,14 +254,21 @@ namespace HRZeroDay.Game.Interaction
 
             // ONE PAINTER, ALSO USED BY THE OFFLINE DUMP (see ObjectPlate.DrawHud): if the dump and the
             // live layer had separate code, the screenshot would stop being evidence of what Unity draws.
-            int painted = ObjectPlate.DrawHud(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
-
-            // THE NIGHT'S CARD (v130.18). Painted by the same class the gate paints with, into the same
-            // buffer, so the offline dump and Unity cannot diverge -- and painted AFTER the plates because
-            // the answer rows sit on top of the card's field.
+            int painted;
             if (m.IncidentOpen && _game != null && _game.IncidentPlan != null)
-                painted += IncidentCard.Draw(_buffer, referenceWidth, referenceHeight, _game.IncidentPlan,
-                                             m.IncidentSecondsLeft, m.HintOpen, _palette, _glyphs);
+            {
+                // THE NIGHT IS ONE FRAME, PAINTED BY ONE FUNCTION (v130.23, BUG-102). The card is the
+                // surface and its three rows sit on top of it -- and that order is decided INSIDE
+                // IncidentCard.DrawFrame, which the gate also calls. Before this, the object layer painted
+                // the rows and then the card painted its page over them in one build and under them in
+                // another; the player's screenshot is what "under them" looks like.
+                painted = IncidentCard.DrawFrame(_buffer, referenceWidth, referenceHeight, m,
+                                                 _game.IncidentPlan, _palette, _glyphs);
+            }
+            else
+            {
+                painted = ObjectPlate.DrawHud(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
+            }
 
             _lastPaintEmpty = painted == 0;
             MonitorScreenRaster.FlipToTextureOrder(_buffer, referenceWidth, referenceHeight);

@@ -68,6 +68,17 @@ namespace HRZeroDay.Game.Desk
         // one their row can pay for.
         public const int HeadScale = 2, BodyScale = 1;
 
+        /// <summary>
+        /// The answer rows print at 2x (v130.19's finding: 1x on a 20 px row is a whisper at 0.44x), and this
+        /// is now the ONE number that says so -- passed to the plate as `LabelScale` instead of being applied
+        /// a second time on top of the plate (v130.23, BUG-102). The plate asserts the label fits its row at
+        /// this scale before it paints, so the fit and the paint cannot disagree.
+        /// </summary>
+        public const int RowLabelScale = HudRules.AnswerLabelScale;
+
+        /// <summary>The card's title, on the plaque: one word, printed by the alarm and by its receipt.</summary>
+        public const string Plaque = "ALARM";
+
         // ---- THE MANUAL (P8.7). Tab opens one page of the concept behind an answer; the night is 75 s and
         // the page costs 8 of them. Reading during a crisis is itself the lesson, so it must not be free.
         public const int HintCostSeconds = HudRules.HintCostSeconds;
@@ -156,17 +167,45 @@ namespace HRZeroDay.Game.Desk
             return hintOpen ? 0 : HintCostSeconds;
         }
 
+        /// <summary>
+        /// WHAT THE CARD SAYS ONCE THE ANSWER IS IN (v130.23, BUG-102). The same words the day summary will
+        /// print later, plus the one instruction that ends the screen: press to go on. The clock is gone
+        /// because there is nothing left to run out.
+        /// </summary>
+        public static List<string> ReceiptLines(string receipt)
+        {
+            var lines = new List<string>();
+            lines.Add("ALARM ANSWERED");
+            lines.Add("");
+            foreach (var l in Wrap(receipt, Columns)) lines.Add(l);
+            lines.Add("");
+            lines.Add("PRESS SPACE, ENTER OR CLICK TO GO ON.");
+            return lines;
+        }
+
         // ------------------------------------------------------------------ the copy
         /// <summary>
         /// Every line the card prints, already wrapped to the card's own 21 columns, in draw order. The manual
         /// page REPLACES the log detail rather than adding to it: the card does not grow, so nothing on screen
         /// moves because the player asked to read -- the thing that would make the manual a trap.
         /// </summary>
+        /// <summary>
+        /// THE ONE LINE THAT SAYS WHAT THE THREE ROWS ARE (v130.23, BUG-102).
+        ///
+        /// The player, on a night card: "nothing can be clicked". The rows were pressable, but they were three
+        /// short words centred in a 440 px plate and nothing on the card said they were answers -- while the
+        /// only thing that looked like a button (the ALARM plaque) is deliberately not one. A screen whose
+        /// controls have to be guessed at is a screen that has none.
+        /// </summary>
+        public const string AnswerPrompt = "PRESS 1, 2 OR 3 - OR TAP A ROW.";
+
         public static List<string> Lines(IncidentPlan plan, int secondsLeft, bool hintOpen)
         {
             var lines = new List<string>();
             if (plan == null) return lines;
             lines.Add(ClockLine(secondsLeft));
+            // nothing else: Lines() is the ALARM. The receipt has its own copy (ReceiptLines) so a screen that
+            // is showing a result can never look like a screen that is still asking.
             foreach (var l in Wrap(plan.Alarm, Columns)) lines.Add(l);
             lines.Add("");
             if (hintOpen)
@@ -178,6 +217,9 @@ namespace HRZeroDay.Game.Desk
             {
                 foreach (var l in Wrap(plan.Detail, Columns)) lines.Add(l);
             }
+            // ...and how to answer. Last, under the reading, where the eye lands before the rows.
+            lines.Add("");
+            lines.Add(AnswerPrompt);
             return lines;
         }
 
@@ -224,6 +266,14 @@ namespace HRZeroDay.Game.Desk
         public static int Draw(Color32[] buffer, int w, int h, IncidentPlan plan, int secondsLeft, bool hintOpen,
                                IDictionary<string, Color32> palette, IGlyphSource glyphs)
         {
+            return Draw(buffer, w, h, plan, secondsLeft, hintOpen, palette, glyphs, false, null);
+        }
+
+        /// <summary>The card, with or without its receipt (v130.23, BUG-102). One painter, two screens.</summary>
+        public static int Draw(Color32[] buffer, int w, int h, IncidentPlan plan, int secondsLeft, bool hintOpen,
+                               IDictionary<string, Color32> palette, IGlyphSource glyphs,
+                               bool receiptSettled, string receiptText)
+        {
             if (buffer == null || plan == null || palette == null || glyphs == null) return 0;
             int painted = 0;
 
@@ -259,6 +309,29 @@ namespace HRZeroDay.Game.Desk
                     if (Plot(buffer, w, h, x, y, page)) painted++;
             }
 
+            // ---- THE RECEIPT IS NOT THE ALARM (v130.23, BUG-102). Same card, same frame, same page: what
+            // changes is that the clock is gone (there is nothing left to run out), the rows are gone (the
+            // alarm has been answered, and an answer cannot be revised), and the copy is what the answer cost.
+            if (receiptSettled)
+            {
+                painted += Text(buffer, w, h, HudRules.TextX, HudRules.TextY, "ALARM ANSWERED", glyphs,
+                                clockInk, HeadScale);
+                var receiptLines = ReceiptLines(receiptText);
+                // i = 1: the header IS the first line, already drawn at 2x above
+                for (int i = 1; i < receiptLines.Count && i <= MaxLines; i++)
+                    painted += Text(buffer, w, h, HudRules.TextX, HudRules.LogY - LinePitch + i * LinePitch,
+                                    receiptLines[i], glyphs, ink, BodyScale);
+                // ...and the plaque stays: it is the card's title, not its control
+                for (int y = HudRules.AlarmY; y < HudRules.AlarmY + HudRules.AlarmH; y++)
+                    for (int x = HudRules.AlarmX; x < HudRules.AlarmX + HudRules.AlarmW; x++)
+                        if (Plot(buffer, w, h, x, y, frame)) painted++;
+                painted += Text(buffer, w, h,
+                                HudRules.AlarmX + (HudRules.AlarmW - Plaque.Length * CellW * 2) / 2,
+                                HudRules.AlarmY + (HudRules.AlarmH - CellH * 2) / 2, Plaque, glyphs,
+                                ObjectPlate.Key(palette, "void"), 2);
+                return painted;
+            }
+
             // ---- the clock, big, in the top-left of the page: it is the one number that is running
             painted += Text(buffer, w, h, HudRules.TextX, HudRules.TextY, ClockLine(secondsLeft), glyphs, clockInk,
                             HeadScale);
@@ -283,33 +356,55 @@ namespace HRZeroDay.Game.Desk
             for (int y = HudRules.AlarmY; y < HudRules.AlarmY + HudRules.AlarmH; y++)
                 for (int x = HudRules.AlarmX; x < HudRules.AlarmX + HudRules.AlarmW; x++)
                     if (Plot(buffer, w, h, x, y, frame)) painted++;
-            const string plaque = "ALARM";
-            painted += Text(buffer, w, h, HudRules.AlarmX + (HudRules.AlarmW - plaque.Length * CellW * 2) / 2,
-                            HudRules.AlarmY + (HudRules.AlarmH - CellH * 2) / 2, plaque, glyphs,
+            painted += Text(buffer, w, h, HudRules.AlarmX + (HudRules.AlarmW - Plaque.Length * CellW * 2) / 2,
+                            HudRules.AlarmY + (HudRules.AlarmH - CellH * 2) / 2, Plaque, glyphs,
                             ObjectPlate.Key(palette, "void"), 2);
 
-            // ---- the answer rows: each one is a plate, drawn by the one painter every other object uses
-            var rows = Rows(plan);
-            for (int i = 0; i < rows.Length; i++)
-            {
-                var o = new HudObject
-                {
-                    Id = (HudId)((int)HudId.Answer1 + i),
-                    X = rows[i].X, Y = rows[i].Y, W = rows[i].W, H = rows[i].H,
-                    Label = rows[i].Number.ToString() + "  " + rows[i].Label,
-                    State = HudState.Idle
-                };
-                int before = painted;
-                painted += ObjectPlate.Draw(buffer, w, h, o, palette, glyphs);
-                // the plate painter centres its label at 1x; on a 20 px row that is a third of the height and it
-                // read as a whisper at 0.44x. Re-draw the words at 2x on top, and keep the plate's own ink
-                // underneath as the shadow (a 1 px offset would blur the 5x7 face; the layer is exactly the gap).
-                if (painted > before)
-                    painted += Text(buffer, w, h, CentredAt(o, o.Label, HeadScale),
-                                    rows[i].Y + (rows[i].H - CellH * HeadScale) / 2,
-                                    o.Label, glyphs, ObjectPlate.Key(palette, "void"), HeadScale);
-            }
+            // ---- THE ANSWER ROWS ARE NOT PAINTED HERE (v130.23, BUG-102).
+            //
+            // They used to be: `HudRules.Objects` built the three rows for the hit test, and this method built
+            // them a second time to paint them, and the second copy asked for a different type scale than the
+            // first. The player's screenshot is that second copy: two fonts, one smear, nothing legible and
+            // nothing pressable by eye.
+            //
+            // One list, one painter. The object layer paints every row from `HudRules.Objects` (see
+            // ObjectPlate.DrawHud), the router hit-tests that same list, and the gate measures it. This method
+            // paints the card's field, its copy and its furniture, and stops where the controls begin.
             return painted;
+        }
+
+        /// <summary>
+        /// PAINTS THE WHOLE NIGHT FRAME, IN ONE ORDER, FOR EVERYBODY (v130.23, BUG-102).
+        ///
+        /// The card is the SURFACE; its controls sit ON it. That order is the whole difference between the
+        /// player's screenshot and a readable screen: the rows were painted before the page in one place and
+        /// after it in another, so the same code produced a legible card offline and a smeared one in Unity.
+        ///
+        /// There is now one function, called by `GameHudObjects.Paint` in the game and by the gate in the test,
+        /// so the frame a gate measures and the frame the player sees cannot be painted in different orders.
+        /// Returns the ink pixel count (0 = a blank night, which is a bug).
+        /// </summary>
+        public static int DrawFrame(Color32[] buffer, int w, int h, HudModel m, IncidentPlan plan,
+                                    IDictionary<string, Color32> palette, IGlyphSource glyphs)
+        {
+            if (buffer == null || m == null || plan == null) return 0;
+            int painted = Draw(buffer, w, h, plan, m.IncidentSecondsLeft, m.HintOpen, palette, glyphs,
+                               m.IncidentSettled, m.IncidentReceipt);
+            // ...and the controls on top of the page: the three rows and the manual's key, from the ONE list
+            // the router hit-tests (`HudRules.Objects`).
+            painted += ObjectPlate.DrawHud(buffer, w, h, m, HudRules.Objects(m), palette, glyphs);
+            return painted;
+        }
+
+        /// <summary>
+        /// Does a label fit its row at `scale`? The plate asks this before painting (ObjectPlate.Draw), so a
+        /// label that would overrun its plate is reported by a gate instead of being found on a screenshot.
+        /// </summary>
+        public static bool LabelFits(string label, int widthPx, int scale)
+        {
+            if (string.IsNullOrEmpty(label)) return true;
+            if (scale < 1) scale = 1;
+            return label.Length * CellW * scale <= widthPx;
         }
 
         /// <summary>Where a label starts so it is centred on its row at `scale`.</summary>

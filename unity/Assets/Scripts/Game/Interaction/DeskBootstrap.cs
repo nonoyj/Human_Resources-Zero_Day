@@ -447,7 +447,14 @@ namespace HRZeroDay.Game.Interaction
         }
 
         // ---- v130.17/v130.18: the night (docs/22) -----------------------------------------------------------
-        /// <summary>Is the alarm on screen? While it is, the night's card owns the desk.</summary>
+        /// <summary>
+        /// Is the night's card on screen? While it is, the card owns the desk.
+        ///
+        /// v130.23 (BUG-102): this used to go false the instant the player answered, which handed the very
+        /// next press to the day summary and then to the next day -- the player's "clicking anywhere takes me
+        /// to day 5". The card now stays up, showing what the answer cost, until the player has read it; the
+        /// alarm's clock stops at the answer (`_incidentSettled`), so nothing is ticking while he reads.
+        /// </summary>
         public bool IncidentOpen { get; private set; }
         /// <summary>The outcome of the night, once answered. The day summary reads it.</summary>
         public Core.Rules.IncidentOutcome LastIncident { get; private set; }
@@ -479,6 +486,7 @@ namespace HRZeroDay.Game.Interaction
             _incidentPlan = Core.Rules.IncidentRules.Plan(kind);
             _incidentAnswer = Core.Rules.IncidentResponse.None;
             _incidentAnswered = false;
+            _incidentSettled = false;
             LastIncident = null;
             IncidentHintOpen = false;
             IncidentSecondsLeft = Core.Rules.IncidentRules.NightSeconds;
@@ -490,6 +498,7 @@ namespace HRZeroDay.Game.Interaction
         private void TickNight(float deltaSeconds)
         {
             if (!IncidentOpen) return;
+            if (_incidentSettled) return;        // answered: the card is a receipt now, and a receipt does not tick
             IncidentSecondsLeft -= (int)Mathf.Floor(deltaSeconds);   // whole seconds: the card prints M:SS
             if (IncidentSecondsLeft > 0) return;
             IncidentSecondsLeft = 0;
@@ -532,7 +541,8 @@ namespace HRZeroDay.Game.Interaction
             if (!IncidentOpen || _incidentAnswered) return;
             _incidentAnswer = answer;
             _incidentAnswered = true;
-            IncidentOpen = false;
+            // the card STAYS (v130.23): the alarm is over, but the screen is not handed to the next day until
+            // the player has read what the answer cost. See DismissIncidentReceipt.
             IncidentHintOpen = false;
             var outcome = Core.Rules.IncidentRules.Answer(_incidentPlan, answer, null);
             LastIncident = outcome;
@@ -542,12 +552,58 @@ namespace HRZeroDay.Game.Interaction
             Cue(outcome.Correct ? Sfx.Key : (outcome.DamageSuffered >= outcome.MaxDamage ? Sfx.Deny : Sfx.Page));
             if (outcome.CorruptionGained > 0)
                 RaiseAlert(SecurityRules.Alert(AlertKind.CorruptionRose, Session != null ? Session.Day : 0, null));
-            // The night is over; the day's own summary is what follows, and it carries the teaching line.
-            _showingDaySummary = true;
-            _summaryElapsed = 0f;
+            // THE ANSWER IS THE ONLY THING THAT STOPS THE CLOCK (v130.23, BUG-102).
+            //
+            // The player answered the night, read the summary, clicked to go on -- and the screen went to day
+            // 5. It was not a click bug: `Update` calls `if (IncidentOpen) TickNight(...)`, this method set
+            // `IncidentOpen = false` on the answer AND opened the day's summary, so the card vanished, the
+            // summary was already dismissable, and the NEXT press -- any press -- spent the day. It read as
+            // "clicking anywhere takes me to day 5", because that is what it was.
+            //
+            // One press, one thing. Answering settles the night and does nothing else; the card becomes a
+            // receipt; and the press that closes the receipt is the only thing that opens the day's summary.
+            _incidentSettled = true;
         }
 
-        /// <summary>The night's outcome, as one line for the day summary. Empty when tonight was quiet.</summary>
+        /// <summary>
+        /// Has tonight's alarm been answered, and has the answer been read? (v130.23, BUG-102.)
+        ///
+        /// True from the moment `AnswerIncident` settles a night until the player's next press. While it is
+        /// true the card keeps the frame and a press goes to the receipt, never to the next day.
+        /// </summary>
+        public bool IncidentSettled { get { return _incidentSettled; } }
+        private bool _incidentSettled;
+
+        /// <summary>
+        /// WHAT THE CARD SAYS AFTER THE ANSWER (v130.23, BUG-102). The card used to vanish the instant a row was
+        /// pressed: the alarm stopped, the summary slid in, and the player was left holding a click with
+        /// nothing on screen that owned it -- so the click advanced the day. Now the answer is READ first, on
+        /// the same card, in the same words the day summary will use later.
+        /// </summary>
+        public string IncidentReceiptLine()
+        {
+            if (LastIncident == null) return string.Empty;
+            return LastIncident.DebriefLine;
+        }
+
+        /// <summary>
+        /// THE PRESS THAT DISMISSES A SETTLED NIGHT. Returns true if this call consumed the press: the first
+        /// press after the answer closes the receipt and hands the frame to the day's summary; a press while
+        /// the alarm is still running is NOT this method's (it belongs to the rows).
+        /// </summary>
+        public bool DismissIncidentReceipt()
+        {
+            if (!_incidentSettled) return false;
+            _incidentSettled = false;
+            IncidentOpen = false;
+            _showingDaySummary = true;
+            _summaryElapsed = 0f;
+            if (Hud != null) Hud.RefreshNow();
+            return true;
+        }
+
+        /// <summary>
+        /// The night's outcome, as one line for the day summary. Empty when tonight was quiet.</summary>
         public string IncidentSummaryLine()
         {
             if (LastIncident == null) return string.Empty;
@@ -570,6 +626,10 @@ namespace HRZeroDay.Game.Interaction
             // That is exactly what the player reported: "I can click new run button which turns off monitor and
             // nothing happens."
             if (ShowEnding) { Restart(); return; }
+            // The night owns its own presses (v130.23, BUG-102). While the alarm is up, SPACE/ENTER and a press
+            // on the card are not "go on": before the answer they are nothing, and after it they close the
+            // receipt. Never the day.
+            if (IncidentOpen) { DismissIncidentReceipt(); return; }
             if (_showingDebrief)
             {
                 _showingDebrief = false;
@@ -811,6 +871,7 @@ namespace HRZeroDay.Game.Interaction
             _nightOwed = false;                 // a new run has no yesterday, owed or otherwise
             _nightOwedDay = 0;
             _incidentAnswered = false;
+            _incidentSettled = false;
             _incidentPlan = null;
             _incidentAnswer = Core.Rules.IncidentResponse.None;
             LastIncident = null;

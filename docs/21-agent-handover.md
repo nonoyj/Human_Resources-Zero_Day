@@ -1,6 +1,6 @@
 # 21 -- THE HANDOVER: everything a new agent (or a new backend model) must know to continue this project
 
-**Status:** v130.22. Written because the player asked, on 2026-11-30:
+**Status:** v130.23. Written because the player asked, on 2026-11-30:
 
 > "we must push to the backends ai what they will have to do now and everything we did"
 
@@ -150,6 +150,24 @@ numbers with no sentence, and because `Restart()` replaced the whole `SaveData`,
 the consent decision and both volumes. Now `HudRules.EndingVerdict` says what happened in one line above the
 numbers (driven by `ShiftController.EndedByHiringLimit/EndedByTrust/EndedBySurvival`), and `Restart()` carries the
 profile over. Gates: `the_ending_says_the_run_is_over_and_why`, `a_new_run_keeps_the_player_and_resets_the_run`.
+
+## 4g. BUG-102 -- one painter, one scale, one press (v130.23)
+
+The night's card painted each answer row twice -- `ObjectPlate.Draw` at 1x in `white`, then `IncidentCard.Draw`
+at 2x in `void` on top, centred 42-47 px apart -- and the same three rows lived in two lists (the hit-test list
+and the card's). The player: "texts looks scrambled and nothing can be clicked". Fixed by `HudObject.LabelScale`
+(the one label painter centres and scales from it), `HudObject.Flat` (the manual key is type, not a plate) and
+`IncidentCard.DrawFrame` (ONE function paints the whole night frame, called by `GameHudObjects.Paint` and by the
+gate -- the game and the test cannot paint in different orders again).
+
+His second sentence, "clicking anywhere ... brings me back to next day button which goes to day 5", was a state
+bug: `AnswerIncident` closed the card AND opened the day summary, so the next press advanced the day. Answering
+now only settles the night; the card becomes a receipt (`ALARM ANSWERED` + what it cost + how to go on);
+`DismissIncidentReceipt` is the only thing that opens the summary, and the clock stops on the answer.
+
+**Evidence is now a render through the game's painter**: `tools/UnityStubs/RenderDump.cs hudnight` and
+`hudnightreceipt` write `art/preview/night-live.png` and `night-receipt.png`. `tools/comp/preview_night.py` is a
+second implementation and is no longer evidence.
 
 ## 5. What is NOT built (do not claim otherwise)
 

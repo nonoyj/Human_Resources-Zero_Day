@@ -200,6 +200,15 @@ arrow   20,226 CONTINUE                             drawn once the night is answ
 
 `ALARM 1:15` is the night's clock counting the 75 seconds (docs/22 section 3), not a time of day.
 
+### v130.23 -- one painter, one scale, one press
+
+The night's card printed every answer twice (a 1x plate label and a 2x one on top of it, centred 42-47 px apart)
+and the answer itself closed the card *and* opened the day's summary, so the next press -- any press -- advanced
+the day. The player read it as "texts looks scrambled and nothing can be clicked" and "clicking anywhere takes me
+to day 5"; both were true. The card now paints through one function (`IncidentCard.DrawFrame`) that the game and
+the gate share, a settled night becomes a RECEIPT that waits to be read, and the card prints
+`PRESS 1, 2 OR 3 - OR TAP A ROW.` Gates in docs/90 BUG-102.
+
 ### v130.22 -- the ending finally says it is an ending
 
 A run can end on the night a day closes (`CheckDefeat` fires at three synthetics hired), and that is what the

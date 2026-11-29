@@ -46,6 +46,13 @@ namespace HRZeroDay.Game.Desk
 
             int painted = 0;
 
+            // ---- A FLAT CONTROL IS ITS OWN WORDS (v130.23). No fill, no border, no bevel: the manual's key
+            // is a line of type on the card's page, and a plate under it turns it into a fourth answer row.
+            if (o.Flat)
+            {
+                return DrawLabel(buffer, w, h, o, Key(palette, HudRules.InkKey(o.Id, o.State)), glyphs, false);
+            }
+
             // ---- the body: fill inside a 1 px sunk border
             for (int y = o.Y + 1; y < o.Y + o.H - 1; y++)
             {
@@ -75,34 +82,50 @@ namespace HRZeroDay.Game.Desk
                 for (int y = o.Y + 1; y < o.Y + o.H - 1; y++) Plot(buffer, w, h, o.X + 1, y, edge);
             }
 
-            // ---- the label: centred in the object, on the glyph grid, never on a half pixel
-            if (glyphs != null && !string.IsNullOrEmpty(o.Label))
-            {
-                int cw = glyphs.CellW, ch = glyphs.CellH;
-                int cols = o.Label.Length;
-                int startX = o.X + (o.W - cols * cw) / 2;
-                int startY = o.Y + (o.H - ch) / 2;
-                for (int c = 0; c < cols; c++)
-                {
-                    char g = o.Label[c];
-                    for (int gy = 0; gy < ch; gy++)
-                    {
-                        for (int gx = 0; gx < cw; gx++)
-                        {
-                            if (!glyphs.InkAt(g, gx, gy)) continue;
-                            Plot(buffer, w, h, startX + c * cw + gx, startY + gy, ink);
-                            painted++;
-                        }
-                    }
-                }
-            }
-
+            // ---- the label: one painter, one scale (see DrawLabel)
+            painted += DrawLabel(buffer, w, h, o, ink, glyphs, true);
             // ---- a flag tab shows its own state as a tick, not as a colour only (rule 2: shape first)
             if (IsFlag(o.Id) && flagged)
             {
                 int tx = o.X + o.W - 5, ty = o.Y + 3;
                 for (int i = 0; i < 3; i++) Plot(buffer, w, h, tx + i, ty + i, ink);
                 for (int i = 0; i < 2; i++) Plot(buffer, w, h, tx - 1 - i, ty + 3 + i, ink);
+            }
+            return painted;
+        }
+
+        /// <summary>
+        /// ONE OBJECT'S WORDS (v130.23, BUG-102). Centred when the object is a plate; left-aligned when it is
+        /// flat type. The scale comes from the object, so the words and the rect they are centred in can never
+        /// disagree -- which is what the doubled, smeared answer rows were.
+        /// </summary>
+        private static int DrawLabel(Color32[] buffer, int w, int h, HudObject o, Color32 ink,
+                                     IGlyphSource glyphs, bool centre)
+        {
+            if (o == null || glyphs == null || string.IsNullOrEmpty(o.Label)) return 0;
+            int s = o.Scale;
+            int cw = glyphs.CellW, ch = glyphs.CellH;
+            int cols = o.Label.Length;
+            int startX = centre ? o.X + (o.W - cols * cw * s) / 2 : o.X;
+            int startY = o.Y + (o.H - ch * s) / 2;
+            int painted = 0;
+            for (int c = 0; c < cols; c++)
+            {
+                char g = o.Label[c];
+                for (int gy = 0; gy < ch; gy++)
+                {
+                    for (int gx = 0; gx < cw; gx++)
+                    {
+                        if (!glyphs.InkAt(g, gx, gy)) continue;
+                        // one glyph pixel becomes a scale x scale block: the 5x7 face never interpolates
+                        for (int sy = 0; sy < s; sy++)
+                            for (int sx = 0; sx < s; sx++)
+                            {
+                                Plot(buffer, w, h, startX + (c * cw + gx) * s + sx, startY + gy * s + sy, ink);
+                                painted++;
+                            }
+                    }
+                }
             }
             return painted;
         }

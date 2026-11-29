@@ -6,6 +6,27 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-01 (v130.23 -- "scrambled", "can't click", and one press spending a day)
+
+- "Clicking anywhere in the screen while the alarm tab is opened brings me back to next day button which goes to
+  day 5. The texts looks scrambled and nothing can be clicked."
+  -> BUG-102. Two causes and both were mine: every answer row was painted TWICE (1x plate label under a 2x
+  label, centred 42-47 px apart), and the answer closed the card AND opened the day summary so the next press
+  advanced the day. One painter (`IncidentCard.DrawFrame`), one scale (`HudRules.AnswerLabelScale`), and an
+  answered night is now a RECEIPT that waits to be read before the day can move.
+- "Three hires in five days is fine because its for the difficulty to make the game challenging."
+  -> the rule STAYS. `ShiftController.HireLimitForDefeat = 3`; a run can end on the night a day closes, and that
+  is deliberate. The ending now says so in words (v130.22).
+- "Don't forget to read the must read files" -- he has now said this THREE times. `orders/00` then
+  `orders/CHECKLIST` then `orders/02`, every reply, before typing anything.
+- "Clear up old files and unnecessary files in the workspace, and ... always transfer important files into the
+  drive that may be needed."
+  -> one bundle, one RUN/PASTE pair, one set of preview renders in the workspace; everything else of value goes to
+  the Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw` and the ids are recorded here.
+- THE RULE THIS ROUND ADDS: **the offline Python preview is not evidence.** `preview_night.py` is a second
+  implementation; it drew a clean card while Unity drew a smear. Evidence is a render through the game's own
+  painter (`RenderDump hudnight`), and a gate is only trusted once it has been seen RED on the old code.
+
 ## 2026-11-30 (v130.18 -- the night on screen, and the wrap they photographed)
 
 - "Proceed, don't forget to read the must read files and remove unnecessary and old files then transfer to the

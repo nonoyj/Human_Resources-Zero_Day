@@ -2692,3 +2692,54 @@ ending's day summary, and after it the ending itself. Two faults made that unrea
 written -- three hires in four days -- not by a bug, and the game is now going to say so on the screen instead of
 making him guess. If three is too harsh a limit before day 5, that is a design change and it is his call, not a
 silent one.
+
+## BUG-102 -- the night's card printed every answer twice, and a click spent the day (v130.23)
+
+**What the player saw.** *"Clicking anywhere in the screen while the alarm tab is opened brings me back to next
+day button which goes to day 5. The texts looks scrambled and nothing can be clicked."* Plus his screenshot:
+night 4, the alarm card, and every answer row printed twice, one copy smeared through the other.
+
+**Fault one: two painters, two scales, one row.** `ObjectPlate.Draw` painted `"1  RESTORE OFFLINE"` at the desk's
+1x cell in `white`; `IncidentCard.Draw` then painted the same label again at 2x in `void` on top of it. At 1x the
+label is centred as `(452 - 18*5)/2 = 181`; at 2x as `(452 - 18*10)/2 = 136`. **45 px apart on row 1, 47 on row 2,
+42 on row 3** -- measured, not estimated. The eye reads that as scrambled type. A darker second copy over a
+brighter first copy on a steel plate is also the least legible pair in the palette.
+
+Worse, the SAME rows existed in two lists: `HudRules.Objects` built them for the hit test, `IncidentCard` built
+them again to paint. One painter is the fix:
+
+* `HudObject.LabelScale` -- an object asks for its type size, and the one label painter centres AND scales from
+  that number (`HudRules.AnswerLabelScale = 2`).
+* `IncidentCard.DrawFrame` -- one function paints the whole night frame in one order (page, then its controls),
+  called by `GameHudObjects.Paint` and by the gate. The card no longer paints the rows at all.
+* `HudObject.Flat` -- the Field Manual key is type on the page, not a fourth answer plate.
+
+**Fault two: one press did three things.** `AnswerIncident` set `IncidentOpen = false` AND opened the day's
+summary. So answering the night closed the card, pre-opened the summary, and the very next press -- any press --
+dismissed the summary and advanced the day. Read as a click bug; it was a state bug. Now:
+
+* answering settles the night (`_incidentSettled`) and does nothing else;
+* the card stays up and becomes a RECEIPT (`ALARM ANSWERED`, what it cost, how to go on);
+* `DismissIncidentReceipt` is the only thing that opens the day's summary, and the router sends every press to it
+  while the night is up;
+* the alarm's clock stops on the answer (`TickNight` returns once settled), so a receipt is never a timer.
+
+**And the card says where to press.** `PRESS 1, 2 OR 3 - OR TAP A ROW.` is part of the card's copy now. The rows
+were always pressable; nothing on screen said they were answers, and the only thing that looked like a button
+(the ALARM plaque) deliberately is not one.
+
+**The gates** (277, from 274): `every_answer_row_prints_its_words_exactly_once` (paints the real frame with the
+shipping atlas and palette, reads the ink back, and fails if a row's ink reaches outside its own label box),
+`the_alarm_cards_rows_are_wide_targets`, `every_answer_is_painted_inside_the_page_it_belongs_to`,
+`the_night_says_where_to_press_the_three_answers`, `an_answered_night_is_a_receipt_and_has_nothing_to_press`,
+`the_press_after_an_answer_never_reaches_the_day`.
+
+**Both new gates were proved red on the old code before being trusted.** Re-introducing the second painter:
+`FAIL every_answer_row_prints_its_words_exactly_once: row 1 printed no words at all`. Re-introducing the old paint
+order (rows under the page): the same failure. A gate that has never been red is not a gate -- and the two rounds
+before this one shipped green gates over a broken screen.
+
+**Why the offline preview did not catch it, and what replaced it.** `tools/comp/preview_night.py` is a SECOND
+implementation in Python. It kept drawing a readable card while Unity drew a smear, because it never painted the
+object layer at all. Evidence is now `RenderDump hudnight` / `hudnightreceipt`, which call the game's own
+`IncidentCard.DrawFrame` with the Unity stubs and write `art/preview/night-live.png` and `night-receipt.png`.

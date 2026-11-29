@@ -13,9 +13,19 @@ Always answer this, in this shape, in every reply.
 | P5 | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **COMPLETE v119.7** |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | started v119.6 |
 | P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20` |
-| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/10 | **on screen v130.18**, `docs/22` |
+| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/10 | **readable + answerable v130.23** (BUG-102), `docs/22` |
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
+
+## P8, step 10 of 11 -- the state of it after v130.23
+
+DONE: the six nights, three answers each, the clock, the Field Manual, the debrief, the teaching line, the cost of
+containing a person, the day summary's receipt line, the card on screen at the right size, and (v130.23) ONE
+painter for the whole frame plus a settlement screen the player has to read before the day can move.
+
+LEFT IN P8: **step 11 -- the night's own sound and the teaching arc's ending.** The alarm has the phone's ring and
+the answer's cue; what it does not have is a distinct alarm bed, and `docs/20`'s 13 teaching lines are written but
+only one night's is reachable in a five-day run (by design: a clean run gets one incident).
 
 ## P5 is CLOSED, so what is this round?
 

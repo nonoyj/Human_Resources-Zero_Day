@@ -1,57 +1,59 @@
 <#
 .SYNOPSIS
-    v130.19, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
+    v130.23, one paste: verify the bundle, extract it, apply it, push, and capture every gate to a log.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    THIS ROUND IS FOUR FIXES TO ONE SCREEN: the card that comes up at 2 a.m.
+    WHY THIS IS v130.23 AND NOT v130.19. The first delivery of this round could not run at all: the
+    header comment in its own script was never closed, so PowerShell refused the file at line one with
+    "the terminator is missing from the multiline comment" -- and then refused to run a single line of it.
+    Your zip was fine, its hash matched; the script inside it was broken, and two of my own checks had both
+    looked at the wrong file. That is
+    fixed (BUG-099): every .ps1 in the repo is now parsed, and the bundle build refuses to write a zip
+    whose scripts do not parse. Nothing else changed, so the game code below is the same round.
 
-    You said, in this order:
+    THIS ROUND IS THE NIGHT'S CARD: what it prints, and what a press on it does.
 
-        "I can't move to another night because finishing night one ends on being stuck on the new run
-         button if you approve everyone which does not work. But next day button does work."
+    You said, and then sent the screenshot that measured it for me:
 
-        "I reached night 4 and alarm poped out. Text is not very readable. I can't click any of the
-         buttons on the card. I can click new run button which turns off monitor and nothing happens."
+        "Clicking anywhere in the screen while the alarm tab is opened brings me back to next day
+         button which goes to day 5. The texts looks scrambled and nothing can be clicked."
 
-    Four things were wrong, and all four are fixed:
+    Both halves were mine.
 
-      1. NEW RUN was appearing in the middle of a run (day 4 of 5) and on top of the alarm card, and
-         pressing it did nothing. It now only appears when the run is over AND nothing else is on the
-         screen, and pressing it actually starts a new run with the desk lit.
+      1. SCRAMBLED. Every answer row was painted twice -- once small and white by the row's own painter,
+         once large and black on top of it by the card. The two copies were centred for different widths,
+         so they sat 45, 47 and 42 pixels apart on the three rows. That is the smear in your screenshot,
+         and it is why nothing looked pressable: the words were no longer words.
 
-      2. None of the card's buttons answered. The desk's keys were still live behind a card that covers
-         the whole screen, and the ALARM plaque was drawn like a button with nothing wired to it. The
-         card now owns the keyboard and the mouse while it is up: 1, 2, 3 answer it, TAB opens the
-         field manual, and nothing else reaches the desk.
+      2. THE DAY JUMPING. Answering the night closed the card AND opened the day's summary in the same
+         breath, so the next press -- any press -- dismissed the summary and spent the day. Your click was
+         fine. The screen had already let go of it.
 
-      3. The text was grey on black. It is now black on light: a dark panel with a light page and light
-         ink, the same contrast the monitor uses -- and the test that enforces contrast now measures
-         this card, which it never did.
+    Now, the night: one painter draws the whole card, and it is the SAME function the test calls, so the
+    frame you see and the frame that is measured cannot drift apart again. The card prints
+    "PRESS 1, 2 OR 3 - OR TAP A ROW." under the log, each row is one crisp copy at the big size, and the
+    Field Manual key is a line of type rather than a fourth button.
 
-      4. The applicant's name ran out of its box and across the LETTER tab. The name and the job title
-         now sit in their own chip and wrap inside it.
-
-    WHICH CARD I MEAN, since that was your first question: the black panel that appears when the alarm
-    goes off. Top of it says ALARM 1:15 (that is the countdown, not a clock -- the night is 75
-    seconds). Under that is the alarm in one line, then two lines of what happened, then TAB: FIELD
-    MANUAL -8S, then three full-width rows numbered 1, 2, 3, and the word ALARM on a light plaque at
-    the bottom right. That panel. It now fills the screen, because at 2 a.m. the chair is empty and the
-    monitor is dark.
+    And when you answer, the card becomes a RECEIPT: ALARM ANSWERED, what the answer cost you, and how to
+    go on. The alarm's clock stops the moment you answer -- reading is never charged -- and the day only
+    moves when you press past the receipt. One press, one thing.
 
     WHAT TO LOOK AT IN PLAY MODE, in this order:
-      1. play until an alarm fires (night 4 of a clean run; any night from 3 if the floor is corrupt).
-      2. READ IT. The copy should be easy to read across the room, no leaning in.
-      3. press 1, once, with the mouse -- the row must answer on the first click.
-      4. on another night press TAB and watch the clock drop 8 seconds, then press TAB again to close.
-      5. finish the run and check that NEW RUN appears ONLY at the end, and that pressing it puts you
-         back at the desk with the monitor on.
-      6. look at your own name at the top left: it must stay inside its box, whatever your character is
-         called.
+      1. reach a night (night 4 of a clean run; from night 3 if the floor is corrupt).
+      2. read the three rows out loud. Each should be one crisp line at one size. If any row still looks
+         double-printed, say "still doubled" -- that one sentence tells me exactly where to look.
+      3. press 1, or click the row, then READ THE RECEIPT before pressing anything else.
+      4. press once more: the day's summary. Once more: the next morning. If a single press ever moves two
+         screens, that is the bug again -- say so.
+      5. send me a screenshot of the ALARM and one of the RECEIPT, plus the log path below.
+
+    NOT CHANGED, on your instruction: three synthetics hired in five days still ends the run. You said the
+    difficulty is what you want, so the rule stands -- and the ending now says so in words.
 
     What it leaves behind for me:
-        <repo>\gate-v130.19.log     every gate's full output, plus the ERROR/FAIL lines at the end
+        <repo>\gate-v130.23.log     every gate's full output, plus the ERROR/FAIL lines at the end
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -81,9 +83,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.19.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.23.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.19'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.23'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -91,12 +93,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.19 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.23 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.19 bundle is about 19.1 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.23 bundle is about 19.1 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -107,12 +109,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.19.ps1') {
-    Die ("this zip is not the v130.19 bundle -- it has no HR-ZeroDay/orders/RUN-v130.19.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.23.ps1') {
+    Die ("this zip is not the v130.23 bundle -- it has no HR-ZeroDay/orders/RUN-v130.23.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 19.1 MB (19,950,000 bytes or more).")
 }
-Ok "this is the v130.19 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.23 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -173,7 +175,7 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.19.log'
+$log = Join-Path $repo 'gate-v130.23.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.

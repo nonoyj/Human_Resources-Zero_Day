@@ -143,12 +143,24 @@ namespace HRZeroDay.Game.Interaction
                 {
                     if (game.IncidentOpen)
                     {
+                        // THE RECEIPT COMES FIRST (v130.23, BUG-102). Once the alarm has been answered the
+                        // card is showing what the answer cost, and only a press that dismisses THAT may move
+                        // the day. Before this, the press after an answer fell through to the day summary and
+                        // then to the next day -- "clicking anywhere takes me to day 5".
+                        if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+                        { game.DismissIncidentReceipt(); return; }
+                        if (game.IncidentSettled)
+                        {
+                            // the alarm is answered: the rows are spent, and nothing here may reach the day
+                            if (kb.tabKey.wasPressedThisFrame || kb.digit1Key.wasPressedThisFrame ||
+                                kb.digit2Key.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame)
+                            { game.DenyCue(); return; }
+                            return;
+                        }
                         if (kb.tabKey.wasPressedThisFrame) { game.ToggleIncidentHint(); return; }
                         if (kb.digit1Key.wasPressedThisFrame) { game.AnswerIncidentSlot(1); return; }
                         if (kb.digit2Key.wasPressedThisFrame) { game.AnswerIncidentSlot(2); return; }
                         if (kb.digit3Key.wasPressedThisFrame) { game.AnswerIncidentSlot(3); return; }
-                        if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                        { game.Continue(); return; }        // after an answer: on to the day's receipt
                         if (kb.digit4Key.wasPressedThisFrame || kb.digit5Key.wasPressedThisFrame ||
                             kb.digit6Key.wasPressedThisFrame || kb.aKey.wasPressedThisFrame ||
                             kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
@@ -330,7 +342,17 @@ namespace HRZeroDay.Game.Interaction
             // The night first -- an emergency outranks a receipt -- then the walk, whose tap turns its page.
             if (bootstrap != null && (bootstrap.IncidentOpen || bootstrap.ShowEnding))
             {
-                if (bootstrap.IncidentOpen || bootstrap.ShowEnding) HudClick(screenPoint);
+                // A NIGHT SWALLOWS ITS CLICKS (v130.23, BUG-102). The card owns the frame: a press on a row
+                // answers, a press on the field of the card does nothing while the alarm runs, and once the
+                // alarm has been answered a press anywhere on the card closes the receipt. It never falls
+                // through to the desk behind it, and it never advances the day.
+                if (bootstrap.IncidentOpen)
+                {
+                    if (bootstrap.IncidentSettled) { bootstrap.DismissIncidentReceipt(); return; }
+                    HudClick(screenPoint);
+                    return;
+                }
+                HudClick(screenPoint);
                 return;
             }
             if (bootstrap != null && bootstrap.ShowingSweep) { bootstrap.SweepAdvance(); return; }

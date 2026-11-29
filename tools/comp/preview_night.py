@@ -62,7 +62,7 @@ def cs_constants(path: str, names) -> dict:
 def hud() -> dict:
     names = ['CardX', 'CardY', 'CardW', 'CardH', 'PageX', 'PageY', 'PageW', 'PageH',
              'TextX', 'TextY', 'LogY', 'AnswerX', 'AnswerY0', 'AnswerW', 'AnswerH', 'AnswerGap',
-             'HintX', 'HintY', 'HintW', 'HintH', 'AlarmX', 'AlarmY', 'AlarmW', 'AlarmH']
+             'HintX', 'HintY', 'HintW', 'HintH', 'HintCostSeconds', 'AlarmX', 'AlarmY', 'AlarmW', 'AlarmH']
     return cs_constants('unity/Assets/Scripts/Core/Rules/HudRules.cs', names)
 
 
@@ -219,7 +219,8 @@ def draw_night(img, g, h, kind, plan, lab, teach, seconds=75, hint=False, asked=
     # the manual's rule and its key
     d.line([h['HintX'], h['HintY'] - 5, h['HintX'] + h['HintW'], h['HintY'] - 5], fill=PALETTE['line'])
     ink += text(d, g, h['HintX'], h['HintY'],
-                'MANUAL OPEN - TAB CLOSES IT' if hint else 'TAB: FIELD MANUAL -8S', PALETTE['warn'])
+                'TAB: CLOSE THE PAGE' if hint else 'TAB: FIELD MANUAL -%dS' % h['HintCostSeconds'],
+                PALETTE['warn'])
 
     # the three answers, plates with 2x labels
     for i, resp in enumerate(plan['options']):
@@ -247,6 +248,9 @@ def main() -> int:
     ap.add_argument('--out', default=os.path.join(ROOT, 'art', 'preview', 'night-card.png'))
     ap.add_argument('--kind', default='')
     ap.add_argument('--hint', action='store_true')
+    # Retained as an offline cross-check only. It is NOT evidence any more (BUG-102): it is a second
+    # implementation, it never painted the object layer, and it stayed legible while the game's screen was a
+    # smear. The verdict frame is RenderDump `hudnight`, which calls the game's own painter.
     args = ap.parse_args()
 
     PALETTE.update(palette())

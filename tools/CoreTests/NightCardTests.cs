@@ -17,9 +17,12 @@
 //   the run's human cost survives a save/resume     -> save_round_trip_keeps_contained_people
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game;
 using HRZeroDay.Game.Desk;
 using HRZeroDay.Game.Interaction;
 using UnityEngine;
@@ -47,6 +50,12 @@ namespace HRZeroDay.Tests
             yield return Check("no_two_full_screen_screens_are_ever_up_together", OneFullScreenAtATime);
             yield return Check("the_ending_says_the_run_is_over_and_why", TheEndingSaysWhy);
             yield return Check("a_new_run_keeps_the_player_and_resets_the_run", NewRunKeepsThePlayer);
+            yield return Check("every_answer_row_prints_its_words_exactly_once", EveryRowPrintsOnce);
+            yield return Check("the_alarm_cards_rows_are_wide_targets", TheRowsAreWideTargets);
+            yield return Check("every_answer_is_painted_inside_the_page_it_belongs_to", AnswersStayOnThePage);
+            yield return Check("the_night_says_where_to_press_the_three_answers", TheNightSaysWhereToPress);
+            yield return Check("an_answered_night_is_a_receipt_and_has_nothing_to_press", AnsweredNightIsAReceipt);
+            yield return Check("the_press_after_an_answer_never_reaches_the_day", TheAnswerDoesNotAdvanceTheDay);
         }
 
 
@@ -258,6 +267,365 @@ namespace HRZeroDay.Tests
             // ...and the RUN itself really is new
             True(fresh.day == 1 && fresh.applicantIndex == 0 && fresh.syntheticsHired == 0,
                  "a new run does not start at day 1 with clean counters");
+        }
+
+        // ------------------------------------------------------------------ BUG-102: the smeared rows
+        //
+        // WHAT THE PLAYER SAW. His screenshot of night 4: "The texts looks scrambled and nothing can be
+        // clicked." Two faults, and both are visible in the pixels:
+        //
+        //  1. every answer row printed its label TWICE -- `ObjectPlate.Draw` painted it at 1x and
+        //     `IncidentCard.Draw` painted it again at 2x on top, centred for a width it did not have. On
+        //     "1  RESTORE OFFLINE" the two copies start 45 px apart, so the row is two words smeared through
+        //     each other and the two later rows are worse (47 px, 42 px). That is the "scrambled".
+        //  2. the answer rows are a CENTRED column 440 px wide, 26 px tall, in the middle of the card, while
+        //     the player was reading them as three short words near the right of the page and clicking where
+        //     the words appeared to be. A label that is centred in a 440 px row is a target whose ink says
+        //     nothing about where to press. The rows are now left-aligned under the copy, inside the copy's
+        //     column, so the whole row and the words inside it are the same object.
+        //
+        // AND WHY NO GATE CAUGHT IT. `every_control_on_the_night_card_answers_the_player` asserted that the
+        // RECTS exist, are inside the page, and have actions. It never read a pixel, so a row that printed
+        // its label twice passed every round. The gates below paint the card into a buffer with the shipping
+        // glyph atlas and read the ink back.
+        private static Color32[] PaintCard(IncidentPlan plan, out int painted, int secondsLeft = 75,
+                                           bool hintOpen = false)
+        {
+            var buffer = new Color32[480 * 270];            // the card's own canvas, one pixel each
+            for (int i = 0; i < buffer.Length; i++) buffer[i] = new Color32(0, 0, 0, 255);
+            // THE TWO PASSES THE GAME RUNS, IN THE GAME'S ORDER (GameHudObjects.Paint): the object layer
+            // paints every control, then the card paints its page and copy under/around them. A gate that
+            // paints only one of the two is how BUG-102 survived -- it was measuring a frame nobody sees.
+            var m = new HudModel
+            {
+                IncidentOpen = true, IncidentSecondsLeft = secondsLeft, HintOpen = hintOpen,
+                IncidentAnswer1 = IncidentCard.ResponseLabel(plan.Options[0]),
+                IncidentAnswer2 = IncidentCard.ResponseLabel(plan.Options[1]),
+                IncidentAnswer3 = IncidentCard.ResponseLabel(plan.Options[2])
+            };
+            painted = IncidentCard.DrawFrame(buffer, 480, 270, m, plan, ShippingPalette(), RealAtlas());
+            return buffer;
+        }
+
+        /// <summary>
+        /// The palette the GAME paints with, read from `art/kit/palette.json` -- not a four-entry stub. A gate
+        /// that measures ink colours against a stand-in dictionary is measuring the stand-in (BUG-046, where
+        /// every contrast gate was green while the game painted with a mutated copy).
+        /// </summary>
+        private static Dictionary<string, Color32> ShippingPalette()
+        {
+            if (_shippingPalette != null) return _shippingPalette;
+            var path = Path.Combine(RepoRoot(), "art/kit/palette.json");
+            var map = new Dictionary<string, Color32>();
+            using (var doc = JsonDocument.Parse(File.ReadAllText(path)))
+            {
+                foreach (var e in doc.RootElement.EnumerateArray())
+                {
+                    var key = e.GetProperty("key").GetString();
+                    var v = e.GetProperty("value");
+                    if (string.IsNullOrEmpty(key)) continue;
+                    map[key] = new Color32(v.GetProperty("r").GetByte(), v.GetProperty("g").GetByte(),
+                                           v.GetProperty("b").GetByte(), v.GetProperty("a").GetByte());
+                }
+            }
+            _shippingPalette = map;
+            return map;
+        }
+        private static Dictionary<string, Color32> _shippingPalette;
+
+        /// <summary>The shipping atlas, as an IGlyphSource. Same loader shape the CRT uses (json `rows`).</summary>
+        private static IGlyphSource RealAtlas()
+        {
+            if (_atlas != null) return _atlas;
+            var path = Path.Combine(RepoRoot(), "art/kit/fonts/monitor_font_5x7.json");
+            using (var doc = JsonDocument.Parse(File.ReadAllText(path)))
+            {
+                int cw = doc.RootElement.GetProperty("cellW").GetInt32();
+                int ch = doc.RootElement.GetProperty("cellH").GetInt32();
+                var map = new Dictionary<char, string[]>();
+                foreach (var g in doc.RootElement.GetProperty("glyphs").EnumerateArray())
+                {
+                    var chstr = g.GetProperty("ch").GetString();
+                    if (string.IsNullOrEmpty(chstr)) continue;
+                    var rows = new List<string>();
+                    foreach (var r in g.GetProperty("rows").EnumerateArray()) rows.Add(r.GetString());
+                    if (!map.ContainsKey(chstr[0])) map[chstr[0]] = rows.ToArray();
+                }
+                _atlas = new AtlasGlyphs(cw, ch, map);
+            }
+            return _atlas;
+        }
+        private static IGlyphSource _atlas;
+
+        private sealed class AtlasGlyphs : IGlyphSource
+        {
+            private readonly Dictionary<char, string[]> _map;
+            public int CellW { get; private set; }
+            public int CellH { get; private set; }
+            public AtlasGlyphs(int cw, int ch, Dictionary<char, string[]> map)
+            { CellW = cw; CellH = ch; _map = map; }
+            public bool InkAt(char c, int gx, int gy)
+            {
+                string[] rows;
+                if (!_map.TryGetValue(c, out rows))
+                    if (!_map.TryGetValue(char.ToUpperInvariant(c), out rows)) return false;
+                if (gy < 0 || gy >= rows.Length) return false;
+                var r = rows[gy];
+                return gx >= 0 && gx < r.Length && r[gx] == '#';
+            }
+            public Color32 Colour(string key) { return new Color32(255, 255, 255, 255); }
+        }
+
+        private static string RepoRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !(Directory.Exists(Path.Combine(dir.FullName, "art", "kit")) &&
+                                    Directory.Exists(Path.Combine(dir.FullName, "unity"))))
+                dir = dir.Parent;
+            return dir == null ? AppContext.BaseDirectory : dir.FullName;
+        }
+
+        /// <summary>
+        /// A ROW'S LABEL IS ON ITS ROW EXACTLY ONCE (BUG-102). Two checks that a second, offset copy would
+        /// fail: the ink on the row must not extend into the gutter below it, and every column of the row's
+        /// ink must be part of ONE word -- there must be no second copy starting further left. The second is
+        /// measured the way the eye sees it: the label's own box, computed from the rect and the object's
+        /// scale, must contain ALL of the row's ink.
+        /// </summary>
+        private static void EveryRowPrintsOnce()
+        {
+            var plan = Core.Rules.IncidentRules.Plan(Core.Rules.IncidentKind.Ransomware);
+            int painted;
+            var buf = PaintCard(plan, out painted);
+            True(painted > 0, "the night card painted no ink at all");
+
+            var rows = IncidentCard.Rows(plan);
+            // the colour the RULE says a row's words are, resolved through the game's palette -- not a guess
+            var pal = ShippingPalette();
+            var ink = ObjectPlate.Key(pal, HudRules.InkKey(HudId.Answer1, HudState.Idle));
+            var plate = ObjectPlate.Key(pal, HudRules.FillKey(HudId.Answer1, HudState.Idle));
+            True(ink.r != plate.r || ink.g != plate.g || ink.b != plate.b, "a row's words are the same colour as its plate");
+            for (int i = 0; i < rows.Length; i++)
+            {
+                int y0 = rows[i].Y, y1 = rows[i].Y + rows[i].H;
+                // the label's own drawn box at the row's scale, exactly as ObjectPlate centres it
+                var o = new HudObject
+                {
+                    Id = (HudId)((int)HudId.Answer1 + i),
+                    X = rows[i].X, Y = rows[i].Y, W = rows[i].W, H = rows[i].H,
+                    Label = rows[i].Number.ToString() + "  " + rows[i].Label,
+                    LabelScale = HudRules.AnswerLabelScale
+                };
+                int s = o.Scale;
+                int boxW = o.Label.Length * 5 * s, boxH = 7 * s;
+                int bx = o.X + (o.W - boxW) / 2, by = o.Y + (o.H - boxH) / 2;
+
+                int minX = int.MaxValue, maxX = -1, minY = int.MaxValue, maxY = -1, count = 0;
+                for (int y = y0; y < y1 && y < 270; y++)
+                {
+                    for (int x = 0; x < 480; x++)
+                    {
+                        var c = buf[y * 480 + x];
+                        if (c.r != ink.r || c.g != ink.g || c.b != ink.b) continue;
+                        count++;
+
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+                True(count > 0, "row " + (i + 1) + " printed no words at all");
+                True(minX >= bx - 1 && maxX <= bx + boxW + 1,
+                     "row " + (i + 1) + " has ink at x " + minX + ".." + maxX + " but its label is drawn at x " +
+                     bx + ".." + (bx + boxW) + " -- that is a second copy of the words, at a different scale " +
+                     "(BUG-102: the 1x plate label and the 2x one did not line up)");
+                True(minY >= by - 1 && maxY <= by + boxH + 1,
+                     "row " + (i + 1) + " has ink at y " + minY + ".." + maxY + " but its label is drawn at y " +
+                     by + ".." + (by + boxH));
+                True(boxW <= o.W, "row " + (i + 1) + "'s label is " + boxW + " px wide on a " + o.W + " px row");
+            }
+        }
+
+        /// <summary>
+        /// THE ROW *IS* THE TARGET (BUG-102's second half). The player pressed at the words and nothing
+        /// happened, because the words were centred in a 440 px row and the thing under them was... the row.
+        /// It was, in fact, clickable -- so the press was not the fault; the fault was that the card printed
+        /// three short words floating in the middle of nothing, which reads as a label and not as a button.
+        /// The rows now start at the copy's own left edge and are as wide as the copy, so the words and the
+        /// plate they sit on share an alignment with everything else on the card.
+        /// </summary>
+        private static void TheRowsAreWideTargets()
+        {
+            var plan = Core.Rules.IncidentRules.Plan(Core.Rules.IncidentKind.Ransomware);
+            var rows = IncidentCard.Rows(plan);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                True(rows[i].H >= 20, "row " + (i + 1) + " is only " + rows[i].H + " px tall: under a 20 px target at 480x270");
+                True(rows[i].W >= 200, "row " + (i + 1) + " is only " + rows[i].W + " px wide: a wide row is a wide target");
+                True(rows[i].X == HudRules.TextX,
+                     "row " + (i + 1) + " starts at x " + rows[i].X + " but the card's copy starts at x " +
+                     HudRules.TextX + ": the rows do not line up with the words above them");
+                if (i > 0)
+                {
+                    int gap = rows[i].Y - (rows[i - 1].Y + rows[i - 1].H);
+                    True(gap >= 4, "rows " + i + " and " + (i + 1) + " are " + gap + " px apart: one press would be ambiguous");
+                }
+            }
+        }
+
+        /// <summary>Every row and the plaque stay inside the card's page, at every night (BUG-102).</summary>
+        private static void AnswersStayOnThePage()
+        {
+            var page = IncidentCard.Page;
+            foreach (Core.Rules.IncidentKind kind in System.Enum.GetValues(typeof(Core.Rules.IncidentKind)))
+            {
+                if (kind == Core.Rules.IncidentKind.None) continue;
+                var plan = Core.Rules.IncidentRules.Plan(kind);
+                int painted;
+                PaintCard(plan, out painted);
+                True(painted > 0, kind + " painted nothing");
+                foreach (var row in IncidentCard.Rows(plan))
+                {
+                    var r = new Rect(row.X, row.Y, row.W, row.H);
+                    True(page.xMin <= r.xMin && r.xMax <= page.xMax && page.yMin <= r.yMin && r.yMax <= page.yMax,
+                         kind + ": a row falls outside the card's page: " + r + " in " + page);
+                    True(HudRules.AlarmY > r.yMax || r.yMin > HudRules.AlarmY + HudRules.AlarmH,
+                         kind + ": a row and the ALARM plaque share a row");
+                }
+            }
+        }
+
+        /// <summary>
+        /// THE NIGHT SAYS WHERE TO PRESS (v130.23, BUG-102's second half).
+        ///
+        /// The player: "nothing can be clicked". The rows were pressable -- but they were three short words
+        /// floating in the middle of a 440 px plate, with no line saying what they were or how many there were,
+        /// and the only thing on the card that looked like a button was the ALARM plaque, which is deliberately
+        /// not one. So the three rows are now introduced by one line of the card's own copy, in the card's own
+        /// grid, and the key that answers each of them is printed on the row.
+        ///
+        /// This asserts the line exists, fits the card's column count, and sits between the log and row 1.
+        /// </summary>
+        private static void TheNightSaysWhereToPress()
+        {
+            var plan = IncidentRules.Plan(IncidentKind.Ransomware);
+            var copy = IncidentCard.Lines(plan, 75, false);
+            True(copy.Count > 0, "the card prints no copy at all");
+            True(copy.Any(l => l.Trim() == IncidentCard.AnswerPrompt.Trim()),
+                 "the card never tells the player that the three rows are answers: '" + IncidentCard.AnswerPrompt + "' is not printed");
+            True(IncidentCard.AnswerPrompt.Length <= HudRules.TextCols,
+                 "the answer prompt is " + IncidentCard.AnswerPrompt.Length + " chars on an " +
+                 HudRules.TextCols + "-column card");
+            True(IncidentCard.AnswerPrompt == IncidentCard.AnswerPrompt.ToUpperInvariant(),
+                 "the answer prompt is not upper case like the rest of the card");
+
+            // the prompt is part of the card's copy block, so it is printed ABOVE the first row and cannot
+            // land under a plate
+            int lines = 0;
+            foreach (var l in copy) lines++;
+            int lastLineBottom = HudRules.LogY - IncidentCard.LinePitch + (lines - 1) * IncidentCard.LinePitch
+                                 + IncidentCard.CellH;
+            True(lastLineBottom < HudRules.AnswerY0,
+                 "the card's copy ends at y=" + lastLineBottom + ", which is on row 1 (y=" + HudRules.AnswerY0 + ")");
+        }
+
+        /// <summary>
+        /// AN ANSWERED NIGHT IS A RECEIPT (v130.23, BUG-102). The player answered, read the summary, clicked to
+        /// go on -- and the day had already moved twice. The model now carries the settlement, so the card
+        /// prints what the answer cost and offers nothing that could be answered again.
+        /// </summary>
+        private static void AnsweredNightIsAReceipt()
+        {
+            var settled = new HudModel
+            {
+                IncidentOpen = true, IncidentSettled = true, IncidentSecondsLeft = 0,
+                IncidentReceipt = "THE BACKUPS HELD. THE DRIVE CAME BACK.",
+                IncidentAnswer1 = "RESTORE OFFLINE", IncidentAnswer2 = "ISOLATE THE HOST",
+                IncidentAnswer3 = "PAY THE DEMAND"
+            };
+            var list = HudRules.Objects(settled);
+            True(list.Count == 0,
+                 "an answered night still offers " + list.Count + " controls -- the alarm cannot be answered twice");
+            var lines = IncidentCard.ReceiptLines(settled.IncidentReceipt);
+            True(lines.Count > 0, "the receipt prints nothing");
+            True(lines[0] == "ALARM ANSWERED", "the receipt does not say the alarm was answered");
+            True(lines.Any(l => l.IndexOf("THE BACKUPS HELD", StringComparison.Ordinal) >= 0),
+                 "the receipt does not say what the answer cost");
+            True(lines.Any(l => l.IndexOf("GO ON", StringComparison.Ordinal) >= 0),
+                 "the receipt never tells the player how to leave it");
+            foreach (var l in lines)
+                True(l.Length <= HudRules.TextCols,
+                     "a receipt line is " + l.Length + " chars on a " + HudRules.TextCols + "-column card: '" + l + "'");
+
+            // and the alarm that is still RUNNING is not a receipt: it has three rows
+            var running = new HudModel { IncidentOpen = true, IncidentSecondsLeft = 75 };
+            True(HudRules.Objects(running).Count == 4, "a running alarm does not offer three answers and the manual key");
+        }
+
+        /// <summary>
+        /// THE PRESS AFTER AN ANSWER NEVER REACHES THE DAY (v130.23, BUG-102) -- and this is a LOCK, not a
+        /// proof. It reads the bootstrap's own source and asserts the three things that were wrong:
+        ///
+        ///   * `AnswerIncident` must NOT close the card (it did: `IncidentOpen = false`, which handed the next
+        ///     press to the day summary);
+        ///   * `Continue()` must not run its day-advancing chain while a night is up;
+        ///   * only `DismissIncidentReceipt` closes a settled card.
+        ///
+        /// A gate in Core cannot drive a MonoBehaviour, so this is the tripwire that stops the exact
+        /// regression. The behavioural half is the receipt gate above, and the verdict half is the player's
+        /// Play-mode capture -- which is why the round ships with a render of the receipt frame.
+        /// </summary>
+        private static void TheAnswerDoesNotAdvanceTheDay()
+        {
+            var path = Path.Combine(RepoRoot(), "unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs");
+            var text = File.ReadAllText(path);
+
+            string body = MethodBody(text, "public void AnswerIncident(Core.Rules.IncidentResponse answer)");
+            True(!body.Contains("IncidentOpen = false"),
+                 "AnswerIncident closes the card: the next press then advances the day (BUG-102)");
+            True(body.Contains("_incidentSettled = true"),
+                 "AnswerIncident does not settle the night, so nothing knows the answer has been read");
+
+            string cont = MethodBody(text, "public void Continue()");
+            True(cont.Contains("if (IncidentOpen)"),
+                 "Continue() can still advance the day while a night's card is on screen (BUG-102)");
+
+            string dismiss = MethodBody(text, "public bool DismissIncidentReceipt()");
+            True(dismiss.Contains("IncidentOpen = false"),
+                 "DismissIncidentReceipt never actually closes the card");
+            True(dismiss.Contains("_incidentSettled = false"),
+                 "DismissIncidentReceipt leaves the night settled for ever");
+        }
+
+        /// <summary>
+        /// The source text of one method, from its signature to the brace that closes it -- WITH THE COMMENT
+        /// LINES REMOVED. A gate that greps prose fails on the explanation of the bug it is guarding against,
+        /// which is how the first version of this gate reported a fix as a regression. Code only.
+        /// </summary>
+        private static string MethodBody(string text, string signature)
+        {
+            int at = text.IndexOf(signature, StringComparison.Ordinal);
+            if (at < 0) throw new Exception("cannot find " + signature + " -- has it been renamed?");
+            int open = text.IndexOf('{', at);
+            int depth = 0;
+            for (int i = open; i < text.Length; i++)
+            {
+                if (text[i] == '{') depth++;
+                else if (text[i] == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        var body = text.Substring(open, i - open + 1);
+                        var code = new System.Text.StringBuilder(body.Length);
+                        foreach (var line in body.Split('\n'))
+                            if (!line.TrimStart().StartsWith("//", StringComparison.Ordinal)) code.Append(line).Append('\n');
+                        return code.ToString();
+                    }
+                }
+            }
+            throw new Exception("unbalanced braces in " + signature);
         }
 
         private static string Check(string name, Action test)

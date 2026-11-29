@@ -71,6 +71,29 @@ namespace HRZeroDay.Core.Rules
         public int X, Y, W, H;
         public string Label;
         public HudState State;
+
+        /// <summary>
+        /// HOW BIG TO PAINT THIS OBJECT'S WORDS, 1 = the desk's own 5x7 cell (v130.23, BUG-102).
+        ///
+        /// The night's answer rows are the one place in the game that wanted 2x: at 0.44x on the player's
+        /// capture a 5 px label on a 20 px row was a whisper. It was done WRONG -- the plate painted the label
+        /// at 1x and `IncidentCard` then painted the same label again at 2x on top, and because 2x is wider the
+        /// two copies were centred at different x. The result is the screenshot that produced this bug: a
+        /// doubled, smeared label on every row ("RESTORE OFFLINE" over "RESTORE OFFLINE"). One label, one
+        /// painter, one scale -- carried on the object, so the plate that draws it and the gate that measures
+        /// it read the same number.
+        /// </summary>
+        public int LabelScale;
+
+        /// <summary>
+        /// A FLAT CONTROL: drawn as its own words, with no plate under them (v130.23). The night's manual key
+        /// is a line of type that costs 8 seconds, not a button -- and once the object layer paints it, a key
+        /// with a 440 px plate around it reads as a fourth answer (the player's screenshot had no plate at all,
+        /// which is why the key looked like more copy). Flat says: this is type, and it is still a target.
+        /// </summary>
+        public bool Flat;
+
+        public int Scale { get { return LabelScale < 1 ? 1 : LabelScale; } }
         public bool Clickable { get { return State != HudState.Disabled; } }
 
         public bool Contains(int px, int py)
@@ -99,6 +122,14 @@ namespace HRZeroDay.Core.Rules
         /// a price, so the object is ALWAYS pressable -- unlike the contain pad, there is no rule refusing it.
         /// </summary>
         public bool IncidentOpen;
+        /// <summary>
+        /// Has tonight's alarm been answered, and is the card still showing what that cost? (v130.23,
+        /// BUG-102.) While it is true the card prints the receipt instead of the alarm, and the one press it
+        /// answers is the one that dismisses it -- the day itself does not move until then.
+        /// </summary>
+        public bool IncidentSettled;
+        /// <summary>The receipt's own words, filled from the answer's outcome.</summary>
+        public string IncidentReceipt = "";
         /// <summary>The three answers, as labels. Read from IncidentPlan in the view, never decided here.</summary>
         public string IncidentAnswer1 = "", IncidentAnswer2 = "", IncidentAnswer3 = "";
         /// <summary>Seconds left on the night's alarm. Ignoring it costs more than a wrong answer (docs/22).</summary>
@@ -233,11 +264,21 @@ namespace HRZeroDay.Core.Rules
         public static int TextCols { get { return (PageW - 12) / 5; } }        // 86 cells at 452 px wide
 
         // the three answers: one column of three full-width rows under the copy
-        public const int AnswerX = PageX + 6, AnswerY0 = 122, AnswerW = PageW - 12,
+        public const int AnswerX = PageX + 6, AnswerY0 = 126, AnswerW = PageW - 12,
                          AnswerH = 26, AnswerGap = 6;
+        /// <summary>
+        /// HOW BIG A ROW'S WORDS ARE (v130.23, BUG-102). 2x, because 1x on a 26 px row is a whisper at the
+        /// 0.44x scene view the player was looking at -- and because this is the ONE number the object layer
+        /// paints with and the gate measures against. It used to be applied twice: the plate painted the label
+        /// at 1x and IncidentCard painted it again at 2x, centred for a different width, which is the doubled
+        /// smear in the player's screenshot. One row, one painter, one scale.
+        /// </summary>
+        public const int AnswerLabelScale = 2;
         // the manual's key, on the last line of the copy, right-aligned against it
         // the manual's key sits on its own rule under the copy
-        public const int HintX = PageX + 6, HintY = 106, HintW = PageW - 12, HintH = 12;
+        // v130.23: one line pitch of air between the log and the key (the measured gap was 10 px, and the key
+        // is a different colour -- two kinds of type one line apart read as one crowded block).
+        public const int HintX = PageX + 6, HintY = 112, HintW = PageW - 12, HintH = 12;
         // v130.17: the ALARM sits bottom-right, in the desk's furniture band, clear of the play band's right
         // edge and clear of the CONTINUE arrow's row. It must never cover the applicant or the glass.
         // v130.19: the night is a full-screen card now, so the alarm plaque is drawn ON the card's own page
@@ -315,6 +356,17 @@ namespace HRZeroDay.Core.Rules
             return new List<string> { "SHIFT OVER" };
         }
 
+        /// <summary>
+        /// THE MANUAL'S OWN WORDS, in one place (v130.23, BUG-102). The key says what it COSTS before the
+        /// player spends it; `HintLabel` is what the object layer draws and what the rule says, so the price on
+        /// screen cannot drift from the price the clock charges (`HintCostSeconds`).
+        /// </summary>
+        public static string HintLabel(bool hintOpen)
+        {
+            return hintOpen ? "TAB: CLOSE THE PAGE"
+                            : "TAB: FIELD MANUAL -" + HintCostSeconds.ToString() + "S";
+        }
+
         /// <summary>The one control on the ending, and the key that presses it.</summary>
         public const string EndingButton = "NEW RUN";
 
@@ -346,13 +398,26 @@ namespace HRZeroDay.Core.Rules
             // "answer the alarm later", and there is no later.
             if (m.IncidentOpen)
             {
+                // ANSWERED IS NOT ANSWERABLE (v130.23, BUG-102). Once the night is settled the card is a
+                // receipt: there are no rows, nothing on it can be pressed but the press that dismisses it, and
+                // the alarm cannot be answered twice. Returning here (rather than greying the rows) is the same
+                // rule the walk and the ending already obey -- a screen that is finished shows nothing to press.
+                if (m.IncidentSettled) return list;
                 for (int i = 0; i < 3; i++)
                 {
                     int top = AnswerY0 + i * (AnswerH + AnswerGap);
-                    list.Add(Make((HudId)((int)HudId.Answer1 + i), AnswerX, top, AnswerW, AnswerH,
-                                  (i + 1).ToString() + " " + AnswerLabel(m, i), m));
+                    var answer = Make((HudId)((int)HudId.Answer1 + i), AnswerX, top, AnswerW, AnswerH,
+                                      (i + 1).ToString() + "  " + AnswerLabel(m, i), m);
+                    // 2x: the row is a target 440 px wide and 26 px tall, and its words must read from across
+                    // a room. The painter centres and scales from this one value (BUG-102).
+                    answer.LabelScale = AnswerLabelScale;
+                    list.Add(answer);
                 }
-                list.Add(Make(HudId.Hint, HintX, HintY, HintW, HintH, "TAB", m));
+                // ...and the manual's key, as its own words on the page rather than a plate: the player has to
+                // be able to read what it costs before he spends 8 of the night's 75 seconds on it.
+                var hint = Make(HudId.Hint, HintX, HintY, HintW, HintH, HintLabel(m.HintOpen), m);
+                hint.Flat = true;
+                list.Add(hint);
                 // THE PLAQUE IS NOT ON THIS LIST (v130.19, BUG-096). It was an object with no action: drawn as
                 // a button, pressable as far as the pointer was concerned, and `Act` had no case for it -- so a
                 // press on it did nothing at all. It is the alarm's own light and the card's title; IncidentCard
