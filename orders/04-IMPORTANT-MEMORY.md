@@ -6,6 +6,24 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-02 (v130.26 -- "state what we are doing in every response", and the board he asked for)
+
+- "This is becoming a little confusing, kindly state what we are doing in every response from now on"
+  -> **A REPLY SHAPE ORDER, IN FORCE FOREVER.** Every reply opens with a three-line box, before the four
+  headings, and no reply is written without it:
+      WHERE WE ARE  -- phase, and the one task being done right now
+      WHAT I AM DOING RIGHT NOW -- one sentence, concrete
+      WHAT YOU DO NEXT -- one sentence
+  The four headings follow it unchanged. It goes in `orders/02` as well, because that is the file that defines
+  the report shape.
+- "Why does the phases looks lacking. I believe I have more listed can you state them all? There were lots I
+  believe" -> HE IS RIGHT, AND IT WAS MY FAULT. `orders/05-phases.md` carries eight phases (P1..P8). The reply
+  before this one printed six of them and invented a "P7.6 / P7.7 / P8 step 11 / P1 / P6" ordering that is not
+  the board. **The board is P1..P8, always all eight, always with its step count.** The "7.6 / 7.7" numbers are
+  STEPS INSIDE P7, not phases. Never compress the board again.
+- "No builds took it and it still there" -- the inspect panel in the drive screenshot is current, so the pale card
+  is a LIVE bug, and it is the empty paper prop, not the read-out. See BUG-107.
+
 ## 2026-12-02 (v130.25 -- THE STANDING HYGIENE RULE)
 
 - "You should clear up more space since we're over budget or move it all to our drive and read the files there.

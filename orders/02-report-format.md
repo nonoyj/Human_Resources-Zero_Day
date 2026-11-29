@@ -1,5 +1,18 @@
 # ORDER 02 -- THE REPORT FORMAT, AND THE POWERSHELL HANDOVER
 
+## The where-we-are box -- mandatory, above the headings, every reply
+
+The player asked for this on 2026-12-02: *"This is becoming a little confusing, kindly state what we are doing in
+every response from now on."* Three lines, before anything else:
+
+```
+WHERE WE ARE:            P<n> -- <phase name>. Task: <the one thing being done right now>.
+WHAT I AM DOING NOW:     <one sentence, concrete>.
+WHAT YOU DO NEXT:        <one sentence, one action>.
+```
+
+Then the four headings. The box is not a replacement for them and it does not replace the phase board.
+
 ## The headings, defined
 
 ```
