@@ -236,7 +236,7 @@ function Try-Run ($label, $block) {
     $plate = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\ObjectPlate.cs'
     Select-String -Path $plate -Pattern 'AlertsPanel.Draw\(buffer' | ForEach-Object { '    ' + $_.Line.Trim() }
     if (Test-Path (Join-Path $repo 'art\preview\hudalerts.png')) { '    alerts render present (art\preview\hudalerts.png)' } else { 'FAIL alerts render MISSING' }
-    if (Test-Path (Join-Path $repo 'art\preview\night-card.png')) { '    night render present (art\preview\night-card.png)' } else { 'FAIL night render MISSING' }
+    if (Test-Path (Join-Path $repo 'art\preview\hudnight.png')) { '    night render present (art\preview\hudnight.png)' } else { 'FAIL night render MISSING' }
 
     '=== CoreTests (expect: ALL TESTS PASSED) ==='
     if (Have dotnet) { Try-Run 'dotnet run tools\CoreTests' { dotnet run --project tools/CoreTests -c Release } }
