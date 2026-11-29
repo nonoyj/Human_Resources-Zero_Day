@@ -143,6 +143,10 @@ namespace HRZeroDay.Game.Interaction
                 { game.CloseAlerts(); return; }
                 if (kb.aKey.wasPressedThisFrame) game.Approve();
                 if (kb.sKey.wasPressedThisFrame) game.Reject();
+                // C = CONTAIN (v130.16). Next to A and S on purpose: a verdict you cannot reach without a
+                // mouse is a verdict most players will never use, and this one is the whole point of the
+                // round. It obeys the same refusal as the pad -- DeskBootstrap.Contain checks the evidence.
+                if (kb.cKey.wasPressedThisFrame) game.Contain();
                 // The walk owns SPACE while it is on screen: turning a page must never also advance the
                 // day behind it. Order matters here, not cleverness.
                 if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)

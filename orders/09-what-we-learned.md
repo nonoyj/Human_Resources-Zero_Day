@@ -358,3 +358,14 @@ add the entry here.
   `ls orders/*.ps1` should each return this round's files and nothing else.
 - A stale handover is worse than a missing one: a missing script is obviously missing, and a v130.9 script
   with a v130.16 bundle in Downloads will happily apply the wrong tree.
+
+### H31. A NEW OBJECT HIDES IN A TEST SUITE THAT NEVER PUTS IT IN A LIVE STATE
+- The CONTAIN pad passed `every clickable object has a key` on its first run, and that gate had not tested it
+  at all: `States()` never set `EvidenceOpen`, so the pad was grey in every state the coverage loops walked,
+  and `if (!o.Clickable) continue;` skipped it every time. A green tick, honestly earned, about nothing.
+- The fix is a STATE, not an assertion: three new entries in `States()` (evidence open / hovered / armed) put
+  the pad in front of every existing coverage gate at once, and `ActionFor` gained `C`. It failed immediately
+  -- a real keyboard gap, since `GameInputRouter` had no `cKey` handler.
+- So: when you add an object, the first question is not "does it work" but **"which existing gate would have
+  caught it if it did not"**, and if the answer is "none, because it is never live in the fixtures", the
+  fixture is the bug. Add the state before adding the test.

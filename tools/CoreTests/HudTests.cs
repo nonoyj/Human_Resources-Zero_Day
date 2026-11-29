@@ -60,6 +60,12 @@ namespace HRZeroDay.Tests
             list.Add(new HudModel { Hovered = HudId.Approve });
             list.Add(new HudModel { KeyboardArmed = HudId.Reject });
             list.Add(new HudModel { Day = 5, Subject = 12, SubjectCount = 12, Security = 100, Trust = 100 });
+            // v130.16: WITHOUT THIS STATE the two coverage gates below only ever saw the CONTAIN pad while it
+            // was grey and skipped it -- a check that passes because it never ran. The pad has to appear in at
+            // least one state where it is LIVE, or "every clickable object has a key" says nothing about it.
+            list.Add(new HudModel { LetterAvailable = true, EvidenceOpen = true });
+            list.Add(new HudModel { EvidenceOpen = true, Hovered = HudId.Contain });
+            list.Add(new HudModel { EvidenceOpen = true, KeyboardArmed = HudId.Contain });
             return list;
         }
 
@@ -165,6 +171,9 @@ namespace HRZeroDay.Tests
                     return "1-5";
                 case HudId.Approve: return "A";
                 case HudId.Reject: return "S";
+                // v130.16: CONTAIN is on the keyboard too. C for contain, next to A and S, because a verdict a
+                // player cannot reach without a mouse is a verdict that half the players will never use.
+                case HudId.Contain: return "C";
                 case HudId.Alerts: return "TAB / ESC";
                 case HudId.Help: return "F1";
                 case HudId.Continue: return "SPACE";
@@ -185,6 +194,7 @@ namespace HRZeroDay.Tests
                             break;
                         case HudId.Approve:
                         case HudId.Reject:
+                        case HudId.Contain:
                             True(!m.ShowingSummary && !m.ShowingEnding, o.Id + " is drawn on a screen that has no stamp");
                             break;
                         case HudId.Help:

@@ -35,6 +35,9 @@ namespace UnityEngine.InputSystem
         public ButtonControl tabKey = new ButtonControl();   // real UnityEngine.InputSystem.Keyboard member
         public ButtonControl aKey = new ButtonControl();
         public ButtonControl sKey = new ButtonControl();
+        /// <summary>v130.16: C, the third verdict. A REAL UnityEngine.InputSystem.Keyboard member -- the stub
+        /// may only declare members Unity really has (the headless gate asserts exactly that).</summary>
+        public ButtonControl cKey = new ButtonControl();
         public ButtonControl rKey = new ButtonControl();
         public ButtonControl escapeKey = new ButtonControl();
         public ButtonControl spaceKey = new ButtonControl();
