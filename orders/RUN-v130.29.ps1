@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     v130.29, one paste: verify the bundle, extract it, apply it, push, MERGE TO main, and capture every gate
     to a log.

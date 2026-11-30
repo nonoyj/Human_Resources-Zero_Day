@@ -1,4 +1,4 @@
-# ---- HR//0D v130.30: extract, apply, push, MERGE, capture the gate log ----------------------------
+﻿# ---- HR//0D v130.30: extract, apply, push, MERGE, capture the gate log ----------------------------
 # This round is the FULL CODE CHECK the player asked for -- problems, contradictions, and misalignment with
 # what the game is supposed to be. Four faults, all fixed and all gated:
 #   BUG-116  the help page printed "A PREV  D NEXT" and only the A/D KEYS reached its second page. It now

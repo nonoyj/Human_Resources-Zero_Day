@@ -28,6 +28,12 @@ $files = Get-ChildItem -Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'scri
 # (BUG-032..037). It is not under scripts\, so it was never linted. It is now.
 $rootBoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'Apply-Bundle.ps1'
 if (Test-Path -LiteralPath $rootBoot) { $files = @($files) + @(Get-Item -LiteralPath $rootBoot) }
+# ---- AND THE HANDOVER SCRIPTS (v130.32). orders\RUN-v*.ps1 and orders\PASTE-v*.ps1 are the two files the
+# player actually pastes into PowerShell, and they were the only .ps1 in the repo this gate never looked at:
+# a parse error in them costs him a whole round, a non-ASCII character makes Windows PowerShell 5.1 mis-read
+# the block (BUG-001), and neither was ever checked. The bootstrap above was added for the same reason.
+$orders = Join-Path (Split-Path -Parent $PSScriptRoot) 'orders'
+if (Test-Path -LiteralPath $orders) { $files = @($files) + @(Get-ChildItem -LiteralPath $orders -Filter *.ps1) }
 
 foreach ($f in $files) {
     $tokens = $null; $errors = $null

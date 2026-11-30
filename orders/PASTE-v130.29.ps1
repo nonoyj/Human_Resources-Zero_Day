@@ -1,4 +1,4 @@
-# ---- HR//0D v130.29: extract, apply, push, MERGE, capture the gate log ----------------------------
+﻿# ---- HR//0D v130.29: extract, apply, push, MERGE, capture the gate log ----------------------------
 # This round is about the LETTER: it was never painted on the player's machine (BUG-111, the third attempt --
 # he sent two identical blank pages, and the HELP page on the same screen was perfect), and it had no button a
 # phone could press (BUG-114: the plate became CLOSE FILE the moment the page opened, and the page's way out

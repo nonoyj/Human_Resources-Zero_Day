@@ -1,4 +1,4 @@
-# ---- HR//0D v130.31: extract, apply, push, MERGE, capture the gate log ----------------------------
+﻿# ---- HR//0D v130.31: extract, apply, push, MERGE, capture the gate log ----------------------------
 # This round is the HELP PAGE THAT COULD NOT BE TAPPED, and the interface standard the player asked for in
 # the same message. Six faults, all fixed and all gated:
 #   BUG-120  the help page's CLOSE PAGE / PREV / NEXT were drawn by the rules, asserted by three gates, and
