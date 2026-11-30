@@ -4188,3 +4188,91 @@ FAIL painted_pad_does_not_answer: help page HelpPage paints at 268,232 40x26 and
 ```
 
 Restored, `ALL TESTS PASSED`. Both compile passes `0 Error(s)`.
+
+## BUG-166 -- the pointer was never told WHERE the canvas is drawn, and my page gate was asking the wrong witness
+
+**His report, verbatim, and it named the mechanism exactly:**
+
+> *"The menu hover is now aliogned. The background tv screens and lamp is not, cursor has to be in right side."*
+> *"For the in-game, the left side of the screen the cursor is off to the right, the right side of the screen, the
+> cursor is off to the left. I can't click applicants parts or I just can't find them"*
+> *"I can't seem to click anything in the letters button, the same with the help. The alerts close button does work."*
+
+"Left goes off to the right, right goes off to the left, and the middle is fine" is **not** a flip. A flip reverses
+symmetrically. An error that is zero in the middle and grows with opposite signs towards the edges is a
+**scale** error, and that sentence is what made this findable in one pass instead of five.
+
+**What it was.** `DeskSceneBuilder.ConfigureCamera` fits the **whole** canvas and lets the slack fall *outside*
+it -- BUG-044's "contain" rule, and it is correct, the room must never be cropped. On a window that is not
+exactly 16:9 that slack is real world the canvas does not cover:
+
+```
+2000x900 window:   orthographicSize 8.4375 -> 37.5 visible world units; canvas is 30   -> 7.5 units (120 px)
+                   of empty world, 60 px of it on each side
+```
+
+The renderer letterboxes. The pointer did not. `GameInputRouter` converted the mouse as a **pure proportion of
+the window**, which silently assumes the canvas *fills* the window. Measured, not argued (probe at 2000x900, and
+`pointing_at_a_drawn_pixel_on_a_wide_window_lands_on_it` holds it):
+
+```
+mouse px     0 | conversion says canvas    0 | actually drawn at  -60 | off by +60 px
+mouse px  1000 | conversion says canvas  240 | actually drawn at  240 | off by   0 px   <- centre always right
+mouse px  2000 | conversion says canvas  480 | actually drawn at  540 | off by -60 px
+```
+
+Every pointer position was stretched from the window onto the canvas, by a factor of
+`240 / (bar + drawnW/2)`. That is the whole of "left goes right, right goes left".
+
+**Why the alerts CLOSE still worked.** The stretch is an *X-scale*, so it is smallest where the canvas's centre
+is drawn: a 46 px plaque centred at screen x 855 needs a 17.7 px aim instead of 23 -- a hit, since the plaque is
+taller than it is wide and the vertical axis was never wrong. The page pads sit further out, are 40 px wide, and
+sit on the control band: at the same window the letter's NEXT pad is stretched **28 px** sideways, more than its
+own half-width. Same cause, different margin. This is why "one button works and the rest do not" was not a second
+bug.
+
+**Why my gates were green, and this is the recurring fault.** `painted_pad_does_not_answer` converted the pad's
+centre to a screen point with `CanvasToScreenForTest`, then converted it back with the router -- and **both were
+the same pure proportion**, so the letterbox error cancelled inside the test. This is the *identical* mistake the
+corner test made in BUG-165, caught the second time. Its window list was 1920x1080, 1280x720 and 1000x700: 16:9,
+16:9, and a shape where the canvas fills the width. **Every shape the gate tested was one where the bug cannot
+appear.**
+
+**When it started, honestly.** BUG-152's fix ("the conversion never needed a camera") removed `Camera.main` from
+`ToCanvas` and replaced the camera maths with a proportion. Measured from the pointer's behaviour, the pure
+proportion is exact **only** at 16:9. His window since then has not been 16:9, which is why the layout worked and
+the aiming did not. The earlier line was `screen.x * 480 / Screen.width` too -- so the proportion was always
+there; BUG-152 removed the camera *check*, and the check was the only part that had ever looked at the view.
+
+**The fix.** `GameInputRouter.CanvasRectOnScreen(w, h)` asks Unity -- through the same camera that draws -- where
+the canvas's own bottom-left corner is on screen and how big it is drawn, by projecting the canvas's two corners
+with `WorldToScreenPoint`. `ScreenToCanvas` is then `(screen - rect.origin) / rect.size`, a position and a scale
+and no flip. `ScreenToCanvasTopDown` is the one place the rules' y-down convention meets it, and `FindAt` -- the
+last hand-rolled copy in the file -- now goes through the same function as the click path, so hover and press
+cannot disagree. A 16:9 window returns the whole window and changes nothing.
+
+**The gates that hold it, and the negative control.**
+
+```
+pointing_at_a_drawn_pixel_on_a_wide_window_lands_on_it   6 window shapes x 143 canvas pixels
+the_letterbox_is_not_the_canvas                          the bars are not the page
+painted_pad_does_not_answer                              now asks the CAMERA, not the conversion
+```
+
+`WorldToScreenPoint` was added to the headless stub with Unity's real arithmetic (`orthographicSize` is **half**
+the visible height, times `aspect`), because a stub returning zero would have made the gate agree with the bug.
+The page gate was rewritten to ask the camera where each pad is drawn -- an independent witness -- instead of
+inverting the conversion it is testing.
+
+Putting the pure proportion back fails three gates:
+
+```
+FAIL pointing_at_a_drawn_pixel_on_a_wide_window_lands_on_it: at 2000x900: canvas pixel (0, 0) is drawn at
+     screen (200, 0) but the pointer conversion calls it (48.0, 0.0) -- off by 48.0 px in x.
+FAIL the_letterbox_is_not_the_canvas: the rect came back as x 0.0 width 2000.0
+FAIL painted_pad_does_not_answer: help page HelpPage paints at 268,232 40x26 and a press at its centre hits
+     NOTHING at 1000x700
+3 TEST(S) FAILED
+```
+
+Restored: `ALL TESTS PASSED`, both compile passes `0 Error(s)`.

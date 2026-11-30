@@ -19,6 +19,7 @@
 using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Rules;
+using UnityEngine;
 using HRZeroDay.Game.Interaction;
 
 namespace HRZeroDay.Tests
@@ -30,6 +31,8 @@ namespace HRZeroDay.Tests
             yield return Check("pointer_conversion_needs_no_camera", PointerConversionNeedsNoCamera);
             yield return Check("pointer_conversion_hits_all_four_corners", PointerConversionHitsAllFourCorners);
             yield return Check("pointing_at_a_row_lights_that_same_row", PointingAtARowLightsThatSameRow);
+            yield return Check("pointing_at_a_drawn_pixel_on_a_wide_window_lands_on_it", PointingAtADrawnPixelOnAWideWindowLandsOnIt);
+            yield return Check("the_letterbox_is_not_the_canvas", TheLetterboxIsNotTheCanvas);
             yield return Check("pointer_conversion_agrees_with_the_hit_test", PointerConversionAgreesWithHitTest);
             yield return Check("a_centre_press_lands_in_the_middle_of_the_page", ACentrePressLandsInTheMiddle);
         }
@@ -158,6 +161,106 @@ namespace HRZeroDay.Tests
             True(Near(p.X, 240f) && Near(p.Y, 135f),
                  "the centre of the window must be the centre of the 480x270 page; got (" + p.X + ", " +
                  p.Y + ")");
+        }
+
+        /// <summary>
+        /// ---- THE GATE FOR BUG-166: A POINTER MUST LAND WHERE THE RENDERER PUT THE PIXEL --------------
+        ///
+        /// The player: "the left side of the screen the cursor is off to the right, the right side of the
+        /// screen, the cursor is off to the left." Zero in the middle, growing both ways with opposite signs:
+        /// a SCALE error, not a flip.
+        ///
+        /// The camera fits the WHOLE canvas and letterboxes the slack (BUG-044's contain rule). On a window
+        /// that is not 16:9 the canvas is therefore drawn INSIDE the window with bars, and a conversion that
+        /// treats the window as the canvas stretches every pointer position.
+        ///
+        /// The expected screen position is computed HERE, from the camera's own published numbers, and then
+        /// checked against the camera stub as well -- so this gate cannot agree with a broken stub, and it does
+        /// not trust the shipped conversion to prove itself.
+        /// </summary>
+        private static void PointingAtADrawnPixelOnAWideWindowLandsOnIt()
+        {
+            foreach (var win in new[] { new[] { 1920, 1080 }, new[] { 1280, 720 }, new[] { 2000, 900 },
+                                        new[] { 2560, 1080 }, new[] { 1000, 700 }, new[] { 1600, 1200 } })
+            {
+                int w = win[0], h = win[1];
+                var cam = BuildCamera(w, h);
+                // the camera's own numbers, turned into screen px by hand
+                float visW = cam.orthographicSize * cam.aspect * 2f;      // world units across the view
+                float visH = cam.orthographicSize * 2f;
+                float canvasW = 480f / 16f, canvasH = 270f / 16f;
+                float barX = (visW - canvasW) * 0.5f;                     // world units of empty view, one side
+                float barY = (visH - canvasH) * 0.5f;
+
+                for (int cy = 0; cy <= 270; cy += 30)
+                {
+                    for (int cx = 0; cx <= 480; cx += 40)
+                    {
+                        float sxHand = (barX + cx / 16f) / visW * w;
+                        float syHand = (barY + cy / 16f) / visH * h;
+                        // 1. the stub's projection must agree with that arithmetic
+                        var shot = cam.WorldToScreenPoint(new Vector3(cx / 16f, cy / 16f, 0f));
+                        True(Math.Abs(shot.x - sxHand) < 1.5f && Math.Abs(shot.y - syHand) < 1.5f,
+                             "the camera stub disagrees with the camera's own geometry at " + w + "x" + h + ": " +
+                             "canvas (" + cx + ", " + cy + ") should project to (" + sxHand.ToString("0.0") +
+                             ", " + syHand.ToString("0.0") + "), the stub says (" + shot.x.ToString("0.0") +
+                             ", " + shot.y.ToString("0.0") + ")");
+                        // 2. the shipped conversion must name that same canvas pixel back
+                        var got = GameInputRouter.ScreenPointToCanvasForTest(sxHand, syHand, w, h);
+                        True(Math.Abs(got.X - cx) <= 1.01f && Math.Abs(got.Y - cy) <= 1.01f,
+                             "at " + w + "x" + h + ": canvas pixel (" + cx + ", " + cy + ") is drawn at screen (" +
+                             sxHand.ToString("0") + ", " + syHand.ToString("0") + ") but the pointer conversion " +
+                             "calls it (" + got.X.ToString("0.0") + ", " + got.Y.ToString("0.0") + ") -- off by " +
+                             (got.X - cx).ToString("0.0") + " px in x. The camera letterboxes the canvas and the " +
+                             "pointer is using the whole window.");
+                    }
+                }
+            }
+            Camera.main = null;      // a static: leaving it set would silently change every test after this
+        }
+
+        /// <summary>
+        /// The bars are NOT the canvas. On a wide window a point inside the letterbox must not read as an
+        /// INTERIOR canvas pixel -- that stretch is the whole bug. The shared hit test clamps, so the honest
+        /// assertion is "it clamps to the canvas's own edge", not "it goes negative".
+        /// </summary>
+        private static void TheLetterboxIsNotTheCanvas()
+        {
+            const int w = 2000, h = 900;
+            var cam = BuildCamera(w, h);
+            var rect = GameInputRouter.CanvasRectOnScreen(w, h);
+            True(rect.X > 1f && rect.X + rect.Width < w - 1f,
+                 "on a 2000x900 window the canvas is drawn inside the window (bars on both sides); the rect " +
+                 "came back as x " + rect.X.ToString("0.0") + " width " + rect.Width.ToString("0.0"));
+            var bar = GameInputRouter.ScreenPointToCanvasForTest(rect.X - 5f, h / 2f, w, h);
+            True(bar.X < 1f, "a point 5 px into the left letterbox must clamp to the canvas's left edge, not " +
+                 "land inside the canvas; got x " + bar.X.ToString("0.0"));
+            var left = GameInputRouter.ScreenPointToCanvasForTest(rect.X, h / 2f, w, h);
+            True(Math.Abs(left.X) < 1.01f, "the canvas's drawn left edge must be canvas x 0; got " +
+                 left.X.ToString("0.0"));
+            GC.KeepAlive(cam);
+            Camera.main = null;      // same reason as above
+        }
+
+        /// <summary>The camera, built exactly as DeskSceneBuilder.ConfigureCamera builds it.</summary>
+        private static Camera BuildCamera(int w, int h)
+        {
+            int sw = Screen.width, sh = Screen.height;
+            Screen.width = w; Screen.height = h;
+            var cam = new GameObject("probe-camera").AddComponent<Camera>();
+            cam.tag = "MainCamera";
+            if (cam.transform == null) cam.transform = new Transform();   // the stub's AddComponent news the type
+            cam.transform.position = new Vector3(480f / (2f * 16f), 270f / (2f * 16f), -10f);
+            cam.orthographic = true;
+            cam.aspect = w / (float)h;
+            float fitByHeight = 270f / (2f * 16f);
+            float fitByWidth = 480f / (2f * 16f * cam.aspect);
+            cam.orthographicSize = Math.Max(fitByHeight, fitByWidth);
+            Camera.main = cam;
+            // Screen stays at the window under test: Unity's projection reads Screen, and restoring it here
+            // would make the stub project into the wrong window while the gate checked the right one.
+            GC.KeepAlive(sw); GC.KeepAlive(sh);
+            return cam;
         }
 
         private static bool Near(float a, float b) { return Math.Abs(a - b) < 0.51f; }

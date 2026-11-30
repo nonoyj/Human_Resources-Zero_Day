@@ -244,6 +244,24 @@ namespace UnityEngine
         public static Camera main;
         public string tag;                   // Unity: Component.tag; the stub's Behaviour has none
         public Vector3 ScreenToWorldPoint(Vector3 screen) { return new Vector3(); }
+
+        /// <summary>
+        /// Unity: world -> screen pixels, (0,0) at the BOTTOM-left, using orthographicSize (HALF the visible
+        /// height) and `aspect`. This is the exact arithmetic the renderer uses, which is why BUG-166 could be
+        /// MEASURED here instead of argued about: with orthographicSize 8.4375, 30 visible units out of a
+        /// 28.13-wide world span, the canvas does not fill a 20:9 window and its corners land inside the
+        /// window -- 60 px in from each edge. A stub that returned 0 would have made the gate agree with a bug.
+        /// </summary>
+        public Vector3 WorldToScreenPoint(Vector3 world)
+        {
+            float pixelW = Screen.width, pixelH = Screen.height;
+            float worldH = orthographicSize * 2f;
+            float worldW = worldH * (aspect > 0.01f ? aspect : pixelW / (pixelH <= 0f ? 1f : pixelH));
+            Vector3 eye = transform == null ? new Vector3() : transform.position;
+            float x = (world.x - eye.x + worldW * 0.5f) / worldW * pixelW;
+            float y = (world.y - eye.y + worldH * 0.5f) / worldH * pixelH;
+            return new Vector3(x, y, world.z - eye.z);
+        }
     }
 
     // TextMesh is a Component in Unity -- NOT a Renderer. Its sort order lives on the MeshRenderer Unity

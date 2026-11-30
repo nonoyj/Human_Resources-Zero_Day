@@ -290,10 +290,41 @@ namespace HRZeroDay.Tests
         /// the gate v130.31 could not write: it asked the rules "is a pad here" and the rules said yes, while the
         /// press went somewhere else. The conversion is the router's, not a copy of it, so the two cannot disagree.
         /// </summary>
+
+        /// <summary>
+        /// Installs the camera `DeskSceneBuilder.ConfigureCamera` would build for this window, so the router's
+        /// own conversion sees the letterbox instead of an idealised 16:9. `Camera.main` is a static: it is
+        /// cleared again by the caller's final iteration, which is why EveryPaintedPadAnswersAtItsOwnCentre
+        /// ends with ClearCamera().
+        /// </summary>
+        private static Camera WithCameraFor(int w, int h)
+        {
+            Screen.width = w; Screen.height = h;
+            var cam = new GameObject("page-probe-camera").AddComponent<Camera>();
+            cam.tag = "MainCamera";
+            if (cam.transform == null) cam.transform = new Transform();
+            cam.transform.position = new Vector3(480f / (2f * 16f), 270f / (2f * 16f), -10f);
+            cam.orthographic = true;
+            cam.aspect = w / (float)h;
+            cam.orthographicSize = Math.Max(270f / (2f * 16f), 480f / (2f * 16f * cam.aspect));
+            Camera.main = cam;
+            return cam;
+        }
+
+        private static void ClearCamera() { Camera.main = null; }
+
         private static string EveryPaintedPadAnswersAtItsOwnCentre()
         {
             int checkedPads = 0;
-            foreach (var window in new[] { new[] { 1920, 1080 }, new[] { 1280, 720 }, new[] { 1000, 700 } })
+            // ---- THE SHAPES THAT ACTUALLY BROKE (v130.44, BUG-166) ------------------------------------
+            // 1920x1080 and 1280x720 are 16:9, where the canvas fills the window and a proportion is right --
+            // which is exactly why this gate passed while the player could not press a pad. 2000x900 and
+            // 2560x1080 are the windows a maximised editor actually gives you: the camera letterboxes the
+            // canvas, and until this round the conversion stretched the window over it.
+            foreach (var window in new[] { new[] { 1920, 1080 }, new[] { 1280, 720 }, new[] { 1000, 700 },
+                                           new[] { 2000, 900 }, new[] { 2560, 1080 }, new[] { 1600, 1200 } })
+            {
+                var camera = WithCameraFor(window[0], window[1]);
                 foreach (var page in new[] { "help", "letter" })
                 {
                     HudModel m;
@@ -307,7 +338,15 @@ namespace HRZeroDay.Tests
                         if (!o.Clickable) continue;
                         // the centre of the pad, in canvas px -> the screen point a finger would land on
                         int cx = o.X + o.W / 2, cy = o.Y + o.H / 2;
-                        var screen = GameInputRouter.CanvasToScreenForTest(cx, cy, window[0], window[1]);
+                        // ---- ASK THE CAMERA, NOT THE CONVERSION (v130.44, BUG-166). --------------
+                        // `CanvasToScreenForTest` inverts the SAME rect the conversion uses, so if both
+                        // carried the letterbox error together they would keep cancelling and this gate
+                        // would stay green over unreachable pads -- the exact self-agreement that let
+                        // BUG-166 ship. The camera is the independent witness: it says where the canvas
+                        // pixel is really DRAWN on this window, and that is what the finger lands on.
+                        var screen3 = camera.WorldToScreenPoint(
+                            new Vector3(cx / 16f, (270 - cy) / 16f, 0f));   // cy is top-down; world y is up
+                        var screen = new Vector2(screen3.x, screen3.y);
                         HudId? hit = GameInputRouter.EncodePressForTest(screen, window[0], window[1], objects);
                         if (!hit.HasValue)
                             return $"FAIL  painted_pad_does_not_answer  {page} page {o.Id} paints at " +
@@ -320,13 +359,17 @@ namespace HRZeroDay.Tests
                     }
 
                     // ...and a press on the page itself reaches no desk object at all (BUG-130)
-                    var empty = GameInputRouter.CanvasToScreenForTest(W / 2, H / 2, window[0], window[1]);
+                    var empty3 = camera.WorldToScreenPoint(
+                        new Vector3(W / 2f / 16f, (270 - H / 2f) / 16f, 0f));
+                    var empty = new Vector2(empty3.x, empty3.y);
                     var emptyHit = GameInputRouter.EncodePressForTest(empty, window[0], window[1], objects);
                     if (emptyHit.HasValue)
                         return $"FAIL  page_swallows_nothing  a press in the middle of the {page} page hits " +
                                $"{emptyHit.Value} -- it must hit nothing (a sheet of paper is not a control)";
                 }
-            return $"PASS  {checkedPads} live pads across 3 window shapes and 2 pages all answer at their own " +
+            }
+            ClearCamera();      // a static: the tests after this one must not inherit a probe camera
+            return $"PASS  {checkedPads} live pads across 6 window shapes and 2 pages all answer at their own " +
                    "centre through the router's own press path, and the page's field answers with nothing";
         }
 

@@ -1,4 +1,4 @@
-﻿# ---- HR//0D v130.43: extract, apply, push, MERGE, capture the gate log, clean up, re-open Unity ----------
+﻿# ---- HR//0D v130.44: extract, apply, push, MERGE, capture the gate log, clean up, re-open Unity ----------
 # YOU PASTED THE ERROR TEXT. It ended a two-round guess in ten seconds:
 #
 #     Assets\Scripts\Editor\Diagnostics.cs(44,19): error CS0103: 'CompilationPipeline' does not exist
@@ -28,7 +28,7 @@
 $want = ''
 
 $ErrorActionPreference = 'Stop'
-$ver  = '130.43'
+$ver  = '130.44'
 $base = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot find your home folder' -ForegroundColor Red; return }
 $zip  = Join-Path (Join-Path $base 'Downloads') ("HR-ZeroDay-bundle-v$ver.zip")
@@ -44,10 +44,10 @@ $len = (Get-Item -LiteralPath $zip).Length
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
 Write-Host ("  bundle: {0:N0} bytes" -f $len) -ForegroundColor Cyan
 Write-Host ("  sha256: " + $got) -ForegroundColor Cyan
-if ($len -lt 19MB) { Die "the zip is only $([int]($len/1MB)) MB -- a full v130.43 bundle is about 20 MB. Delete it and download again."; return }
+if ($len -lt 19MB) { Die "the zip is only $([int]($len/1MB)) MB -- a full v130.44 bundle is about 20 MB. Delete it and download again."; return }
 if ($want) {
     if ($got -ne $want) {
-        Die ("this is NOT the v130.43 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")
+        Die ("this is NOT the v130.44 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")
         return
     }
 }
@@ -56,13 +56,13 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("hrd-v$ver")
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
 
-$run = Join-Path $stage 'HR-ZeroDay\orders\RUN-v130.43.ps1'
+$run = Join-Path $stage 'HR-ZeroDay\orders\RUN-v130.44.ps1'
 if (-not (Test-Path -LiteralPath $run)) {
-    Die 'the zip has no HR-ZeroDay\orders\RUN-v130.43.ps1 -- it is not the v130.43 bundle.'
+    Die 'the zip has no HR-ZeroDay\orders\RUN-v130.44.ps1 -- it is not the v130.44 bundle.'
     return
 }
-Write-Host '  handing over to RUN-v130.43.ps1 in a window that stays open ...' -ForegroundColor Cyan
+Write-Host '  handing over to RUN-v130.44.ps1 in a window that stays open ...' -ForegroundColor Cyan
 Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $run + '"'))
 Write-Host ''
 Write-Host '  That is all for this window. Read the log in the window that just opened.' -ForegroundColor Cyan
-Write-Host '  Send me <repo>\gate-v130.43.log and two screenshots: the LETTER open, the HELP open.' -ForegroundColor Cyan
+Write-Host '  Send me <repo>\gate-v130.44.log and two screenshots: the LETTER open, the HELP open.' -ForegroundColor Cyan

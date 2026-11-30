@@ -13,7 +13,7 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `03-unity-and-bundle.md` | source of truth, what each gate's pass looks like, the bundle |
 | `04-IMPORTANT-MEMORY.md` | the player's corrections, verbatim, newest first |
 | `05-phases.md` | phase board, steps left in each, and every pending item |
-| `98-v130.43-what-I-need.md` | **this round's handover**: BUG-165 -- the pointer was mirrored about the canvas centre line (one sign, applied twice), why the green gates held the mirror in place, and the ONE thing needed back: does hover land where you point |
+| `98-v130.44-what-I-need.md` | **this round's handover**: BUG-166 -- the camera letterboxes the canvas and the pointer was a pure proportion of the WINDOW, so aiming is exact in the middle and drifts both ways with opposite signs. Why the page gate could not see it, and the ONE thing needed back |
 | `../docs/92-THE-LEDGER.md` | **the player-facing ledger**: every finished thing with its proof, every open item, every phase, what is owed by him -- **update it at the end of EVERY round** |
 | `06-art-and-light-research.md` | the study (colour, light, texture, UI, mobile, animation) with **the enforcer named next to each rule** |
 | `07-THE-REPO.md` | the repo in undeletable memory: what the game is, its mechanics, its locked decisions |

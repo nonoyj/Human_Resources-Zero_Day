@@ -19,23 +19,23 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.43 -- 2026-11-25.
+**Last updated:** v130.44 -- 2026-11-25.
 
 ---
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-The game is built, and it is **playable enough that you could point at it with a mouse -- and the pointer was
-mirrored**. v130.42 was a genuine win: your paste applied cleanly, every gate went green **on your machine**,
-the diagnostics file finally compiled (`errors 0 warnings 0`), and both compile passes reported `0 Error(s)`.
-The round's bar was still not met, because the bar was never "green gates" -- it was *hover and click land where
-you point*, and they did not. v130.43 is that bug: `Mouse.current.position.ReadValue()` returns y **up** from the
-bottom-left, the conversion treated it as y down from the top and flipped it twice, and the resulting mirror was
-hidden by the front door's rows sitting almost exactly on the canvas's centre line. The gates were green because
-my corner test **hand-fed the conversion the opposite convention to the one Unity sends** -- both wrongs
-cancelled inside the test. There is now one conversion, one flip, and a gate that fails when the old line is put
-back. **What is unproven is the only thing that matters: whether your pointer lands where you aim.** One paste
-and one hover settles it.
+The game is built and **runs**; what has been failing for several rounds is **aim**. v130.44 found the second and
+larger half of it, from the player's own words: *"the left side of the screen the cursor is off to the right, the
+right side of the screen, the cursor is off to the left."* That is a **scale** error -- zero in the middle,
+growing both ways -- and the cause is that `DeskSceneBuilder.ConfigureCamera` fits the whole canvas and lets the
+slack fall outside it (correct: the room is never cropped), so on any window that is not 16:9 the canvas is drawn
+**inside** the window with bars, while the pointer conversion treated the **window** as the canvas. Every pointer
+position was stretched sideways. v130.43's mirror (BUG-165) was the y half of the same "the conversion is not the
+renderer" family; this is the x half. Both are now one function that asks the camera where the canvas really is,
+and both were held in place by gates that **fed the conversion the convention it expected** -- the same
+self-agreement twice. **What is unproven is the only thing that matters: whether the pointer lands on what you
+aim at, at the edges, on your machine.**
 
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 
@@ -50,6 +50,7 @@ and one hover settles it.
 | **`[HR//0D] art not imported at all`** (pasted as text) | **BUG-162.** The check asked `LoadAssetAtPath<TextureImporter>` -- an importer is NOT an asset, so it always returned null and told you to re-import art that was fine. It now asks whether the strip loads as a `Sprite` and is imported `Multiple`, which can answer both ways. | **FIXED** |
 | Six `CS2002: Source file ... specified multiple times` warnings | **BUG-164.** Six files listed individually *and* by a glob in the test project; each compiled twice. Harmless in output, unread for a round. | **FIXED** |
 | The `CS0618` warnings on `TextureImporter.spritesheet` | **BUG-153, and you caught a real one.** Unity 6 *removed* that property and keeps it only so old code compiles -- writing it does nothing. Last round's fix would have compiled, said "fixed", and sliced nothing. Now written through `ISpriteEditorDataProvider` in the new `SpriteSlicer.cs`, with a gate that refuses `.spritesheet =` anywhere. | **FIXED (waiting on you)** |
+| *"the left side of the screen the cursor is off to the right, the right side of the screen, the cursor is off to the left"* / *"The background tv screens and lamp is not"* / *"I can't seem to click anything in the letters button, the same with the help. The alerts close button does work."* | **BUG-166.** The camera letterboxes the canvas; the conversion used the whole window as the canvas (`mouse_x / width * 480`). Measured at 2000x900: the canvas is drawn 60 px in from each edge, so the conversion is off by +60 px at the left, 0 in the middle, -60 at the right. `FindAt` -- hover and press for the applicants' parts -- was the last hand-rolled copy and is now routed through the same function. ALERTS' CLOSE survived because the sideways stretch is gentlest at the canvas centre and that plaque is 46 px wide. The page gate could not see any of it: it converted a pad to a screen point and back through **the same proportion**, and all three of its windows were 16:9 or wider-than-canvas. Now `CanvasRectOnScreen` asks the camera, the page gate asks the **camera** as an independent witness, and 6 window shapes are tested including 2000x900 and 2560x1080. | **FIXED (waiting on your aim)** |
 | *"It feels wierd hovering like everything does not match my mouse location"* / *"Hovering goes up as I go down or vice versa"* | **BUG-165.** `ReadValue()` gives screen px with (0,0) at the **bottom-left, y up** -- the same origin as the canvas. `GameInputRouter` treated it as y-down and flipped it **twice** (`1f - y/h`, then `ReferenceHeight - p.Y`): a mirror about canvas y = 135. Four of five call sites did it; only the desk's hotspot path was y-up and correct. Hidden by the front door's rows living at y 92..148, almost mirror-invariant about 135 -- so rows hovered *scrambled* rather than reversed, while the lamp, keyboard and corner pads mirrored outright. Now one function (`ScreenToCanvas`, fed `ReadValue()` unchanged) plus one explicit `ScreenToCanvasTopDown`; exactly one `ReferenceHeight -` flip remains in the file. New gate `pointing_at_a_row_lights_that_same_row` goes red in four places when the old line is restored. | **FIXED (waiting on your hover)** |
 | *"URP Global Settings Asset has been created for you"* | Benign. Unity 6 creates it on first open of any URP project. Nothing to fix; do not delete it. | **NOT A BUG** |
 

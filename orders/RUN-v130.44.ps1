@@ -1,46 +1,57 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.43, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.44, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
 
-    BUG-165: THE POINTER WAS MIRRORED, AND MY GREEN GATES WERE HOLDING THE MIRROR IN PLACE.
+    BUG-166: THE CAMERA LETTERBOXES THE CANVAS; THE POINTER THOUGHT THE WINDOW WAS THE CANVAS.
 
-    Your report:
-        "It feels wierd hovering like everything does not match my mouse location."
-        "Hovering goes up as I go down or vice versa."
+    Your report, which named the mechanism exactly:
+        "the left side of the screen the cursor is off to the right, the right side of the screen, the cursor is
+         off to the left."
+        "I can't click applicants parts or I just can't find them"
+        "I can't seem to click anything in the letters button, the same with the help. The alerts close button
+         does work."
 
-    One sign, applied twice, in GameInputRouter.
+    Zero in the middle, growing both ways with opposite signs: a SCALE error, not a flip.
 
-        Mouse.current.position.ReadValue() returns screen pixels with (0,0) at the BOTTOM-left and y going UP.
-        Unity documents it as "screen pixels from the bottom left corner, like Input.mousePosition", and
-        Input.mousePosition as "the bottom-left of the screen or window is at (0,0)". My conversion treated it
-        as y DOWN from the top, flipped it once with 1f - y/h, then flipped the result a SECOND time with
-        ReferenceHeight - p.Y. Two flips of one number is a mirror about canvas y = 135.
+        DeskSceneBuilder.ConfigureCamera fits the WHOLE canvas and lets the slack fall OUTSIDE it (BUG-044). That
+        is correct -- the room is never cropped -- but on a window that is not 16:9 the canvas is drawn INSIDE the
+        window, with bars, and it is not full height either. At 2000x900 the camera sees 37.5 world units and the
+        canvas is 30: the canvas is drawn 120 px narrower than the window, 60 px in from each edge.
 
-    Why it felt strange rather than plainly upside down: the front door's four rows sit at canvas y 92..148 and
-    the centre is 135, so a mirror about 135 maps that band almost onto itself -- the rows hovered in a
-    scrambled order. The lamp, the keyboard and the corner pads, being away from the centre, mirrored outright.
+        GameInputRouter converted the mouse as a PROPORTION OF THE WINDOW: mouse_x / width * 480. Measured:
+            mouse at screen x 0    -> conversion says canvas 0   -> really drawn at -60 -> off by +60 px
+            mouse at screen x 1000 -> conversion says canvas 240 -> really drawn at 240 -> off by 0
+            mouse at screen x 2000 -> conversion says canvas 480 -> really drawn at 540 -> off by -60 px
 
-    Why the gates were green, which is my fault and not a mystery:
-        pointer_conversion_hits_all_four_corners asserted "screen top-left is canvas (0, 270)" and hand-fed the
-        conversion a TOP-DOWN screen y. Both wrongs cancelled inside the test. The engine never sends that
-        number, so the test agreed with my code instead of with Unity -- the same shape as BUG-050 and BUG-161.
+    Why ALERTS' CLOSE kept working: the stretch is sideways, so it is gentlest near the canvas centre (46 px
+    plaque, needs a 17 px aim, still a hit). The page pads sit further out on the control band and are 40 px wide
+    -- NEXT is stretched 28 px sideways, more than its own half-width. One cause, different margins.
+
+    Why the gates were green, my fault again: painted_pad_does_not_answer converted a pad centre to a screen point
+    and back through the SAME pure proportion, so the error cancelled inside the test -- and its window list was
+    1920x1080, 1280x720 and 1000x700: 16:9, 16:9, and a shape that fills the width. Every shape it tested was one
+    where this bug cannot appear. Same failure as the corner test in BUG-165.
 
     What is different this time:
-        * ONE function, ScreenToCanvas, fed ReadValue() unchanged: a multiplication by the canvas ratio, no flip.
-          ScreenToCanvasTopDown is the single explicit place the game's two conventions meet (the rules' rects
-          are y-down; collision maths and sprite anchors are y-up). All five call sites use them.
-          The file now contains exactly ONE "ReferenceHeight -" flip, and it is the intended one.
-        * A NEW gate, pointing_at_a_row_lights_that_same_row: take each row's drawn pill centre, convert it to
-          the screen y a player really points at IN THE ENGINE'S ORIGIN, run it through the router's own
-          conversion, and demand that same row comes back. Nothing is hand-flipped anywhere in the test.
-        * The corner test now asserts the engine's origin: (0,0) is the BOTTOM-left.
-        * I put the old "1f - y/h" back to prove the gate can fail. It went red in FOUR places (the corner test,
-          the new row test, the hit-test agreement test, and painted_pad_does_not_answer). Restored: ALL PASS.
+        * CanvasRectOnScreen asks Unity, through the SAME camera that draws, where the canvas's bottom-left corner
+          is on screen and how big it is drawn. The conversion is (screen - origin) / size: one position, one
+          scale, no flip. A 16:9 window returns the whole window and changes nothing.
+        * FindAt (hover/press hotspot lookup) was the LAST hand-rolled copy; it now uses the same function.
+        * The page gate now asks the CAMERA where each pad is drawn, at SIX window shapes including 2000x900 and
+          2560x1080. It cannot agree with the conversion it is testing.
+        * New gate: pointing_at_a_drawn_pixel_on_a_wide_window_lands_on_it -- 6 shapes x 143 canvas pixels.
+        * WorldToScreenPoint added to the headless stub with Unity's REAL arithmetic (orthographicSize is HALF the
+          visible height). A stub returning zero would have made the gate agree with the bug.
+        * I put the bug back to prove the gates bite: 3 go red. Restored: ALL TESTS PASSED, both passes 0 errors.
 
-    THE BAR THIS ROUND: hover and click land where you point. Not "no console errors".
+    "EARLIER IT WORKED": a pure proportion is exact only at 16:9. It arrived with v130.40's BUG-152 fix, which
+    correctly removed the null Camera.main -- and with it the only part that had ever looked at the view. On a
+    16:9 window you could not see the error; on a wider one you can. Nothing else regressed.
+
+    THE BAR: the pointer lands on the thing you point at, AT THE EDGES as well as the middle.
 
     WHAT TO DO
         1. this paste -- both compile sections must say 0 Error(s): CompileCheck and CompileCheck PLAYER pass
@@ -57,7 +68,7 @@
         click a hotspot | L letter | 1-5 flag/reason | A approve | S reject | SPACE continue | R restart
 
     PRODUCES (in Documents)
-        gate-v130.43.log
+        gate-v130.44.log
 
 .NOTES
     Nothing is deleted except the temporary staging folder. Your project is only ever moved forward.
@@ -97,9 +108,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.43.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.44.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.43'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.44'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -107,12 +118,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.43 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.44 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.43 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.44 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -123,12 +134,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.43.ps1') {
-    Die ("this zip is not the v130.43 bundle -- it has no HR-ZeroDay/orders/RUN-v130.43.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.44.ps1') {
+    Die ("this zip is not the v130.44 bundle -- it has no HR-ZeroDay/orders/RUN-v130.44.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.43 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.44 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -177,7 +188,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.43). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.44). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -235,7 +246,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.43.log'
+$log = Join-Path $repo 'gate-v130.44.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -285,28 +296,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.43, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.44, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.43: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.44: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.43, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.44, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.43, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.44, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.43: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.44: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 

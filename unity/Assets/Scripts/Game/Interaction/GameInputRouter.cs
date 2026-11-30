@@ -60,12 +60,73 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         public static PixelPoint ScreenToCanvas(UnityEngine.Vector2 screenPixels, int screenW, int screenH)
         {
-            int w = Mathf.Max(1, screenW), h = Mathf.Max(1, screenH);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            // (0,0) bottom-left, y UP -- the same origin as the canvas. Only the scale differs, so this is
-            // a multiplication, not a flip.
+            return ScreenToCanvas(screenPixels, screenW, screenH, CanvasRectOnScreen(screenW, screenH));
+        }
+
+        /// <summary>Screen pixels -> canvas pixels, given EXACTLY where the canvas is drawn on screen.</summary>
+        public static PixelPoint ScreenToCanvas(UnityEngine.Vector2 screenPixels, int screenW, int screenH,
+                                                PixelRect canvasOnScreen)
+        {
+            if (canvasOnScreen.Width < 1f || canvasOnScreen.Height < 1f)
+                canvasOnScreen = CanvasRectOnScreen(screenW, screenH);
+            // (0,0) bottom-left, y UP -- the same origin as the canvas. Position and scale, no flip.
             return HotspotHitTest.ScreenToCanvasNdc(
-                new PixelPoint(screenPixels.x / w, screenPixels.y / h), canvas);
+                new PixelPoint((screenPixels.x - canvasOnScreen.X) / canvasOnScreen.Width,
+                               (screenPixels.y - canvasOnScreen.Y) / canvasOnScreen.Height),
+                new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight));
+        }
+
+        /// <summary>
+        /// ---- WHERE THE 480x270 CANVAS IS DRAWN, AND WHY THAT IS NOT THE WHOLE WINDOW (v130.44, BUG-166)
+        ///
+        /// THE PLAYER, WITH THE EXACT GEOMETRY OF THE ANSWER:
+        ///     "the left side of the screen the cursor is off to the right, the right side of the screen, the
+        ///      cursor is off to the left."
+        ///     "The background tv screens and lamp is not, cursor has to be in right side."
+        ///
+        /// That is not a flip. A flip is symmetric and reverses; this is an error that is ZERO in the middle and
+        /// GROWS BOTH WAYS with opposite signs, which is what multiplying by the wrong SCALE does. And it was
+        /// measured, not guessed (probe, 2000x900 window):
+        ///
+        ///     mouse px     0 | router 0   | drawn at -60 | off by +60 px
+        ///     mouse px  1000 | router 240 | drawn at 240 | off by   0 px   <- the centre is always right
+        ///     mouse px  2000 | router 480 | drawn at 540 | off by -60 px
+        ///
+        /// WHY. `DeskSceneBuilder.ConfigureCamera` fits the WHOLE canvas and lets the slack fall OUTSIDE it
+        /// (Bug 044's "contain" rule, and it is right -- the room must never be cropped). On a window that is not
+        /// 16:9 that slack is real world the canvas does not cover:
+        ///
+        ///     orthographicSize = max(270/2/16, 480/2/16/aspect)     -> 8.4375 at 16:9, 8.4375 at 16:10
+        ///     for a 2000x900 window: visible 37.5 world units, canvas 30 -> 7.5 units (120 px) of empty world,
+        ///     60 px of it on each side.
+        ///
+        /// v130.43's conversion was a pure PROPORTION of the window, so it assumed the canvas filled the window.
+        /// The renderer letterboxes; the pointer did not. Every pointer position was therefore stretched from
+        /// the window onto the canvas, and the error is exactly what the player described.
+        ///
+        /// This function asks Unity where the canvas's bottom-left corner is on screen and how big it is drawn,
+        /// by projecting the canvas's own corners -- the SAME camera that draws it -- so the two cannot drift.
+        /// A 16:9 window gives back the whole window and changes nothing.
+        /// </summary>
+        public static PixelRect CanvasRectOnScreen(int screenW, int screenH)
+        {
+            int w = Mathf.Max(1, screenW), h = Mathf.Max(1, screenH);
+            var cam = Camera.main;
+            // No camera (a headless gate, or a moment before GameBoot builds one): the proportion is the only
+            // answer available, and it is the RIGHT answer whenever the window is 16:9.
+            if (cam == null || !cam.orthographic || cam.orthographicSize <= 0f)
+                return new PixelRect(0f, 0f, w, h);
+
+            float ppu = ReferencePpu;
+            float canvasW = ReferenceWidth, canvasH = ReferenceHeight;
+            // the canvas's own corners in world space: PixelsToUnits puts bottom-left at (0,0) and the canvas
+            // spans width/ppu by height/ppu (DeskSceneBuilder.PixelsToUnits, same maths, same ppu).
+            var bl = cam.WorldToScreenPoint(new Vector3(0f, 0f, 0f));
+            var tr = cam.WorldToScreenPoint(new Vector3(canvasW / ppu, canvasH / ppu, 0f));
+            float rw = tr.x - bl.x, rh = tr.y - bl.y;
+            if (rw <= 1f || rh <= 1f)
+                return new PixelRect(0f, 0f, w, h);   // a degenerate projection is never worth trusting
+            return new PixelRect(bl.x, bl.y, rw, rh);
         }
 
         /// <summary>
@@ -80,7 +141,13 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         public static PixelPoint ScreenToCanvasTopDown(UnityEngine.Vector2 screenPixels, int screenW, int screenH)
         {
-            var p = ScreenToCanvas(screenPixels, screenW, screenH);
+            return ScreenToCanvasTopDown(screenPixels, screenW, screenH, CanvasRectOnScreen(screenW, screenH));
+        }
+
+        public static PixelPoint ScreenToCanvasTopDown(UnityEngine.Vector2 screenPixels, int screenW, int screenH,
+                                                       PixelRect canvasOnScreen)
+        {
+            var p = ScreenToCanvas(screenPixels, screenW, screenH, canvasOnScreen);
             return new PixelPoint(p.X, ReferenceHeight - p.Y);
         }
 
@@ -711,10 +778,10 @@ namespace HRZeroDay.Game.Interaction
         private HotspotInteractor FindAt(Vector2 screenPoint)
         {
             if (bootstrap == null) return null;
-            int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            var point = HotspotHitTest.ScreenToCanvasNdc(
-                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
+            // THE SAME conversion the click path uses (v130.44, BUG-166). This was the last hand-rolled copy in
+            // the file, and it was the one that broke: hover and press must not be able to disagree about where
+            // the canvas is, which is exactly how the room felt right while the front door did not.
+            var point = ScreenToCanvas(screenPoint, Screen.width, Screen.height);
 
             var hotspots = GetComponentsInChildren<HotspotInteractor>();
             HotspotInteractor best = null;
@@ -785,13 +852,32 @@ namespace HRZeroDay.Game.Interaction
         // `CanvasToScreenForTest` is the invertible form of the same 480x270 mapping. A copy of this arithmetic is
         // exactly what would have passed a gate while the live path went somewhere else (BUG-050's shape).
 
-        /// <summary>A canvas point -> the screen point a finger would land on, for a window of w x h.</summary>
+        /// <summary>
+        /// A canvas point -> the screen point a finger would land on, for a window of w x h.
+        ///
+        /// ---- THIS WAS THE SAME MISTAKE AS THE CORNER TEST (v130.44, BUG-166) -------------------------
+        /// A pure proportion of the window is only right when the canvas FILLS the window, and the camera
+        /// letterboxes it on any window that is not 16:9. So this function used to hand the conversion the
+        /// screen point the conversion expected, the two cancelled, and `painted_pad_does_not_answer` passed
+        /// on every window shape while the pads were unreachable on the player's. It now inverts the SAME
+        /// `CanvasRectOnScreen` the live path uses -- where the camera actually draws the canvas -- so a gate
+        /// that feeds this cannot disagree with the game.
+        /// </summary>
         public static Vector2 CanvasToScreenForTest(int canvasX, int canvasY, int screenW, int screenH)
+        {
+            return CanvasToScreenForTest(canvasX, canvasY, screenW, screenH,
+                                         CanvasRectOnScreen(screenW, screenH));
+        }
+
+        public static Vector2 CanvasToScreenForTest(int canvasX, int canvasY, int screenW, int screenH,
+                                                    PixelRect canvasOnScreen)
         {
             if (screenW <= 0) screenW = 1;
             if (screenH <= 0) screenH = 1;
-            return new Vector2(canvasX * (float)screenW / ReferenceWidth,
-                               (ReferenceHeight - canvasY) * (float)screenH / ReferenceHeight);
+            if (canvasOnScreen.Width < 1f || canvasOnScreen.Height < 1f)
+                canvasOnScreen = CanvasRectOnScreen(screenW, screenH);
+            return new Vector2(canvasOnScreen.X + canvasX * canvasOnScreen.Width / ReferenceWidth,
+                               canvasOnScreen.Y + (ReferenceHeight - canvasY) * canvasOnScreen.Height / ReferenceHeight);
         }
 
         /// <summary>A screen point -> the HUD object the press lands on, through the router's own conversion.</summary>
