@@ -3545,3 +3545,73 @@ The dry run listed `%TEMP%\hrd-v130.34` -- the folder the running script was exe
 scratch, recreated by the next paste". True and useless: deleting it mid-run is how a handover takes its own legs
 out. `Clean-OldFiles.ps1` now takes `-ExcludePath` and the handover passes its own stage, so the stage is skipped
 by name and the report says `(in use by this run -- ExcludePath)`.
+
+## BUG-141 -- a check that could not run was reported as a FAILURE (his machine has no numpy)
+
+His v130.35 log, one heading, two outcomes:
+
+```
+==> audio kit matches its manifest (9 sounds, 24 kHz mono)
+    (could not run here: ModuleNotFoundError: No module named 'numpy')
+  [skip] audio kit could not run here (not a verdict on the commit)
+  [ok]   9 sounds published with audio import settings
+...
+1 ART PIPELINE CHECK(S) FAILED
+```
+
+The SKIP was correct. The `[FAIL] the audio kit is missing or stale` line was a lie: `make_audio.py` never ran,
+so it cannot have found anything stale. And `1 ART PIPELINE CHECK(S) FAILED` is what he reads, so the whole run
+looked broken when it was only incomplete.
+
+**Cause.** `Invoke-PyGate` returns 3 for "could not run here" -- that part works. But six call sites still did
+`if ((Invoke-PyGate ...) -ne 0) { FAIL }`, so the 3 fell through into the red branch. Only the manifest site had
+the `-eq 3` guard, because that was the one I had already had to fix. `$LASTEXITCODE` itself survived at four
+more places (the codepage dump, check_orders, check_ascii, and the sprite-count probe), which is the same shape
+that killed the suite twice.
+
+**Fix.** Every python call in the file goes through `Invoke-PyGate`, every call site returns early on 3
+(`if ($c -eq 3) { } elseif ($c -ne 0) { FAIL }`), and the two `dotnet` calls keep their own `$LASTEXITCODE`
+(the only ones left, and they are not python).
+
+**Proven with numpy removed** (`PYTHONPATH` pointing at a `numpy.py` that raises `ImportError`):
+
+```
+==> audio kit matches its manifest (9 sounds, 24 kHz mono)
+  [skip] audio kit could not run here (not a verdict on the commit)
+  [ok]   9 sounds published with audio import settings
+ART PIPELINE OK, PARTIAL -- 1 check(s) could not run here and are NOT a verdict on the art.
+```
+
+No `[FAIL]`, and the WAV files themselves are still checked by the next two sub-checks.
+
+## BUG-142 -- "did it open" was answered by a command line, not by a load
+
+The v130.35 launcher scanned `%LOCALAPPDATA%\Unity\Editor\Editor.log` for the project path. Unity echoes its own
+**command line** (which contains `-projectPath C:/Users/User/HR-ZeroDay/unity`) at startup, so "a process was
+started" matched and printed as "Unity has this project open". A started process and a loaded project are two
+different facts.
+
+His log, however, contains the line that settles it:
+
+```
+Content root path: C:\Users\User\HR-ZeroDay\unity\
+WorkingDir: C:/Users/User/HR-ZeroDay/unity
+[LAYOUT] About to save layout C:\Users\User\HR-ZeroDay\unity\UserSettings\Layouts\default-6000.dwlt
+```
+
+**The editor DID load the project.** What stopped is the editor's own window/layout step, not his files and not
+the bundle. So the launcher now waits for `Content root path:` for **this** project, and if it never appears it
+says `Unity has not LOADED this project` rather than claiming it did.
+
+Two new answers for the actual complaint ("a blue bar for a bit, then it stops"):
+
+| switch | what it does |
+|---|---|
+| `-TailLog` | prints the last 20 lines of Editor.log plus the last 15 error-ish lines, and launches nothing. The answer to "why did it stop", as a file he can send. |
+| `-ResetLibrary` | **moves** `Library\` aside to `Library.old-<stamp>` (never deletes it) so the next open rebuilds from the assets on disk. 2.9 GB of generated cache; a rebuild is minutes and loses nothing. |
+
+And the content check now counts what the game actually loads, by the paths `Resources.Load` asks for
+(`Assets\Resources\desk_layout.json`, not `Assets\Resources\Art\Kit\desk_layout.json` -- my first version of the
+check guessed wrong and reported two healthy files as missing, which is exactly the class of defect this log is
+about). It also reports 79 C# files, 370 PNGs and the `.cs.meta` count, so an unimported project is visible
+before anyone blames a progress bar.

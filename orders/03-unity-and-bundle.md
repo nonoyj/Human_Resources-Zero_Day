@@ -161,3 +161,35 @@ What the checks now do, so this cannot be claimed again:
 2. Unity Hub > **Projects** > **Add** > **Add project from disk** > `C:\Users\User\HR-ZeroDay\unity`
    (never the repo root, and **never** the `New project` page -- that makes an empty project);
 3. open it, wait for the bar, then **HR//0D > Setup Project (one click)**, then **Play**.
+
+### v130.36 -- his Hub shows the project and the bar stops. What that is, and what it is not.
+
+His words: *"When I click unity in project list, it only shows a blue loading bar for a bit and stops"*, with the
+Hub listing `unity` (`C:\Users\User\HR-ZeroDay\unity`, 6000.3.29f1, modified "now") and `HRZeroDayTemp`.
+
+**It is not the repo.** His own `Editor.log` has, from a real open:
+
+```
+Content root path: C:\Users\User\HR-ZeroDay\unity\
+WorkingDir: C:/Users/User/HR-ZeroDay/unity
+[LAYOUT] About to save layout C:\Users\User\HR-ZeroDay\unity\UserSettings\Layouts\default-6000.dwlt
+```
+
+That is the editor reporting it loaded **this** project. The work before that line is package resolution
+(URP 17.2.0, Input System 1.11.2, pixel-perfect 5.1.0) and the asset database; the work after it is the editor
+window and its layout. A bar that stops is one of those three, and the file says which.
+
+The order that answers it, cheapest first:
+
+| step | command | what it rules out |
+|---|---|---|
+| 1 | close **both** Unity windows | two editors on one `Library\` -- the usual cause of a bar that never finishes |
+| 2 | `.\scripts\Setup-UnityProject.ps1 -TailLog` | reads Unity's own last 20 lines + last 15 error lines. **This is the file to send**, not a description |
+| 3 | `.\scripts\Setup-UnityProject.ps1 -ResetLibrary` | a corrupt/foreign `Library\`: **moves** it to `Library.old-<stamp>`, next open rebuilds from the assets on disk |
+| 4 | `.\scripts\Setup-UnityProject.ps1` | nothing: this is the normal open, then `HR//0D > Setup Project (one click)` > Play |
+
+**`HRZeroDayTemp` in that list is the throwaway from `docs/19`** -- it exists so Unity once wrote a
+`ProjectSettings\` set to copy from. It is not the game, it can be removed from the Hub list with the `...` menu,
+and nothing in the repo depends on it.
+
+**What is never the fix:** creating a new project, deleting `Assets\`, or opening the repo root.

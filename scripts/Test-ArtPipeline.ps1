@@ -93,12 +93,12 @@ try {
     elseif ($code -ne 0) { D 'manifest verify failed' } else { OK 'manifest current' }
 
     S 'unity copy matches art/kit'
-    if ((Invoke-PyGate 'publish verify' @('tools/art/publish_to_unity.py', '--verify')) -ne 0) { D 'published art is stale' }
-    else { OK 'Assets/Art/Kit byte-identical' }
+    $c = Invoke-PyGate 'publish verify' @('tools/art/publish_to_unity.py', '--verify')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'published art is stale' } else { OK 'Assets/Art/Kit byte-identical' }
 
     S 'desk layout'
-    if ((Invoke-PyGate 'layout verify' @('tools/comp/twin_desk.py', '--verify')) -ne 0) { D 'layout verify failed' }
-    else { OK 'layout matches the brief' }
+    $c = Invoke-PyGate 'layout verify' @('tools/comp/twin_desk.py', '--verify')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'layout verify failed' } else { OK 'layout matches the brief' }
 
     S 'one palette: the desk kit -> the front door materials (v120)'
     # Two palettes is how the desk and the menu stopped looking like the same game. art_palette.py merges
@@ -108,10 +108,10 @@ try {
     else { OK 'one palette, 13 ramps, all aliases within tolerance' }
 
     S 'palette gates'
-    if ((Invoke-PyGate 'kit palette' @('tools/art/make_art_kit.py', '--check')) -ne 0) { D 'kit palette check failed' }
-    else { OK 'kit palette clean' }
-    if ((Invoke-PyGate 'applicant palette' @('tools/art/make_applicants.py', '--check')) -ne 0) { D 'applicant palette check failed' }
-    else { OK 'applicant palette clean' }
+    $c = Invoke-PyGate 'kit palette' @('tools/art/make_art_kit.py', '--check')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'kit palette check failed' } else { OK 'kit palette clean' }
+    $c = Invoke-PyGate 'applicant palette' @('tools/art/make_applicants.py', '--check')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'applicant palette check failed' } else { OK 'applicant palette clean' }
     # ---- THE FRAMES FOLLOW THE STRIPS, ALWAYS (v130.6, the player's question "should I always fix applicant
     # frames whenever we export?"). The answer is YES, and it must not depend on anybody remembering: the game
     # draws frames/<stem>__<frame>.png through Resources, never the strip, so a strip that changes without a
@@ -152,8 +152,8 @@ try {
     # Unity reads Resources/palette.json for every colour the HUD, the letter, the sweep and the front
     # door paint. Nothing used to WRITE it (BUG-074): the file was committed once and then silently went
     # stale. The writer merges, so the legacy keys the rest of the game needs survive.
-    if ((Invoke-PyGate 'palette write' @('tools/art/menu_palette.py', '--write-json')) -ne 0) { D 'could not write art/kit/palette.json' }
-    else { OK 'palette.json published' }
+    $c = Invoke-PyGate 'palette write' @('tools/art/menu_palette.py', '--write-json')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'could not write art/kit/palette.json' } else { OK 'palette.json published' }
 
     S 'material palette: value separation + hue shifting'
     # A palette gate asks "is this pixel allowed"; this asks "can the eye tell these two things apart".
@@ -185,8 +185,8 @@ try {
 
     S 'monitor font atlas'
 
-    if ((Invoke-PyGate 'font atlas' @('tools/art/make_font.py', '--check')) -ne 0) { D 'font atlas check failed' }
-    else { OK 'font atlas palette clean, metrics match' }
+    $c = Invoke-PyGate 'font atlas' @('tools/art/make_font.py', '--check')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'font atlas check failed' } else { OK 'font atlas palette clean, metrics match' }
 
 
     S 'monitor screen codepage dump (stdlib only, writes to TEMP)'
@@ -201,8 +201,11 @@ try {
     $tmpDir = if ($env:TEMP) { $env:TEMP } else { [System.IO.Path]::GetTempPath() }
     $dump = Join-Path $tmpDir 'hr0d_screen_codepage.txt'
     if (Test-Path $dump) { Remove-Item $dump -Force }
-    & python tools/comp/preview_screen.py --codepage $dump 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dump)) { D 'screen codepage dump failed to render' }
+    # routed through the helper like every other tool (v130.35b): a raw `& python ... ; $LASTEXITCODE` is the
+    # exact shape that killed the suite twice, and a tool that cannot start must be a SKIP, not a red gate.
+    $code = Invoke-PyGate 'screen codepage dump' @('tools/comp/preview_screen.py', '--codepage', $dump)
+    if ($code -eq 3) { }
+    elseif ($code -ne 0 -or -not (Test-Path $dump)) { D 'screen codepage dump failed to render' }
     else {
         $rows = @(Get-Content $dump | Where-Object { $_ -like '|*|' })
         $want = 9
@@ -252,8 +255,8 @@ try {
         # fail the build in the same minute, so no round can ship with the instructions quietly missing.
         Push-Location $repo
         try {
-            & python tools/check_orders.py | Out-Host
-            if ($LASTEXITCODE -ne 0) { D 'the orders folder is missing or gutted' }
+            $code = Invoke-PyGate 'standing orders' @('tools/check_orders.py')
+            if ($code -eq 3) { } elseif ($code -ne 0) { D 'the orders folder is missing or gutted' }
             else { OK 'the standing orders are all present' }
         } finally { Pop-Location }
 
@@ -262,8 +265,8 @@ try {
         # comment killed this very gate on Windows ("python.exe : Traceback"). ASCII, or it does not ship.
         Push-Location $repo
         try {
-            & python tools/check_ascii.py | Out-Host
-            if ($LASTEXITCODE -ne 0) { D 'non-ASCII characters in the tree -- PowerShell 5.1 will not parse them' }
+            $code = Invoke-PyGate 'ascii' @('tools/check_ascii.py')
+            if ($code -eq 3) { } elseif ($code -ne 0) { D 'non-ASCII characters in the tree -- PowerShell 5.1 will not parse them' }
             else { OK 'the tree is ASCII, so it parses on the player box' }
         } finally { Pop-Location }
 
@@ -472,13 +475,17 @@ try {
 
     S 'runtime art mirror is committed and matches art/kit'
         $trackedCount = (& git ls-files "unity/Assets/Resources/Art" 2>$null | Measure-Object).Count
-        $needed = & python -c "import json;print(len(json.load(open('art/kit/unity_sprites.json'))['sprites']))" 2>$null
+        # a probe, i.e. a python call whose ONLY job is to answer a question -- the shape that killed the suite
+        # in v130.34. It goes through the helper like everything else (v130.35b).
+        $probe = Invoke-PyGate 'sprite count' @('-c', "import json;print(len(json.load(open('art/kit/unity_sprites.json'))['sprites']))")
+        $needed = if (-not $probe) { ($probe | Select-Object -Last 1) } else { $null }
         if ($trackedCount -lt [int]$needed) {
             $failed++
             Write-Host ("  [FAIL] only " + $trackedCount + " of " + $needed + " runtime sprites are in git -- a clone would fail at Play with 'sprite not found at Resources/Art/Kit/...'") -ForegroundColor Red
         } else {
-            & python (Join-Path $repo 'tools\art\publish_to_unity.py') --verify | Out-Null
-            if ($LASTEXITCODE -ne 0) {
+            $c = Invoke-PyGate 'publish verify (resources)' @((Join-Path $repo 'tools\art\publish_to_unity.py'), '--verify')
+            if ($c -eq 3) { }
+            elseif ($c -ne 0) {
                 $failed++; Write-Host '  [FAIL] runtime mirror does not match art/kit -- run: python tools/art/publish_to_unity.py' -ForegroundColor Red
             } else { OK "$trackedCount runtime sprites committed and byte-identical to art/kit" }
         }
@@ -493,7 +500,14 @@ try {
     #   3. every cue maps to a file that exists (a renamed WAV must not become a silent hole in the game)
     # -----------------------------------------------------------------------------------------
     S 'audio kit matches its manifest (9 sounds, 24 kHz mono)'
-    if ((Invoke-PyGate 'audio kit' @((Join-Path $repo 'tools\audio\make_audio.py'), '--check')) -ne 0) {
+    # v130.35b, BUG-141: `make_audio.py` needs numpy, and his machine has no numpy -- so this printed
+    #   [skip] audio kit could not run here (not a verdict on the commit)
+    #   [FAIL] the audio kit is missing or stale -- run: python tools/audio/make_audio.py
+    # under one heading. The skip was correct; the FAIL was a lie: a tool that never ran is not a missing kit.
+    # Exit 3 means "could not run here" (check_python's contract) and it is counted, never coloured red.
+    $audioCode = Invoke-PyGate 'audio kit' @((Join-Path $repo 'tools\audio\make_audio.py'), '--check')
+    if ($audioCode -eq 3) { }   # already a counted SKIP line; the WAV files below are still checked
+    elseif ($audioCode -ne 0) {
         $failed++
         Write-Host '  [FAIL] the audio kit is missing or stale -- run: python tools/audio/make_audio.py' -ForegroundColor Red
     } else { OK 'the audio kit matches its manifest' }
@@ -531,8 +545,8 @@ try {
     # Every pair of uppercase glyphs must differ in at least three of their seven rows, and no glyph may be
     # one pixel away from another. The letterhead's M and A shared their middle rows and the player read the
     # applicant's name as "AIRA VOSS" -- a defect no palette or metrics check can see.
-    if ((Invoke-PyGate 'font lookalikes' @('tools/art/make_font.py', '--check')) -ne 0) { D 'the font atlas has two glyphs the eye cannot tell apart' }
-    else { OK 'every glyph is distinct at 5x7' }
+    $c = Invoke-PyGate 'font lookalikes' @('tools/art/make_font.py', '--check')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'the font atlas has two glyphs the eye cannot tell apart' } else { OK 'every glyph is distinct at 5x7' }
 
     S 'intro script is showable (lengths, atlas characters, 25 s budget)'
     $introSrc = Join-Path $repo 'content\intro\intro_01.json'

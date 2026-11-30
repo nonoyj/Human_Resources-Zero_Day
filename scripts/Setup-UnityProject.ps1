@@ -46,6 +46,11 @@ param(
     # start a second editor even though one is already running (rarely right: two editors on one project
     # fight over Library\ and the loser's import is thrown away)
     [switch]$ForceLaunch,
+    # his Hub shows the project and the bar moves, then stops. A stale Library is the usual cause, and the
+    # editor's OWN log is the evidence -- so: -TailLog prints the end of Editor.log and launches nothing,
+    # -ResetLibrary moves Library aside (never deletes it) so the next open rebuilds from the assets on disk.
+    [switch]$TailLog,
+    [switch]$ResetLibrary,
     [string]$ProjectPath = '',
     [string]$Unity = ''
 )
@@ -92,6 +97,77 @@ foreach ($need in @('Assets', 'ProjectSettings', 'Packages')) {
         New-Item -ItemType Directory -Force -Path $p | Out-Null
         Fixd "created $need\ (Unity refuses a project folder without it)"
     }
+}
+
+# ---------------------------------------------------------------- 0b. what the editor said last time
+if ($TailLog -or $ResetLibrary) {
+    Step 'the editor'"'"'s own log (what it said last time it stopped)'
+    $edLog0 = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
+    if ($edLog0 -and (Test-Path -LiteralPath $edLog0)) {
+        Ok ("{0} ({1:n0} KB, last written {2})" -f $edLog0, ((Get-Item -LiteralPath $edLog0).Length / 1KB), (Get-Item -LiteralPath $edLog0).LastWriteTime)
+        # the lines that explain a stall: errors, exceptions, and the last thing it was doing
+        $tail = Get-Content -LiteralPath $edLog0 -ErrorAction SilentlyContinue
+        $bad = $tail | Select-String -Pattern 'error CS|Exception|Failed|Aborting|Could not|Unable to' -ErrorAction SilentlyContinue | Select-Object -Last 15
+        if ($bad) {
+            Write-Host '  last error-ish lines:' -ForegroundColor Yellow
+            foreach ($b in $bad) { Write-Host ("    " + $b.Line.Trim()) -ForegroundColor DarkGray }
+        } else { Write-Host '  no error lines in it -- the last lines are below' -ForegroundColor DarkGray }
+        Write-Host '  last 20 lines:' -ForegroundColor Yellow
+        $tail | Select-Object -Last 20 | ForEach-Object { Write-Host ("    " + $_) -ForegroundColor DarkGray }
+    } else {
+        Warn ("no Editor.log" + $(if ($edLog0) { " at $edLog0" } else { ' (no %LOCALAPPDATA% on this host)' }) + " -- the editor has never got far enough to write one on this account")
+    }
+}
+
+# ---------------------------------------------------------------- 0c. a Library the editor can start from
+if ($ResetLibrary) {
+    Step 'Library: moved aside, not deleted'
+    $lib0 = Join-Path $ProjectPath 'Library'
+    if (Test-Path -LiteralPath $lib0) {
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+        $aside = Join-Path $ProjectPath ("Library.old-" + $stamp)
+        try {
+            Move-Item -LiteralPath $lib0 -Destination $aside -Force -ErrorAction Stop
+            Ok "Library\ moved to $(Split-Path -Leaf $aside) -- the next open rebuilds it from the assets on disk"
+            Write-Host '       That is a full reimport (minutes). Nothing is lost: Library is generated, git does not track it.' -ForegroundColor DarkGray
+            Write-Host ("       To undo: delete the new Library\ and rename " + (Split-Path -Leaf $aside) + ' back to Library.') -ForegroundColor DarkGray
+        } catch {
+            Bad "could not move Library\ aside ($($_.Exception.Message)) -- is Unity still running?"
+        }
+    } else { Warn 'there is no Library\ to move aside; the next open builds one' }
+}
+
+# ---------------------------------------------------------------- 1b. what the project actually CONTAINS
+# v130.35b, BUG-142. His Hub shows the project and the bar moves, then stops. Before blaming the editor, a
+# project needs the things the game reads. This counts them and names any that are missing, so the next reply
+# is about a file, not about a progress bar.
+Step 'what the project contains'
+$needFiles = @(
+    @{ Rel = 'Assets\Scripts\Game\Interaction\GameBoot.cs'; Why = 'the script that builds the desk on Play' },
+    # the paths are what Resources.Load actually asks for (Resources.Load("desk_layout"), not
+    # "Art/Kit/desk_layout") -- checked against Resources.Load in the C# rather than guessed.
+    @{ Rel = 'Assets\Resources\desk_layout.json';  Why = 'the desk layout the game loads' },
+    @{ Rel = 'Assets\Resources\unity_sprites.json'; Why = 'the sprite manifest the game loads' },
+    @{ Rel = 'Assets\Resources\palette.json';       Why = 'every colour the HUD paints with' },
+    @{ Rel = 'Assets\Resources\Art\Kit\fonts\monitor_font_5x7.png'; Why = 'the glyph atlas' },
+    @{ Rel = 'Assets\Resources\Content\intro\intro_01.json'; Why = 'the intro script' },
+    @{ Rel = 'Packages\manifest.json'; Why = 'the packages Unity must resolve before it compiles anything' }
+)
+$missing = @()
+foreach ($f in $needFiles) {
+    $p2 = Join-Path $ProjectPath $f.Rel
+    if (Test-Path -LiteralPath $p2) { Ok ("{0} ({1:n1} KB)" -f $f.Rel, ((Get-Item -LiteralPath $p2).Length / 1KB)) }
+    else { Warn ("MISSING: {0}  -- {1}" -f $f.Rel, $f.Why); $missing += $f.Rel }
+}
+$scripts = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'Assets\Scripts') -Recurse -Filter *.cs -ErrorAction SilentlyContinue)
+$pngs    = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'Assets') -Recurse -Filter *.png -ErrorAction SilentlyContinue)
+$metas   = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'Assets') -Recurse -Filter *.cs.meta -ErrorAction SilentlyContinue)
+Ok ("{0} C# files, {1} PNGs, {2} .cs.meta files (without .meta Unity re-imports every script on open)" -f $scripts.Count, $pngs.Count, $metas.Count)
+if ($scripts.Count -gt 0 -and $metas.Count -eq 0) {
+    Warn 'no .cs.meta files at all -- the first open will import 79 scripts from scratch (slow, not broken)'
+}
+if ($missing.Count -gt 0) {
+    Warn "$($missing.Count) file(s) the game reads are MISSING -- apply the v130.35 bundle again before opening"
 }
 
 # ---------------------------------------------------------------- 2. the editor version the project asks for
@@ -338,6 +414,11 @@ if (Test-Path -LiteralPath $lib) {
 }
 
 # ---------------------------------------------------------------- 6. open it
+if ($TailLog) {
+    Write-Host ''
+    Write-Host '  TAIL ONLY -- nothing opened. Drop -TailLog to open the project.' -ForegroundColor Cyan
+    exit 0
+}
 if ($NoLaunch) {
     Write-Host ''
     Write-Host '  REPAIR ONLY -- nothing opened. Run without -NoLaunch to open it.' -ForegroundColor Cyan
@@ -393,19 +474,28 @@ try {
             Start-Sleep -Seconds 5
             if (-not (Test-Path -LiteralPath $edLog)) { continue }
             try {
-                $hit = Select-String -Path $edLog -Pattern ([regex]::Escape($ProjectPath)) -SimpleMatch -ErrorAction SilentlyContinue |
-                       Select-Object -Last 6
+                # v130.35b: the project path also appears in the PROCESS COMMAND LINE that Unity echoes at
+                # startup, so "the editor was started" matched while the project had not loaded. What proves a
+                # load is the editor's own "Content root path:" line for this project.
+                $all = Get-Content -LiteralPath $edLog -ErrorAction SilentlyContinue
+                $rootLine = $all | Select-String -Pattern 'Content root path:' -SimpleMatch | Select-Object -Last 1
+                $hit = $null
+                if ($rootLine) {
+                    $hit = $all | Select-String -Pattern ([regex]::Escape($ProjectPath)) -SimpleMatch |
+                           Select-Object -Last 4
+                    $hit = @($rootLine) + @($hit)
+                }
             } catch { $hit = $null }
             if ($hit) {
                 $found = $true
-                Ok "Unity has this project open -- its own log says so:"
+                Ok "Unity LOADED this project -- its own log printed 'Content root path' for it:"
                 foreach ($h in $hit) { Write-Host ("         " + $h.Line.Trim()) -ForegroundColor DarkGray }
                 break
             }
         }
     }
     if (-not $found) {
-        Warn 'Unity has not written about this project yet'
+        Warn 'Unity has not LOADED this project (no "Content root path" line for it in Editor.log)'
         Write-Host ("       its log: " + $edLog) -ForegroundColor DarkGray
         Write-Host '       If the Hub window opened instead of the project, click the project in Hub > Projects,' -ForegroundColor Yellow
         Write-Host '       or: Hub > Add > Add project from disk > the path above. Then run this script again.' -ForegroundColor Yellow
