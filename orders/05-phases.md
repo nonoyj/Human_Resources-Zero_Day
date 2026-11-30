@@ -52,7 +52,7 @@ lost again:
 | # | Item | State |
 |---|---|---|
 | 1 | **every printed key has a tappable control** | [x] the letter's PREV / NEXT / CLOSE FILE (v130.29); the help page's CLOSE PAGE and A/D (v130.28) |
-| 2 | thumb-sized targets | [ ] the flag tabs are 18x13 -- under the 24 px a thumb needs; the pads added in v130.29 are 32x12 |
+| 2 | thumb-sized targets | [x] v130.32/33: five named tabs at 24x20, page controls 74x26 on one band, `HudRules.TapMin = 20` gated |
 | 3 | no hover-only affordance | [x] a tap commits, hover is decoration (PointerRules, v130.25) |
 | 4 | the desk must not need a keyboard for any verdict | [x] APPROVE / REJECT / CONTAIN are pads; keys are shortcuts |
 | 5 | safe area / notch | [ ] nothing accounts for a phone's cutout or gesture bar yet |

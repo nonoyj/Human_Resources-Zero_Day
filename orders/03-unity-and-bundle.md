@@ -48,3 +48,23 @@ ramp table and it reported "no change" while agreeing with a wrong `ScreenLight`
 are the stages. It is **not** built for the new `office_M0` room yet, and `ScreenLight` currently lights a
 single fixed state. When the art pass closes, the cycle is the next thing that must be brought forward -- see
 `orders/05-phases.md`.
+
+## THE UNITY IMPORT BAR -- his question, 2026-12-04
+
+> *"Should I close unity engine loading as it is still loading up until now and does not move only the import
+> text does."*
+
+**Answer: no, do not close it.** What he is watching is Unity converting and packing sprites into `Library/`:
+the bar and the "Importing ..." text are the same job, and the editor is not hung. A v130.3x bundle reimports
+~390 sprites plus the font atlas, so a first open after an apply is minutes, not seconds.
+
+The rule, so this is never guessed at again:
+
+| What he sees | What it is | What to do |
+|---|---|---|
+| the import bar on the first open after an apply | Unity writing `Library/` | **wait**. `Library/` is git-ignored and disposable |
+| the same text for ~10 minutes with no progress | a genuinely stuck import | close Unity, delete `unity\Library`, open again -- a full rebuild, about the same wait, and the only real fix |
+| the game opens but the desk is black | not an import | that is a code/manifest fault: read the Console |
+
+The apply itself never needs Unity closed: `Apply-Bundle.ps1` copies over an open project and retries the `.git`
+swap. The one thing that must never happen is committing `Library/`.

@@ -135,3 +135,21 @@ actually prints -- not a sample. Gate: `DeskReadTests.EveryPrintedPairClearsTheF
 5. Every printed pair clears a 3.0 contrast ratio (4.5 for body copy); dead controls stay grey in FILL and readable in
    WORDS.
 6. A page is painted at its own sheet's size and leaves the desk visible around it.
+
+## 8. TYPE IS MEASURED AT THE PITCH IT IS DRAWN AT (v130.33, BUG-135)
+
+A font has a **cell** (the glyph: 5x7) and a **pitch** (the pen's step). In this game there are exactly two:
+
+| Step | Value | Where | The constant |
+|---|---|---|---|
+| prose on a page | 5 + 2 = **7 px** | the letter, the help page | `IGlyphSource.Pitch` |
+| a label on a plate | 5 + 1 = **6 px** | stamps, plaques, answer rows, tabs | `HudRules.ControlRow.LabelPitch` |
+
+`ControlRow.BandFor` sizes every band from `LabelPitch` (6 px a character + 5 px either side), so a label painted
+at any other step overflows its own frame: at 7 px, `CLOSE FILE` is 69 px of type in a 70 px plate. The reverse is
+the bug that shipped eleven versions -- every painter stepped by `CellW` (5), so at 2x the letters touched and the
+player read `CLQSE FILE`.
+
+**The rule:** a painter and the gate that checks it must read the SAME constant. If a label's box in a test is
+measured at 5 px a cell and the painter draws at 6, the test will call the painter's own ink a second copy of the
+words (it did, in `NightCardTests`).

@@ -6,6 +6,19 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-04 (v130.33) -- "only the import text moves", and the word that was two letters
+
+- **"Should I close unity engine loading as it is still loading up until now and does not move only the import
+  text does."** -> answered in `orders/03`: do not close it, it is `Library/` being written. The same text for
+  ten minutes is the one case for closing, deleting `unity\Library` and reopening.
+- **His v130.32 log was clean and his screenshot still said "CLQSE FILE".** Every gate asked ABOUT the font
+  (does the glyph exist, is the atlas palette-clean, do the metrics load) and not one asked what two adjacent
+  letters LOOK like. **THE RULE: when the complaint is about how something reads, the gate must read it back.**
+  The check this round is a decode: render the page, then match each 5x7 cell against the atlas json and print
+  the line. `COVER LETTER  MIRA VOSS` and `FINDING THINGS 1/2` are the two lines that must decode exactly.
+- **"AIRA VOSS"** (his last round's screenshot, which I did not read as a defect) -> BUG-134: at 5 px the M and
+  the A differed in one row. Two capitals that close are one letter.
+
 ## 2026-12-04 (v130.32) -- a page owns the screen, and it is a sheet
 
 Six defects, one batch, all from his three screenshots and one sentence each:
