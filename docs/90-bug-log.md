@@ -3615,3 +3615,126 @@ And the content check now counts what the game actually loads, by the paths `Res
 check guessed wrong and reported two healthy files as missing, which is exactly the class of defect this log is
 about). It also reports 79 C# files, 370 PNGs and the `.cs.meta` count, so an unimported project is visible
 before anyone blames a progress bar.
+
+## BUG-143 -- `-TailLog` hung, and my own diagnostic was the thing hanging
+
+His second paste stopped dead after one line:
+
+```
+  [ok]   C:\Users\User\AppData\Local\Unity\Editor\Editor.log (542,719 KB, last written 30/11/2026 3:36:33 pm)
+```
+
+`542,719 KB` is **530 MB**, and `scripts/Setup-UnityProject.ps1:109` did this:
+
+```powershell
+$tail = Get-Content -LiteralPath $edLog0            # the WHOLE file, as a string array
+$bad  = $tail | Select-String -Pattern 'error CS|Exception|...'   # then a scan over all of it
+```
+
+`Get-Content` on half a gigabyte materialises every line as a string in an array. On this sandbox a **16 MB**
+log takes 2.2 s; 530 MB is tens of seconds of nothing on screen followed by a multi-GB allocation -- on his box,
+with a nearly full disk, it simply never came back. A diagnostic that prints nothing while looking busy is the
+same defect class as a false `[FAIL]`.
+
+**Cut on a real 503 MB file** (`Get-Content` whole file, timed, killed at 240 s and again at 400 s -- never
+returned):
+
+```
+log: 527,565,611 bytes (503 MB)
+Get-LogTail -> 2000 lines in 38 ms
+```
+
+**Fix, three parts:**
+
+1. `Get-LogTail` -- opens a `FileStream`, seeks to the last N KB, reads forward, splits. Cost is the window,
+   not the file: **41 ms for 2000 lines out of 503 MB**. It drops the partial first line when the window
+   started mid-line, drops the trailing blank so "the last 20 lines" is 20 lines, and returns nothing for a
+   missing or empty file.
+2. `-TailLog` now answers **first** -- before the repair pass, not after it -- and exits without touching the
+   project, and it prints how long the read took:
+   ```
+   [ok]   ...\Editor.log (515,201 KB, last written ...)
+     reading the END of it only -- nothing in this block reads the whole file
+     read 2000 lines from the last 512 KB in 41 ms
+   ```
+   Whole run, 503 MB log: **0.57 s**.
+3. The launch watcher used `Select-String -Path` on the same file 18 times. It now uses `Get-LogTail` too
+   (400 lines, 256 KB window), so 18 passes over a 515 MB log cost nothing.
+
+## BUG-144 -- four guessed Hub file names, and the Hub was right all along
+
+Every run printed the same four lines -- `not present` -- while his Hub listed `unity` and `HRZeroDayTemp`.
+The Hub was fine; my guess was wrong, three rounds in a row. A path I invent is not discovery.
+
+**Fix.** The script now scans `%APPDATA%\UnityHub` **and** `%APPDATA%\Unity` for `*.json`, prints what is
+actually there with its size, and decides what a project list is **structurally**: a map whose values are
+objects carrying a `path` (`Test-HubProjectList`). A file that merely mentions the word "path"
+(`secondaryInstallPath.json` -- the editor install) is labelled `mentions a path, but is not a project list
+(left alone)` and is never written to. The list that already names this project wins over the others.
+
+Proven against a synthetic Hub 3 tree:
+
+```
+  what is actually on disk (.../UnityHub) :
+    .../projects-v1.json        126 B  <- project list
+    .../projects/projects.json   75 B
+    .../secondaryInstallPath.json 49 B  <- mentions a path, but is not a project list (left alone)
+    .../Settings/preferred-editor.json 25 B
+  [ok]   using the list at .../projects-v1.json
+  [ok]   backed up the list: projects-v1.json.bak-20261130-080110
+  [ok]   added it to the Hub list (backup kept beside it)
+```
+
+And if the scan finds nothing that is a list, it says so and tells him to use `Hub > Add > Add project from
+disk` -- it does not fall back to inventing a file.
+
+## BUG-145 -- three false greens found while proving 143/144
+
+Each of these printed a pass for something that was not true. They were found by running the script against
+a **fake** `%APPDATA%` and a **fake** project, not by reading it.
+
+| what it said | what was true | fix |
+|---|---|---|
+| `[ok] Packages\manifest.json parses as JSON` | there was no `manifest.json` -- `Get-Content`'s "cannot find path" error was swallowed by the block meant to catch bad JSON | test the file exists **first**; a missing file is now `[warn] ... is MISSING -- this run would write the one this project needs` |
+| `[ok] Unity LOADED this project` | the `Content root path:` line named a **different** folder | the line must name *this* project; otherwise `[warn] the editor your log shows loaded a DIFFERENT folder: ...`, printed once |
+| `[ok] Unity LOADED this project` (again) | the line was from a **previous** session -- Unity appends to `Editor.log` and never clears it | the script records the log's length before launching (`$logMark`) and only reads what was appended after it (`Get-LogTail -FromOffset`) |
+
+Also in this pass: `-TailLog` ran the repair report *first*, so a question about a hang produced a wall of
+setup output before any answer; a dry run printed "writing the one this project needs" and then skipped it;
+and the Hub dry-run branch said "the list is not touched" and then went on to back it up and edit it (the
+`elseif ($true)` shape).
+
+Four watcher cases, all run against the stub editor with a 515 MB `Editor.log` in place:
+
+| stub writes | result |
+|---|---|
+| `Content root path:` for **this** project | `[ok] Unity LOADED this project` in ~1 s |
+| `Content root path:` for **another** folder | `[warn] ... loaded a DIFFERENT folder`, once, then keeps waiting |
+| nothing (only `Initializing...`) | `still waiting (15 s) ... (90 s)` every 15 s, then `[warn] Unity has not LOADED this project` |
+| nothing, with a **stale** correct line in the log | same as above -- the stale line does not count |
+
+## BUG-146 -- no `dotnet` on the box looked like broken game code
+
+`Test-ArtPipeline.ps1` called `dotnet build` unguarded. On a host without the .NET SDK it printed a red
+`The term 'dotnet' is not recognized` and the run **stopped** -- after the python gates had already passed, so
+a host that cannot compile C# looked like a commit that does not compile. That is the same mistake as treating
+`Invoke-PyGate` exit 3 as failure (BUG-138/141) in a different language.
+
+**Fix.** `Get-Command dotnet` is checked first; if it is absent both C# steps report
+`[skip] the C# compiler (dotnet) is not on this machine` and the suite ends in `PARTIAL`, which is what
+`PARTIAL` is for.
+
+```
+no dotnet:   [skip] the C# compiler (dotnet) is not on this machine (not a verdict on the commit)   x2
+             ART PIPELINE OK, PARTIAL -- 2 check(s) could not run here and are NOT a verdict on the art.
+with dotnet: 41 [ok], 0 [FAIL]
+             ART PIPELINE OK
+```
+
+## BUG-147 -- `Assets\Scenes\` was reported "created" every run for no reason
+
+`[fix] created Assets\Scenes\` appeared on every run. The folder is real and needed -- `HR//0D > Build Desk
+Scene` writes `Desk.unity` into it -- but the menu **creates it itself** (`HRZeroDayMenu.cs:125`). The setup
+script was making an empty folder that nothing read, and the `[fix]` line made it look like the project
+expected a scene. Now only `Assets\Resources\` and `Assets\Art\` are made, and the header says who makes
+`Assets\Scenes\`.

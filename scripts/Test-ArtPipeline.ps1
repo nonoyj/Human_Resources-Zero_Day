@@ -227,6 +227,12 @@ try {
 
     if (-not $SkipCompile) {
         S 'Unity scripts type-check (stubs, no Unity install needed)'
+        # v130.37, BUG-146: with no dotnet on the box this printed a red "term 'dotnet' is not recognized"
+        # and then stopped the whole gate -- a host without a C# compiler looked like broken game code. It is
+        # the same class as exit 3 from the python gates: not run here is not a verdict on the commit.
+        if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+            SKIP 'the C# compiler (dotnet) is not on this machine'
+        } else {
         Push-Location (Join-Path $repo 'tools\UnityStubs')
         try {
             # NAME THE PROJECT. Two csproj files live here (CompileCheck and RenderDump), so a bare
@@ -234,9 +240,13 @@ try {
             & dotnet build CompileCheck.csproj -v q --nologo | Out-Host
             if ($LASTEXITCODE -ne 0) { D 'Game/Editor scripts do not compile' } else { OK 'Game + Editor compile' }
         } finally { Pop-Location }
+        }
     }
 
-    if (-not $SkipCompile) {
+    if (-not $SkipCompile -and -not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+        S 'the game''s own rule suite runs (CoreTests)'
+        SKIP 'the C# compiler (dotnet) is not on this machine'
+    } elseif (-not $SkipCompile) {
     S 'the game''s own rule suite runs (CoreTests)'
         # v119: this suite existed since v100 and had NEVER been executed, because there was no C# compiler
         # in the build box. The first run found two assertions that could never pass, a stale published

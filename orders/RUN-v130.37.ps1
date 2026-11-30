@@ -1,50 +1,64 @@
 ﻿<#
 .SYNOPSIS
-    v130.36, one paste: verify the bundle, extract, apply, push, run every gate into a log, merge to main,
-    clean up, then open Unity with an option to show exactly why it stops.
+    v130.37, one paste: verify the bundle, extract, apply, push, run every gate into a log, merge to main,
+    clean up, then answer the Unity question with Unity's own log instead of a progress bar.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    THIS ROUND: YOUR LOG PROVED THE GATE IS FIXED, AND FOUND THREE NEW THINGS.
+    THIS ROUND: YOUR QUESTION WAS "IT STILL IS LOADING IN THIS PART IS IT STUCK?" -- AND THE ANSWER IS YES,
+    MY SCRIPT WAS STUCK. THAT IS FIXED, AND IT IS FIXED TO BE FAST ON A 530 MB LOG.
 
-    GOOD: the art gate FINISHED on your machine this time. It walked the whole file and ended with a count.
-    BUG-138 is closed -- the line that used to kill it is gone from the run.
+    BUG-143  -TailLog HUNG ON YOUR OWN EDITOR LOG.
+             Your paste stopped right after:
+                 [ok] C:\Users\User\AppData\Local\Unity\Editor\Editor.log (542,719 KB, ...)
+             542,719 KB is 530 MB, and the script loaded THE WHOLE FILE into memory to show you its last
+             20 lines. On this machine a 503 MB file of that shape never came back at all (killed twice,
+             at 240 s and at 400 s). So the thing that was supposed to explain a hang was itself the hang.
+             NOW: the script opens the file, jumps to the last 512 KB and reads forward.
+                 read 2000 lines from the last 512 KB in 41 ms
+             The whole -TailLog run on a 503 MB log: 0.57 s. It also answers FIRST now, before the setup
+             report, and exits without touching the project. If it cannot read the log it says so and stops.
 
-    BUG-141  A CHECK THAT COULD NOT RUN WAS REPORTED AS A FAILURE.
-             Your log:
-                 (could not run here: ModuleNotFoundError: No module named 'numpy')
-               [skip] audio kit could not run here (not a verdict on the commit)
-               [FAIL] the audio kit is missing or stale -- run: python tools/audio/make_audio.py
-             The skip was right; the FAIL was a lie. A tool that never ran cannot prove a kit is stale.
-             The audio site, four other sites, and two raw python calls were still reading an exit code
-             themselves -- those are exactly the shapes that killed the suite twice. All routed through
-             the one helper now, and exit 3 is a counted SKIP everywhere: never a red line, never a stop.
-             PROVEN with numpy deliberately removed: '[skip] audio kit could not run here' and NO FAIL --
-             'ART PIPELINE OK, PARTIAL'. With numpy present: 'ART PIPELINE OK', unchanged.
+    BUG-144  FOUR FILE NAMES I GUESSED AT. THE HUB WAS RIGHT ALL ALONG.
+             Every run said all four Hub files were "not present" while your Hub was listing two projects.
+             The guess was wrong. Now it LOOKS: it scans %APPDATA%\UnityHub and %APPDATA%\Unity, prints
+             every .json it finds with its size, and only treats a file as a project list if it really is
+             one (a map whose entries carry a "path"). secondaryInstallPath.json is labelled
+             "mentions a path, but is not a project list (left alone)" and is never written to.
 
-    BUG-142  "DID IT OPEN?" WAS ANSWERED BY A COMMAND LINE, NOT BY A LOAD.
-             The launcher matched your project path anywhere in Editor.log -- and Unity echoes its own
-             command line at startup, so a started process looked like an opened project. What proves a
-             load is the editor printing 'Content root path:' for this project. Your log HAS that line:
-                 Content root path: C:\Users\User\HR-ZeroDay\unity\
-                 [LAYOUT] About to save layout ...\default-6000.dwlt
-             So: the editor DID load the project. What stopped afterwards is the editor's own window, not
-             your files. The launcher now waits for that exact line, and reports the project's real content
-             (the five data files the game loads, counted by the paths Resources.Load actually asks for).
+    BUG-145  THREE FALSE GREENS FOUND WHILE PROVING THE ABOVE.
+             [ok] Packages\manifest.json parses as JSON -- for a file that did not exist.
+             [ok] Unity LOADED this project          -- for a Content root path naming a DIFFERENT folder.
+             [ok] Unity LOADED this project          -- for a line left over from the PREVIOUS session
+                                                        (Unity appends to Editor.log and never clears it).
+             All three now tell the truth: a missing file is MISSING, a different folder is named out loud,
+             and the watcher only counts lines written AFTER the launch.
 
-    WHAT TO DO ABOUT UNITY, IN ORDER (this is the part your screenshot is about)
-      1. Close BOTH Unity windows. Two editors on one project fight over Library\ -- that alone stops a load.
-      2. Run:  .\scripts\Setup-UnityProject.ps1 -TailLog
-         It prints the last 20 lines of Unity's own log and the last 15 error-ish lines. That is the answer
-         to "it shows a bar and stops", and it is a file you can send me instead of a description.
+    BUG-146  NO dotnet ON THE BOX LOOKED LIKE BROKEN GAME CODE.
+             The art gate called dotnet unguarded; without it the run printed a red "term 'dotnet' is not
+             recognized" and STOPPED. That is the exit-3 mistake in another language. It is a counted SKIP
+             now and the suite ends in PARTIAL, which is what PARTIAL is for.
+
+    BUG-147  Assets\Scenes\ WAS "CREATED" EVERY RUN.
+             The folder is real, but HR//0D > Build Desk Scene creates it itself when it writes Desk.unity.
+             The setup script no longer makes it.
+
+    WHAT TO DO ABOUT UNITY, IN ORDER
+      1. Run:  .\scripts\Setup-UnityProject.ps1 -TailLog
+         One second. It prints the end of Unity's log and the error line if there is one. Send me that.
+      2. If it says your editor loaded a DIFFERENT folder, that is the answer to the Hub click: the Hub is
+         opening the other project. In the Hub: Projects > Add > Add project from disk > <home>\HR-ZeroDay\unity.
       3. If it stalled after loading:  .\scripts\Setup-UnityProject.ps1 -ResetLibrary
          It MOVES Library\ aside (never deletes it) so the next open rebuilds from the assets on disk.
-         Your Library is 2.9 GB of generated cache; a clean rebuild is minutes, and nothing is lost.
-      4. Open the project with:  .\scripts\Setup-UnityProject.ps1
+      4. Open it with:  .\scripts\Setup-UnityProject.ps1
          then HR//0D > Setup Project (one click) > Play.
 
-    WHAT I NEED BACK: gate-v130.36.log, and (if Unity still stops) the 35 lines -TailLog prints.
+    WHAT I NEED BACK
+      - gate-v130.37.log (this script writes it)
+      - the -TailLog output (it is short now, so paste all of it)
+      - still owed from last round: a LETTER screenshot (COVER LETTER, MIRA VOSS) and a HELP screenshot
+        (FINDING THINGS, no welded pairs) -- I have not seen either yet.
 #>
 
 
@@ -79,9 +93,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.36.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.37.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.36'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.37'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -89,12 +103,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.36 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.37 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.36 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.37 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -105,12 +119,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.36.ps1') {
-    Die ("this zip is not the v130.36 bundle -- it has no HR-ZeroDay/orders/RUN-v130.36.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.37.ps1') {
+    Die ("this zip is not the v130.37 bundle -- it has no HR-ZeroDay/orders/RUN-v130.37.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.36 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.37 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -159,7 +173,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.36). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.37). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -217,7 +231,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.36.log'
+$log = Join-Path $repo 'gate-v130.37.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.

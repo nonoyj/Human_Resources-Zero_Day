@@ -13,7 +13,7 @@
                                     name an editor
       3. repairs what is missing    ProjectVersion.txt, EditorBuildSettings.asset, ProjectSettings.asset,
                                     EditorSettings.asset, Packages\manifest.json, and the two folders Unity
-                                    needs but git does not carry for us: Assets\Scenes\ and Assets\Resources\.
+                                    needs but git does not carry for us: Assets\Resources\ (Assets\Scenes\ is made by the Build Desk Scene menu).
                                     Every file it writes is one Unity itself writes on first open, with the
                                     values this project needs. Nothing is overwritten unless it is broken.
       4. checks the editor          the exact version the project asks for (6000.3.29f1)
@@ -56,6 +56,43 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# A tail that does not read the whole file. Unity's Editor.log on his machine is 530 MB, and
+# `Get-Content` on it looks exactly like a hang -- which is what it did (v130.36). This seeks to the last
+# $WindowKB and reads forward, so the cost does not depend on the size of the log.
+function Get-LogTail([string]$path, [int]$lines = 40, [int]$windowKB = 512, [long]$FromOffset = 0) {
+    if (-not (Test-Path -LiteralPath $path)) { return @() }
+    $fs = $null
+    $sr = $null
+    try {
+        $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+                                     [System.IO.FileShare]::ReadWrite)
+        $len = $fs.Length
+        # FromOffset exists because Unity APPENDS to Editor.log and never clears it: a "Content root path"
+        # line from an earlier session would otherwise answer "did it open?" before this launch did anything.
+        if ($len -le $FromOffset) { return @() }
+        $start = [Math]::Max([Math]::Max(0, $len - ($windowKB * 1024)), $FromOffset)
+        [void]$fs.Seek($start, [System.IO.SeekOrigin]::Begin)
+        $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
+        if ($len -eq 0) { return @() }
+        $chunk = $sr.ReadToEnd()
+        $partial = ($start -gt 0)   # the window began mid-line: its first line is a fragment
+        $all = @($chunk -split "`r?`n")
+        # a log almost always ends with a newline: drop the blank tail so "the last 20 lines" is 20 lines
+        while ($all.Count -gt 0 -and [string]::IsNullOrWhiteSpace($all[$all.Count - 1])) {
+            if ($all.Count -eq 1) { $all = @(); break }
+            $all = @($all[0..($all.Count - 2)])
+        }
+        if ($partial -and $all.Count -gt 1) { $all = @($all[1..($all.Count - 1)]) }
+        if ($all.Count -gt $lines) { $all = $all[($all.Count - $lines)..($all.Count - 1)] }
+        return $all
+    } catch {
+        return @("(could not read $path : $($_.Exception.Message))")
+    } finally {
+        if ($sr) { $sr.Dispose() } elseif ($fs) { $fs.Dispose() }
+    }
+}
+
+
 # v130.34c: -NoLaunch means "change NOTHING". It did not: the repair block below ran first and used -NoLaunch
 # only to decide whether to OPEN the editor, so the report the player was told to read safely had already
 # written files. A dry run that writes is a lie with a progress bar.
@@ -78,6 +115,37 @@ Write-Host ''
 Write-Host '  HR//0D -- SET THE UNITY PROJECT UP AGAIN' -ForegroundColor Cyan
 if ($NoLaunch) { Write-Host '  REPAIR ONLY: nothing will be opened' -ForegroundColor Yellow }
 
+# v130.37, BUG-143: -TailLog is a QUESTION, not a setup. It used to run after the repair pass, so it printed a
+# wall of setup output before the thing he asked for -- and then hung on a 530 MB log. Now it answers first,
+# reads only the end of the file, and leaves without touching the project.
+if ($TailLog) {
+    $edLog0 = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
+    if (-not $edLog0 -or -not (Test-Path -LiteralPath $edLog0)) {
+        Warn ("no Editor.log" + $(if ($edLog0) { " at $edLog0" } else { ' (no %LOCALAPPDATA% on this host)' }) + " -- the editor has never got far enough to write one on this account")
+        exit 1
+    }
+    $edInfo = Get-Item -LiteralPath $edLog0
+    Ok ("{0} ({1:n0} KB, last written {2})" -f $edLog0, ($edInfo.Length / 1KB), $edInfo.LastWriteTime)
+    Write-Host '  reading the END of it only -- nothing in this block reads the whole file' -ForegroundColor DarkGray
+    $swTail = [System.Diagnostics.Stopwatch]::StartNew()
+    $tail = Get-LogTail $edLog0 -lines 2000 -windowKB 512
+    $swTail.Stop()
+    Write-Host ("  read {0} lines from the last 512 KB in {1} ms" -f @($tail).Count, $swTail.ElapsedMilliseconds) -ForegroundColor DarkGray
+    $bad = @($tail | Where-Object { $_ -match 'error CS|Exception|Failed|Aborting|Could not|Unable to|error:' } |
+             Select-Object -Last 15)
+    if ($bad.Count -gt 0) {
+        Write-Host '  last error-ish lines:' -ForegroundColor Yellow
+        foreach ($b in $bad) { Write-Host ("    " + ([string]$b).Trim()) -ForegroundColor DarkGray }
+    } else {
+        Write-Host '  no error lines in the last part of it' -ForegroundColor DarkGray
+    }
+    Write-Host '  last 20 lines:' -ForegroundColor Yellow
+    foreach ($l in ($tail | Select-Object -Last 20)) { Write-Host ("    " + [string]$l) -ForegroundColor DarkGray }
+    Write-Host ''
+    Write-Host '  TAIL ONLY -- nothing opened, nothing in the project touched.' -ForegroundColor Cyan
+    exit 0
+}
+
 # ---------------------------------------------------------------- 1. the project
 Step 'the project'
 if (-not (Test-Path -LiteralPath $ProjectPath)) {
@@ -96,26 +164,6 @@ foreach ($need in @('Assets', 'ProjectSettings', 'Packages')) {
     else {
         New-Item -ItemType Directory -Force -Path $p | Out-Null
         Fixd "created $need\ (Unity refuses a project folder without it)"
-    }
-}
-
-# ---------------------------------------------------------------- 0b. what the editor said last time
-if ($TailLog -or $ResetLibrary) {
-    Step 'the editor'"'"'s own log (what it said last time it stopped)'
-    $edLog0 = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
-    if ($edLog0 -and (Test-Path -LiteralPath $edLog0)) {
-        Ok ("{0} ({1:n0} KB, last written {2})" -f $edLog0, ((Get-Item -LiteralPath $edLog0).Length / 1KB), (Get-Item -LiteralPath $edLog0).LastWriteTime)
-        # the lines that explain a stall: errors, exceptions, and the last thing it was doing
-        $tail = Get-Content -LiteralPath $edLog0 -ErrorAction SilentlyContinue
-        $bad = $tail | Select-String -Pattern 'error CS|Exception|Failed|Aborting|Could not|Unable to' -ErrorAction SilentlyContinue | Select-Object -Last 15
-        if ($bad) {
-            Write-Host '  last error-ish lines:' -ForegroundColor Yellow
-            foreach ($b in $bad) { Write-Host ("    " + $b.Line.Trim()) -ForegroundColor DarkGray }
-        } else { Write-Host '  no error lines in it -- the last lines are below' -ForegroundColor DarkGray }
-        Write-Host '  last 20 lines:' -ForegroundColor Yellow
-        $tail | Select-Object -Last 20 | ForEach-Object { Write-Host ("    " + $_) -ForegroundColor DarkGray }
-    } else {
-        Warn ("no Editor.log" + $(if ($edLog0) { " at $edLog0" } else { ' (no %LOCALAPPDATA% on this host)' }) + " -- the editor has never got far enough to write one on this account")
     }
 }
 
@@ -277,7 +325,10 @@ Write-IfMissing (Join-Path $ProjectPath 'Packages\manifest.json') @'
 }
 '@ 'Packages\manifest.json (URP 2D, Input System, pixel-perfect)'
 
-foreach ($folder in @('Assets\Scenes', 'Assets\Resources', 'Assets\Art')) {
+# v130.37: Assets\Scenes was in this list and got reported as "created" every run, which reads like the
+# project expects a scene. It does not: `HR//0D > Build Desk Scene` creates the folder itself when it writes
+# Desk.unity (HRZeroDayMenu.cs:125). Only the two folders the shipped JSON is read from are made here.
+foreach ($folder in @('Assets\Resources', 'Assets\Art')) {
     $p = Join-Path $ProjectPath $folder
     if (Test-Path -LiteralPath $p) { Ok "$folder\ is there" }
     elseif ($DryRun) { Warn "$folder\ is MISSING -- this run would create it" }
@@ -286,11 +337,20 @@ foreach ($folder in @('Assets\Scenes', 'Assets\Resources', 'Assets\Art')) {
 
 # the two things a wrong copy breaks, checked rather than assumed
 $manifest = Join-Path $ProjectPath 'Packages\manifest.json'
-try {
-    $null = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+# v130.37, BUG-145: this said "[ok] Packages\manifest.json parses as JSON" for a file that did not exist --
+# Get-Content's "cannot find path" error was caught by the block that was only meant to catch bad JSON. A
+# missing file is not a passing check.
+$manifestJson = $null
+if (Test-Path -LiteralPath $manifest) {
+    try { $manifestJson = Get-Content -LiteralPath $manifest -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $manifestJson = $null }
+}
+if ($manifestJson) {
     Ok 'Packages\manifest.json parses as JSON'
-} catch {
-    Warn "Packages\manifest.json does not parse ($($_.Exception.Message)) -- regenerating it"
+} else {
+    # one line, not two: Write-IfMissing reports the same file, and a dry run must not say "writing"
+    if (Test-Path -LiteralPath $manifest) { Warn "Packages\manifest.json does not parse as JSON -- $(if ($DryRun) { 'this run would rewrite it' } else { 'rewriting it' })" }
+    else { Warn "Packages\manifest.json is MISSING -- $(if ($DryRun) { 'this run would write the one this project needs' } else { 'writing the one this project needs' })" }
+    if (-not $DryRun) {
     Remove-Item -LiteralPath $manifest -Force -ErrorAction SilentlyContinue
     Write-IfMissing $manifest @'
 {
@@ -305,6 +365,7 @@ try {
   }
 }
 '@ 'Packages\manifest.json (minimal)'
+    }
 }
 $verLine = if (Test-Path -LiteralPath $verFile) { (Get-Content -LiteralPath $verFile | Where-Object { $_ -match 'm_EditorVersion:' }) } else { '' }
 Ok "ProjectVersion: $verLine"
@@ -343,27 +404,85 @@ else {
     Write-Host '       rewrites ProjectVersion.txt and silently downgrades everything.' -ForegroundColor DarkGray
 }
 
-# ---------------------------------------------------------------- 4b. the Hub's shortcut list
-Step 'the Hub project list'
-# v130.34c: his log says "no Hub project list yet (%APPDATA%\UnityHub\projects-v1.json)" while the Hub clearly
-# has one -- Hub 3 keeps the list somewhere else. So: read EVERY candidate, report each, and write to the one
-# that exists. A shortcut file is not worth guessing at twice.
-$hubCandidates = @(
-    (JP $env:APPDATA 'UnityHub\projects-v1.json'),
-    (JP $env:APPDATA 'UnityHub\projects-v2.json'),
-    (JP $env:APPDATA 'UnityHub\project-list.json'),
-    (JP $env:APPDATA 'UnityHub\Settings\projects-v1.json')
-) | Where-Object { $_ }
-Step 'where the Hub keeps its project list'
-foreach ($c in $hubCandidates) {
-    if (Test-Path -LiteralPath $c) { Ok "found: $c ($((Get-Item -LiteralPath $c).Length) bytes)" }
-    else { Write-Host "       not present: $c" -ForegroundColor DarkGray }
+# Is this JSON a Hub project list? A list is a map of objects that each carry a `path`. That is exact --
+# secondaryInstallPath.json also contains the word "path", and matching on text tagged it as a project list
+# (and pointing at it would have been the third wrong guess in a row).
+function Test-HubProjectList([string]$raw) {
+    try { $j = $raw | ConvertFrom-Json -ErrorAction Stop } catch { return $false }
+    if (-not $j) { return $false }
+    $map = if ($j.PSObject.Properties.Name -contains 'data') { $j.data } else { $j }
+    if (-not $map) { return $false }
+    foreach ($prop in $map.PSObject.Properties) {
+        if ($prop.Value -and ($prop.Value.PSObject.Properties.Name -contains 'path')) { return $true }
+    }
+    return $false
 }
-$hubList = $hubCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (-not $hubList) { $hubList = $hubCandidates[0] }
+
+# ---------------------------------------------------------------- 4b. the Hub's shortcut list
+# v130.37, BUG-144: v130.34c-v130.36 guessed four file names under %APPDATA%\UnityHub and reported every
+# one "not present" while his Hub was listing two projects. The Hub is fine; the guess was wrong. So: look at
+# what is actually in UnityHub's folder, say it out loud, and only then touch the file that really is a list.
+Step 'the Hub project list'
+# two roots, because Hub 3 does not keep its state in one folder: %APPDATA%\UnityHub and %APPDATA%\Unity
+$hubDirs = @((JP $env:APPDATA 'UnityHub'), (JP $env:APPDATA 'Unity')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+$hubCandidates = @()
+$known = @()
+if ($hubDirs.Count -gt 0) {
+    $found = @(
+        foreach ($d in $hubDirs) {
+            Get-ChildItem -LiteralPath $d -Recurse -Filter *.json -File -ErrorAction SilentlyContinue
+        }
+    ) | Sort-Object Length -Descending | Select-Object -First 14
+    $found = @($found)
+    if ($found.Count -gt 0) {
+        Write-Host ("       what is actually on disk ({0}) :" -f ($hubDirs -join '  ')) -ForegroundColor DarkGray
+        foreach ($f in $found) {
+            $rel = $f.FullName
+            $tag = ''
+            try {
+                $raw = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction Stop
+                if (Test-HubProjectList $raw) {
+                    if ($raw -match [regex]::Escape($ProjectPath)) {
+                        $tag = '  <- project list, and it already knows this project'
+                        $hubCandidates += $f.FullName
+                        $known += $f.FullName
+                    } else {
+                        $tag = '  <- project list'
+                        $hubCandidates += $f.FullName
+                    }
+                } elseif ($raw -match '"path"\s*:') {
+                    $tag = '  <- mentions a path, but is not a project list (left alone)'
+                }
+            } catch { }
+            Write-Host ("         {0,-46} {1,10:n0} B{2}" -f $rel, $f.Length, $tag) -ForegroundColor DarkGray
+        }
+    } else {
+        Write-Host ("       no JSON files at all under {0}" -f ($hubDirs -join ', ')) -ForegroundColor DarkGray
+    }
+} else {
+    Write-Host '       neither %APPDATA%\UnityHub nor %APPDATA%\Unity exists on this account -- the Hub is not installed for this user' -ForegroundColor DarkGray
+}
+if ($hubCandidates.Count -eq 0) {
+    # nothing that looks like a list: fall back to the old names so the report still names what it looked for
+    $hubCandidates = @(
+        (JP $env:APPDATA 'UnityHub\projects-v1.json'),
+        (JP $env:APPDATA 'UnityHub\projects-v2.json'),
+        (JP $env:APPDATA 'UnityHub\project-list.json'),
+        (JP $env:APPDATA 'UnityHub\Settings\projects-v1.json')
+    ) | Where-Object { $_ }
+    foreach ($c in $hubCandidates) {
+        if (-not (Test-Path -LiteralPath $c)) { Write-Host "       not present either: $c" -ForegroundColor DarkGray }
+    }
+    Write-Host '       (the Hub keeps its list somewhere this scan cannot see -- add the project in the Hub by hand: Add > Add project from disk)' -ForegroundColor DarkGray
+}
+# the list that already names this project wins; otherwise the biggest one (that is where entries accumulate)
+$hubList = @($hubCandidates | Where-Object { $known -contains $_ }) + @($hubCandidates) |
+           Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $hubList) { $hubList = $null }
 if ($hubList -and (Test-Path -LiteralPath $hubList)) {
-    if ($DryRun) { Ok 'dry run: the list is not touched' }
-    elseif ($true) {
+    Ok ("using the list at {0}" -f $hubList)
+    if ($DryRun) { Write-Host '       dry run: it is read, not written -- and no backup copy is made' -ForegroundColor DarkGray }
+    else {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $bak = "$hubList.bak-$stamp"
     Copy-Item -LiteralPath $hubList -Destination $bak -Force -ErrorAction SilentlyContinue
@@ -400,7 +519,8 @@ if ($hubList -and (Test-Path -LiteralPath $hubList)) {
         Warn "the list could not be read as JSON ($($_.Exception.Message)) -- the backup above is untouched"
     }
 } else {
-    Warn 'no Hub project list yet (%APPDATA%\UnityHub\projects-v1.json) -- the Hub makes one on first launch'
+    Warn 'no Hub project list on this account -- the Hub has not written one this scan can see'
+    Write-Host '       That does NOT stop the project opening. To list it: Hub > Projects > Add > Add project from disk.' -ForegroundColor DarkGray
 }
 
 # ---------------------------------------------------------------- 5. Library, and what the next open costs
@@ -451,6 +571,12 @@ if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force -ErrorAc
 $argList = @('-projectPath', ('"' + $ProjectPath + '"'), '-logFile', ('"' + $log + '"'))
 Write-Host ("       " + $editorExe + ' ' + ($argList -join ' ')) -ForegroundColor DarkGray
 try {
+    # where the log ends NOW: only lines written after this are about this launch
+    $logMark = 0
+    if ($env:LOCALAPPDATA) {
+        $edMark = Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log'
+        if (Test-Path -LiteralPath $edMark) { $logMark = (Get-Item -LiteralPath $edMark).Length }
+    }
     Start-Process -FilePath $editorExe -ArgumentList $argList
     Ok 'editor started'
     Write-Host ''
@@ -469,6 +595,7 @@ try {
     Step 'watching Unity'"'"'s own log for this project (up to 90 s)'
     $edLog = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
     $found = $false
+    $otherSeen = $false
     if ($edLog) {
         for ($i = 0; $i -lt 18; $i++) {
             Start-Sleep -Seconds 5
@@ -477,20 +604,34 @@ try {
                 # v130.35b: the project path also appears in the PROCESS COMMAND LINE that Unity echoes at
                 # startup, so "the editor was started" matched while the project had not loaded. What proves a
                 # load is the editor's own "Content root path:" line for this project.
-                $all = Get-Content -LiteralPath $edLog -ErrorAction SilentlyContinue
-                $rootLine = $all | Select-String -Pattern 'Content root path:' -SimpleMatch | Select-Object -Last 1
+                $all = Get-LogTail $edLog -lines 400 -windowKB 256 -FromOffset $logMark
+                # v130.37, BUG-145: any "Content root path" line counted as a load, so an editor that opened a
+                # DIFFERENT project was reported as this one. The line has to name this project's folder.
+                $rootLines = @($all | Where-Object { $_ -like '*Content root path:*' })
+                $rootLine = $rootLines | Where-Object { $_ -like ('*' + $ProjectPath + '*') } | Select-Object -Last 1
                 $hit = $null
                 if ($rootLine) {
-                    $hit = $all | Select-String -Pattern ([regex]::Escape($ProjectPath)) -SimpleMatch |
-                           Select-Object -Last 4
-                    $hit = @($rootLine) + @($hit)
+                    $hit = @($rootLine) + @($all | Where-Object { $_ -like ('*' + $ProjectPath + '*') } | Select-Object -Last 4)
+                } elseif ($rootLines.Count -gt 0 -and -not $otherSeen) {
+                    # once, not every five seconds: repeating the same warning is how a log becomes noise
+                    $otherSeen = $true
+                    $other = [string]($rootLines | Select-Object -Last 1)
+                    Warn ("the editor your log shows loaded a DIFFERENT folder: " + $other.Trim())
+                    Write-Host ("       expected its 'Content root path' to be under " + $ProjectPath) -ForegroundColor DarkGray
+                    Write-Host '       still watching: if you open this project in that editor window, the line will appear' -ForegroundColor DarkGray
                 }
             } catch { $hit = $null }
             if ($hit) {
                 $found = $true
                 Ok "Unity LOADED this project -- its own log printed 'Content root path' for it:"
-                foreach ($h in $hit) { Write-Host ("         " + $h.Line.Trim()) -ForegroundColor DarkGray }
+                # Get-LogTail returns strings; the old code said $h.Line, which is $null on a string, so this
+                # block printed one blank line per match -- "looks busy, says nothing" (BUG-145).
+                foreach ($h in $hit) { Write-Host ("         " + ([string]$h).Trim()) -ForegroundColor DarkGray }
                 break
+            }
+            # say it is still waiting, every 15 s, so a slow import cannot look like a hang
+            if (($i % 3) -eq 2) {
+                Write-Host ("       still waiting ({0} s) -- the log is {1:n0} KB" -f (($i + 1) * 5), ((Get-Item -LiteralPath $edLog -ErrorAction SilentlyContinue).Length / 1KB)) -ForegroundColor DarkGray
             }
         }
     }

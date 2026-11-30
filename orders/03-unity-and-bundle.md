@@ -193,3 +193,35 @@ The order that answers it, cheapest first:
 and nothing in the repo depends on it.
 
 **What is never the fix:** creating a new project, deleting `Assets\`, or opening the repo root.
+
+### v130.37 -- his question in the v130.36 round. The answer was: my script was stuck.
+
+His words: *"It still is loading in this part is it stuck?"* -- with a paste that stops right after
+
+```
+  [ok]   C:\Users\User\AppData\Local\Unity\Editor\Editor.log (542,719 KB, last written 30/11/2026 3:36:33 pm)
+```
+
+**Yes, it was stuck, and not on Unity.** 530 MB of `Editor.log` was being loaded into memory to print its last
+20 lines. On this machine that shape never returned (killed at 240 s, then at 400 s). The diagnostic that was
+supposed to explain a hang *was* the hang -- the same defect class as a false `[FAIL]`: printing nothing while
+looking busy.
+
+It reads the last 512 KB now. **2000 lines out of a 503 MB log in 41 ms; the whole `-TailLog` run in 0.57 s.**
+
+| what he runs | what it does now | cost |
+|---|---|---|
+| `.\scripts\Setup-UnityProject.ps1 -TailLog` | answers **first**, prints how long the read took, exits without touching the project | ~0.6 s on a 530 MB log |
+| `.\scripts\Setup-UnityProject.ps1 -ResetLibrary` | as before: moves `Library\` to `Library.old-<stamp>`; never deletes | minutes (a real reimport) |
+| `.\scripts\Setup-UnityProject.ps1` | normal open, then watches the log for `Content root path` naming **this** project | up to 90 s, and it says "still waiting (15 s)" so it cannot look frozen |
+
+**The Hub click (his other open question) now has a way to be answered.** The script scans
+`%APPDATA%\UnityHub` and `%APPDATA%\Unity`, prints every `.json` there with its size, and names the one that is
+really a project list. If the editor's log then says it loaded a **different** folder, that is the Hub opening
+`HRZeroDayTemp` instead of `unity` -- and the fix is `Hub > Projects > Add > Add project from disk` pointing at
+`<home>\HR-ZeroDay\unity`, not a reinstall.
+
+**Two greens that were lies, now honest** (both were printed while a project was fine, which is how a real
+fault gets missed later): a missing `Packages\manifest.json` reported "parses as JSON", and a `Content root path`
+for a different folder -- or a leftover line from the previous session -- counted as "Unity LOADED this project".
+The watcher now records the log's length before launching and only counts lines written after it.
