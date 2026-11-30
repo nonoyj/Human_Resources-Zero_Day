@@ -89,7 +89,40 @@ def render(page_index=0, on_desk=True):
                 img.paste(Image.new('RGBA', (GLYPH_W * SCALE, GLYPH_H * SCALE), ink), (x, y), g)
             x += CELL_W
         y += CELL_H
+    # the pads the HUD draws on the page: NEXT live before the last page, PREV live after the first
+    draw_pad(img, pal, TURN_NEXT_X, TURN_Y, "NEXT", page_index < len(PAGES) - 1)
+    draw_pad(img, pal, TURN_PREV_X, TURN_Y, "PREV", page_index > 0)
     return img
+
+
+# ---- THE PAGE'S OWN TURN PADS (v130.30, BUG-116), in the rects HudRules.Objects() uses. The page printed
+# "A PREV  D NEXT" and only the keys reached page 2; the render has to show what the HUD now draws on it, or the
+# picture would flatter the code. TurnW/H 32x12 at TurnY 240, NextX 392, PrevX 428 -- dead (grey fill, dim ink)
+# where the turn is not legal, which is exactly how the HUD paints a pad that cannot act.
+TURN_W, TURN_H, TURN_Y, TURN_NEXT_X, TURN_PREV_X = 32, 12, 240, 392, 428
+
+
+def draw_pad(img, pal, x, y, label, live):
+    px = img.load()
+    fill = pal['steel_2'] if live else pal['steel_0']   # HudRules.FillKey: live = steel_2, dead = steel_0
+    ink = pal['white'] if live else pal['steel_3']      # HudRules.InkKey: live = white, dead = steel_3
+    for yy in range(y, y + TURN_H):
+        for xx in range(x, x + TURN_W):
+            edge = xx in (x, x + TURN_W - 1) or yy in (y, y + TURN_H - 1)
+            px[xx, yy] = pal['line'] if edge else fill
+    # the label, centred at 1x through the same atlas the page uses
+    metrics, _ = load()
+    atlas = Image.open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.png')).convert('RGBA')
+    rects = {g['ch']: (g['x'], g['y']) for g in metrics['glyphs']}
+    w = len(label) * (GLYPH_W + LETTER_GAP) - LETTER_GAP
+    cx = x + (TURN_W - w) // 2
+    cy = y + (TURN_H - GLYPH_H) // 2
+    for ch in label:
+        o = rects.get(ch)
+        if o:
+            g = atlas.crop((o[0], o[1], o[0] + GLYPH_W, o[1] + GLYPH_H))
+            img.paste(Image.new('RGBA', (GLYPH_W, GLYPH_H), ink), (cx, cy), g)
+        cx += GLYPH_W + LETTER_GAP
 
 
 def main():
