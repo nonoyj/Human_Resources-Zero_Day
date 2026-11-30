@@ -272,8 +272,18 @@ namespace HRZeroDay.Game.Interaction
         /// help page with a letter open behind it would be two full-screen things at once (the rule the night
         /// and the ending already obey). Closing it puts the desk back exactly as it was.
         /// </summary>
+        /// <summary>
+        /// HOW MANY TIMES THE PLAYER ASKED FOR EACH PAGE (v130.45). Counted BEFORE any refusal, which is the
+        /// whole point: "the press never arrived" and "the press arrived and was refused" are different bugs and
+        /// both look identical on screen. The runtime state dump prints these two numbers next to the page state,
+        /// so the next report answers the question instead of raising it.
+        /// </summary>
+        public int HelpToggleCount { get; private set; }
+        public int LetterToggleCount { get; private set; }
+
         public void ToggleHelp()
         {
+            HelpToggleCount++;
             _helpVisible = !_helpVisible;
             _helpPage = 0;                       // always opens on page one
             if (_helpVisible)
@@ -427,6 +437,7 @@ namespace HRZeroDay.Game.Interaction
 
         public void ToggleLetter()
         {
+            LetterToggleCount++;
             if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) return;
             if (_helpVisible) return;                    // the help page owns the screen (v130.28)
             if (LetterOpen) { CloseLetter(); return; }

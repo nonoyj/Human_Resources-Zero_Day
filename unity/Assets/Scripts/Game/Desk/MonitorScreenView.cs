@@ -1,4 +1,5 @@
-// HR//0D -- MonitorScreenView: the MonoBehaviour that puts MonitorScreen's text INTO the CRT.
+
+#pragma warning restore 649// HR//0D -- MonitorScreenView: the MonoBehaviour that puts MonitorScreen's text INTO the CRT.
 // Assembly: HRZeroDay.Game  (UnityEngine)
 // Owner: Agent (written) / Dev A (owns it afterwards). Started 2026-11-26.
 //
@@ -344,7 +345,12 @@ namespace HRZeroDay.Game
         [SerializeField] private SpriteRenderer _sr;
         private IGlyphSource _glyphs;
         private MonitorScreen.GlassRect _glass;
-        private Color32 _bg;
+        /// <summary>
+        /// BUG-170: `_bg` was a plain field as well, so a scene loaded from disk got alpha 0 -- a TRANSPARENT
+        /// tube, which shows the bezel and reads as a blank white/empty screen. Serialized now, and
+        /// `EnsureGlass` refuses a background with no alpha.
+        /// </summary>
+        [SerializeField] private Color32 _bg = new Color32(0x0b, 0x0e, 0x13, 0xff);
         private string _lastSignature;
 
         /// <summary>
@@ -389,32 +395,67 @@ namespace HRZeroDay.Game
         }
 
         /// <summary>
-        /// A SCENE LOADED FROM DISK HAS NO GLASS TEXTURE (BUG-169). `_tex`, `_glass` and the glass sprite are all
-        /// made in Initialise, and Unity does not save them -- so Play on a saved scene drew a bezel with no
-        /// picture in it, which is exactly "the monitor is off". The bootstrap calls Bind with the live run on
-        /// every start, so that is where this notices and rebuilds. Idempotent, once per session.
+        /// A SCENE LOADED FROM DISK HAS NEITHER THE GLASS NOR ITS GLYPHS (BUG-169, finished in BUG-170).
+        ///
+        /// The first version of this method rebuilt `_tex` and the sprite and then called `Repaint`, which
+        /// begins `if (_glyphs == null || _tex == null) return;` -- and `_glyphs` was still null, because only
+        /// Initialise ever built it. So the heal produced a tube with a texture nobody had ever written to:
+        /// Unity hands back a WHITE texture, and the player's report was exactly that, "monitor is now white
+        /// screen". The gate could not see it: `_glyphs` is an interface, not a SpriteRenderer, so the
+        /// scene-binding gate had no opinion about it.
+        ///
+        /// So the order is now the honest one: build everything the tube needs, and only then paint.
         /// </summary>
         private void EnsureGlass()
         {
             if (_rebuilt) return;
             _rebuilt = true;
+            BindSprite();           // the sprite, whatever the saved scene did or did not carry
+            BuildGlyphs();
+            if (_glyphs == null || _tex == null) return;          // Initialise will have said why
+            Repaint(force: true);
+        }
+
+        /// <summary>Fallback glass size when the layout names no screen rect. The atlas is 110x34 and the
+        /// glass is derived from it by MonitorScreen, so this is the same call Initialise makes.</summary>
+        private const int AtlasSpriteW = 110, AtlasSpriteH = 34;
+
+        /// <summary>The glass sprite and its texture, from the shipped layout. Idempotent.
+        /// Named BindSprite, NOT Bind: this class already has a public Bind(ShiftController), and two things
+        /// called Bind in one file is the kind of ambiguity this project keeps paying for.</summary>
+        private void BindSprite()
+        {
             if (_sr == null) _sr = GetComponent<SpriteRenderer>();
             if (_sr == null) return;
-            if (_tex != null && _sr.sprite != null) return;        // made this session: nothing to do
+            if (_bg.a == 0) _bg = new Color32(0x0b, 0x0e, 0x13, 0xff);   // a transparent tube is a blank tube
+            if (_tex != null && _sr.sprite != null) return;             // made this session: nothing to do
             var layout = DeskLayout.Load();
             var monitorLayerData = layout.Layer("monitor");
-            var tex = Resources.Load<Texture2D>(AtlasResource);
-            if (tex == null) return;                               // Initialise will have said why
             var spec = monitorLayerData.screen;
             _glass = spec != null
                 ? new MonitorScreen.GlassRect { x = spec.x, y = spec.y, w = spec.w, h = spec.h }
-                : MonitorScreen.GlassForSprite((int)tex.width, (int)tex.height);
+                : MonitorScreen.GlassForSprite(AtlasSpriteW, AtlasSpriteH);
             _tex = new Texture2D(_glass.w, _glass.h, TextureFormat.RGBA32, false);
             _tex.filterMode = FilterMode.Point;
             _tex.name = "CRT_glass";
+            // A NEW TEXTURE IS WHITE UNTIL SOMEONE WRITES IT (BUG-170). Fill it with the tube's own dead tone
+            // first, so no frame can ever show a blank sheet even if a repaint is refused for any reason.
+            var clear = new Color32[_glass.w * _glass.h];
+            for (int i = 0; i < clear.Length; i++) clear[i] = _bg;
+            _tex.SetPixels32(clear);
+            _tex.Apply(false);
             _sr.sprite = Sprite.Create(_tex, new Rect(0, 0, _glass.w, _glass.h),
                                        new Vector2(0.5f, 0.5f), layout.canvas.pixelsPerUnit);
             _sr.sortingOrder = monitorLayerData.sortingOrder + 1;
+            _sr.enabled = true;
+        }
+
+        /// <summary>The one glyph source, built the one way (see Load). Separate from the glass so a tube that
+        /// heals itself cannot end up with half of what it needs.</summary>
+        private void BuildGlyphs()
+        {
+            if (_glyphs != null) return;
+            _glyphs = Load("fonts/monitor_font_5x7", Palette.FromResources());
         }
 
         /// <summary>Wired once, after the desk is built. Returns false (and logs) if art is missing.</summary>
@@ -637,7 +678,10 @@ namespace HRZeroDay.Game
     /// <summary>JsonUtility cannot parse a bare object-of-objects, so the palette ships as an array.</summary>
     public static class JsonHelper
     {
+        // JsonUtility assigns `entries` by reflection; the compiler cannot see it, so it warns (CS0649).
+#pragma warning disable 649
         [Serializable] private class Wrapper { public List<MonitorScreenView.PaletteEntry> entries; }
+#pragma warning restore 649
 
         public static List<MonitorScreenView.PaletteEntry> ParsePalette(string json)
         {

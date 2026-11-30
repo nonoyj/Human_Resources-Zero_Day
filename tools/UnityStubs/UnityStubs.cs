@@ -64,12 +64,16 @@ namespace UnityEngine
 
     public class MonoBehaviour : Behaviour
     {
-        public T GetComponent<T>() where T : Component { return null; }
+        // MonoBehaviour redeclares this to return a component of the BEHAVIOUR, so it shadows Component's: `new`.
+        public new T GetComponent<T>() where T : Component { return null; }
         public T AddComponent<T>() where T : Component { return null; }
-        public static T FindObjectOfType<T>() where T : Component { return null; }
-        public static T[] FindObjectsOfType<T>() where T : Component { return new T[0]; }
-        public static T FindFirstObjectByType<T>() where T : Component { return null; }
-        public static T[] FindObjectsByType<T>(FindObjectsSortMode mode) where T : Component { return new T[0]; }
+        // `new` because Object declares these too and these deliberately shadow them. Without it every run of
+        // the gates printed five CS0108 warnings into the player's log -- harmless, but he reads that log, and a
+        // wall of noise is how a real warning gets missed.
+        public new static T FindObjectOfType<T>() where T : Component { return null; }
+        public new static T[] FindObjectsOfType<T>() where T : Component { return new T[0]; }
+        public new static T FindFirstObjectByType<T>() where T : Component { return null; }
+        public new static T[] FindObjectsByType<T>(FindObjectsSortMode mode) where T : Component { return new T[0]; }
         public T[] GetComponentsInChildren<T>() where T : Component { return new T[0]; }
         public T[] GetComponentsInParent<T>() where T : Component { return new T[0]; }
         public T GetComponentInChildren<T>() where T : Component { return null; }

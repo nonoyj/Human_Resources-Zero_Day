@@ -1,76 +1,59 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.45, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.46, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
 
-    TWO BUGS THIS ROUND. Both were MEASURED, and the second one turned out to be four of the six faults you
-    reported wearing different clothes.
+    THREE FIXES. One of them is a regression I introduced in v130.46 and you caught in one line.
 
-    BUG-168 -- THE MENU LAMP COULD BE SWITCHED FROM THE DESK BESIDE IT.
-        You: "the lamp in the menu can be clicked anywhere near it, not exactly in it."
-        MenuLayout.InLamp accepted x 420..479, y 62..193 -- the sprite's box plus 2 px of slop.
-        menu/lamp.png is 56x132, and its INK is only x 8..52, y 0..119:
-            the shade   ink x  8..52, y   0..57     (a hollow bell)
-            the pole    ink x 27..28, y  55..113     (TWO pixels wide)
-            the base    ink x 19..36, y 114..119
-        Blit puts PNG row 0 at canvas y 62, so the fixture is canvas x 430..474, y 62..181. The old target
-        therefore answered on 10 px of empty desk either side and 12 px BELOW its base.
-        The target is now those three parts, measured off the PNG, with the pole widened to the base's own
-        18 px so it can be aimed at. A gate reads the PNG's alpha channel every round and refuses both a miss
-        and an over-reach: 1366 ink pixels, 0 missed, 0 accepted outside the fixture.
+    BUG-171 -- THE APPLICANT NEVER CHANGED. This is the big one, and it is one word.
+        You: "Applicant does not shuffle on every approve and reject unless its a new day."
+            public ApplicantRecord Current { get { return PersonAt(Day); } }
+        Day is 1-BASED and CurrentIndex is 0-BASED. On day 1 the chair held today[1] -- the SECOND person --
+        so the day's first applicant was never seen, and every stamp advanced CurrentIndex while nothing
+        read it: all four interviews of a day were the same face. On day 5 there are five people, so
+        today[4] exists and the day "worked" -- which is why it looked like "it only changes with the day".
+            public ApplicantRecord Current { get { return PersonAt(CurrentIndex); } }
+        WHY 330 GREEN TESTS MISSED IT: ArcTests' own comment said "PersonAt(CurrentIndex), not Current" --
+        the test was written against the CORRECT reader while the game called the broken one, and nothing
+        in the suite ever called Current. That helper now reads Current, and a new gate drives the real
+        reader through a whole day for 25 seeds.
 
-        And this is the part worth your attention: an OLD TEST was holding the bug in place. v130.5's
-        TheLampIsWhereItIsDrawn required the four CORNERS of the sprite box to answer -- three of which are
-        empty pixels. It would have failed the fix. Rewritten to the honest requirement: five painted points
-        answer, three empty ones inside the same sprite do not.
+    BUG-170 -- THE WHITE MONITOR IS MINE. v130.46 fixed "monitor off" and produced "monitor white".
+        My heal rebuilt the tube's texture and sprite, then called Repaint -- which starts
+        `if (_glyphs == null || _tex == null) return;`. _glyphs is built ONLY by Initialise, which only
+        Build Desk Scene calls, so the heal made an empty texture and painted nothing into it. A Texture2D
+        nobody has written to is WHITE in Unity, which is exactly the pale rectangle in your screenshot.
+        My own BUG-169 gate could not see it: _glyphs is an interface, not a SpriteRenderer. The order is
+        now BindSprite -> BuildGlyphs -> paint, _bg is serialized (it was another plain field, so a loaded
+        scene had alpha 0 = a transparent tube), and every new texture is pre-filled with the dead-tube tone
+        so no frame can ever show a blank sheet again.
 
-    BUG-169 -- A BINDING MADE BY BUILD DESK SCENE WAS NEVER SAVED WITH THE SCENE.
-        Your console: "[HR//0D] the lamp is switching, but no renderer is bound to it ... Run HR//0D > Build
-        Desk Scene." You ran it and nothing changed -- and the advice on the end of that line was wrong.
-        Build Desk Scene binds each view to the objects it just made and SAVES the scene. Unity writes a
-        component's fields ONLY if they are serialized. These were plain private fields:
-            LampView._sr             the fixture layer's renderer
-            MonitorScreenView._sr    the glass's renderer
-            MonitorScreenView._tex   the tube's picture
-            DeskEvidenceOverlay._panel   the panel that prints the callout
-        The scene was saved with all four null. On Play, nothing ever set them again -- DeskSceneBuilder.Bind
-        only runs while the scene is being BUILT.
-        ONE NULL EXPLAINS FOUR OF YOUR SIX FAULTS:
-            the lamp fixture does not switch      -> LampView._sr null
-            the monitor is off                    -> _tex + _sr null: a bezel with no picture in it
-            no text after APPROVE / REJECT        -> Repaint returns early on `_panel == null`
-            applicant parts answer with no callout -> the same null; the CLICK WAS NEVER THE PROBLEM
-        Fixed three ways, all cheap: [SerializeField] on each; a look-up on load so the scene you already have
-        heals instead of warning at you; and a warning that names L_lamp and the layout instead of sending you
-        to rebuild something that was fine. BindHalo now adopts an existing LampHalo before creating one, or a
-        healed scene would have painted a second halo behind the same shade.
+    BUG-172 -- MY STATE DUMP WAS WRONG IN THREE OF ITS OWN LINES.
+        `MonitorScreen MISSING`   looked under DeskRoot; the glass is a child of L_monitor. Asks the scene now.
+        `rules say 0`             the dump fired 4 s in while the FRONT DOOR was up, so there was no run
+                                  behind the question. It says so now instead of printing a disagreement.
+        `0 of 9 hotspots`         measured canvas px against a function returning world units, and then
+                                  "verified" it with the router's conversion against itself -- true at every
+                                  point, including every wrong one. Some of that "0 of 9" may have been real,
+                                  some was arithmetic. It measures the DRAWN rect now.
+        A diagnostic is code. It gets gated like code, and a dump that prints a confident wrong answer is
+        worse than none, because it reads as evidence.
 
-        THE GATE: tools/check_scene_bindings.py walks every .cs and asks, for each component-typed field, is
-        the only assignment made by a method a BUILDER calls, from something the field did not create? If so it
-        must be [SerializeField] or re-obtain the reference on load. It found MonitorScreenView._sr and
-        DeskEvidenceOverlay._panel on its own -- two fields I had not looked at -- which is the proof that it
-        tests the rule and not my memory.
+    ALSO: 0 WARNING(S). Every gate run used to print five CS0108 from the stubs and six CS0649 from JSON
+    fields Unity fills by reflection. Both compile passes are now clean, because a wall of noise is how a
+    real warning gets missed -- yours has been carrying ten of them a run.
 
-    WHAT IS *NOT* FIXED, AND I WILL NOT GUESS AT IT: the pads inside LETTER and HELP. They do not share this
-    cause (HudRules emits them, the list is rebuilt every frame, and HudClick does run while a page is open).
-    So this round's bundle has TWO JOBS FOR YOU, and the second one is the important one:
+    THE TWO THINGS THIS BUNDLE IS FOR, AFTER IT APPLIES:
+        1. Is the monitor showing the CRT card again (not a white sheet)?
+        2. Does the applicant change when you press CONTINUE?
+    And the pad question now has teeth: ToggleHelp/ToggleLetter count every press BEFORE any refusal, and
+    the dump prints the count, the page state, and -- if the letter did not open -- the exact guard that
+    stopped it. Press LETTER, then HR//0D > Write Runtime State File (while playing), and send that.
 
-        1. Apply it, press Play, wait 4 seconds. Library/HRZeroDay-state.txt is written.
-        2. Open the LETTER (L), then run HR//0D > Write Runtime State File (while playing).
-        3. Send both files. The dump says, for the open page, exactly which pads exist and where -- so the pad
-           question gets an answer instead of a fifth theory.
-
-    Also in this bundle: three scripts (Clean-OldFiles, Install-UnityEditor, Setup-UnityProject) had no BOM and
-    had been failing the encoding gate silently. Fixed -- Test-Scripts.ps1 now ends "All scripts healthy" with
-    ZERO FAIL lines for the first time.
-
-    WATCH FOR TWO COMPILE SECTIONS IN THE LOG: `CompileCheck` and `CompileCheck PLAYER pass`. Both must say
-    0 Error(s). And Test-Scripts must say "All scripts healthy".
-
-    THE TWO-VARIANT RULE (BUG-049): the PASTE block keeps $want EMPTY, because a hash written into it becomes
-    a lie the moment the zip is rebuilt.
+    THE TWO-VARIANT RULE (BUG-049): the PASTE block keeps $want EMPTY, because a hash written into it
+    becomes a lie the moment the zip is rebuilt.
 #>
 
 
@@ -107,9 +90,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.45.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.46.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.45'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.46'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -117,12 +100,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.45 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.46 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.45 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.46 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -133,12 +116,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.45.ps1') {
-    Die ("this zip is not the v130.45 bundle -- it has no HR-ZeroDay/orders/RUN-v130.45.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.46.ps1') {
+    Die ("this zip is not the v130.46 bundle -- it has no HR-ZeroDay/orders/RUN-v130.46.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.45 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.46 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -187,7 +170,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.45). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.46). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -245,7 +228,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.45.log'
+$log = Join-Path $repo 'gate-v130.46.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -295,28 +278,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.45, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.46, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.45: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.46: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.45, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.46, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.45, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.46, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.45: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.46: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 

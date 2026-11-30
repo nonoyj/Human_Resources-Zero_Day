@@ -60,14 +60,23 @@ namespace HRZeroDay.Game.Interaction
         }
 
         [System.Serializable]
+#pragma warning disable 649
         private class IntroFile
         {
             public string id;
             public int version;
             public List<Beat> beats;
         }
+#pragma warning restore 649
 
+        /// <summary>
+        /// Filled by JsonUtility.FromJson, which assigns these fields BY REFLECTION -- no line in this file ever
+        /// writes them, so the compiler warns that they are "never assigned" (CS0649). They are not dead; they
+        /// are the script's own shape. The pragma is how that is stated to the compiler instead of tolerated in
+        /// the player's log, where a real warning was already getting lost among six of these.
+        /// </summary>
         [System.Serializable]
+#pragma warning disable 649
         private class Beat
         {
             public string speaker;
@@ -77,5 +86,6 @@ namespace HRZeroDay.Game.Interaction
             // 32 s (docs/87 W-1), and it is why a beat with audio holds for the length of the clip.
             public string audio;
         }
+#pragma warning restore 649
     }
 }

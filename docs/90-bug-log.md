@@ -4400,3 +4400,96 @@ emitted by `HudRules.Objects` and hit-tested against a list rebuilt every frame,
 page is open. The state dump now prints, for the open page, each pad's id, rect and state -- and for the applicant,
 each part's canvas centre with whether the router's own round-trip reaches it. The next report answers that with a
 fact instead of another theory.
+
+## BUG-170 -- I fixed "monitor off" and made it "monitor white": the heal built a texture nobody wrote to
+
+**The player, v130.45:** *"Lamps now works properly"* (BUG-168 and the lamp half of BUG-169, both confirmed).
+*"In game monitor is now white screen."*
+
+**This one is mine, and it is one line.** BUG-169's `EnsureGlass()` rebuilt the tube's texture and sprite on
+load, then called `Repaint` -- which begins:
+
+```csharp
+private void Repaint(bool force)
+{
+    if (_glyphs == null || _tex == null) return;   // <-- _glyphs was still null
+```
+
+`_glyphs` is only ever built by `Initialise`, which only `Build Desk Scene` calls. So the heal produced exactly
+what it was supposed to and then painted **nothing** into it. A `Texture2D` that has never been written to is
+**not** black and not garbage: Unity hands back **white**. His screenshot is a pale grey rectangle where the
+desk's CRT should be, and his words are literal: "monitor is now white screen".
+
+**And the gate I wrote to prevent BUG-169 could not see it.** `_glyphs` is an `IGlyphSource` -- an interface, not
+a `SpriteRenderer` -- so `check_scene_bindings.py` had no opinion about it. The gate tested the *fields it knew
+to look for*, which is the same self-agreement that has hidden the last four bugs.
+
+**The fix, in the order the tube actually needs things.**
+
+```
+EnsureGlass()  ->  BindSprite()   the renderer, the glass rect, the sprite, and the texture FILLED with the
+                 |                tube's own dark tone before anybody paints into it
+                 -> BuildGlyphs() the one glyph source, from the same Load() everything else uses
+                 -> Repaint()     only now: something to paint with, and something to paint into
+```
+
+`_bg` was a plain private field as well -- the same BUG-169 class -- so a loaded scene got alpha 0, a
+**transparent** tube. Serialized now, and `BindSprite` refuses a zero-alpha background. A fresh texture is
+pre-filled with it, so even a refused repaint can never show a blank sheet again.
+
+## BUG-171 -- the applicant never changed, because the chair was indexed by the DAY number
+
+**The player:** *"Applicant does not shuffle on every approve and reject unless its a new day."*
+
+```csharp
+public ApplicantRecord Current { get { return PersonAt(Day); } }   // before
+public ApplicantRecord Current { get { return PersonAt(CurrentIndex); } }   // after
+```
+
+`Day` is **1-based**; `CurrentIndex` is **0-based**. On day 1 the chair held `today[1]` -- the SECOND person --
+and the day's first applicant was never seen at all. `Submit` advanced `CurrentIndex` on every stamp and
+**nothing read it**, so all four interviews of a day were one face. On day 5 there are five people, so
+`today[4]` is the last and the day "worked", which is why it looked like "it only changes with the day" rather
+than "it is off by one".
+
+**Why 330 green tests missed it -- the fifth instance of one failure mode.** `ArcTests` has a helper, and the
+comment above it says:
+
+> `// PersonAt(CurrentIndex), not Current: Submit() advances the chair`
+
+The test was written against the CORRECT reader. The game called the broken one. So the suite proved a property
+of `PersonAt` while the desk ran on `PersonAt(Day)` -- and never once called `Current`.
+
+The helper now reads `Current`, like `DeskSession`, the HUD and the monitor do, and the new gate
+`TheChairMovesOnEveryStamp` drives the real reader through a whole day for 25 seeds and requires: every name
+distinct, the day's FIRST applicant interviewed first, and nobody left in the chair at the end.
+
+```
+PASS  every stamp puts a new person in the chair, and the day starts with its first applicant
+one word put back:
+Unhandled exception: seed 1: the first interview was Divina Jarabejo# but the day's first applicant is
+Imelda Roxas# -- the chair is indexed by the DAY number, not by the person (BUG-171)
+```
+
+## BUG-172 -- the state dump was wrong in three of its own lines, and one of them accused an innocent system
+
+The dump earned its keep (it proved the lamp bound, the panel bound, the exact pads, and `ShowingMenu True`).
+But three of its lines were mine, not the game's, and one of them would have sent me chasing the wrong bug:
+
+| Line it printed | What was actually true |
+|---|---|
+| `MonitorScreen MISSING` | the glass is a child of **`L_monitor`**, not of `DeskRoot`, and the dump only looked under `DeskRoot`. It asks the SCENE now (`FindFirstObjectByType`), which cannot be wrong about where a component lives. |
+| `rules say 0 object(s)` next to `objects 6` | the dump fired 4 s after Play, **while the front door was up**, so there was no session behind the model it asked. It printed a disagreement that was an empty question. It now says so, and prints the live count beside it either way. |
+| `hotspots ... 0 of 9 reachable`, every part at `x 112` with sizes like `1032x240` | it measured in **canvas pixels** and called `CanvasOfForTest`, which returns **world units**, then "verified" them with a round trip through the router against itself -- true at every point, including every wrong one. It now measures each part's **DRAWN** rect (the same `HotspotHitTest` call `BuildHotspots` uses) and whether that rect is inside the canvas. |
+
+The lesson is the same one as always, pointed at my own tooling: **a diagnostic is code, and it gets gated like
+code.** A dump that prints a confident wrong answer is worse than no dump, because it is read as evidence.
+
+**Two additions so the pad question stops being a theory.** `HelpToggleCount` and `LetterToggleCount` are
+incremented **before** any refusal in `ToggleHelp`/`ToggleLetter`, and the dump prints them beside the page
+state, plus every reason `ToggleLetter` can decline. "The press never arrived" and "the press arrived and was
+refused" are different bugs with the same symptom; those lines separate them.
+
+**And the warnings are gone.** Every gate run used to print five `CS0108` from the stubs and six `CS0649` from
+JSON DTO fields Unity fills by reflection. Both compile passes now print **0 Warning(s), 0 Error(s)** -- not for
+tidiness, but because a wall of noise is how a real warning gets missed.

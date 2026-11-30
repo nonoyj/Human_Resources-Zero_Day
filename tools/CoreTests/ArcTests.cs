@@ -22,6 +22,7 @@ namespace HRZeroDay.Tests
     {
         public static IEnumerable<string> RunAll()
         {
+            yield return TheChairMovesOnEveryStamp();
             yield return CheckFiveDaysInOrder();
             yield return CheckPerfectRunSurvivesOnDayFive();
             yield return CheckCarelessRunEndsEarly();
@@ -153,15 +154,65 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
+        /// THE CHAIR MOVES WHEN SOMEONE IS STAMPED (BUG-171).
+        ///
+        /// The player: "Applicant does not shuffle on every approve and reject unless its a new day." `Current`
+        /// was `PersonAt(Day)` -- a 1-based day number used as a 0-based roster index, so a day's first applicant
+        /// was never seen and the rest of the day was one face. This gate drives the real reader through a whole
+        /// day and requires every name to be distinct, and it requires the day's FIRST applicant to be first.
+        /// </summary>
+        private static string TheChairMovesOnEveryStamp()
+        {
+            for (int seed = 1; seed <= 25; seed++)
+            {
+                var shift = new ShiftController(seed);
+                var seen = new List<string>();
+                var roster = new List<string>();
+                foreach (var r in shift.Today) roster.Add(r.fullName + "#" + r.id);
+
+                while (!shift.DayFinished)
+                {
+                    var who = shift.Current;
+                    True(who != null, "seed " + seed + ": Current is null while the day still has people in it");
+                    seen.Add(who.fullName + "#" + who.id);
+                    // decide the way the game does, through Submit
+                    var input = new DecisionInput
+                    {
+                        Applicant = who,
+                        Decision = Decision.Reject,
+                        Reason = EvidenceCategory.DocInconsistency
+                    };
+                    shift.Submit(input);
+                }
+
+                True(seen.Count == roster.Count,
+                     "seed " + seed + ": interviewed " + seen.Count + " of " + roster.Count + " people");
+                True(seen[0] == roster[0],
+                     "seed " + seed + ": the first interview was " + seen[0] + " but the day's first applicant is " +
+                     roster[0] + " -- the chair is indexed by the DAY number, not by the person (BUG-171)");
+                var distinct = new List<string>();
+                foreach (var n in seen) if (!distinct.Contains(n)) distinct.Add(n);
+                True(distinct.Count == roster.Count,
+                     "seed " + seed + ": " + distinct.Count + " different people were interviewed " +
+                     seen.Count + " times -- the same face sat down twice (BUG-171)");
+                True(shift.Current == null,
+                     "seed " + seed + ": somebody is still in the chair after the day's last stamp");
+            }
+            return "PASS  every stamp puts a new person in the chair, and the day starts with its first applicant";
+        }
+
+        /// <summary>
         /// Plays one applicant's decision the way ScoringService expects, choosing the RIGHT call for the
         /// hidden truth. Returns the result so a caller can inspect trust movements.
         /// </summary>
         private static DecisionResult Decide(ShiftController shift, bool playPerfectly)
         {
-            // PersonAt(CurrentIndex), not Current: Submit() advances the chair, so the person you are deciding
-            // about is the one at CurrentIndex BEFORE the call -- reading Current after a stamp is the null
-            // case, on purpose (BUG-038).
-            var a = shift.PersonAt(shift.CurrentIndex);
+            // THE CHAIR, AS THE GAME READS IT (BUG-171). This line used to be `PersonAt(CurrentIndex)` and the
+            // comment above it explained, correctly, why that was the right person to decide about -- but the
+            // GAME called `Current`, and `Current` was `PersonAt(Day)`, so every applicant of a day was the same
+            // face and this whole suite never noticed. A helper that reaches around the reader the game uses is
+            // a test of the helper. It reads `Current` now, like DeskSession, the HUD and the monitor do.
+            var a = shift.Current;
             bool shouldReject = a.Truth == GroundTruth.Synthetic || a.Truth == GroundTruth.HumanBait;
             bool reject = playPerfectly ? shouldReject : !shouldReject;
 

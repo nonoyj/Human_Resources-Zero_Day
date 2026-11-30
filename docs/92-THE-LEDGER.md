@@ -19,25 +19,23 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.45 -- 2026-11-25.
+**Last updated:** v130.46 -- 2026-11-25.
 
 ---
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-The game is built and **runs**; what has been failing for several rounds is **aim**, and v130.44 closed the
-pointer half of it -- you confirmed the cursor. v130.45 did not chase the remaining six faults with guesses: two
-of them were **measured**, and two of those measurements turned out to be the same bug wearing different clothes.
-The menu lamp answered **10 px of empty desk either side of itself and 12 px below its base**, because its target
-was the sprite's bounding box and `lamp.png` is a shade, a 2-pixel pole and a base with twelve empty rows under
-it -- *"clicked anywhere near it, not exactly in it"* was a measurement, and it is now the fixture's own ink. Then
-the bigger one: **a binding made by `Build Desk Scene` was never saved with the scene.** Four plain private
-fields -- the lamp's renderer, the monitor's glass and texture, the overlay's panel -- were written into the
-`.unity` file as `null`, so on Play the lamp warned that no renderer was bound while `L_lamp` sat right there, the
-tube drew as a bezel with no picture, and the verdict after APPROVE/REJECT painted into a panel that did not
-exist. One null, four symptoms. Both are fixed, gated, and negative-controlled. **What is still unproven: the
-page pads inside LETTER and HELP**, which do not share that cause -- the state dump now prints exactly what the
-open page has, so the next report answers it with a fact.
+Two of the six faults from v130.44 are **confirmed fixed by you**: the menu lamp answers where it is drawn, and
+its fixture switches. APPROVE now prints the verdict. Then v130.45 introduced one regression and exposed one
+much older bug. **The regression is mine**: the heal that gave the monitor its picture back rebuilt the tube's
+texture and painted *nothing* into it -- an unwritten `Texture2D` is **white** in Unity, which is your white
+screen. **The old bug is one word**: `Current` returned `PersonAt(Day)`, so the chair was indexed by the *day
+number* (1-based) instead of the person (0-based). On day 1 it held `today[1]`; the day's first applicant was
+never seen; and every stamp advanced a counter **nothing read**, so all four interviews of a day were one face.
+It only looked like "it changes with the day" because day 5 has five people and `today[4]` happens to exist.
+Both are fixed and gated. The honest headline of this round is that **330 green tests missed a one-word bug**,
+because the test was written against the correct reader while the game called the broken one -- the fifth time
+in three rounds that a gate asked a different question than the code answered.
 
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 
@@ -60,6 +58,10 @@ open page has, so the next report answers it with a fact.
 | *"the monitor is off"* | **BUG-169b**, the same null. The glass sprite, `_tex` and `_glass` are all created in `Initialise`, which only the builder calls -- so a loaded scene drew a lit bezel with no picture in it. `MonitorScreenView.EnsureGlass()` rebuilds the tube on the first `Bind` after load. | **FIXED (waiting on your eyes)** |
 | *"no text after APPROVE/REJECT"*, *"applicant hotspots dead"* | **BUG-169c**, the same null again. `DeskEvidenceOverlay.Repaint` begins `if (!_ready || _panel == null) return;` and `_panel` was set only by `Initialise`, from the builder. The click was **never** the problem: the verdict and the body-part callout both paint into that panel. `EnsureReady()` relinks it on the first paint. | **FIXED (needs your Play to confirm)** |
 | *"the pads inside LETTER / HELP do not respond"* | **NOT THE SAME CAUSE, and not yet proven.** The pads come from `HudRules.Objects` and are hit-tested against a list rebuilt every `Update`; `HudClick` does run while a page is open. The state dump now prints each pad's id, rect and state for the open page (and, for the applicant, each part's canvas centre with whether the router's own round-trip reaches it). **This one needs your dump, not another theory.** | **BROKEN (waiting on your state file)** |
+| *"In game monitor is now white screen"* | **BUG-170, mine, and one line.** v130.45's heal rebuilt the tube texture and sprite, then called `Repaint`, which begins `if (_glyphs == null || _tex == null) return;`. `_glyphs` is built only by `Initialise`, which only `Build Desk Scene` calls -- so the heal made an empty texture and painted nothing into it. An unwritten `Texture2D` is **white**. My own BUG-169 gate could not see it (`_glyphs` is an interface, not a renderer). Order is now sprite -> glyphs -> paint, `_bg` is serialized (it was another plain-field null, so a loaded scene had a transparent tube), and every new texture is pre-filled so a refused repaint still cannot show a blank sheet. | **FIXED (waiting on your Play)** |
+| *"Applicant does not shuffle on every approve and reject unless its a new day"* | **BUG-171, one word, and the worst bug found so far.** `Current` returned `PersonAt(Day)`; `Day` is 1-based and the roster is 0-based, so day 1 held `today[1]` -- the second person -- and the day's first applicant was never seen. All four interviews of a day were one face. `ArcTests` had the comment *"PersonAt(CurrentIndex), not Current"*: the test used the correct reader while the game called the broken one, and nothing called `Current`. Now `PersonAt(CurrentIndex)`, the helper reads `Current`, and `TheChairMovesOnEveryStamp` walks a whole day for 25 seeds. | **FIXED (waiting on your CONTINUE)** |
+| `MonitorScreen MISSING`, `rules say 0`, `0 of 9 hotspots` **in the dump you sent** | **BUG-172 -- my dump was wrong in three of its own lines.** It looked for the glass under `DeskRoot` (it is a child of `L_monitor`), asked `HudRules` with no run behind the model (the dump fires 4 s in, at the front door), and measured hotspots in canvas px against a world-unit function, then "verified" them with the router's conversion against itself. Corrected -- and the hotspot measurement now uses the **drawn** rect. A diagnostic is code and gets gated like code. | **FIXED** |
+| *"Still can't check the applicants faces ... a clipboard where if we click the applicants ID"* | **Understood, and deliberately not started.** It is a feature with rules behind it (which artifacts are evidence, what the letter carries, what a mismatch is worth), not a repair. I am not adding a system while the three screens under it are still being repaired. It goes top of the next round once the monitor, the shuffle and the two pages are confirmed on your machine. | **NOT STARTED (your call)** |
 
 ---
 
@@ -79,22 +81,19 @@ nothing else.* Every one of these four had a green gate at the time.
 
 ---
 
-## 4. FIXES IN THIS ROUND (v130.45), WITH THE PROOF
+## 4. FIXES IN THIS ROUND (v130.46), WITH THE PROOF
 
 | Fix | Files | Proof |
 |---|---|---|
-| **The menu lamp's target is the fixture, not its bounding box** (BUG-168) | `Core/Rules/MenuLayout.cs`, `tools/art/check_menu_lamp_target.py` (new), `tools/CoreTests/MenuTests.cs`, `scripts/Test-ArtPipeline.ps1` | New gate reads `lamp.png`'s alpha and the rects out of `MenuLayout`: **1366 ink pixels, 0 missed, 0 accepted pixels outside the fixture's own outline**. Old box restored as a negative control: gate FAILs, `MenuTests` throws on the empty top-left corner |
-| **A builder's binding now survives the scene file** (BUG-169) | `Desk/LampView.cs`, `Desk/MonitorScreenView.cs`, `Interaction/DeskEvidenceOverlay.cs` | `[SerializeField]` + a look-up on load. `tools/check_scene_bindings.py` (new) found two of the four fields on its own. Negative control: without the fix it names `MonitorScreenView._sr` and `DeskEvidenceOverlay._panel` |
-| **The lamp's warning says what is actually missing** | `Desk/LampView.cs` | It used to send you to `Build Desk Scene`, which was the one thing that was fine. It now names `L_lamp` and the layout, and the light still works |
-| **A halo cannot be painted twice** | `Desk/LampView.cs` | `BindHalo` adopts an existing `LampHalo` child before creating one -- a healed scene would otherwise have had two |
-| **Three scripts had no BOM and the encoding gate had been failing on them** | `scripts/Clean-OldFiles.ps1`, `Install-UnityEditor.ps1`, `Setup-UnityProject.ps1` | `Test-Scripts.ps1` now ends **All scripts healthy** -- the first round with **zero FAIL lines** in it |
-| **The stub had no `Transform.parent` / `.root`** | `tools/UnityStubs/UnityStubs.cs` | A view that walks up the hierarchy to find what it controls could not compile, let alone be tested. Both are real Unity members |
-| **The state dump now covers the two unproven faults** | `Interaction/RuntimeStateDump.cs`, `Interaction/GameInputRouter.cs` (`CanvasOfForTest`) | It prints, for the open page, each pad's id/rect/state, and for the applicant each part's canvas centre with whether the router's own round-trip reaches it |
+| **The applicant changes on every stamp** (BUG-171) | `Core/Data/ShiftController.cs`, `tools/CoreTests/ArcTests.cs` | `TheChairMovesOnEveryStamp`: a whole day, 25 seeds, every name distinct, the day's FIRST applicant first, nobody left in the chair. One word put back: `seed 1: the first interview was Divina Jarabejo# but the day's first applicant is Imelda Roxas#` |
+| **The monitor paints its card again** (BUG-170) | `Desk/MonitorScreenView.cs` | `EnsureGlass` is now `BindSprite()` -> `BuildGlyphs()` -> `Repaint()`, in that order. `_bg` serialized; a new texture is pre-filled with the dead-tube tone, so an unwritten texture can never reach the screen again |
+| **The dump stops lying** (BUG-172) | `Interaction/RuntimeStateDump.cs` | glass looked up from the scene, the rules asked with the live count printed beside them, hotspots measured by their DRAWN rect and canvas containment |
+| **A press is now countable** | `Interaction/DeskBootstrap.cs`, `RuntimeStateDump.cs` | `LetterToggleCount` / `HelpToggleCount` increment **before** any refusal, and the dump prints them with the six guards that can stop the letter -- so "never arrived" and "arrived and refused" stop looking identical |
+| **Zero warnings** | `tools/UnityStubs/UnityStubs.cs`, `IntroLoader.cs`, `MonitorScreenView.cs` | five `CS0108` and six `CS0649` a run, all stated (declared shadowing, JSON DTO fields). Both compile passes: **0 Warning(s), 0 Error(s)** |
 
-**Round gates:** CoreTests **ALL TESTS PASSED** (330 PASS lines); CompileCheck **editor 0 Error(s)**; CompileCheck
-**player 0 Error(s)**; ArtPipeline **42 [ok], 0 FAIL** (`PARTIAL` only because `dotnet` is not on this sandbox's
-PATH for the in-script check and Pillow is absent on your box too); `check_scene_bindings` **PASS**;
-`check_menu_lamp_target` **PASS**; Test-Scripts **All scripts healthy**; ASCII **PASS**.
+**Round gates:** CoreTests **ALL TESTS PASSED** (331 PASS lines); CompileCheck **editor 0 Error(s) 0 Warning(s)**;
+CompileCheck **player 0 Error(s) 0 Warning(s)**; ArtPipeline **43 [ok], 0 FAIL**; `check_scene_bindings` PASS;
+`check_menu_lamp_target` PASS; Test-Scripts **All scripts healthy**; ASCII PASS; orders PASS 12; PowerShell PASS 24.
 
 ---
 
@@ -162,9 +161,10 @@ have never been looked at by a human.
 
 | What | Why it needs you | What to do |
 |---|---|---|
-| **One Play, four seconds, then the state file** | Three of this round's fixes are proven in source and cannot be proven in behaviour without the running scene: the lamp fixture, the monitor picture, and the verdict text. The dump reads the SCENE, which the repo does not contain. | Run the v130.45 paste, press Play, wait **4 s**, then send `Library/HRZeroDay-state.txt` (or use `HR//0D > Write Runtime State File (while playing)`). The lines that matter: `renderer bound`, `sprite NULL`, `panel bound`, and the page-pad block. |
-| **A tap on the page pads while the letter is open, then the dump again** | The pads are the one fault this round did **not** explain, and I am not going to invent a fifth theory for it. The dump's `LETTER open, page 1 of N` block either lists `PrevPage`/`NextPage` with rects or prints `MISSING from the live layer` -- and those are two different bugs. | Open the letter with `L`, then `HR//0D > Write Runtime State File (while playing)`, and send it. |
-| **An eye on the menu lamp** | The target is now the fixture's own ink, measured. That is the drawing, not your hand. | Hover the desk **under** the lamp: nothing should light up. Hover the shade: it should. |
+| **Look at the monitor** | BUG-170 was my regression. The source proves the order is right now; only your screen proves the card is back. | Press Play. The tube should show the day, the name and the trust bar -- not a pale sheet. |
+| **Press CONTINUE and watch the face** | BUG-171 is proven by a gate that walks a full day for 25 seeds, but the gate uses the same reader your desk uses -- your eyes are the independent witness. | Approve a real applicant, press CONTINUE, check the next face is a different person. |
+| **Press L once, then the state file** | The page pads are the one fault this round did **not** explain, and I refused to invent a fifth theory for it. | Press **L**, then `HR//0D > Write Runtime State File (while playing)`. Send the file: `asked for letter xN` + `LetterOpen` + the guard line settle it in one read. |
+| **A decision on the clipboard** | You described the ID/clipboard design. It is a feature, not a fix, and it needs your yes before it displaces a repair round. | Say "do the clipboard next" and it goes top of v130.47. |
 
 ## 8. MY RECOMMENDATIONS, IN ORDER (smallest first)
 
@@ -212,5 +212,6 @@ At the end of every round I will, in this order:
 |---|---|
 | v130.40 | Created. BUG-152/153/154 added; the blocker chain written out; 322 CoreTests; P1 step 10 closed. |
 | v130.42 | **BUG-161**: the diagnostics file he asked for was itself a compile error, and the gate had been blind to it (`#if UNITY_EDITOR`). Compiles both targets now, editor and player. **BUG-162** the self-check that could not pass. **BUG-163** unread `SaveScene` result. **BUG-164** six files compiled twice. |
+| v130.46 | **BUG-170** (mine: the white monitor -- a heal that built a texture and painted nothing into it). **BUG-171** the applicant never changed: `Current` indexed the roster by the 1-based DAY number. **BUG-172** my own state dump was wrong in three of its lines. Zero warnings on both compile passes. |
 | v130.45 | **BUG-168** the menu lamp's target measured off the PNG's ink instead of its bounding box. **BUG-169** a builder's binding is not saved with the scene -- one null, four of his six faults (lamp fixture, monitor picture, verdict text, callout text). Two new gates, both negative-controlled, both installed in `Test-ArtPipeline`. Three BOM-less scripts fixed; `Test-Scripts` is now clean. |
 | v130.41 | His two reports answered: **BUG-155** (370/370 metas now pin an uncompressed platform override), **BUG-157** (the package `using` that blocked Play mode is gone; the slicer is reflection-only), **BUG-156** (orphan metas), **BUG-158** (the diagnostics file). Three new gates, all negative-controlled. 325 CoreTests. |

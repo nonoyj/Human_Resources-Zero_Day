@@ -27,7 +27,6 @@ namespace HRZeroDay.Game.Interaction
 
         private static float _t;
         private static bool _done;
-        private static bool _attached;
 
         /// <summary>Called by DeskBootstrap.Update. Cheap until it fires.</summary>
         public static void Tick(DeskBootstrap game)
@@ -74,6 +73,11 @@ namespace HRZeroDay.Game.Interaction
             sb.AppendLine("LetterOpen      " + game.LetterOpen);
             sb.AppendLine("HelpVisible     " + game.HelpVisible + "   page " + game.HelpPageIndex);
             sb.AppendLine("Letter page     " + game.LetterPageIndex + " of " + game.LetterPageCount);
+            sb.AppendLine("asked for       letter x" + game.LetterToggleCount + "   help x" + game.HelpToggleCount);
+            if (game.HelpToggleCount > 0 && !game.HelpVisible)
+                sb.AppendLine("                help was ASKED FOR and is not up: something is closing it, not refusing it");
+            if (game.LetterToggleCount > 0 && !game.LetterOpen)
+                sb.AppendLine("                letter was ASKED FOR and is not up: " + LetterRefusal(game));
             sb.AppendLine("MonitorLit      " + game.MonitorLit + "   (switch off = " + game.MonitorSwitchOff + ")");
             sb.AppendLine("LampOn          " + game.LampOn);
             sb.AppendLine("ShowingMenu     " + game.ShowingMenu + "   ShowingIntro " + game.ShowingIntro);
@@ -116,7 +120,11 @@ namespace HRZeroDay.Game.Interaction
             // ---- the glass: the thing that is drawn but prints nothing
             sb.AppendLine();
             sb.AppendLine("--- the CRT glass -------------------------------------------------------------");
-            var glassGo = Child(fixture, "MonitorScreen");
+            // THE GLASS IS NOT A CHILD OF DeskRoot (v130.45): DeskSceneBuilder parents MonitorScreen under the
+            // L_monitor layer, so looking for it at the root reported MISSING over a tube that was drawing. Ask
+            // the SCENE, which cannot be wrong about where a component lives.
+            var glassView0 = UnityEngine.Object.FindFirstObjectByType<HRZeroDay.Game.MonitorScreenView>();
+            var glassGo = glassView0 != null ? glassView0.gameObject : null;
             sb.AppendLine("MonitorScreen   " + (glassGo != null ? "present" : "MISSING"));
             if (glassGo != null)
             {
@@ -173,9 +181,25 @@ namespace HRZeroDay.Game.Interaction
             {
                 var hudNow = game.HudObjects;
                 var model = hudNow != null ? hudNow.ModelNow() : null;
-                var rules = model != null ? HudRules.Objects(model) : new List<HudObject>();
-                sb.AppendLine("rules say       " + rules.Count + " object(s): " +
-                              Ids(rules));
+                if (model == null)
+                    sb.AppendLine("rules say       (no model: the game has no session yet, so there is nothing to ask)");
+                else
+                {
+                    var rules = HudRules.Objects(model);
+                    sb.AppendLine("rules say       " + rules.Count + " object(s): " + Ids(rules));
+                    // ---- THE COMPARISON WAS MISSING, AND IT IS THE ONLY REASON THIS SECTION EXISTS.
+                    // A previous dump printed "objects 6 / rules say 0" at the front door with no run behind it
+                    // and left a reader to conclude the live layer was stale. It was not: the question was
+                    // asked of an empty game. Say which case this is, in words.
+                    var live = hudNow != null ? hudNow.Painted : null;
+                    int liveCount = live == null ? 0 : live.Count;
+                    if (liveCount != rules.Count)
+                        sb.AppendLine("                <-- LIVE LAYER AND RULES DISAGREE: " + liveCount +
+                                      " painted vs " + rules.Count + " from the rules");
+                    else
+                        sb.AppendLine("                and the live layer carries the same " + liveCount +
+                                      " -- they agree");
+                }
             }
             catch (Exception ex) { sb.AppendLine("rules could not be asked: " + ex.GetType().Name); }
 
@@ -187,27 +211,52 @@ namespace HRZeroDay.Game.Interaction
             sb.AppendLine("--- the applicant's hotspots (the nine body parts) ---------------------------");
             try
             {
+                // ---- THIS SECTION WAS WRONG IN ITS FIRST VERSION (v130.45), and it is worth saying how.
+                // It printed each hotspot's canvas centre and then "reachable", meaning "does converting that
+                // centre to a screen point and back return the same point". Two faults, both mine:
+                //   1. it measured in CANVAS pixels and called GameInputRouter.CanvasOfForTest, which returns
+                //      WORLD units (transform.position * ppu / lossyScale). Every centre came out tiny, so
+                //      every x printed as 112 and the sizes as 1032x240 -- obviously not a person's ear;
+                //   2. the round trip is the router's conversion against itself, which is true at every point
+                //      including every wrong one. It could never have answered "can I click the face".
+                // What is asked now is the question the player is actually asking: where is this part DRAWN,
+                // and does a press at the centre of that DRAWN rect reach it, through the same hit test the
+                // press path uses.
                 var parts = game.GetComponentsInChildren<HotspotInteractor>(true);
+                var layout = DeskLayout.Load();
+                var applicant = layout.Layer("applicant");
+                float scale = applicant.scaleFactor > 0f ? applicant.scaleFactor : 1f;
                 sb.AppendLine("hotspots on the scene root: " + parts.Length + "   <-- 0 = BuildHotspots made none");
-                int live = 0;
+                var wanted = new Dictionary<string, int[]>();
+                if (layout.hotspots != null)
+                    foreach (var hp in layout.hotspots) if (hp.artifact != null) wanted[hp.artifact] = hp.rect;
+                int off = 0;
                 foreach (var h in parts)
                 {
-                    var box = h.GetComponent<BoxCollider2D>();
-                    var centre = HRZeroDay.Game.Interaction.GameInputRouter.CanvasOfForTest(h);
-                    float scale = h.transform.lossyScale.x <= 0f ? 1f : h.transform.lossyScale.x;
-                    string size = box == null ? "NO COLLIDER"
-                        : (box.size.x * scale * 100f).ToString("0") + "x" + (box.size.y * scale * 100f).ToString("0");
-                    // would a click at this part's own centre reach it? screen <- canvas, then back through
-                    // the router's own conversion -- so this line cannot agree with a bug in the router.
-                    var screen = HRZeroDay.Game.Interaction.GameInputRouter.CanvasToScreenForTest(
-                        Mathf.RoundToInt(centre.x), Mathf.RoundToInt(centre.y), Screen.width, Screen.height);
-                    var back = HRZeroDay.Game.Interaction.GameInputRouter.ScreenToCanvas(screen, Screen.width, Screen.height);
-                    bool round = Math.Abs(back.X - centre.x) < 1.5f && Math.Abs(back.Y - centre.y) < 1.5f;
-                    if (box != null && round) live++;
-                    sb.AppendLine(string.Format("  {0,-14} canvas {1,4},{2,4}  {3,-9}  reachable {4}",
-                        h.artifact ?? "?", Mathf.RoundToInt(centre.x), Mathf.RoundToInt(centre.y), size, round));
+                    int[] rect;
+                    if (h.artifact == null || !wanted.TryGetValue(h.artifact, out rect) || rect == null)
+                    {
+                        sb.AppendLine("  " + (h.artifact ?? "?") + "  is not in desk_layout.json -- nothing can place it");
+                        off++;
+                        continue;
+                    }
+                    // exactly what DeskRuntimeScene.BuildHotspots places the collider with
+                    var c = HotspotHitTest.HotspotCentreCanvas(applicant.anchor[0], applicant.anchor[1],
+                                                               scale, rect);
+                    var r = HotspotHitTest.HotspotCanvasRect(applicant.anchor[0], applicant.anchor[1],
+                                                             scale, rect, DeskRuntimeScene.TouchPaddingPx);
+                    bool inside = r.X >= 0f && r.Y >= 0f &&
+                                  r.X + r.Width <= layout.canvas.width &&
+                                  r.Y + r.Height <= layout.canvas.height;
+                    if (!inside) off++;
+                    sb.AppendLine(string.Format(
+                        "  {0,-14} drawn {1,4},{2,4}  {3,3}x{4,-3}  {5}",
+                        h.artifact, Mathf.RoundToInt(r.X), Mathf.RoundToInt(r.Y),
+                        Mathf.RoundToInt(r.Width), Mathf.RoundToInt(r.Height),
+                        inside ? "inside the canvas" : "OUTSIDE the canvas -- a press can never reach it"));
                 }
-                sb.AppendLine("of " + parts.Length + ", " + live + " are where the pointer says they are");
+                sb.AppendLine("of " + parts.Length + ", " + off + " cannot be pressed anywhere on the canvas");
+                sb.AppendLine("  (the nine parts are clickable while a page is CLOSED: the desk owns the pointer then)");
             }
             catch (Exception ex) { sb.AppendLine("hotspots could not be listed: " + ex.GetType().Name); }
 
@@ -226,7 +275,9 @@ namespace HRZeroDay.Game.Interaction
                     sb.AppendLine("HELP open, page " + (game.HelpPageIndex + 1));
                     PadLines(sb, hud, "help");
                 }
-                else sb.AppendLine("no page is open -- open the letter (L) and press this again to test the pads");
+                else sb.AppendLine("no page is open -- press L (letter) or ? (help), THEN press this again.\n" +
+                                   "  NOTE: this dump fires by itself 4 s after Play, which is while the FRONT DOOR is\n" +
+                                   "  up. A dump taken there can say nothing about the letter or the help page.");
             }
             catch (Exception ex) { sb.AppendLine("page pads could not be listed: " + ex.GetType().Name); }
 
@@ -284,6 +335,18 @@ namespace HRZeroDay.Game.Interaction
             if (n == 0)
                 sb.AppendLine("  <-- NONE: the page paints its pads itself, or HudRules does not emit them for this " +
                               "state. That is the answer, not a guess.");
+        }
+
+        /// <summary>Every reason ToggleLetter can decline, in the order it checks them.</summary>
+        private static string LetterRefusal(HRZeroDay.Game.Interaction.DeskBootstrap game)
+        {
+            if (game.LetterOpen) return "it thinks it is already open";
+            if (game.Letter == null) return "the scene has NO LetterView (the desk was built without it)";
+            if (game.Session == null) return "there is no session";
+            if (game.Session.Paperwork == null) return "the person in the chair has no paperwork";
+            if (!game.Session.Paperwork.CanOpen) return "the paperwork is already read and closed for good";
+            if (game.HelpVisible) return "the help page owns the screen";
+            return "unknown -- none of the six guards fired";
         }
 
         private static string CameraText()

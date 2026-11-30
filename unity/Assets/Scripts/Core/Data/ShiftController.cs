@@ -88,7 +88,25 @@ namespace HRZeroDay.Core.Data
         /// so it has to be representable. Every caller already checks for null (GameHudObjects, MonitorScreen,
         /// LetterView, DeskBootstrap); the reader was the only thing that disagreed with them.
         /// </summary>
-        public ApplicantRecord Current { get { return PersonAt(Day); } }
+        /// <summary>
+        /// ---- BUG-171: THE CHAIR WAS INDEXED BY THE DAY NUMBER -------------------------------------------
+        ///
+        /// The player, v130.45: "Applicant does not shuffle on every approve and reject unless its a new day."
+        ///
+        /// One word. This line read `PersonAt(Day)` -- the DAY number used as a position in the day's roster.
+        /// Day is 1-based and CurrentIndex is 0-based, so on day 1 the chair held `today[1]`: the SECOND person
+        /// of the day. Approve, reject, approve again -- `CurrentIndex` went 1, 2, 3 and nothing read it, so all
+        /// four interviews of a day were the same face, and the day's first applicant (today[0]) was never seen
+        /// at all. On day 5 the shift offers five people; `today[4]` is the last, so the day still worked, which
+        /// is why the shape of it looked like "it only changes with the day" rather than "it is off by one".
+        ///
+        /// WHY NO GATE CAUGHT IT, WHICH IS THE PART TO REMEMBER. ArcTests' comment says it in as many words:
+        /// "PersonAt(CurrentIndex), not Current: Submit() advances the chair". The test was written against the
+        /// CORRECT reader and the game called the broken one -- so the suite agreed with itself about a property
+        /// the game did not have. This is the fourth time in two rounds that a green gate was asking a different
+        /// question than the code answered, and it is why the new gate below calls `Current`, not `PersonAt`.
+        /// </summary>
+        public ApplicantRecord Current { get { return PersonAt(CurrentIndex); } }
 
         /// <summary>
         /// The person at <paramref name="index"/> of the day on screen, or null when there is nobody there.
