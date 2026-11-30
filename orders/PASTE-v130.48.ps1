@@ -25,7 +25,7 @@
 #            pointer sits below the guard. Negative control: moving the block back prints
 #            "BUG-175 IS BACK ... the pointer is read AFTER the page's key guard".
 #
-#   BUG-176  The state dump printed "version 130.45" on a v130.48 build -- a hardcoded string in the
+#   BUG-176  The state dump printed "version 130.45" on a v130.47 build -- a hardcoded string in the
 #            diagnostic that three rounds of evidence were read through. One BuildVersion constant now,
 #            and a gate refuses a second literal.
 #
