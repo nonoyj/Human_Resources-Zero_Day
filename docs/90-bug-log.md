@@ -3738,3 +3738,74 @@ Scene` writes `Desk.unity` into it -- but the menu **creates it itself** (`HRZer
 script was making an empty folder that nothing read, and the `[fix]` line made it look like the project
 expected a scene. Now only `Assets\Resources\` and `Assets\Art\` are made, and the header says who makes
 `Assets\Scenes\`.
+
+## BUG-148 -- `-logFile` moved the evidence, and the watcher kept staring at the old file
+
+His v130.37 log, twice in a row:
+
+```
+  [ok]   editor started
+==> watching Unity
+       still waiting (15 s) -- the log is 545,044 KB
+       ... (90 s)
+  [warn] Unity has not LOADED this project (no "Content root path" line for it in Editor.log)
+```
+
+While his Unity window was **open on the project** (his screenshot: `Assets` showing `Art`, `Content`,
+`Resources`, `Scripts`), and his own `=== UNITY: DID IT OPEN? ===` block printed the line that proves it:
+
+```
+Content root path: C:\Users\User\HR-ZeroDay\unity\
+WorkingDir: C:/Users/User/HR-ZeroDay/unity
+```
+
+Two faults in one line of the script:
+
+1. The launcher passes `-logFile <repo>\unity-import.log`. **Unity writes that file and does not write
+   `Editor.log`.** The watcher then read `Editor.log`, whose size never changed -- hence `545,044 KB` printed six
+   times, identical, which is what a file nobody is writing to looks like.
+2. Because `Editor.log` still ended with the **previous** session, the "did it open" block found an old
+   `Content root path` and printed it as this run's answer. That is the same false green as BUG-145, one file over.
+
+**Fix.** The watcher now reads the file the launch actually writes (`$log`, with `Editor.log` only as a
+fallback), the miss message points at that file and tells him to read its last 40 lines, and the hint no longer
+blames the Hub for a project that is plainly loaded.
+
+## BUG-149 -- "it is already open" was never asked, so the script launched a second editor
+
+His question, twice: *"do I open unity hub and open the unity editor? Or more things to do"* -- both times the
+editor was already on screen. The script could not say so, so it started another one.
+
+**Fix.** Before launching anything, it reads the tail of `Editor.log` for a `Content root path` naming **this**
+project. If it is there:
+
+```
+  [ok]   this project is ALREADY loaded -- its editor wrote this, and the editor is up:
+         Content root path: .../HR-ZeroDay/unity\
+       Nothing to open. Go to that Unity window and use the menu: HR//0D > Setup Project.
+
+  ALREADY OPEN -- this run opened nothing and changed nothing in the editor.
+```
+
+Proven both ways against a fake `%LOCALAPPDATA%`: with this project's line it exits `ALREADY OPEN`; with only a
+**different** project's line it does not claim anything and carries on (and, with no editor installed, still
+refuses to launch).
+
+## BUG-150 -- the Hub project list is in the REGISTRY, not in `%APPDATA%`
+
+v130.37 scanned `%APPDATA%\UnityHub` and `%APPDATA%\Unity` for JSON and found fourteen files -- caches, sentry
+logs, a cli-plugin registry -- and **no project list**. On his box the Hub lists projects, so the list is not a
+file there. Unity's own forum threads on Hub 3 report the project paths living in the Windows registry
+(`RecentlyUsedProjectPaths*` under the Unity Hub software keys), which is why five rounds of file-name guesses
+kept coming up empty.
+
+**Fix.** The script now reads the registry as well, case-insensitively across four known key paths, and prints
+every project path it finds:
+
+- `[ok] registry: <key> holds N project path entr(ies)` and the paths themselves;
+- if this project is among them: `[ok] this project IS in the Hub registry list -- the Hub knows it`;
+- if not: `[warn] this project is NOT in the Hub registry list` plus the by-hand line
+  `Hub > Projects > Add > Add project from disk`.
+
+**It never writes the registry.** A wrong edit there breaks the Hub itself, and that is not a repair I can
+prove from here.

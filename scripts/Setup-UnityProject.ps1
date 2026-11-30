@@ -418,6 +418,15 @@ function Test-HubProjectList([string]$raw) {
     return $false
 }
 
+# The Unity registry keys the Hub 3 is known to use for its project list. Names are lowercased here and the
+# lookup is case-insensitive, so a differently-cased key on another install is still found.
+$HubRegHives = @(
+    'HKCU:\Software\Unity Technologies\Unity Hub',
+    'HKCU:\Software\Unity Technologies\UnityHub',
+    'HKCU:\Software\Unity\Unity Hub',
+    'HKCU:\Software\Unity Technologies\Unity Hub\Projects'
+)
+
 # ---------------------------------------------------------------- 4b. the Hub's shortcut list
 # v130.37, BUG-144: v130.34c-v130.36 guessed four file names under %APPDATA%\UnityHub and reported every
 # one "not present" while his Hub was listing two projects. The Hub is fine; the guess was wrong. So: look at
@@ -456,14 +465,50 @@ if ($hubDirs.Count -gt 0) {
             } catch { }
             Write-Host ("         {0,-46} {1,10:n0} B{2}" -f $rel, $f.Length, $tag) -ForegroundColor DarkGray
         }
+        # ---- BUG-150: the list may not be a file at all. Hub 3 is known to keep its project paths in the
+        # registry (RecentlyUsedProjectPaths-*); his box reported every file name "not present" twice while
+        # his Hub listed projects. So ASK THE REGISTRY, and print what it holds instead of guessing.
+        $regFound = @()
+        if ($env:OS -eq 'Windows_NT') {
+            foreach ($hive in $HubRegHives) {
+                if (-not (Test-Path -LiteralPath $hive)) { continue }
+                $hitKeys = @()
+                foreach ($k in @(Get-ChildItem -LiteralPath $hive -Recurse -ErrorAction SilentlyContinue)) {
+                    $names = @()
+                    try { $names = @($k.GetValueNames()) } catch { }
+                    $ours = @($names | Where-Object { $_ -like 'RecentlyUsedProjectPaths*' -or $_ -like '*ProjectPath*' })
+                    if ($ours.Count -gt 0) {
+                        foreach ($n in $ours) {
+                            $v = ''
+                            try { $v = [string]$k.GetValue($n) } catch { }
+                            if ($v) { $regFound += [pscustomobject]@{ Key = $k.Name; Name = $n; Value = $v } ; $hitKeys += $n }
+                        }
+                    }
+                }
+                if ($hitKeys.Count -gt 0) { Ok ("registry: {0} holds {1} project path entr(ies)" -f $hive, $hitKeys.Count) }
+                else { Write-Host ("       registry: nothing at {0}" -f $hive) -ForegroundColor DarkGray }
+            }
+        }
+        if ($regFound.Count -gt 0) {
+            $thisInReg = @($regFound | Where-Object { $_.Value.TrimEnd('\') -ieq $ProjectPath.TrimEnd('\') })
+            Write-Host ("       {0} project path(s) in the registry:" -f $regFound.Count) -ForegroundColor DarkGray
+            foreach ($r in ($regFound | Select-Object -First 12)) { Write-Host ("         " + $r.Value) -ForegroundColor DarkGray }
+            if ($thisInReg.Count -gt 0) { Ok 'this project IS in the Hub registry list -- the Hub knows it' }
+            else {
+                Warn 'this project is NOT in the Hub registry list -- the Hub does not know it yet'
+                Write-Host '       Fix, by hand (safe, nothing else changes): open the Hub > Projects > Add >' -ForegroundColor Yellow
+                Write-Host ('       Add project from disk > ' + $ProjectPath) -ForegroundColor Yellow
+                Write-Host '       The script does not write the registry: a wrong edit there can break the Hub itself.' -ForegroundColor DarkGray
+            }
+        }
     } else {
         Write-Host ("       no JSON files at all under {0}" -f ($hubDirs -join ', ')) -ForegroundColor DarkGray
     }
 } else {
     Write-Host '       neither %APPDATA%\UnityHub nor %APPDATA%\Unity exists on this account -- the Hub is not installed for this user' -ForegroundColor DarkGray
 }
-if ($hubCandidates.Count -eq 0) {
-    # nothing that looks like a list: fall back to the old names so the report still names what it looked for
+if ($hubCandidates.Count -eq 0 -and $regFound.Count -eq 0) {
+    # nothing that looks like a list anywhere: fall back to the old names so the report names what it looked for
     $hubCandidates = @(
         (JP $env:APPDATA 'UnityHub\projects-v1.json'),
         (JP $env:APPDATA 'UnityHub\projects-v2.json'),
@@ -473,12 +518,15 @@ if ($hubCandidates.Count -eq 0) {
     foreach ($c in $hubCandidates) {
         if (-not (Test-Path -LiteralPath $c)) { Write-Host "       not present either: $c" -ForegroundColor DarkGray }
     }
-    Write-Host '       (the Hub keeps its list somewhere this scan cannot see -- add the project in the Hub by hand: Add > Add project from disk)' -ForegroundColor DarkGray
+    Write-Host '       (no project list in a file and none in the registry -- add the project in the Hub by hand: Add > Add project from disk)' -ForegroundColor DarkGray
 }
 # the list that already names this project wins; otherwise the biggest one (that is where entries accumulate)
 $hubList = @($hubCandidates | Where-Object { $known -contains $_ }) + @($hubCandidates) |
            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $hubList) { $hubList = $null }
+if (-not $hubList -and $regFound.Count -gt 0) {
+    Ok 'the Hub keeps this list in the registry on your box -- done asking about files'
+}
 if ($hubList -and (Test-Path -LiteralPath $hubList)) {
     Ok ("using the list at {0}" -f $hubList)
     if ($DryRun) { Write-Host '       dry run: it is read, not written -- and no backup copy is made' -ForegroundColor DarkGray }
@@ -519,7 +567,7 @@ if ($hubList -and (Test-Path -LiteralPath $hubList)) {
         Warn "the list could not be read as JSON ($($_.Exception.Message)) -- the backup above is untouched"
     }
 } else {
-    Warn 'no Hub project list on this account -- the Hub has not written one this scan can see'
+    if ($regFound.Count -eq 0) { Warn 'no Hub project list on this account -- the Hub has not written one this scan can see' }
     Write-Host '       That does NOT stop the project opening. To list it: Hub > Projects > Add > Add project from disk.' -ForegroundColor DarkGray
 }
 
@@ -544,12 +592,37 @@ if ($NoLaunch) {
     Write-Host '  REPAIR ONLY -- nothing opened. Run without -NoLaunch to open it.' -ForegroundColor Cyan
     exit 0
 }
+# ---- BUG-148b: is it ALREADY open on this project? His answer, twice, was "it is already on screen". ----
+$edLogPre = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
+if ($edLogPre -and (Test-Path -LiteralPath $edLogPre)) {
+    $pre = Get-LogTail $edLogPre -lines 600 -windowKB 256
+    $preRoot = $pre | Where-Object { $_ -like '*Content root path:*' -and $_ -like ('*' + $ProjectPath + '*') } |
+               Select-Object -Last 1
+    if ($preRoot) {
+        $knownOpen = $true
+        Ok 'this project is ALREADY loaded -- its editor wrote this, and the editor is up:'
+        Write-Host ('         ' + ([string]$preRoot).Trim()) -ForegroundColor DarkGray
+        Write-Host '       Nothing to open. Go to that Unity window and use the menu: HR//0D > Setup Project.' -ForegroundColor Cyan
+        Write-Host '       (If that menu is missing, the editor is still importing scripts: wait for the bar.)' -ForegroundColor DarkGray
+    }
+}
+
+if ($knownOpen -and -not $ForceLaunch) {
+    Write-Host ''
+    Write-Host '  ALREADY OPEN -- this run opened nothing and changed nothing in the editor.' -ForegroundColor Cyan
+    exit 0
+}
 if (-not $editorExe) {
     Write-Host ''
     Bad 'not opening anything: install the editor above, then run this again'
     exit 1
 }
 $busy = @(Get-Process -Name 'Unity' -ErrorAction SilentlyContinue)
+if ($knownOpen -and -not $ForceLaunch) {
+    Write-Host ''
+    Write-Host '  ALREADY OPEN -- this run opened nothing and changed nothing in the editor.' -ForegroundColor Cyan
+    exit 0
+}
 if ($busy.Count -gt 0 -and -not $ForceLaunch) {
     # v130.34c: his log had TWO Unity processes while he was asking how to open the project. Launching a third
     # is how a Library gets locked and an import gets thrown away, so this refuses and tells him how to look.
@@ -566,9 +639,16 @@ if ($busy.Count -gt 0 -and -not $ForceLaunch) {
 }
 
 Step 'opening the project (this is the step the Hub does for you)'
+# v130.38, BUG-148: -logFile sends Unity's log to THAT file and nowhere else. So the evidence this script
+# waits for was being written to unity-import.log while the script watched Editor.log, which sat at its old
+# size (his run: "the log is 545,044 KB" six times, unchanged) and then got read for the "did it open" line,
+# where it found the PREVIOUS session's Content root path. The watcher was looking in the wrong file.
 $log = Join-Path $repo 'unity-import.log'
 if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue }
 $argList = @('-projectPath', ('"' + $ProjectPath + '"'), '-logFile', ('"' + $log + '"'))
+# A path that was launched, or that we can see has already loaded (his box: the editor was open BEFORE this
+# script ran, and its Content root path is in Editor.log already).
+$knownOpen = $false
 Write-Host ("       " + $editorExe + ' ' + ($argList -join ' ')) -ForegroundColor DarkGray
 try {
     # where the log ends NOW: only lines written after this are about this launch
@@ -593,7 +673,12 @@ try {
     # "did it open" is a question with a file for an answer. This waits up to 90 s for that file to mention
     # THIS project, then prints the lines that do. If nothing appears, it says so instead of pretending.
     Step 'watching Unity'"'"'s own log for this project (up to 90 s)'
-    $edLog = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
+    # BUG-149: with -logFile given, THIS is the file that will say what happened. Editor.log is only a
+    # fallback. The old code watched Editor.log alone and reported the log it had not been writing to.
+    $edLog = $log
+    if (-not (Test-Path -LiteralPath $edLog)) {
+        $edLog = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $log }
+    }
     $found = $false
     $otherSeen = $false
     if ($edLog) {
@@ -637,9 +722,10 @@ try {
     }
     if (-not $found) {
         Warn 'Unity has not LOADED this project (no "Content root path" line for it in Editor.log)'
-        Write-Host ("       its log: " + $edLog) -ForegroundColor DarkGray
-        Write-Host '       If the Hub window opened instead of the project, click the project in Hub > Projects,' -ForegroundColor Yellow
-        Write-Host '       or: Hub > Add > Add project from disk > the path above. Then run this script again.' -ForegroundColor Yellow
+        Write-Host ("       the log this run was writing: " + $log) -ForegroundColor DarkGray
+        Write-Host ("       if it exists, its last lines are the answer:  Get-Content '" + $log + "' -Tail 40") -ForegroundColor Yellow
+        Write-Host '       A LOADED project prints "Content root path: <your project>". If that line is not there,' -ForegroundColor Yellow
+        Write-Host '       the editor did not finish loading -- open HR-ZeroDay\unity from the Hub and watch the bar.' -ForegroundColor Yellow
     }
     Write-Host ''
     Write-Host "  If it does not open, send me this file: $log" -ForegroundColor Yellow
