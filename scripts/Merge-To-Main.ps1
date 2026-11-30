@@ -1,4 +1,4 @@
-# HR//0D -- MERGE front-end INTO MAIN, SAFELY (v130.24)
+﻿# HR//0D -- MERGE front-end INTO MAIN, SAFELY (v130.24)
 #
 # The player asked, in their own words: "I would also like to merge to main."
 #
