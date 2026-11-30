@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Set the Unity project up again: repair whatever the editor needs to open it, then open it.
 

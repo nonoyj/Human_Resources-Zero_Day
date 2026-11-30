@@ -42,7 +42,30 @@ namespace HRZeroDay.Game
         /// <summary>0..1, ramped. The rig multiplies its lamp source by this.</summary>
         public float level = 1f;
 
-        private SpriteRenderer _sr;      // may be null: the lamp LAYER is the renderer, not this object
+        /// <summary>
+        /// The lamp LAYER's renderer (L_lamp), handed in by DeskSceneBuilder. May be null: this object is a
+        /// controller, not the fixture.
+        ///
+        /// ---- v130.45, BUG-169: WHY THE PLAYER'S LAMP WARNED EVEN THOUGH THE LAYER EXISTED ---------------
+        /// The player's console, v130.44:
+        ///     "[HR//0D] the lamp is switching, but no renderer is bound to it -- the light will change and
+        ///      the fixture will not. Run HR//0D > Build Desk Scene."
+        /// and `Build Desk Scene` did not help, because the scene was never the problem: `desk_layout.json`
+        /// HAS a `lamp` layer, and the builder binds it every time it builds. The problem is what happens
+        /// AFTER the build. `_sr` was a plain private field with no [SerializeField], so it was not written
+        /// into the .unity file at all: Build Desk Scene bound it, saved the scene, and the saved scene
+        /// recorded a LampView holding NULL. On Play, Awake found no SpriteRenderer on this object (there
+        /// never was one by design), so the field started null and NOTHING ever rebound it. The warning was
+        /// therefore correct and the advice on the end of it was wrong.
+        ///
+        /// Two things fix it and both are cheap:
+        ///   1. [SerializeField], so a binding made while the scene is built is actually saved with it;
+        ///   2. a lazy look-up, so a scene built by an OLDER version -- which is what the player has on disk
+        ///      right now -- heals itself instead of telling him to rebuild something that is not broken.
+        /// </summary>
+        [SerializeField] private SpriteRenderer _sr;
+        /// <summary>The fixture layer's name, as DeskSceneBuilder names it: "L_" + desk_layout.json's id.</summary>
+        public const string FixtureLayerName = "L_lamp";
         private bool _warned;
         private Color32 _on = new Color32(255, 255, 255, 255);
         private Color32 _off = new Color32(150, 150, 150, 255);
@@ -63,6 +86,24 @@ namespace HRZeroDay.Game
             // TryGetComponent, not GetComponent: this object is a CONTROLLER that stands next to the lamp
             // layer, and the layer may not exist yet (or at all). Null is a legal state here.
             if (!TryGetComponent(out _sr)) _sr = null;
+            // A scene saved by a version without [SerializeField] arrives here with a null binding and a
+            // perfectly good layer beside it (BUG-169). Find it rather than warn about it.
+            if (_sr == null) _sr = FindFixture();
+            if (_sr != null && _halo == null) BindHalo(_sr);     // the halo came back too, or there is none
+        }
+
+        /// <summary>
+        /// The fixture layer, wherever the desk was built. BUG-169: a controller must be able to find the
+        /// thing it controls when it is loaded from a scene file, because a scene file only carries what is
+        /// serialized -- and a missing renderer is not a reason to stop switching the light.
+        /// </summary>
+        private SpriteRenderer FindFixture()
+        {
+            Transform t = null;
+            if (transform.parent != null) t = transform.parent.Find(FixtureLayerName);
+            if (t == null && transform.root != null) t = transform.root.Find(FixtureLayerName);
+            if (t == null) return null;
+            return t.GetComponent<SpriteRenderer>();
         }
 
         /// <summary>The lamp layer's renderer, handed in by DeskSceneBuilder once the layer exists.</summary>
@@ -72,7 +113,7 @@ namespace HRZeroDay.Game
             if (_sr != null) _sr.color = level > 0.5f ? _on : _off;
         }
 
-        public bool HasRenderer { get { return _sr != null; } }
+        public bool HasRenderer { get { return _sr != null || FindFixture() != null; } }
 
         /// <summary>Called every frame by DeskLightDriver. Cheap: only touches the renderer on a change.</summary>
         public void SetOn(bool on)
@@ -94,11 +135,21 @@ namespace HRZeroDay.Game
                 _sr.transform.localScale = new Vector3(k, k, 1f);
                 PaintHalo();          // the shade's own halo follows the switch, in the same frame
             }
-            else if (!_warned)
+            if (_sr == null)
+            {
+                // last chance, on the frame the player actually switches it (BUG-169)
+                _sr = FindFixture();
+                if (_sr != null) { _sr.color = level > 0.5f ? _on : _off; BindHalo(_sr); PaintHalo(); }
+            }
+            if (_sr == null && !_warned)
             {
                 _warned = true;
-                Debug.LogWarning("[HR//0D] the lamp is switching, but no renderer is bound to it -- the " +
-                                 "light will change and the fixture will not. Run HR//0D > Build Desk Scene.");
+                // The old text said "Run HR//0D > Build Desk Scene", which was wrong: the scene is not the
+                // thing that was missing. Say what is actually absent, and what would put it there.
+                Debug.LogWarning("[HR//0D] the lamp is switching but the desk has no '" + FixtureLayerName +
+                                 "' layer, so there is no fixture to change. The light still works. " +
+                                 "desk_layout.json should list a 'lamp' layer -- re-run HR//0D > Build Desk " +
+                                 "Scene only if that layer is missing from the layout.");
             }
         }
 
@@ -139,7 +190,10 @@ namespace HRZeroDay.Game
         /// not a boundary -- above ~6/16 the rim is a shape.</summary>
         public const int HaloRimCoverage = 3;
 
-        private SpriteRenderer _halo;
+        /// <summary>Same trap as `_sr` (BUG-169): runtime-created, not serialized, null after a scene load.
+        /// Found by name before it is created, so healing an old scene does not paint a SECOND halo.</summary>
+        [SerializeField] private SpriteRenderer _halo;
+        public const string HaloName = "LampHalo";
 
         /// <summary>
         /// Creates (once) the halo sprite behind the fixture and sizes it. Called by the desk builder with the
@@ -148,9 +202,11 @@ namespace HRZeroDay.Game
         public void BindHalo(SpriteRenderer fixture)
         {
             if (fixture == null) return;
+            // an older scene already carries the halo child but not the field (BUG-169): adopt it
+            if (_halo == null) _halo = fixture.transform.Find(HaloName)?.GetComponent<SpriteRenderer>();
             if (_halo == null)
             {
-                var go = new GameObject("LampHalo");
+                var go = new GameObject(HaloName);
                 go.transform.SetParent(fixture.transform, false);
                 _halo = go.AddComponent<SpriteRenderer>();
                 _halo.sprite = HaloSprite();

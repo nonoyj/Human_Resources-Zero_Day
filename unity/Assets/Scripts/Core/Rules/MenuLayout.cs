@@ -636,11 +636,29 @@ namespace HRZeroDay.Core.Rules
         /// <summary>The lamp's chimney and shade: clicking it toggles the room light.</summary>
         public static bool InLamp(int x, int y)
         {
-            // v130.5 (the player: "nothing pops out when the lamp is clicked"). The hit box was a 36 px column
-            // down the middle of a 56x132 sprite, so it caught 63% of the fixture's painted pixels -- and the
-            // part it MISSED was the shade, which is the only part of a lamp a player aims at. A target is
-            // where the object is drawn, not where someone guessed its middle was.
-            return x >= LampX - 2 && x < LampX + LampW + 2 && y >= LampY && y < LampY + LampH;
+            // The hit box was a 36 px column down the middle of a 56x132 sprite, so it caught 63% of the
+            // fixture's painted pixels -- and the part it MISSED was the shade, the only part of a lamp a
+            // player aims at (v130.5). A target is where the object is DRAWN.
+            //
+            // ---- v130.45, BUG-168: AND THEN IT WAS TOO GENEROUS ------------------------------------
+            // The player: "the lamp in the menu can be clicked anywhere near it, not exactly in it." He was
+            // describing 2 px of slop plus a width nobody had measured. `menu/lamp.png` is a 56x132 file whose
+            // INK is only x 8..52 and y 0..119: twelve empty rows at the bottom, and a fixture that is 2 px
+            // wide for most of its height. The old box accepted x 420..479 and y 62..193, i.e. 10 px of
+            // NOTHING either side of the lamp and 13 px of NOTHING under its base -- so a click on the desk
+            // beside or below it switched it. That is exactly what "anywhere near it" means.
+            //
+            // The rects below are the fixture's own three parts, MEASURED off the PNG's alpha channel (the
+            // gate `the menu lamp answers where it is drawn` re-measures them from the file every round):
+            //   the shade  ink x 8..52,  y  0..57   -> canvas x 430..474, y  62..119
+            //   the pole   ink x 27..28, y 55..113  -> canvas x 449..450, y 117..175
+            //   the base   ink x 19..36, y 114..119 -> canvas x 441..458, y 176..181
+            // The pole is widened to the BASE's own width (18 px), because a 2 px target cannot be aimed at
+            // and the widening stays inside the fixture's own outline. Nothing outside that outline answers.
+            if (x >= 430 && x <= 474 && y >= 62 && y <= 119) return true;        // the shade
+            if (x >= 441 && x <= 458 && y >= 119 && y <= 176) return true;       // the pole (base-width)
+            if (x >= 441 && x <= 458 && y >= 176 && y <= 181) return true;       // the base
+            return false;
         }
 
         /// <summary>The keyboard on the desk: the first hint that the desk is a surface, not a backdrop.</summary>

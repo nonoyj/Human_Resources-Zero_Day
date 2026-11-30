@@ -19,23 +19,25 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.44 -- 2026-11-25.
+**Last updated:** v130.45 -- 2026-11-25.
 
 ---
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-The game is built and **runs**; what has been failing for several rounds is **aim**. v130.44 found the second and
-larger half of it, from the player's own words: *"the left side of the screen the cursor is off to the right, the
-right side of the screen, the cursor is off to the left."* That is a **scale** error -- zero in the middle,
-growing both ways -- and the cause is that `DeskSceneBuilder.ConfigureCamera` fits the whole canvas and lets the
-slack fall outside it (correct: the room is never cropped), so on any window that is not 16:9 the canvas is drawn
-**inside** the window with bars, while the pointer conversion treated the **window** as the canvas. Every pointer
-position was stretched sideways. v130.43's mirror (BUG-165) was the y half of the same "the conversion is not the
-renderer" family; this is the x half. Both are now one function that asks the camera where the canvas really is,
-and both were held in place by gates that **fed the conversion the convention it expected** -- the same
-self-agreement twice. **What is unproven is the only thing that matters: whether the pointer lands on what you
-aim at, at the edges, on your machine.**
+The game is built and **runs**; what has been failing for several rounds is **aim**, and v130.44 closed the
+pointer half of it -- you confirmed the cursor. v130.45 did not chase the remaining six faults with guesses: two
+of them were **measured**, and two of those measurements turned out to be the same bug wearing different clothes.
+The menu lamp answered **10 px of empty desk either side of itself and 12 px below its base**, because its target
+was the sprite's bounding box and `lamp.png` is a shade, a 2-pixel pole and a base with twelve empty rows under
+it -- *"clicked anywhere near it, not exactly in it"* was a measurement, and it is now the fixture's own ink. Then
+the bigger one: **a binding made by `Build Desk Scene` was never saved with the scene.** Four plain private
+fields -- the lamp's renderer, the monitor's glass and texture, the overlay's panel -- were written into the
+`.unity` file as `null`, so on Play the lamp warned that no renderer was bound while `L_lamp` sat right there, the
+tube drew as a bezel with no picture, and the verdict after APPROVE/REJECT painted into a panel that did not
+exist. One null, four symptoms. Both are fixed, gated, and negative-controlled. **What is still unproven: the
+page pads inside LETTER and HELP**, which do not share that cause -- the state dump now prints exactly what the
+open page has, so the next report answers it with a fact.
 
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 
@@ -53,6 +55,11 @@ aim at, at the edges, on your machine.**
 | *"the left side of the screen the cursor is off to the right, the right side of the screen, the cursor is off to the left"* / *"The background tv screens and lamp is not"* / *"I can't seem to click anything in the letters button, the same with the help. The alerts close button does work."* | **BUG-166.** The camera letterboxes the canvas; the conversion used the whole window as the canvas (`mouse_x / width * 480`). Measured at 2000x900: the canvas is drawn 60 px in from each edge, so the conversion is off by +60 px at the left, 0 in the middle, -60 at the right. `FindAt` -- hover and press for the applicants' parts -- was the last hand-rolled copy and is now routed through the same function. ALERTS' CLOSE survived because the sideways stretch is gentlest at the canvas centre and that plaque is 46 px wide. The page gate could not see any of it: it converted a pad to a screen point and back through **the same proportion**, and all three of its windows were 16:9 or wider-than-canvas. Now `CanvasRectOnScreen` asks the camera, the page gate asks the **camera** as an independent witness, and 6 window shapes are tested including 2000x900 and 2560x1080. | **FIXED (waiting on your aim)** |
 | *"It feels wierd hovering like everything does not match my mouse location"* / *"Hovering goes up as I go down or vice versa"* | **BUG-165.** `ReadValue()` gives screen px with (0,0) at the **bottom-left, y up** -- the same origin as the canvas. `GameInputRouter` treated it as y-down and flipped it **twice** (`1f - y/h`, then `ReferenceHeight - p.Y`): a mirror about canvas y = 135. Four of five call sites did it; only the desk's hotspot path was y-up and correct. Hidden by the front door's rows living at y 92..148, almost mirror-invariant about 135 -- so rows hovered *scrambled* rather than reversed, while the lamp, keyboard and corner pads mirrored outright. Now one function (`ScreenToCanvas`, fed `ReadValue()` unchanged) plus one explicit `ScreenToCanvasTopDown`; exactly one `ReferenceHeight -` flip remains in the file. New gate `pointing_at_a_row_lights_that_same_row` goes red in four places when the old line is restored. | **FIXED (waiting on your hover)** |
 | *"URP Global Settings Asset has been created for you"* | Benign. Unity 6 creates it on first open of any URP project. Nothing to fix; do not delete it. | **NOT A BUG** |
+| *"the lamp in the menu can be clicked anywhere near it, not exactly in it"* | **BUG-168, measured.** `MenuLayout.InLamp` took the sprite's 56x132 box plus 2 px. The PNG's ink is `x 8..52, y 0..119`, and `Blit` puts PNG row 0 at canvas y 62 -- so the target reached **10 px of empty desk either side and 12 px below the base**. Now three rects measured off the ink (shade / pole / base); the pole is widened from its true 2 px to the base's own 18 px so it can be aimed at. A new gate reads the PNG's alpha and `MenuLayout`'s rects and refuses both a miss and an over-reach. | **FIXED (waiting on your tap)** |
+| *"the lamp is switching, but no renderer is bound to it ... Run HR//0D > Build Desk Scene"* | **BUG-169.** You ran it and nothing changed, because the scene was never the problem. `_sr` was a plain private field, so the scene was **saved with null in it**, and the only thing that ever set it (`DeskSceneBuilder.Bind`) runs while the scene is being BUILT. Plain `[SerializeField]` + a look-up on load, and the warning now names what is actually missing. | **FIXED (waiting on your Play)** |
+| *"the monitor is off"* | **BUG-169b**, the same null. The glass sprite, `_tex` and `_glass` are all created in `Initialise`, which only the builder calls -- so a loaded scene drew a lit bezel with no picture in it. `MonitorScreenView.EnsureGlass()` rebuilds the tube on the first `Bind` after load. | **FIXED (waiting on your eyes)** |
+| *"no text after APPROVE/REJECT"*, *"applicant hotspots dead"* | **BUG-169c**, the same null again. `DeskEvidenceOverlay.Repaint` begins `if (!_ready || _panel == null) return;` and `_panel` was set only by `Initialise`, from the builder. The click was **never** the problem: the verdict and the body-part callout both paint into that panel. `EnsureReady()` relinks it on the first paint. | **FIXED (needs your Play to confirm)** |
+| *"the pads inside LETTER / HELP do not respond"* | **NOT THE SAME CAUSE, and not yet proven.** The pads come from `HudRules.Objects` and are hit-tested against a list rebuilt every `Update`; `HudClick` does run while a page is open. The state dump now prints each pad's id, rect and state for the open page (and, for the applicant, each part's canvas centre with whether the router's own round-trip reaches it). **This one needs your dump, not another theory.** | **BROKEN (waiting on your state file)** |
 
 ---
 
@@ -72,21 +79,22 @@ nothing else.* Every one of these four had a green gate at the time.
 
 ---
 
-## 4. FIXES IN THIS ROUND (v130.42), WITH THE PROOF
+## 4. FIXES IN THIS ROUND (v130.45), WITH THE PROOF
 
 | Fix | Files | Proof |
 |---|---|---|
-| **`Diagnostics.cs` compiles.** The type is named in full (`UnityEditor.Compilation.CompilationPipeline`), the `#if UNITY_EDITOR` wrapper is gone, and `Application.platform` was added to the stub universe -- the error behind the error | `Editor/Diagnostics.cs`, `UnityStubs/UnityStubs.cs`, `UnityStubs/EditorAssemblyStubs.cs` (new) | CompileCheck **0 Error(s)** with `UNITY_EDITOR` defined; the file is now compiled on every run, not skipped |
-| **The gate compiles BOTH targets Unity compiles** -- editor and **player** | `CompileCheck.csproj` (defines `UNITY_EDITOR`), `CompileCheckPlayer.csproj` (**new**: no `UNITY_EDITOR`, no `Editor/`) | editor **0 Error(s)**, player **0 Error(s)**. The player pass had never existed; it is the only thing that ever reads `#if !UNITY_EDITOR` code in `GameBoot.cs` |
-| **No file may hide behind a guard the gate does not define** | `check_asmdefs.py`, `RepoShapeTests.cs` | three negative controls: guard in `Editor/` FAILS, guard on a symbol nothing defines FAILS, legitimate `#if UNITY_EDITOR` in `Game/` PASSES |
-| **The self-check asks questions it can answer** | `HRZeroDayMenu.cs` | `every asset-existence check asks for an asset, not for an importer`; negative control puts the bad call back and fails |
-| **A scene that did not save is now an error, not a cheerful line** | `HRZeroDayMenu.cs` | `SaveScene`'s bool and a real `SceneAsset` lookup; the success line cannot print over a missing scene |
-| **Six duplicate compiles** | `CoreTests.csproj` | `0` occurrences of `CS2002` (was 6 in your log) |
+| **The menu lamp's target is the fixture, not its bounding box** (BUG-168) | `Core/Rules/MenuLayout.cs`, `tools/art/check_menu_lamp_target.py` (new), `tools/CoreTests/MenuTests.cs`, `scripts/Test-ArtPipeline.ps1` | New gate reads `lamp.png`'s alpha and the rects out of `MenuLayout`: **1366 ink pixels, 0 missed, 0 accepted pixels outside the fixture's own outline**. Old box restored as a negative control: gate FAILs, `MenuTests` throws on the empty top-left corner |
+| **A builder's binding now survives the scene file** (BUG-169) | `Desk/LampView.cs`, `Desk/MonitorScreenView.cs`, `Interaction/DeskEvidenceOverlay.cs` | `[SerializeField]` + a look-up on load. `tools/check_scene_bindings.py` (new) found two of the four fields on its own. Negative control: without the fix it names `MonitorScreenView._sr` and `DeskEvidenceOverlay._panel` |
+| **The lamp's warning says what is actually missing** | `Desk/LampView.cs` | It used to send you to `Build Desk Scene`, which was the one thing that was fine. It now names `L_lamp` and the layout, and the light still works |
+| **A halo cannot be painted twice** | `Desk/LampView.cs` | `BindHalo` adopts an existing `LampHalo` child before creating one -- a healed scene would otherwise have had two |
+| **Three scripts had no BOM and the encoding gate had been failing on them** | `scripts/Clean-OldFiles.ps1`, `Install-UnityEditor.ps1`, `Setup-UnityProject.ps1` | `Test-Scripts.ps1` now ends **All scripts healthy** -- the first round with **zero FAIL lines** in it |
+| **The stub had no `Transform.parent` / `.root`** | `tools/UnityStubs/UnityStubs.cs` | A view that walks up the hierarchy to find what it controls could not compile, let alone be tested. Both are real Unity members |
+| **The state dump now covers the two unproven faults** | `Interaction/RuntimeStateDump.cs`, `Interaction/GameInputRouter.cs` (`CanvasOfForTest`) | It prints, for the open page, each pad's id/rect/state, and for the applicant each part's canvas centre with whether the router's own round-trip reaches it |
 
-**Round gates:** CoreTests **ALL TESTS PASSED** (327 PASS lines); CompileCheck **editor 0 Error(s)**; CompileCheck
-**player 0 Error(s)**; `check_asmdefs` **PASS**; `write_asset_metas` **PASS 121**; `write_unity_metas` **PASS 195**;
-ArtPipeline **ART PIPELINE OK, PARTIAL** (2 skips need Pillow, absent on your box too); orders **PASS 12**; ASCII
-**PASS**; PowerShell **PASS 24**.
+**Round gates:** CoreTests **ALL TESTS PASSED** (330 PASS lines); CompileCheck **editor 0 Error(s)**; CompileCheck
+**player 0 Error(s)**; ArtPipeline **42 [ok], 0 FAIL** (`PARTIAL` only because `dotnet` is not on this sandbox's
+PATH for the in-script check and Pillow is absent on your box too); `check_scene_bindings` **PASS**;
+`check_menu_lamp_target` **PASS**; Test-Scripts **All scripts healthy**; ASCII **PASS**.
 
 ---
 
@@ -152,18 +160,11 @@ have never been looked at by a human.
 
 ## 7. WHAT IS OWED BY YOU (nothing can close these without you)
 
-| # | Item | Why it matters |
+| What | Why it needs you | What to do |
 |---|---|---|
-| **A1** | Paste the v130.41 block, send `gate-v130.41.log` | The gates run on *your* machine; mine cannot see your editor version's behaviour |
-| **A1b** | **If Play is still blocked: `HR//0D > Write Diagnostics File` and send me `Library/HRZeroDay-diagnostics.txt`** | This is the whole reason v130.41 exists. A screenshot of a console cannot name a compile error; that file can, and it contains every error line and every `.asmdef` |
-| **A1c** | After your first Play this round, also send `Library/HRZeroDay-runtime.txt` (`HR//0D > Open Runtime Log`) | It says whether `Camera.main` exists, whether the mouse exists, and which camera is where -- the three facts that decide whether a pointer can work |
-| **A2** | **Can you hover and click now?** Click the applicant, press L, press A | This is THE question of the round. Every previous round died here |
-| **A3** | The **LETTER** screenshot -- "COVER LETTER", "MIRA VOSS", no welded pairs | Owed since v130.35. Every letter gate is green and **nobody has ever seen the page** |
-| **A4** | The **HELP** screenshot -- "FINDING THINGS" | Owed since v130.35, same reason |
-| **A5** | The menu screen with all features (the full front-door list) | **NOT DECIDED** -- needs your choice: what belongs on it |
-| **A6** | 120 s or 180 s per applicant now that a day can be 5? | **NOT DECIDED** (I recommend 120) |
-
----
+| **One Play, four seconds, then the state file** | Three of this round's fixes are proven in source and cannot be proven in behaviour without the running scene: the lamp fixture, the monitor picture, and the verdict text. The dump reads the SCENE, which the repo does not contain. | Run the v130.45 paste, press Play, wait **4 s**, then send `Library/HRZeroDay-state.txt` (or use `HR//0D > Write Runtime State File (while playing)`). The lines that matter: `renderer bound`, `sprite NULL`, `panel bound`, and the page-pad block. |
+| **A tap on the page pads while the letter is open, then the dump again** | The pads are the one fault this round did **not** explain, and I am not going to invent a fifth theory for it. The dump's `LETTER open, page 1 of N` block either lists `PrevPage`/`NextPage` with rects or prints `MISSING from the live layer` -- and those are two different bugs. | Open the letter with `L`, then `HR//0D > Write Runtime State File (while playing)`, and send it. |
+| **An eye on the menu lamp** | The target is now the fixture's own ink, measured. That is the drawing, not your hand. | Hover the desk **under** the lamp: nothing should light up. Hover the shade: it should. |
 
 ## 8. MY RECOMMENDATIONS, IN ORDER (smallest first)
 
@@ -211,4 +212,5 @@ At the end of every round I will, in this order:
 |---|---|
 | v130.40 | Created. BUG-152/153/154 added; the blocker chain written out; 322 CoreTests; P1 step 10 closed. |
 | v130.42 | **BUG-161**: the diagnostics file he asked for was itself a compile error, and the gate had been blind to it (`#if UNITY_EDITOR`). Compiles both targets now, editor and player. **BUG-162** the self-check that could not pass. **BUG-163** unread `SaveScene` result. **BUG-164** six files compiled twice. |
+| v130.45 | **BUG-168** the menu lamp's target measured off the PNG's ink instead of its bounding box. **BUG-169** a builder's binding is not saved with the scene -- one null, four of his six faults (lamp fixture, monitor picture, verdict text, callout text). Two new gates, both negative-controlled, both installed in `Test-ArtPipeline`. Three BOM-less scripts fixed; `Test-Scripts` is now clean. |
 | v130.41 | His two reports answered: **BUG-155** (370/370 metas now pin an uncompressed platform override), **BUG-157** (the package `using` that blocked Play mode is gone; the slicer is reflection-only), **BUG-156** (orphan metas), **BUG-158** (the diagnostics file). Three new gates, all negative-controlled. 325 CoreTests. |

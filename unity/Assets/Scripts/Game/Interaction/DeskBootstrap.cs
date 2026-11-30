@@ -793,6 +793,9 @@ namespace HRZeroDay.Game.Interaction
         /// It is an OVERRIDE, not a replacement: `ScreenStateNow()` still owns the three automatic cases, and
         /// the override can only ever turn the tube OFF (never force it on during the ending or the walk).
         /// </summary>
+        /// <summary>Set by the HR//0D menu or a key to force a state dump on the next frame (v130.45).</summary>
+        public bool showStateDump;
+
         public bool MonitorSwitchOff { get { return _monitorOff; } }
         private bool _monitorOff;
 
@@ -1361,6 +1364,14 @@ namespace HRZeroDay.Game.Interaction
 
         private void Update()
         {
+            // THE STATE DUMP, ONCE, FOUR SECONDS IN (v130.45). It asks the RUNNING scene what it has, because
+            // six faults in the last report could not be settled from the source: the lamp says no renderer is
+            // bound although the layout has a lamp layer, the glass is drawn but prints nothing, the pads are
+            // drawn but do not answer. None of that is visible in the repo. It is wrapped, so a diagnostic can
+            // never be the reason Play fails.
+            if (showStateDump) { showStateDump = false; RuntimeStateDump.Dump(this, true); }
+            else RuntimeStateDump.Tick(this);
+
             // THE SUMMARY'S CLOCK (v119.7). One float, advanced only while the summary is up, so the
             // transition is a function of how long the player has been looking at it and not of frame count.
             if (_showingDaySummary) _summaryElapsed += Time.unscaledDeltaTime;

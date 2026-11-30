@@ -93,6 +93,10 @@ namespace UnityEngine
         public Quaternion rotation;
         public void SetParent(Transform p, bool worldStays) { }
         public Transform Find(string n) { return null; }
+        // real Unity members that the stub was missing; a view that walks UP the hierarchy to find the thing
+        // it controls cannot be compiled -- or tested -- without them (BUG-169).
+        public Transform parent { get { return null; } }
+        public Transform root { get { return this; } }
     }
     public class GameObject : Object
     {

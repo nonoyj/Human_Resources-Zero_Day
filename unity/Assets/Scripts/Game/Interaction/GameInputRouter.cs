@@ -838,13 +838,17 @@ namespace HRZeroDay.Game.Interaction
         /// layout's scaleFactor, so the world position is converted by ppu and multiplied by the parent
         /// chain's scale -- Unity's lossyScale already includes it.
         /// </summary>
-        private Vector2 CanvasOf(HotspotInteractor hotspot)
+        /// <summary>The same call the hit-test makes, reachable from the state dump (BUG-169's report).</summary>
+        public static Vector2 CanvasOfForTest(HotspotInteractor hotspot)
         {
+            if (hotspot == null) return Vector2.zero;
             var p = hotspot.transform.position;
             float scale = hotspot.transform.lossyScale.x;
             if (scale <= 0f) scale = 1f;
             return new Vector2(p.x * ReferencePpu / scale, p.y * ReferencePpu / scale);
         }
+
+        private Vector2 CanvasOf(HotspotInteractor hotspot) { return CanvasOfForTest(hotspot); }
         // ==================================================================== the press path, testable
         // (v130.32, BUG-127). The two functions below are the router's OWN arithmetic, exposed so a gate can drive
         // the press path without a scene. They are not copies: `EncodePressForTest` calls the same

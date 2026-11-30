@@ -784,35 +784,51 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// THE LAMP'S TARGET IS THE LAMP (v130.5, BUG-039).
+        /// THE LAMP'S TARGET IS THE LAMP, NOT ITS BOUNDING BOX.
         ///
-        /// The player: "nothing pops out when the lamp is clicked." The hit box was a 36 px column down the
-        /// middle of a 56x132 sprite: it caught 63% of the fixture's painted pixels and missed the SHADE,
-        /// which is the part of a lamp a player aims at. This check asks the sprite itself where it is drawn
-        /// and requires the target to cover it.
+        /// v130.5 (BUG-039) rewrote this target to stop MISSING the fixture, and this test was written then: it
+        /// took the four corners and the middle of the sprite's 56x132 BOX and required all of them to answer.
+        /// The picture is a shade, a 2 px pole and a base -- the box's corners are empty pixels -- so the test
+        /// was asking for a target that is deliberately larger than the lamp.
+        ///
+        /// v130.45 (BUG-168), the player: "the lamp in the menu can be clicked anywhere near it, not exactly in
+        /// it." That is this test, in his words. He is right: a click on the desk 13 px BELOW the lamp's base
+        /// switched it, because the box ran to the bottom of an empty sprite.
+        ///
+        /// So the requirement is now the honest one: every part that is PAINTED answers, and the empty pixels
+        /// the sprite file carries do not. `tools/art/check_menu_lamp_target.py` holds the pixel-exact version
+        /// against the PNG's own alpha channel; this check holds the shape of the rule without needing an image.
         /// </summary>
         private static string TheLampIsWhereItIsDrawn()
         {
-            // every corner and the middle of the sprite's box, in canvas px
-            int[][] points =
+            // the three parts of the fixture, as MEASURED off menu/lamp.png's ink (see BUG-168):
+            // shade x 430..474 y 62..119, pole x 449..450 y 117..175, base x 441..458 y 176..181
+            int[][] painted =
             {
-                new[] { MenuLayout.LampX, MenuLayout.LampY },
-                new[] { MenuLayout.LampX + MenuLayout.LampW - 1, MenuLayout.LampY },
-                new[] { MenuLayout.LampX, MenuLayout.LampY + MenuLayout.LampH - 1 },
-                new[] { MenuLayout.LampX + MenuLayout.LampW - 1, MenuLayout.LampY + MenuLayout.LampH - 1 },
-                new[] { MenuLayout.LampX + MenuLayout.LampW / 2, MenuLayout.LampY + MenuLayout.LampH / 2 }
+                new[] { 452, 90 },    // the shade, centre -- what a player aims at
+                new[] { 432, 70 },    // the shade, left flare
+                new[] { 472, 70 },    // the shade, right flare
+                new[] { 450, 140 },   // the pole
+                new[] { 449, 178 }    // the base
             };
-            foreach (var p in points)
-                True(MenuLayout.InLamp(p[0], p[1]),
-                     "the lamp is drawn at (" + p[0] + "," + p[1] + ") and the click does not reach it");
-            // the shade: the sprite's top third, which the old box missed entirely
-            int shadeY = MenuLayout.LampY + 14;
-            True(MenuLayout.InLamp(MenuLayout.LampX + 28, shadeY),
-                 "a click on the SHADE at y" + shadeY + " does nothing -- the shade is what a player aims at");
-            // and it must not swallow the room: the fixture is 56 px wide, not half the screen
+            foreach (var q in painted)
+                True(MenuLayout.InLamp(q[0], q[1]),
+                     "the lamp is painted at (" + q[0] + "," + q[1] + ") and the click does not reach it");
+
+            // ---- AND THE EMPTY PIXELS MUST NOT ANSWER. These are inside the sprite's own 56x132 box, which is
+            // exactly why the old target switched the lamp from the desk beside and below it.
+            True(!MenuLayout.InLamp(MenuLayout.LampX, MenuLayout.LampY),
+                 "a click at (" + MenuLayout.LampX + "," + MenuLayout.LampY + ") is the EMPTY top-left corner of the " +
+                 "lamp's sprite file and it switches the lamp -- the target is a bounding box, not the fixture (BUG-168)");
+            True(!MenuLayout.InLamp(MenuLayout.LampX + MenuLayout.LampW - 1, MenuLayout.LampY + MenuLayout.LampH - 1),
+                 "a click at the bottom-right corner of the lamp's sprite is empty and it switches the lamp (BUG-168)");
+            True(!MenuLayout.InLamp(MenuLayout.LampX + 28, MenuLayout.LampY + MenuLayout.LampH - 1),
+                 "a click 13 px BELOW the lamp's base switches it -- the player's report, exactly (BUG-168)");
+
+            // and it must not swallow the room
             True(!MenuLayout.InLamp(MenuLayout.LampX - 30, MenuLayout.LampY + 40),
                  "the lamp's target reaches 30 px left of the fixture");
-            return "PASS  the lamp's target covers the fixture it is drawn with, shade included";
+            return "PASS  the lamp's target covers every painted part of the fixture and none of the empty pixels";
         }
 
         /// <summary>

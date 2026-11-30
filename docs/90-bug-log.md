@@ -4276,3 +4276,127 @@ FAIL painted_pad_does_not_answer: help page HelpPage paints at 268,232 40x26 and
 ```
 
 Restored: `ALL TESTS PASSED`, both compile passes `0 Error(s)`.
+
+## BUG-168 -- the lamp could be switched from the desk beside it, and my own test demanded that
+
+**The player, v130.44:** *"the lamp in the menu can be clicked anywhere near it, not exactly in it."*
+
+**What was actually there.** `MenuLayout.InLamp` accepted `x 420..479, y 62..193` -- the sprite's box plus 2 px of
+slop. `art/kit/menu/lamp.png` is 56x132, and its INK is only `x 8..52, y 0..119`. Measured, not assumed:
+
+```
+the shade   ink x  8..52,  y   0..57     (a hollow bell: rows alternate wide / narrow)
+the pole    ink x 27..28,  y  55..113    (TWO pixels wide)
+the base    ink x 19..36,  y 114..119
+```
+
+`Blit` puts PNG row 0 at canvas `LampY = 62`, so the fixture on canvas is `x 430..474, y 62..181`. The old box
+therefore answered on **10 px of empty desk either side** and **12 px of empty desk below the base**. A click
+under the lamp switched it. He was describing the bug exactly.
+
+**The fix.** The target is now the fixture's own three parts, measured off the PNG: shade `430..474 x 62..119`,
+pole and base `441..458 x 119..181`. The pole is widened from its true 2 px to the base's 18 px so it can be
+aimed at, and that widening stays inside the fixture's own outline -- `x 441..458` is the base's ink, not a guess.
+
+**Why the test did not catch it, which is the part worth writing down.** `MenuTests.TheLampIsWhereItIsDrawn`
+(v130.5, BUG-039) asserted that the four CORNERS and the middle of the sprite's 56x132 box all answer. Three of
+those points are empty pixels. The test was not testing "the target is the lamp" -- it was testing "the target is
+the lamp's bounding box", and it would have failed the correct fix. This is the same shape as BUG-167: when a fix
+makes the old invariant false, the invariant has to be rewritten to the new truth, not deleted. It is rewritten:
+five PAINTED points must answer, and three empty ones inside the same sprite box must not.
+
+**The gates that hold it, and the negative control.**
+
+```
+tools/art/check_menu_lamp_target.py   reads lamp.png's alpha and the rects out of MenuLayout.cs
+TheLampIsWhereItIsDrawn               5 painted points answer, 3 empty corners do not
+```
+
+```
+PASS  the menu lamp answers on every pixel it is drawn on, and nowhere else
+       ink bbox x 8..52 y 0..119 -> canvas x 430..474 y 62..181
+       1366 ink pixels, 0 missed, 0 accepted pixels outside the fixture's own outline
+```
+
+Putting the bounding box back fails both:
+
+```
+FAIL: the menu lamp's target is a BOUNDING BOX, not the fixture's own parts ...
+Unhandled exception: a click at (422,62) is the EMPTY top-left corner of the lamp's sprite file and it switches
+the lamp -- the target is a bounding box, not the fixture (BUG-168)
+```
+
+## BUG-169 -- four of his six faults were one null: a binding made by the builder is not saved with the scene
+
+**The player's console, v130.44:**
+
+```
+[HR//0D] the lamp is switching, but no renderer is bound to it -- the light will change and the fixture will
+not. Run HR//0D > Build Desk Scene.
+```
+
+He ran `Build Desk Scene`. Nothing changed. The advice on the end of that warning was wrong, and so was the
+theory that the scene was stale: `desk_layout.json` has a `lamp` layer and `DeskSceneBuilder` binds it on every
+build.
+
+**The real cause.** `Build Desk Scene` builds the scene in the editor, binds each view to the objects it just
+created, and saves. Unity writes a component's fields to the `.unity` file ONLY if they are serialized. These
+were plain private fields:
+
+```csharp
+private SpriteRenderer _sr;        // LampView
+private SpriteRenderer _sr;        // MonitorScreenView -- the glass sprite
+private Texture2D      _tex;       // MonitorScreenView -- the tube's picture
+private SpriteRenderer _panel;     // DeskEvidenceOverlay
+```
+
+So the scene was saved with all four null. On Play, `Awake` ran, found no `SpriteRenderer` on the controller
+object (correctly -- a controller is not the fixture by design), and watched the field stay null forever.
+`DeskSceneBuilder.Bind` is only called while the scene is being BUILT; nothing called it on load.
+
+One null explains four of the six faults he reported:
+
+```
+lamp fixture unbound          -> LampView._sr null        -> "no renderer is bound"      (BUG-169a)
+monitor off                   -> MonitorScreenView._tex + _sr null -> bezel with no picture (BUG-169b)
+no text after APPROVE/REJECT  -> overlay ShowCallout -> Repaint -> `if (!_ready || _panel == null) return;`
+applicant parts answer with
+  no callout                  -> the same `_panel` null; the click was never the problem (BUG-169c)
+```
+
+**The fix, in three shapes, all cheap.**
+
+1. `[SerializeField]` on each, so a binding made at build time is actually saved.
+2. A look-up on load, so the scene file he already has on disk heals instead of warning. `LampView` finds
+   `DeskRoot/L_lamp`; `MonitorScreenView.EnsureGlass()` rebuilds the tube from the layout and the atlas the first
+   time `Bind` runs; `DeskEvidenceOverlay.EnsureReady()` finds its child `Panel` on the first repaint.
+3. A warning that says what is actually missing, instead of sending him to rebuild something that is fine.
+
+`LampView.BindHalo` also adopts an existing `LampHalo` child before creating one -- a healed scene would
+otherwise have painted a SECOND halo behind the same shade.
+
+**The gate.** `tools/check_scene_bindings.py` walks every `.cs` under `unity/Assets/Scripts`, and for each
+component-typed field it asks: is the only assignment to it made by a method a BUILDER calls, with a reference the
+field did not create? If so the field is either `[SerializeField]` or it must re-obtain the reference in
+`Awake`/`Start`/`OnEnable`. Fields the component creates itself (`new GameObject`, `AddComponent`, or a helper
+that does) are exempt, because they cannot be stale.
+
+It found `MonitorScreenView._sr` and `DeskEvidenceOverlay._panel` on its own -- two of the four -- which is the
+proof that it tests the rule and not the three files I happened to look at.
+
+**And the gate's own first version was wrong, in the way this project keeps having to correct.** It counted
+`_sr = null` in `Awake` as "restores itself" and passed a `LampView` that still warned at the player. A restore
+has to be a look-up (`GetComponent`, `Find`), not an assignment of null; and it has to happen on LOAD, not in any
+method that happens to touch the field. Tightened, both negative controls bite:
+
+```
+without [SerializeField] and without the heal:
+    unity/Assets/Scripts/Game/Desk/MonitorScreenView.cs: SpriteRenderer _sr  (only assigned in Initialise)
+    unity/Assets/Scripts/Game/Interaction/DeskEvidenceOverlay.cs: SpriteRenderer _panel (only assigned in Initialise)
+```
+
+**What is still not proven.** The three page-pad faults (letter and help) do not share this cause: the pads are
+emitted by `HudRules.Objects` and hit-tested against a list rebuilt every frame, and `HudClick` does run while a
+page is open. The state dump now prints, for the open page, each pad's id, rect and state -- and for the applicant,
+each part's canvas centre with whether the router's own round-trip reaches it. The next report answers that with a
+fact instead of another theory.

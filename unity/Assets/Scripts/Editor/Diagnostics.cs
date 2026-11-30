@@ -102,6 +102,29 @@ namespace HRZeroDay.EditorTools
             return lines;
         }
 
+        /// <summary>
+        /// THE RUNTIME HALF OF THE DIAGNOSTICS (v130.45). The file above is about the EDITOR: what compiled,
+        /// what the console said. Six of this round's faults are about the RUNNING SCENE -- a lamp with no
+        /// renderer, a glass with nothing to print, pads drawn and unpressable -- and none of those can be
+        /// read from source or from the asset database. So there are two files now, and this one is asked
+        /// WHILE PLAYING.
+        /// </summary>
+        [MenuItem("HR//0D/Write Runtime State File (while playing)", false, 61)]
+        public static void WriteRuntimeState()
+        {
+            var game = UnityEngine.Object.FindFirstObjectByType<HRZeroDay.Game.Interaction.DeskBootstrap>();
+            if (game == null)
+            {
+                EditorUtility.DisplayDialog("HR//0D",
+                    "This writes what the RUNNING game has, so it has to be asked while Play is on.\n\n" +
+                    "Press Play, wait a moment, then run this again.", "OK");
+                return;
+            }
+            game.showStateDump = true;      // the game dumps on its next frame, from the main thread
+            Debug.Log("[HR//0D] runtime state will be written on the next frame -- read it in the Console, " +
+                      "or open Library/" + HRZeroDay.Game.Interaction.RuntimeStateDump.FileName);
+        }
+
         [MenuItem("HR//0D/Write Diagnostics File", false, 60)]
         public static void WriteFromMenu()
         {

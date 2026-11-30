@@ -43,7 +43,43 @@ namespace HRZeroDay.Game.Interaction
         public float calloutX = IncidentCard.DebriefAnchorX;
         public float calloutY = IncidentCard.DebriefAnchorTop;
 
-        private SpriteRenderer _panel;
+        /// <summary>
+        /// BUG-169, the third instance of the same shape. `_panel` is found by Initialise, which only
+        /// Build Desk Scene ever calls -- so a scene loaded from disk had an overlay with no panel, `_ready`
+        /// false, and a callout that could never paint. The applicant's parts answered the click and said
+        /// nothing. Serialize it, and find it again on load.
+        /// </summary>
+        [SerializeField] private SpriteRenderer _panel;
+        private bool _healed;
+
+        /// <summary>Read by the runtime state dump: is there a panel to paint into? (BUG-169)</summary>
+        public bool PanelBound { get { if (_panel == null) EnsureReady(); return _panel != null; } }
+
+        /// <summary>The panel the layout gives us: the child called "Panel" under this object's callout.</summary>
+        private SpriteRenderer FindPanel()
+        {
+            foreach (var t in GetComponentsInChildren<SpriteRenderer>(true))
+                if (t != null && t.gameObject != null && t.gameObject.name == "Panel") return t;
+            return null;
+        }
+
+        /// <summary>
+        /// Called on the first paint of a session. A saved scene carries the panel GameObject but Unity never
+        /// wrote the reference into Initialise's field, so the overlay relinks itself here (BUG-169).
+        /// </summary>
+        private void EnsureReady()
+        {
+            if (_healed) return;
+            _healed = true;
+            if (_panel == null) _panel = FindPanel();
+            if (_panel == null) return;
+            if (_glyphs == null)
+            {
+                _palette = MonitorScreenView.PaletteReadOnly;
+                _glyphs = MonitorScreenView.Load("fonts/monitor_font_5x7", _palette);
+            }
+            _ready = _glyphs != null;
+        }
         private Texture2D _tex;
         private IGlyphSource _glyphs;
         private Dictionary<string, Color32> _palette;
@@ -74,6 +110,7 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>Wires the painter. Called once by the scene builder, after the callout exists.</summary>
         public void Initialise(GameObject panelObject)
         {
+            _healed = true;          // built here, with the panel in hand: nothing to heal
             _panel = panelObject == null ? null : panelObject.GetComponent<SpriteRenderer>();
             if (_panel == null)
             {
@@ -172,6 +209,7 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         private void Repaint()
         {
+            EnsureReady();
             if (!_ready || _panel == null) return;
 
             int cols = IncidentCard.DebriefCols;

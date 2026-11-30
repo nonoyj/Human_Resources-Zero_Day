@@ -1,0 +1,317 @@
+// HR//0D -- WHAT THE RUNNING GAME ACTUALLY HAS (v130.45)
+// Assembly: HRZeroDay.Game
+//
+// WHY THIS FILE EXISTS. v130.44's report carried six faults and not one of them is visible from the repo:
+// the lamp warns that no renderer is bound although the layout HAS a lamp layer; the monitor's glass is
+// dark although the code that binds it runs in Start; the page pads do not answer although the object list
+// is rebuilt every frame and the pointer now lands correctly. Every one of those has the same shape:
+// something in the SCENE is not what the CODE believes it is. Reading source cannot settle that. This dump
+// can, in one line each, and it costs the player nothing but waiting a second.
+//
+// It writes to Library/HRZeroDay-state.txt AND logs a short version once (not per frame), so the player's
+// console carries it even if he only sends a screenshot. It never throws: a diagnostic may not be the
+// reason Play fails.
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using HRZeroDay.Core.Rules;
+
+namespace HRZeroDay.Game.Interaction
+{
+    public static class RuntimeStateDump
+    {
+        /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
+        public const float DumpAfterSeconds = 4f;
+        public const string FileName = "HRZeroDay-state.txt";
+
+        private static float _t;
+        private static bool _done;
+        private static bool _attached;
+
+        /// <summary>Called by DeskBootstrap.Update. Cheap until it fires.</summary>
+        public static void Tick(DeskBootstrap game)
+        {
+            if (_done || game == null) return;
+            _t += Time.unscaledDeltaTime;
+            if (_t < DumpAfterSeconds) return;
+            _done = true;
+            try { Dump(game, false); } catch (Exception) { /* never break Play to report on it */ }
+        }
+
+        /// <summary>The human asking, from the HR//0D menu or a key. Always writes.</summary>
+        public static void Dump(DeskBootstrap game, bool loud)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("HR//0D runtime state");
+            sb.AppendLine("written   " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("version   130.45   unity " + Application.unityVersion);
+            sb.AppendLine("window    " + Screen.width + "x" + Screen.height + "   camera " + CameraText());
+            sb.AppendLine();
+
+            // ---- the camera and the canvas rect: the two numbers the pointer is built from
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                float visW = cam.orthographicSize * 2f * cam.aspect;
+                sb.AppendLine("camera    ortho=" + cam.orthographicSize.ToString("0.####") +
+                              "  aspect=" + cam.aspect.ToString("0.####") +
+                              "  visible=" + visW.ToString("0.##") + "x" + (cam.orthographicSize * 2f).ToString("0.##") + "u" +
+                              "  pos=" + Fmt(cam.transform.position));
+                var r = GameInputRouter.CanvasRectOnScreen(Screen.width, Screen.height);
+                sb.AppendLine("canvas    drawn at screen x " + r.X.ToString("0.#") + ".." + (r.X + r.Width).ToString("0.#") +
+                              "  y " + r.Y.ToString("0.#") + ".." + (r.Y + r.Height).ToString("0.#") +
+                              "   (" + r.Width.ToString("0.#") + "x" + r.Height.ToString("0.#") + " px)");
+                bool full = Math.Abs(r.X) < 1.5f && Math.Abs(r.Width - Screen.width) < 1.5f;
+                sb.AppendLine("          the canvas " + (full ? "FILLS the window (16:9)" : "is LETTERBOXED inside the window"));
+            }
+            else sb.AppendLine("camera    NO Camera.main  <-- the pointer has no view to ask; it falls back to a proportion");
+            sb.AppendLine();
+
+            // ---- the scene's furniture, by name, with the components that matter
+            sb.AppendLine("--- the scene ----------------------------------------------------------------");
+            sb.AppendLine("DeskBootstrap   " + (game != null ? "present" : "MISSING"));
+            sb.AppendLine("LetterOpen      " + game.LetterOpen);
+            sb.AppendLine("HelpVisible     " + game.HelpVisible + "   page " + game.HelpPageIndex);
+            sb.AppendLine("Letter page     " + game.LetterPageIndex + " of " + game.LetterPageCount);
+            sb.AppendLine("MonitorLit      " + game.MonitorLit + "   (switch off = " + game.MonitorSwitchOff + ")");
+            sb.AppendLine("LampOn          " + game.LampOn);
+            sb.AppendLine("ShowingMenu     " + game.ShowingMenu + "   ShowingIntro " + game.ShowingIntro);
+            sb.AppendLine("AlertsOpen      " + game.AlertsOpen);
+
+            var lamp = game.GetComponentInChildren<HRZeroDay.Game.LampView>(true);
+            var fixture = GameObject.Find("DeskRoot");
+            sb.AppendLine();
+            sb.AppendLine("--- the lamp ------------------------------------------------------------------");
+            sb.AppendLine("LampView        " + (lamp != null ? "present" : "MISSING from the scene"));
+            if (lamp != null) sb.AppendLine("  renderer bound  " + lamp.HasRenderer + "   <-- false = the warning you saw");
+            var lampLayer = Child(fixture, "L_lamp");
+            sb.AppendLine("L_lamp exists   " + (lampLayer != null));
+            if (lampLayer != null)
+            {
+                var sr = lampLayer.GetComponent<SpriteRenderer>();
+                sb.AppendLine("  SpriteRenderer  " + (sr != null) +
+                              "   sprite " + (sr != null && sr.sprite != null ? sr.sprite.name : "NULL") +
+                              "   order " + (sr != null ? sr.sortingOrder.ToString() : "-") +
+                              "   color " + (sr != null ? sr.color.ToString() : "-"));
+            }
+
+            // ---- the furniture the warning and the dark glass both point at
+            sb.AppendLine();
+            sb.AppendLine("--- the layers (DeskRoot/L_*) --------------------------------------------------");
+            if (fixture == null) sb.AppendLine("DeskRoot        MISSING -- Play built nothing, or a saved scene is empty");
+            else
+                foreach (var id in new[] { "background", "monitor", "document", "applicant", "lamp", "desk_slab", "desk" })
+                {
+                    var layer = Child(fixture, "L_" + id);
+                    var sr = layer != null ? layer.GetComponent<SpriteRenderer>() : null;
+                    sb.AppendLine(string.Format("  L_{0,-11} {1,-8} sprite {2,-28} order {3,-4} enabled {4}",
+                        id,
+                        layer != null ? "present" : "MISSING",
+                        sr != null && sr.sprite != null ? sr.sprite.name : "NULL",
+                        sr != null ? sr.sortingOrder.ToString() : "-",
+                        sr != null ? sr.enabled.ToString() : "-"));
+                }
+
+            // ---- the glass: the thing that is drawn but prints nothing
+            sb.AppendLine();
+            sb.AppendLine("--- the CRT glass -------------------------------------------------------------");
+            var glassGo = Child(fixture, "MonitorScreen");
+            sb.AppendLine("MonitorScreen   " + (glassGo != null ? "present" : "MISSING"));
+            if (glassGo != null)
+            {
+                var sr = glassGo.GetComponent<SpriteRenderer>();
+                sb.AppendLine("  SpriteRenderer  " + (sr != null) +
+                              "   sprite " + (sr != null && sr.sprite != null ? sr.sprite.name : "NULL") +
+                              "   enabled " + (sr != null ? sr.enabled.ToString() : "-") +
+                              "   order " + (sr != null ? sr.sortingOrder.ToString() : "-"));
+                var view = glassGo.GetComponent<HRZeroDay.Game.MonitorScreenView>();
+                sb.AppendLine("  MonitorScreenView " + (view != null ? "present" : "MISSING") +
+                              "   shift bound " + (view != null ? (view.HasShift ? "yes" : "NO") : "-"));
+            }
+
+            // ---- BUG-169: the fields a builder hands a view do not survive the scene file unless they are
+            // serialized. These four lines are the whole of that failure: each one is a reference that Build
+            // Desk Scene set, saved as null, and that nothing rebinds on Play.
+            sb.AppendLine();
+            sb.AppendLine("--- bindings that a saved scene DROPS unless something heals them (BUG-169) -----");
+            var overlay = game.GetComponentInChildren<HRZeroDay.Game.Interaction.DeskEvidenceOverlay>(true);
+            sb.AppendLine("DeskEvidenceOverlay   " + (overlay != null ? "present" : "MISSING") +
+                          "   panel bound " + (overlay != null ? overlay.PanelBound.ToString() : "-") +
+                          "   <-- false = NO callout after APPROVE/REJECT and no text on an inspected part");
+            if (lamp != null)
+                sb.AppendLine("LampView              " + (lamp.HasRenderer ? "renderer bound YES" : "renderer bound NO"));
+            var glassView = fixture != null ? Child(fixture, "MonitorScreen") : null;
+            var msv = glassView != null ? glassView.GetComponent<HRZeroDay.Game.MonitorScreenView>() : null;
+            if (msv != null)
+            {
+                var gsr = glassView.GetComponent<SpriteRenderer>();
+                sb.AppendLine("MonitorScreenView     sprite " + (gsr != null && gsr.sprite != null ? "YES" : "NULL") +
+                              "   <-- NULL = the tube is drawn as a bezel with nothing in it (reads as OFF)");
+            }
+
+            // ---- the object layer: the pads, and where they actually are
+            sb.AppendLine();
+            sb.AppendLine("--- the object layer (what the pointer can press) ------------------------------");
+            var hud = game.HudObjects;
+            if (hud == null) sb.AppendLine("GameHudObjects   MISSING");
+            else
+            {
+                var list = hud.Painted;
+                sb.AppendLine("objects         " + (list == null ? 0 : list.Count) + "   empty layer = " + hud.IsEmpty);
+                if (list != null)
+                    foreach (var o in list)
+                        sb.AppendLine(string.Format("  {0,-10} rect {1,3},{2,3} {3,3}x{4,-3} state {5,-8} label '{6}'",
+                            o.Id, o.X, o.Y, o.W, o.H, o.State, o.Label));
+            }
+
+            // ---- the same question asked of the RULES, not of the live object: if these two lists differ,
+            // the live layer is stale and that alone explains unpressable pads.
+            sb.AppendLine();
+            sb.AppendLine("--- the rules' own answer for the state the game says it is in ------------------");
+            try
+            {
+                var hudNow = game.HudObjects;
+                var model = hudNow != null ? hudNow.ModelNow() : null;
+                var rules = model != null ? HudRules.Objects(model) : new List<HudObject>();
+                sb.AppendLine("rules say       " + rules.Count + " object(s): " +
+                              Ids(rules));
+            }
+            catch (Exception ex) { sb.AppendLine("rules could not be asked: " + ex.GetType().Name); }
+
+            // ---- THE APPLICANT'S NINE PARTS. He reported that none of them answer. Two different failures
+            // look identical from outside: the colliders were never built, or they were built where nothing is
+            // drawn. So this prints each part's canvas rect AND whether the pointer's own conversion would put
+            // a click at the part's centre -- the same arithmetic the click path uses, not a second copy.
+            sb.AppendLine();
+            sb.AppendLine("--- the applicant's hotspots (the nine body parts) ---------------------------");
+            try
+            {
+                var parts = game.GetComponentsInChildren<HotspotInteractor>(true);
+                sb.AppendLine("hotspots on the scene root: " + parts.Length + "   <-- 0 = BuildHotspots made none");
+                int live = 0;
+                foreach (var h in parts)
+                {
+                    var box = h.GetComponent<BoxCollider2D>();
+                    var centre = HRZeroDay.Game.Interaction.GameInputRouter.CanvasOfForTest(h);
+                    float scale = h.transform.lossyScale.x <= 0f ? 1f : h.transform.lossyScale.x;
+                    string size = box == null ? "NO COLLIDER"
+                        : (box.size.x * scale * 100f).ToString("0") + "x" + (box.size.y * scale * 100f).ToString("0");
+                    // would a click at this part's own centre reach it? screen <- canvas, then back through
+                    // the router's own conversion -- so this line cannot agree with a bug in the router.
+                    var screen = HRZeroDay.Game.Interaction.GameInputRouter.CanvasToScreenForTest(
+                        Mathf.RoundToInt(centre.x), Mathf.RoundToInt(centre.y), Screen.width, Screen.height);
+                    var back = HRZeroDay.Game.Interaction.GameInputRouter.ScreenToCanvas(screen, Screen.width, Screen.height);
+                    bool round = Math.Abs(back.X - centre.x) < 1.5f && Math.Abs(back.Y - centre.y) < 1.5f;
+                    if (box != null && round) live++;
+                    sb.AppendLine(string.Format("  {0,-14} canvas {1,4},{2,4}  {3,-9}  reachable {4}",
+                        h.artifact ?? "?", Mathf.RoundToInt(centre.x), Mathf.RoundToInt(centre.y), size, round));
+                }
+                sb.AppendLine("of " + parts.Length + ", " + live + " are where the pointer says they are");
+            }
+            catch (Exception ex) { sb.AppendLine("hotspots could not be listed: " + ex.GetType().Name); }
+
+            // ---- the page pads: are they IN the page, and does the pointer's own test agree with the picture?
+            sb.AppendLine();
+            sb.AppendLine("--- the pads on the open page ------------------------------------------------");
+            try
+            {
+                if (game.LetterOpen)
+                {
+                    sb.AppendLine("LETTER open, page " + (game.LetterPageIndex + 1) + " of " + game.LetterPageCount);
+                    PadLines(sb, hud, "letter");
+                }
+                else if (game.HelpVisible)
+                {
+                    sb.AppendLine("HELP open, page " + (game.HelpPageIndex + 1));
+                    PadLines(sb, hud, "help");
+                }
+                else sb.AppendLine("no page is open -- open the letter (L) and press this again to test the pads");
+            }
+            catch (Exception ex) { sb.AppendLine("page pads could not be listed: " + ex.GetType().Name); }
+
+            sb.AppendLine();
+            sb.AppendLine("--- what to do with this file -------------------------------------------------");
+            sb.AppendLine("Send it back whole. Every line is a fact about the RUNNING scene, and none of it");
+            sb.AppendLine("can be read from the source. The lines that matter most:");
+            sb.AppendLine("  'renderer bound false'      the lamp cannot paint its own switch");
+            sb.AppendLine("  'sprite NULL'               a layer was built with no art");
+            sb.AppendLine("  'objects 0'                 the pointer has nothing to press");
+            sb.AppendLine("  'rules say' != 'objects'    the live layer is stale");
+
+            var text = sb.ToString();
+            try
+            {
+                var dir = System.IO.Path.Combine(Application.dataPath, "..", "Library");
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, FileName), text);
+            }
+            catch (Exception) { /* the console copy is the fallback */ }
+
+            // the console gets the whole thing once, because a player screenshots the console
+            Debug.Log("[HR//0D] runtime state\n" + text);
+            if (loud) Debug.Log("[HR//0D] runtime state written to Library/" + FileName);
+        }
+
+        /// <summary>
+        /// Every object on the live layer that belongs to the named page, with its rect. The ids are the real
+        /// ones -- HudId.HelpPage / PrevPage / NextPage / HelpPrev / HelpNext -- so this line either finds the
+        /// pads or proves they were never emitted, which are two different bugs and only one is a hit-test.
+        /// </summary>
+        private static void PadLines(StringBuilder sb, HRZeroDay.Game.Interaction.GameHudObjects hud, string page)
+        {
+            if (hud == null) { sb.AppendLine("  (no object layer at all)"); return; }
+            HudId[] wanted = page == "help"
+                ? new[] { HudId.HelpPage, HudId.HelpPrev, HudId.HelpNext }
+                : new[] { HudId.PrevPage, HudId.NextPage, HudId.Flag1, HudId.Flag2, HudId.Flag3, HudId.Flag4, HudId.Flag5 };
+            var list = hud.Painted;
+            int n = 0;
+            foreach (var want in wanted)
+            {
+                HudObject found = null;
+                if (list != null)
+                    foreach (var o in list) if (o.Id == want) { found = o; break; }
+                if (found == null)
+                    sb.AppendLine("  " + want + "  MISSING from the live layer");
+                else
+                {
+                    n++;
+                    sb.AppendLine("  " + want + "  " + found.X + "," + found.Y + " " + found.W + "x" + found.H +
+                                  "  state " + found.State);
+                }
+            }
+            sb.AppendLine("  " + n + " of " + wanted.Length + " " + page + " object(s) on the live layer");
+            if (n == 0)
+                sb.AppendLine("  <-- NONE: the page paints its pads itself, or HudRules does not emit them for this " +
+                              "state. That is the answer, not a guess.");
+        }
+
+        private static string CameraText()
+        {
+            var cam = Camera.main;
+            return cam == null ? "NO Camera.main" : "Camera.main " + cam.name + " tag=" + cam.tag;
+        }
+
+        private static string Fmt(Vector3 v)
+        {
+            return "(" + v.x.ToString("0.##") + ", " + v.y.ToString("0.##") + ", " + v.z.ToString("0.##") + ")";
+        }
+
+        private static Transform Child(GameObject root, string name)
+        {
+            return root == null ? null : root.transform.Find(name);
+        }
+
+        private static string Ids(List<HudObject> list)
+        {
+            if (list == null || list.Count == 0) return "(none)";
+            var sb = new StringBuilder();
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(list[i].Id);
+            }
+            return sb.ToString();
+        }
+    }
+}

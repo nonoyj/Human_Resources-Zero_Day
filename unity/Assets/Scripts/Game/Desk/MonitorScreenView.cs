@@ -321,6 +321,11 @@ namespace HRZeroDay.Game
 
         // assigned by DeskSceneBuilder (or in the inspector)
         public ShiftController shift;
+
+        /// <summary>True once the glass has a run to print (v130.45). The dump asks this because a glass that is
+        /// drawn, lit and bound to nothing prints nothing -- on screen that is indistinguishable from a dark
+        /// monitor, and the two need different fixes.</summary>
+        public bool HasShift { get { return shift != null; } }
         // ---- `monitorLayer` USED TO BE HERE (deleted v130.30, BUG-117).
         //
         // `Initialise(controller, monitor, background)` stored its `monitor` argument in a public field and no
@@ -332,7 +337,11 @@ namespace HRZeroDay.Game
         // over. If a future change needs the layer, it can take the argument it already receives.
 
         private Texture2D _tex;
-        private SpriteRenderer _sr;
+        // BUG-169, the same shape as the lamp's `_sr`: this is handed the glass renderer by DeskSceneBuilder's
+        // Initialise, and a plain private field is NOT written into the saved scene. Build Desk Scene made the
+        // glass, bound it, saved the scene with a null in it, and Play never called Initialise again -- so the
+        // tube had no texture and the monitor read as OFF. Serialize the binding, and rebuild on load if absent.
+        [SerializeField] private SpriteRenderer _sr;
         private IGlyphSource _glyphs;
         private MonitorScreen.GlassRect _glass;
         private Color32 _bg;
@@ -364,6 +373,7 @@ namespace HRZeroDay.Game
             }
         }
         private bool _lit = true;
+        private bool _rebuilt;
 
         /// <summary>
         /// THE GLASS AND THE SESSION MEET HERE (v130.6). The desk scene is built before `DeskSession` exists,
@@ -373,14 +383,45 @@ namespace HRZeroDay.Game
         public void Bind(ShiftController controller)
         {
             shift = controller;
+            EnsureGlass();           // a scene loaded from disk arrives without its tube (BUG-169)
             _lastSignature = null;
             Repaint(force: true);
+        }
+
+        /// <summary>
+        /// A SCENE LOADED FROM DISK HAS NO GLASS TEXTURE (BUG-169). `_tex`, `_glass` and the glass sprite are all
+        /// made in Initialise, and Unity does not save them -- so Play on a saved scene drew a bezel with no
+        /// picture in it, which is exactly "the monitor is off". The bootstrap calls Bind with the live run on
+        /// every start, so that is where this notices and rebuilds. Idempotent, once per session.
+        /// </summary>
+        private void EnsureGlass()
+        {
+            if (_rebuilt) return;
+            _rebuilt = true;
+            if (_sr == null) _sr = GetComponent<SpriteRenderer>();
+            if (_sr == null) return;
+            if (_tex != null && _sr.sprite != null) return;        // made this session: nothing to do
+            var layout = DeskLayout.Load();
+            var monitorLayerData = layout.Layer("monitor");
+            var tex = Resources.Load<Texture2D>(AtlasResource);
+            if (tex == null) return;                               // Initialise will have said why
+            var spec = monitorLayerData.screen;
+            _glass = spec != null
+                ? new MonitorScreen.GlassRect { x = spec.x, y = spec.y, w = spec.w, h = spec.h }
+                : MonitorScreen.GlassForSprite((int)tex.width, (int)tex.height);
+            _tex = new Texture2D(_glass.w, _glass.h, TextureFormat.RGBA32, false);
+            _tex.filterMode = FilterMode.Point;
+            _tex.name = "CRT_glass";
+            _sr.sprite = Sprite.Create(_tex, new Rect(0, 0, _glass.w, _glass.h),
+                                       new Vector2(0.5f, 0.5f), layout.canvas.pixelsPerUnit);
+            _sr.sortingOrder = monitorLayerData.sortingOrder + 1;
         }
 
         /// <summary>Wired once, after the desk is built. Returns false (and logs) if art is missing.</summary>
         public bool Initialise(ShiftController controller, GameObject monitor, Color32 background)
         {
             shift = controller;
+            _rebuilt = true;         // the glass is being built HERE, with the sprite it needs
             // `monitor` is kept as an ARGUMENT, not a field: nothing here reads it, and the audit that deleted
             // the field (v130.30, BUG-117) would otherwise fire again the moment it came back.
             _ = monitor;

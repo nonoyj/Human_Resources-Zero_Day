@@ -147,6 +147,13 @@ namespace HRZeroDay.Game.Interaction
         /// fresh each frame so a stale counter is impossible -- this is the bug class the old GameHud had to
         /// work around with RefreshNow().
         /// </summary>
+        /// <summary>
+        /// The model this layer would paint RIGHT NOW (v130.45). The runtime dump asks for it so the objects the
+        /// pointer can press can be printed beside the objects the RULES say exist: if those two lists differ,
+        /// the live layer is stale, and that alone explains pads that are drawn and do not answer.
+        /// </summary>
+        public HudModel ModelNow() { return BuildModel(); }
+
         private HudModel BuildModel()
         {
             var m = new HudModel();

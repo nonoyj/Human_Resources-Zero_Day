@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Remove the old bundles, stale handover temp folders and dead gate logs from this machine -- nothing else.
 

@@ -100,6 +100,21 @@ try {
     $c = Invoke-PyGate 'layout verify' @('tools/comp/twin_desk.py', '--verify')
     if ($c -eq 3) { } elseif ($c -ne 0) { D 'layout verify failed' } else { OK 'layout matches the brief' }
 
+    S 'a binding made while the scene is built survives the scene file (BUG-169)'
+    # Build Desk Scene binds, saves, and Play loads: Unity only writes what is serialized. The lamp warned at the
+    # player that no renderer was bound while its layer sat right there (BUG-169), and the monitor's glass, the
+    # applicant's callout and the verdict after APPROVE/REJECT were all the same null. This gate walks the whole
+    # tree, so the next [SerializeField] that gets dropped is caught here and not in his console.
+    if ((Invoke-PyGate 'scene bindings' @('tools/check_scene_bindings.py')) -ne 0) { D 'a builder binding dies with the scene save' }
+    else { OK 'every component a view is handed is saved with the scene or found again when it loads' }
+
+    S 'the menu lamp answers where it is DRAWN, and nowhere else (BUG-168)'
+    # The player: "the lamp in the menu can be clicked anywhere near it, not exactly in it." The hit box was a
+    # rectangle round the whole 56x132 sprite; the ink is a shade, a 2 px pole and a base. This gate reads the
+    # PNG's alpha channel and the rects out of MenuLayout, so the target and the picture cannot drift apart.
+    if ((Invoke-PyGate 'menu lamp target' @('tools/art/check_menu_lamp_target.py')) -ne 0) { D 'the menu lamp target is not its own ink' }
+    else { OK 'every painted pixel of the menu lamp answers, and nothing beside or below it does' }
+
     S 'one palette: the desk kit -> the front door materials (v120)'
     # Two palettes is how the desk and the menu stopped looking like the same game. art_palette.py merges
     # them and REFUSES the merge if any alias moves a colour further than it should: the number is a gate,
@@ -402,15 +417,26 @@ try {
         # in GameInputRouter.ToCanvas. `Camera.main` is the enabled camera TAGGED MainCamera; this project
         # built its camera and never set the tag, so every pointer position became -1 and every hover and
         # click was dropped -- while the room still drew, because the camera COMPONENT was real.
-        # Two checks, because there are two ways to bring it back:
-        #   1. a camera lookup that can return nothing, in the pointer path;
-        #   2. a camera created without the tag it is looked up by.
+        #
+        # ---- v130.45, BUG-167: THIS GATE WAS RIGHT ABOUT THE FAULT AND WRONG ABOUT THE FIX ----------
+        # v130.44 banned `Camera.main` from the router outright, on the premise that the conversion "is a
+        # proportion and needs no camera". That premise was the bug: the camera fits the whole canvas and
+        # LETTERBOXES the slack, so the canvas does not fill the window and a proportion aims at the wrong
+        # pixel -- off by 60 px at the edges of a 20:9 window. The router must ask the camera WHERE the
+        # canvas is drawn. So the rule is not "no Camera.main"; the rule is "no lookup that can silently
+        # return NOTHING and eat the pointer". A null camera must fall back to the proportion, and the
+        # fallback must be reachable and tested. Both are asserted here.
         $bad = @()
         $router = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\GameInputRouter.cs'
         if (Test-Path -LiteralPath $router) {
             $code = [regex]::Replace((Get-Content $router -Raw), '(?m)//.*$', '')
-            if ($code -match 'Camera\.main') {
-                $bad += 'GameInputRouter still asks Camera.main -- the screen->canvas conversion is a proportion and needs no camera (BUG-152)'
+            if ($code -match 'Camera\s*\.\s*main') {
+                # asking the camera is required; a NULL GUARD is required with it
+                if ($code -notmatch 'cam\s*==\s*null') {
+                    $bad += 'GameInputRouter asks Camera.main with no null guard -- a missing tag would silently eat every pointer again (BUG-152)'
+                }
+            } elseif ($code -match 'Screen\.width') {
+                $bad += 'GameInputRouter converts the pointer with no camera at all -- the canvas is letterboxed inside the window, so a pure proportion of the window aims at the wrong pixel (BUG-166)'
             }
         }
         $cameraMakers = @(
@@ -433,7 +459,7 @@ try {
         if ($bad.Count -gt 0) {
             $failed++
             foreach ($b in $bad) { Write-Host "  [FAIL] $b" -ForegroundColor Red }
-        } else { OK 'the pointer is a proportion of the canvas, and every camera it builds is tagged and heard' }
+        } else { OK 'the pointer asks the camera where the canvas is drawn, guards null, and every camera it builds is tagged and heard' }
 
     S 'no removed Unity API is written through (BUG-153)'
         # Unity 6 answers `TextureImporter.spritesheet` with CS0618: "has been removed. Please use

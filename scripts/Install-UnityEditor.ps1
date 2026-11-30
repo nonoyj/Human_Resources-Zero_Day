@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Install the exact Unity editor this project is pinned to (6000.3.29f1), or prove it is already there.
 
