@@ -457,7 +457,11 @@ namespace HRZeroDay.Game.Interaction
             // An object is its INK (BUG-089's lesson, third time). Measure every pixel of each prop's own
             // ramp and say what fraction of it moved. A prop that the eye cannot see change is a prop whose
             // own materials did not move, and that is now what this line reports.
-            Debug.Log("[HR//0D] menu light: " + movedPx + " of " + tried + " surface px moved a step, " +
+            // ONCE PER MEASUREMENT, NOT ONCE PER FRAME (v130.40, BUG-154). If this line is ever reached from a
+            // paint path it prints at up to 12 fps, and the console becomes unreadable -- which hides the
+            // one line that names the real fault. Keyed on the numbers themselves: a new build prints.
+            HrLog.WhenChanged("menu.light", movedPx + " of " + tried + " moved",
+                "menu light: " + movedPx + " of " + tried + " surface px moved a step, " +
                       MenuLayout.Lights().Length + " sources, ladder " + up.Count + " of " +
                       MenuLayout.Ramps.GetLength(0) + " rungs resolve. Room rebuilt from " + _builtFrom +
                       " of 7 sprites" + (offPalette == 0 ? ", all ink palette-exact" :
@@ -1206,7 +1210,11 @@ namespace HRZeroDay.Game.Interaction
                 if (!_roomWarned)
                 {
                     _roomWarned = true;
-                    Debug.LogError("[HR//0D] menu is drawing the FALLBACK door: the room could not be read.");
+                    // BUG-154: this sat inside Paint(), so a fallback room printed an ERROR every frame. Once.
+                    HrLog.ErrorOnce("menu.fallback.door",
+                        "menu is drawing the FALLBACK door: the room could not be read. The front door will " +
+                        "look like a flat cabinet until HR//0D > Import Art Kit is run and its .meta files are " +
+                        "readable (isReadable: 1).");
                 }
                 CabinetAndTube(_frame);
             }

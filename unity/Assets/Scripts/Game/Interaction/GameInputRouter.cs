@@ -28,19 +28,48 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
-        /// Screen pixels -> the layout's 480x270 canvas pixels. Same orthographic conversion the hotspot
-        /// picker uses, so the menu's hit tests agree with everything else in the game.
+        /// Screen pixels -> the layout's 480x270 canvas pixels, y DOWN from the top (the front door's own
+        /// convention, because MenuLayout's rows are top-down).
+        ///
+        /// THE WHOLE GAME WAS UNCLICKABLE AND THIS FUNCTION WAS WHY (v130.40, BUG-152).
+        ///
+        /// It used to start `var cam = Camera.main; if (cam == null) { x = y = -1; return; }`. `Camera.main`
+        /// is defined as "the enabled camera TAGGED MainCamera", and the camera this game builds was never
+        /// given that tag -- so `Camera.main` was null, this function returned -1 for every mouse position,
+        /// and the `if (px >= 0)` guards downstream dropped every hover and every click. The room still drew,
+        /// because the camera COMPONENT was real. The player's report -- "I can't hover or tap anything" --
+        /// is this one line.
+        ///
+        /// Two things are wrong with the old code and only one of them is the tag:
+        ///   1. the tag (fixed in GameBoot.EnsureCamera and the editor menu's scene builder);
+        ///   2. THE CONVERSION NEVER NEEDED A CAMERA. A 480x270 canvas scaled to the window is a proportion,
+        ///      which is what HotspotHitTest.ScreenToCanvasNdc already computes and every other pointer path
+        ///      in this file already calls. So this is now a CALL to that one function, not a second copy of
+        ///      the arithmetic -- two copies of a coordinate conversion is how the menu and the desk drift
+        ///      apart. With no camera in the expression, a missing tag can never eat input again.
         /// </summary>
         private void ToCanvas(UnityEngine.Vector2 screen, out int x, out int y)
         {
-            var cam = Camera.main;
-            if (cam == null) { x = y = -1; return; }
-            int sw = Screen.width > 0 ? Screen.width : 1;
-            int sh = Screen.height > 0 ? Screen.height : 1;
-            int cx = (int)(screen.x * ReferenceWidth / sw);
-            int cy = (int)((sh - screen.y) * ReferenceHeight / sh);
-            x = cx < 0 ? 0 : (cx > ReferenceWidth - 1 ? ReferenceWidth - 1 : cx);
-            y = cy < 0 ? 0 : (cy > ReferenceHeight - 1 ? ReferenceHeight - 1 : cy);
+            int sw = Mathf.Max(1, Screen.width);
+            int sh = Mathf.Max(1, Screen.height);
+            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
+            var p = HotspotHitTest.ScreenToCanvasNdc(
+                new PixelPoint(screen.x / sw, 1f - screen.y / sh), canvas);
+            x = Mathf.RoundToInt(p.X);
+            y = Mathf.RoundToInt(ReferenceHeight - p.Y);
+            x = x < 0 ? 0 : (x > ReferenceWidth - 1 ? ReferenceWidth - 1 : x);
+            y = y < 0 ? 0 : (y > ReferenceHeight - 1 ? ReferenceHeight - 1 : y);
+        }
+
+        /// <summary>The same conversion, reachable from the headless runner so a gate can hold the two
+        /// conventions together without a camera, a window or an editor.</summary>
+        public static PixelPoint ScreenPointToCanvasForTest(float screenX, float screenY, int screenW,
+                                                            int screenH)
+        {
+            int sw = Mathf.Max(1, screenW);
+            int sh = Mathf.Max(1, screenH);
+            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
+            return HotspotHitTest.ScreenToCanvasNdc(new PixelPoint(screenX / sw, 1f - screenY / sh), canvas);
         }
 
         private void Update()

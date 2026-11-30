@@ -3866,3 +3866,109 @@ and no gate was looking for agreement.
 **What the player does about it:** nothing, if he applies v130.39 and lets Unity reimport. His editor is already
 open on the project; the bundle's new metas are what it imports. If he prefers the menu route, `HR//0D >
 Setup Project (one click)` now sets the slices correctly, and `Fix Applicant Frames` no longer breaks them.
+
+## BUG-152 -- "I can't hover or tap anything": the camera had no tag, and the pointer did not need it
+
+His report, after the art finally imported:
+
+```
+The console is repeatedly spamming this and I can't hover or tap anything in the screen
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+```
+
+Three faults behind two sentences. This entry is the first one, and it is the reason the game has never been
+clickable on his machine.
+
+**The line, in `GameInputRouter.ToCanvas`:**
+
+```csharp
+var cam = Camera.main;
+if (cam == null) { x = y = -1; return; }
+```
+
+`Camera.main` is *defined* as "the first enabled camera **tagged MainCamera**". This project creates its camera
+with `new GameObject("Main Camera"); AddComponent<Camera>()` and never set the tag -- with a comment, in both
+`GameBoot.cs` and the editor menu, claiming that "runtime input looks for Camera.main by component". It does
+not. So `Camera.main` was `null`, every pointer position became `-1`, and every `if (px >= 0)` guard downstream
+dropped every hover and every click.
+
+**The desk still drew**, because the camera *component* was real, enabled, orthographic and pointed at the room.
+That is the trap: a perfectly framed picture with a dead cursor. Nothing in the console said so -- the guards
+that swallowed the input were silent by design.
+
+**The fix has two halves, and the second half is the one that matters:**
+
+1. `GameBoot.EnsureCamera()` (and the editor menu's scene builder) set `tag = "MainCamera"` and add the
+   `AudioListener` that a camera is supposed to carry.
+2. `ToCanvas` no longer looks at a camera at all. A 480x270 canvas scaled to the window is a **proportion**, and
+   `HotspotHitTest.ScreenToCanvasNdc` already computes exactly that -- it is what every other pointer path in the
+   same file already calls. `ToCanvas` is now a call to it. With no camera in the expression, a missing tag
+   cannot eat the input again.
+
+**Gates:**
+
+- CoreTests `pointer_conversion_needs_no_camera` (five window shapes incl. 2560x1080 and 800x600),
+  `pointer_conversion_hits_all_four_corners` (screen y is DOWN, canvas y is UP -- one sign, every hover mirrored),
+  `pointer_conversion_agrees_with_the_hit_test` (81 points on a 1366x768 window, the router vs the shared maths),
+  `a_centre_press_lands_in_the_middle_of_the_page`.
+- Art pipeline `the pointer never depends on a camera`: no `Camera.main` in the router, and **any** file that
+  creates a `Camera` must tag it `MainCamera` and add an `AudioListener`.
+
+Negative controls, run: deleting the tag line gives `[FAIL] GameBoot.cs: creates a Camera and never tags it
+MainCamera -- Camera.main will be null and the game will be unclickable (BUG-152)`; flipping `1f - screenY/h`
+to `screenY/h` gives `FAIL pointer_conversion_hits_all_four_corners: screen top-left must be canvas (0, 270);
+got (0, 0)`.
+
+## BUG-153 -- `TextureImporter.spritesheet` is not "obsolete", it is a no-op
+
+His editor, on the v130.39 fix for BUG-151:
+
+```
+Assets\Scripts\Editor\HRZeroDayMenu.cs(230,26): warning CS0618: 'TextureImporter.spritesheet' is obsolete:
+'Support for accessing sprite meta data through spritesheet has been removed. Please use the
+UnityEditor.U2D.Sprites.ISpriteEditorDataProvider interface instead.'
+```
+
+BUG-151's fix was right about the *finding* -- the metas said Single and the manifest said Multiple -- and wrong
+about the *mechanism* on the editor side. Unity 6 keeps the `spritesheet` property so old code compiles, and
+throws the value away. So v130.39's `Fix Applicant Frames` would have compiled, said "fixed import settings",
+and written no slices at all. That is the same lie as BUG-151 in a new costume, and his warning caught it before
+it cost a round.
+
+**The fix:** `unity/Assets/Scripts/Editor/SpriteSlicer.cs`, which writes slices through
+`ISpriteEditorDataProvider` (`SpriteDataProviderFactories`, then `SetSpriteRects`, `SetNameFileIdPairs`, `Apply`),
+and **returns the number of rects that really landed** so the caller can report a shortfall instead of claiming
+success. The menu now logs an error when the provider accepts fewer slices than the manifest names.
+
+**Why it had never been written this way:** `using UnityEditor.U2D.Sprites;` failed with CS0234 because
+`HRZeroDay.Editor.asmdef` did not reference the 2D Sprite package -- which was already a dependency of the
+project. Two previous rounds read that compile error as "the API is not available" and hand-rolled .meta files
+instead. It was one asmdef line. The reference (`Unity.2D.Sprite.Editor`) is now in the asmdef.
+`tools/UnityStubs/AssetProviderStubs.cs` stubs the interface **for the compile gate only**, under
+ASSEMBLY-RULES rule 2 (the asmdef reference ships in the same commit), so this code is type-checked rather than
+skipped.
+
+**Gate:** art pipeline `no removed Unity API is written through` -- `.spritesheet =` is refused anywhere except
+`SpriteSlicer.cs`, and the asmdef must reference the package. Negative control: re-adding an assignment gives
+`[FAIL] HRZeroDayMenu.cs: assigns .spritesheet -- removed in Unity 6, writes nothing; call SpriteSlicer.Write
+instead (BUG-153)`.
+
+## BUG-154 -- a message inside a paint prints sixty times a second
+
+His first sentence, second half: *"The console is repeatedly spamming this."*
+
+`MenuView.Paint` runs at up to 12 fps (the front door's tubes flicker) and, on its fallback path, contains a
+`Debug.LogError`; `ScreenLight.Repaint` runs on every fade step and re-prints its bake report. A diagnostic in a
+frame path is a diagnostic at frame rate -- which buries the one line that names the real fault, and a console
+you cannot read is a bug you cannot report.
+
+**The fix:** `unity/Assets/Scripts/Game/HrLog.cs` -- `Once`, `WarnOnce`, `ErrorOnce`, `WhenChanged` (logs when a
+measured value differs from last time) and `Reset` (called on a new run). Every per-frame-capable message in
+`MenuView`, `ScreenLight` and `GameBoot` now goes through it. The **first** occurrence is still loud and still
+names the fix; the second is silent.
+
+**Deliberately not fixed by lowering the log level:** `LogError` on the fallback path is correct -- a room that
+could not be read is an error, once.
+
+**The "no audio listeners" line** was `GameBoot` creating a camera without the listener Unity expects on one.
+`EnsureCamera()` adds it. Same gate as BUG-152 (`... and every camera it builds is tagged and heard`).

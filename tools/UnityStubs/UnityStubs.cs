@@ -580,9 +580,15 @@ namespace UnityEditor
         public TextureWrapMode wrapMode;
         public SpriteImportMode spriteImportMode;
         public Vector4 spriteBorder;
-        // v130.39: Unity 6 does have SpriteMetaData + TextureImporter.spritesheet (the REMOVED member was
-        // Texture2D.spritesheet / TextureImporter.spritesheet on Texture2D). The stub lacked it, so the editor
-        // menu could not be written the correct way -- which is part of why it forced Single for so long.
+        // v130.40, BUG-153: THE PLAYER'S EDITOR SAID THIS OUT LOUD AND WE DID NOT LISTEN.
+        //   warning CS0618: 'TextureImporter.spritesheet' is obsolete: 'Support for accessing sprite meta data
+        //   through spritesheet has been removed. Please use the sprite data provider interface instead.'
+        // v130.39's stub ADDED this member so the editor menu could "compile" -- and it did, and Unity then
+        // warned that it does nothing. A stub that invents a member Unity no longer honours makes the compile
+        // gate green on code that cannot work. It stays declared because the warning is a fact about Unity and
+        // a future file may need to READ it, but nothing in this repo may WRITE slices through it.
+        [System.Obsolete("Unity 6 removed this; it is a no-op. Use the sprite data provider " +
+                         "(unity/Assets/Scripts/Editor/SpriteSlicer.cs).", false)]
         public SpriteMetaData[] spritesheet;
         public void ReadTextureSettings(TextureImporterSettings s) { }
         public void SetTextureSettings(TextureImporterSettings s) { }

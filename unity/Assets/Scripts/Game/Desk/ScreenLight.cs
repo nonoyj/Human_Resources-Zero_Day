@@ -42,6 +42,7 @@
 // this class of bug; the comment is here so the next person does not have to rediscover it.
 using System.Collections.Generic;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game;
 using UnityEngine;
 
 namespace HRZeroDay.Game
@@ -250,9 +251,12 @@ namespace HRZeroDay.Game
                 }
                 if (!part.ok)
                 {
-                    Debug.LogWarning("[HR//0D] ScreenLight cannot read '" + layer.id + "' from either the scene " +
-                                     "texture or the published PNG, so the tube will not light it. Run " +
-                                     "HR//0D > Import Art Kit, then Publish Art To Resources.");
+                    // BUG-154: Bind can run from several places (boot, a re-light, a reimport), and each pass
+                    // was printing this again. A state is announced ONCE and stays announced.
+                    HrLog.WarnOnce("screenlight.unreadable." + layer.id,
+                        "ScreenLight cannot read '" + layer.id + "' from either the scene texture or the " +
+                        "published PNG, so the tube will not light it. Run HR//0D > Import Art Kit, then " +
+                        "Publish Art To Resources.");
                     continue;
                 }
                 // ---- IS THIS SURFACE UNDER THE LAMP? (v130.8, BUG-053) --------------------------------
@@ -278,7 +282,8 @@ namespace HRZeroDay.Game
                 var names = "";
                 for (int pi = 0; pi < _parts.Count; pi++)
                     names += (_parts[pi].renderer != null ? _parts[pi].renderer.name : "?") + " ";
-                Debug.Log("[HR//0D] the tube's light baked " + _parts.Count + " surface(s): " + names.Trim());
+                HrLog.Once("screenlight.baked." + _parts.Count,
+                    "the tube's light baked " + _parts.Count + " surface(s): " + names.Trim());
                 // ...and the LAMP's half of the same question (v130.8, BUG-053). The player has switched the
                 // lamp twice and seen nothing change, while the bake math measured fine. A light whose pool
                 // overlaps no surface it owns cannot be seen no matter how bright it is, so the count is
@@ -294,9 +299,10 @@ namespace HRZeroDay.Game
                     Debug.LogError("[HR//0D] the lamp is lit but its pool covers 0 of these surfaces -- " +
                                    "nothing on the desk can change when K is pressed. Report this line.");
                 }
-                Debug.Log("[HR//0D] the lamp's pool touches " + _lampSurfaces + " surface(s) (the wall-side " +
-                          "count, not objects)");
-                Debug.Log("[HR//0D] the lamp on the objects: " + LampOnProps());
+                HrLog.Once("screenlight.lamppool",
+                    "the lamp's pool touches " + _lampSurfaces + " surface(s) (the wall-side count, not objects)");
+                HrLog.WhenChanged("screenlight.lampprops", LampOnProps(),
+                    "the lamp on the objects: " + LampOnProps());
             }
 
             // ---- ONE TEXTURE, NOT TWO (v130.7, BUG-047).
@@ -441,13 +447,15 @@ namespace HRZeroDay.Game
                 var tex = rel == null ? null : Resources.Load<Texture2D>("Art/Kit/" + System.IO.Path.ChangeExtension(rel, null));
                 if (tex == null)
                 {
-                    Debug.LogWarning("[HR//0D] no published copy of '" + repoPath + "' under Resources/Art/Kit, " +
-                                     "so this surface cannot be lit. Run HR//0D > Publish Art To Resources.");
+                    HrLog.WarnOnce("screenlight.nopublish." + repoPath,
+                        "no published copy of '" + repoPath + "' under Resources/Art/Kit, so this surface " +
+                        "cannot be lit. Run HR//0D > Publish Art To Resources.");
                 }
                 else if (!tex.isReadable)
                 {
-                    Debug.LogWarning("[HR//0D] '" + repoPath + "' exists but is not readable either; the light " +
-                                     "cannot reach it.");
+                    HrLog.WarnOnce("screenlight.unreadablepng." + repoPath,
+                        "'" + repoPath + "' exists but is not readable either; the light cannot reach it. " +
+                        "Run python tools/art/write_unity_metas.py.");
                 }
                 else
                 {
@@ -456,7 +464,8 @@ namespace HRZeroDay.Game
             }
             catch (System.Exception ex)
             {
-                Debug.LogWarning("[HR//0D] could not read '" + repoPath + "': " + ex.Message);
+                HrLog.WarnOnce("screenlight.readfail." + repoPath,
+                    "could not read '" + repoPath + "': " + ex.Message);
             }
             _pixelCache[repoPath] = pixels;
             return pixels;

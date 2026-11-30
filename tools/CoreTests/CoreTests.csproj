@@ -24,6 +24,8 @@
     <Compile Include="TextLayoutTests.cs" />
     <Compile Include="HotspotReachTests.cs" />
     <Compile Include="InteractionTests.cs" />
+    <!-- v130.40, BUG-152: the pointer path. "I can't hover or tap anything" was one null camera. -->
+    <Compile Include="InputPathTests.cs" />
     <Compile Include="SaveResumeTests.cs" />
     <Compile Include="ArcTests.cs" />
     <Compile Include="ContainTests.cs" />
@@ -56,6 +58,8 @@
     <!-- GameAudio is the one Game-assembly file the desk wires to; the headless runner compiles it so a
          rename cannot quietly break the desk's audio hooks (v105). -->
     <Compile Include="../../unity/Assets/Scripts/Game/Audio/*.cs" />
+    <!-- v130.40: HrLog. MenuView and ScreenLight print through it, and both are compiled here. -->
+    <Compile Include="../../unity/Assets/Scripts/Game/HrLog.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Applicant/*.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/MonitorScreenView.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Layout/*.cs" />
@@ -79,6 +83,7 @@
     <!-- Package stubs live in their own file, included here and ONLY here: Unity never compiles
          anything under tools/, so the engine stubs stay package-free (ASSEMBLY-RULES.md). -->
     <Compile Include="../UnityStubs/InputSystemStubs.cs" />
+    <Compile Include="../UnityStubs/AssetProviderStubs.cs" />
     <Compile Include="GameDataTests.cs" />
     <Compile Include="MonitorScreenTests.cs" />
     <Compile Include="MonitorScreenRasterTests.cs" />

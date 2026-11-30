@@ -115,10 +115,16 @@ namespace HRZeroDay.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // No tag assignment: a project that never opened the Tag Manager can reject "MainCamera"
-            // and leave a half-built scene behind. Runtime input looks for Camera.main by component.
+            // THE TAG IS NOT DECORATION (v130.40, BUG-152). This comment used to claim "runtime input
+            // looks for Camera.main by component". It does not: `Camera.main` is defined as the enabled
+            // camera TAGGED MainCamera, and every pointer path in the game asks for it. Leaving the tag
+            // off made Camera.main null, the screen->canvas conversion return -1, and the whole game
+            // unclickable while the desk still drew perfectly. Set it, and add the listener the same
+            // convention puts on a main camera.
             var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
+            if (camGo.GetComponent<AudioListener>() == null) camGo.AddComponent<AudioListener>();
             DeskRuntimeScene.ConfigureCamera(cam, layout.canvas);
             DeskRuntimeScene.BuildGameplay(layout, null);
 
@@ -153,11 +159,11 @@ namespace HRZeroDay.EditorTools
         /// The player's black screen carried: "app_human_solid_a_192x216.png has no frame list in the
         /// manifest". `DeskSceneBuilder.LoadFrames` does not slice a sheet -- it loads four separate FRAME
         /// files under .../applicants/frames/&lt;stem&gt;__&lt;name&gt;.png, and the manifest is what lists them.
-        /// So the repair is two idempotent steps, both pure AssetDatabase work with no slicing API:
+        /// So the repair is three idempotent steps:
         ///   1. write any missing 192x216 frame PNG from the strip (4 cells, left to right);
-        ///   2. make sure every strip is imported Point / uncompressed / readable.
-        /// Slicing is deliberately NOT attempted: TextureImporter.spritesheet was removed in Unity 6, which is
-        /// how an earlier stub made this gate green while the editor sliced nothing (see ASSEMBLY-RULES.md).
+        ///   2. make sure every strip is imported Point / uncompressed / readable;
+        ///   3. make sure the strip's SLICES are the manifest's own rects, through SpriteSlicer
+        ///      (ISpriteEditorDataProvider -- the only slicing API Unity 6 honours; see BUG-153).
         /// </summary>
         private const int CELL_W = 192, CELL_H = 216;   // one frame of an applicant strip
 
@@ -218,18 +224,14 @@ namespace HRZeroDay.EditorTools
                     // breakage again on every play.
                     //
                     // So: the strip is Multiple, and its slices are the manifest's own names and rects.
-                    // Texture2D.spritesheet was removed in Unity 6, but the SpriteDataProviderFactories
-                    // route is supported in 2022.2+ and 6.x -- if it is not available we say so loudly
-                    // instead of quietly writing Single and pretending.
+                    // The write goes through SpriteSlicer (ISpriteEditorDataProvider), because Unity 6 has
+                    // removed TextureImporter.spritesheet -- see BUG-153 and that file's header.
                     var wantRects = ManifestRects(manifest, Path.GetFileName(stripPath));
                     var wantMode = wantRects.Count > 1 ? SpriteImportMode.Multiple : SpriteImportMode.Single;
-                    bool wrong = importer.filterMode != FilterMode.Point ||
-                                 importer.textureCompression != TextureImporterCompression.Uncompressed ||
-                                 importer.spriteImportMode != wantMode;
-                    if (wantMode == SpriteImportMode.Multiple &&
-                        (importer.spritesheet == null || importer.spritesheet.Length != wantRects.Count))
-                        wrong = true;
-                    if (wrong)
+                    // THE MODE AND THE SETTINGS THE GAME NEEDS, on every strip, always.
+                    if (importer.filterMode != FilterMode.Point ||
+                        importer.textureCompression != TextureImporterCompression.Uncompressed ||
+                        importer.spriteImportMode != wantMode)
                     {
                         importer.filterMode = FilterMode.Point;
                         importer.isReadable = true;
@@ -237,24 +239,35 @@ namespace HRZeroDay.EditorTools
                         importer.mipmapEnabled = false;
                         importer.spritePixelsPerUnit = 16f;
                         importer.spriteImportMode = wantMode;
-                        if (wantMode == SpriteImportMode.Multiple && wantRects.Count > 0)
-                        {
-                            var sprites = new SpriteMetaData[wantRects.Count];
-                            for (int r = 0; r < wantRects.Count; r++)
-                            {
-                                sprites[r] = new SpriteMetaData
-                                {
-                                    name = wantRects[r].name,
-                                    rect = new Rect(wantRects[r].rect[0], wantRects[r].rect[1],
-                                                    wantRects[r].rect[2], wantRects[r].rect[3]),
-                                    alignment = (int)SpriteAlignment.Center,
-                                    pivot = new Vector2(0.5f, 0.5f)
-                                };
-                            }
-                            importer.spritesheet = sprites;
-                        }
                         importer.SaveAndReimport();
                         touched++;
+                    }
+                    // THE SLICES, THROUGH THE ONLY API UNITY 6 STILL HONOURS (v130.40, BUG-153).
+                    // This used to assign `importer.spritesheet`. Unity 6 answers that with CS0618 --
+                    // "Support for accessing sprite meta data through spritesheet has been removed. Please
+                    // use the ISpriteEditorDataProvider interface instead" -- and a removed accessor is a
+                    // no-op, so the code compiled, the dialog said "fixed", and no slice was written. That
+                    // is the same shape as BUG-151 and it would have cost another round. The write now goes
+                    // through SpriteSlicer, and the count it returns is the number of rects that really
+                    // landed, not the number we asked for.
+                    if (wantRects.Count > 1)
+                    {
+                        if (SpriteSlicer.CountSlices(stripPath) != wantRects.Count)
+                        {
+                            var slices = new List<SpriteSlicer.Slice>(wantRects.Count);
+                            for (int r = 0; r < wantRects.Count; r++)
+                                slices.Add(new SpriteSlicer.Slice(wantRects[r].name, wantRects[r].rect[0],
+                                                                  wantRects[r].rect[1], wantRects[r].rect[2],
+                                                                  wantRects[r].rect[3]));
+                            int wrote = SpriteSlicer.Write(stripPath, slices, 16);
+                            if (wrote != wantRects.Count)
+                            {
+                                Debug.LogError("[HR//0D] " + stripPath + ": the sprite data provider accepted " +
+                                               wrote + " of " + wantRects.Count + " slices. The strip will load " +
+                                               "as a whole sheet. Run HR//0D > Import Art Kit and send me this line.");
+                            }
+                            else touched++;
+                        }
                     }
                 }
             }

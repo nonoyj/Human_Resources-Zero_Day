@@ -13,6 +13,7 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `03-unity-and-bundle.md` | source of truth, what each gate's pass looks like, the bundle |
 | `04-IMPORTANT-MEMORY.md` | the player's corrections, verbatim, newest first |
 | `05-phases.md` | phase board, steps left in each, and every pending item |
+| `../docs/92-THE-LEDGER.md` | **the player-facing ledger**: every finished thing with its proof, every open item, every phase, what is owed by him -- **update it at the end of EVERY round** |
 | `06-art-and-light-research.md` | the study (colour, light, texture, UI, mobile, animation) with **the enforcer named next to each rule** |
 | `07-THE-REPO.md` | the repo in undeletable memory: what the game is, its mechanics, its locked decisions |
 | `08-angles-and-placement.md` | the second study: perspective, desk zones, occlusion, a person behind a table, mobile hover, pacing, animation |

@@ -290,6 +290,23 @@ try {
         foreach ($ns in $forbidden) {
             if ($stubText -match [regex]::Escape($ns)) { $offenders += $ns }
         }
+        # THE ONE DOCUMENTED EXCEPTION (v130.40). A package namespace may be stubbed ONLY in its own file AND
+        # only when the editor asmdef references that package in the same commit -- which is ASSEMBLY-RULES.md's
+        # rule 2, written because a stub that invents a package type makes this gate green while Unity refuses
+        # to compile and opens in Safe Mode. SpriteSlicer needs the sprite data provider (Unity 6 removed
+        # TextureImporter.spritesheet, BUG-153) and com.unity.2d.sprite was already a dependency.
+        $providerStubs = Join-Path $repo 'tools\UnityStubs\AssetProviderStubs.cs'
+        if (Test-Path -LiteralPath $providerStubs) {
+            $editorAsmdef = Get-Content (Join-Path $repo 'unity\Assets\Scripts\Editor\HRZeroDay.Editor.asmdef') -Raw
+            if ($editorAsmdef -notmatch 'Unity\.2D\.Sprite\.Editor') {
+                $offenders += 'AssetProviderStubs.cs exists but the Editor asmdef does not reference Unity.2D.Sprite.Editor'
+            }
+            $used = Get-ChildItem (Join-Path $repo 'unity\Assets\Scripts\Editor') -Filter *.cs |
+                    Where-Object { (Get-Content $_.FullName -Raw) -match 'UnityEditor\.U2D\.Sprites' }
+            if (@($used).Count -eq 0) {
+                $offenders += 'AssetProviderStubs.cs is stubbed but nothing in the Editor assembly uses it'
+            }
+        }
         if ($offenders.Count -gt 0) {
             $failed++
             Write-Host ("  [FAIL] package-only namespace in stubs: " + ($offenders -join ', ')) -ForegroundColor Red
@@ -371,6 +388,72 @@ try {
             $failed++
             foreach ($b in $bad) { Write-Host "  [FAIL] $b" -ForegroundColor Red }
         } else { OK 'hotspot geometry comes from HotspotHitTest, which the reach test also calls' }
+
+    S 'the pointer never depends on a camera (BUG-152)'
+        # The player: "I can't hover or tap anything in the screen." The cause was
+        #   var cam = Camera.main; if (cam == null) { x = y = -1; return; }
+        # in GameInputRouter.ToCanvas. `Camera.main` is the enabled camera TAGGED MainCamera; this project
+        # built its camera and never set the tag, so every pointer position became -1 and every hover and
+        # click was dropped -- while the room still drew, because the camera COMPONENT was real.
+        # Two checks, because there are two ways to bring it back:
+        #   1. a camera lookup that can return nothing, in the pointer path;
+        #   2. a camera created without the tag it is looked up by.
+        $bad = @()
+        $router = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\GameInputRouter.cs'
+        if (Test-Path -LiteralPath $router) {
+            $code = [regex]::Replace((Get-Content $router -Raw), '(?m)//.*$', '')
+            if ($code -match 'Camera\.main') {
+                $bad += 'GameInputRouter still asks Camera.main -- the screen->canvas conversion is a proportion and needs no camera (BUG-152)'
+            }
+        }
+        $cameraMakers = @(
+            'unity\Assets\Scripts\Game\Interaction\GameBoot.cs',
+            'unity\Assets\Scripts\Editor\HRZeroDayMenu.cs'
+        )
+        foreach ($rel in $cameraMakers) {
+            $f = Join-Path $repo $rel
+            if (-not (Test-Path -LiteralPath $f)) { continue }
+            $code = [regex]::Replace((Get-Content $f -Raw), '(?m)//.*$', '')
+            if ($code -match 'AddComponent<Camera>\(\)') {
+                if ($code -notmatch 'tag\s*=\s*"MainCamera"') {
+                    $bad += "$(Split-Path $f -Leaf): creates a Camera and never tags it MainCamera -- Camera.main will be null and the game will be unclickable (BUG-152)"
+                }
+                if ($code -notmatch 'AddComponent<AudioListener>\(\)') {
+                    $bad += "$(Split-Path $f -Leaf): creates a Camera with no AudioListener -- Unity logs 'There are no audio listeners in the scene' and the game is silent (BUG-154)"
+                }
+            }
+        }
+        if ($bad.Count -gt 0) {
+            $failed++
+            foreach ($b in $bad) { Write-Host "  [FAIL] $b" -ForegroundColor Red }
+        } else { OK 'the pointer is a proportion of the canvas, and every camera it builds is tagged and heard' }
+
+    S 'no removed Unity API is written through (BUG-153)'
+        # Unity 6 answers `TextureImporter.spritesheet` with CS0618: "has been removed. Please use
+        # UnityEditor.U2D.Sprites.ISpriteEditorDataProvider instead." A removed accessor is a NO-OP, so the
+        # code compiles, the dialog says "fixed", and no slice is written. Slices go through SpriteSlicer.
+        $bad = @()
+        $editorDir = Join-Path $repo 'unity\Assets\Scripts\Editor'
+        foreach ($f in @(Get-ChildItem -LiteralPath $editorDir -Filter *.cs -ErrorAction SilentlyContinue)) {
+            if ($f.Name -eq 'SpriteSlicer.cs') { continue }     # the doc comment there quotes the warning
+            $code = [regex]::Replace((Get-Content $f.FullName -Raw), '(?m)//.*$', '')
+            if ($code -match '\.spritesheet\s*=') {
+                $bad += "$($f.Name): assigns .spritesheet -- removed in Unity 6, writes nothing; call SpriteSlicer.Write instead (BUG-153)"
+            }
+        }
+        $slicer = Join-Path $editorDir 'SpriteSlicer.cs'
+        $asmdef = Join-Path $editorDir 'HRZeroDay.Editor.asmdef'
+        if (Test-Path -LiteralPath $slicer) {
+            if (-not (Test-Path -LiteralPath $asmdef)) {
+                $bad += 'SpriteSlicer.cs needs HRZeroDay.Editor.asmdef to reference Unity.2D.Sprite.Editor'
+            } elseif ((Get-Content $asmdef -Raw) -notmatch 'Unity\.2D\.Sprite\.Editor') {
+                $bad += 'HRZeroDay.Editor.asmdef does not reference Unity.2D.Sprite.Editor -- "using UnityEditor.U2D.Sprites" fails with CS0234 on the player box'
+            }
+        }
+        if ($bad.Count -gt 0) {
+            $failed++
+            foreach ($b in $bad) { Write-Host "  [FAIL] $b" -ForegroundColor Red }
+        } else { OK 'sprite slices are written through the one API Unity 6 still honours' }
 
     S 'assets the game reads pixels from are imported readable'
         $bad = @()

@@ -255,3 +255,29 @@ repair item was the cause.
 
 Why every gate was green: a Single sprite is legal, loads, and draws. Nothing was wrong with the pixels, the
 manifest, the frames or the compile -- only their agreement, and nothing was testing agreement.
+
+### v130.40 -- the game was never clickable, and the last three rounds were hiding it
+
+His console, after v130.39 finally got the art importing:
+
+```
+The console is repeatedly spamming this and I can't hover or tap anything in the screen
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+```
+
+| What he said | What it was |
+|---|---|
+| "can't hover or tap anything" | `ToCanvas` began `var cam = Camera.main; if (cam == null) { x = y = -1; return; }`. `Camera.main` = the enabled camera **tagged** `MainCamera`; this project never set the tag. Every pointer position became `-1`; every `if (px >= 0)` guard then dropped the input in silence. The room drew fine because the camera *component* was real. |
+| "repeatedly spamming this" | `Debug.LogError` inside `MenuView.Paint` (12 fps). Plus a bake report re-printed on every `ScreenLight.Repaint`. |
+| "no audio listeners" | The same camera, with no `AudioListener`. |
+| the four CS0618 warnings | Unity 6 **removed** `TextureImporter.spritesheet`; the property is a no-op facade. v130.39 wrote slices through it, so it would have compiled and sliced nothing. |
+
+| what he runs | what it does now |
+|---|---|
+| `HR//0D > Setup Project (one click)` | builds the slices through `SpriteSlicer` (ISpriteEditorDataProvider) and says how many landed |
+| `HR//0D > Open Game (play)` | camera tagged `MainCamera`, `AudioListener` attached, pointer mapped by proportion |
+| the console | one line per state; the first occurrence is loud and names the fix |
+
+**The four-line rule this round is built on:** a screen that draws proves the renderer works and nothing else.
+BUG-151 (import mode), BUG-153 (removed API) and BUG-152 (untagged camera) each had a green gate at the time,
+because each gate asked about a file and none asked about the wire between two files.

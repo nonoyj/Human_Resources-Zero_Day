@@ -1,53 +1,66 @@
 ﻿<#
 .SYNOPSIS
-    v130.39, one paste: verify the bundle, extract, apply, push, run every gate into a log, merge to main,
-    clean up. THIS ROUND FIXES THE BLACK GAME VIEW.
+    v130.40, one paste: verify the bundle, extract, apply, push, run every gate into a log, merge to main,
+    clean up. THIS ROUND MAKES THE GAME CLICKABLE.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    BUG-151  "COULD NOT START THE GAME: sprite not found at Resources/Art/Kit/applicants/
-             app_human_solid_a_192x216". THE PNG WAS NEVER MISSING. THE IMPORT SETTING WAS.
+    v130.39 fixed the art. Your console then said the two things that matter:
 
-             unity_sprites.json says those applicant strips are Multiple with four 192x216 rects:
-                 neutral, breathe, breathe_fidget, blink
-             and the game loads them with Resources.LoadAll<Sprite>(path) and takes the first slice.
-             Every .meta in the repo -- 28 of them, both copies -- said:
-                 spriteMode: 1        sprites: []
-             so Unity imported each strip as ONE 768x216 sprite with NO slices. LoadAll then returned
-             nothing, and the desk could not be built. publish_to_unity.py was not the fix; the art was
-             already byte-identical.
+        The console is repeatedly spamming this and I can't hover or tap anything in the screen
+        There are no audio listeners in the scene.
 
-             Worse: HR//0D > Fix Applicant Frames -- the menu item the error tells you to run -- FORCED
-             Single back on every strip. The repair was re-breaking it on every play.
+    BUG-152  CANNOT HOVER OR TAP ANYTHING. The pointer's screen->canvas conversion began
 
-             Fixed in four places: the meta writer now emits Multiple with the manifest's own rects,
-             all 28 metas are rewritten (spriteMode: 2 + four named slices), the editor menu sets the
-             slices from the manifest instead of forcing Single, and the headless stubs gained
-             SpriteMetaData + TextureImporter.spritesheet so the menu could be written correctly at all.
+                 var cam = Camera.main;
+                 if (cam == null) { x = y = -1; return; }
 
-             PROVEN BY A NEW STANDING TEST, in both copies:
-                 PASS  all 14 applicant strips are Multiple with the manifest's own four rects (28 metas)
-             and proven to bite -- setting one meta back to Single gives:
-                 FAIL  1 of 28 strip metas disagree with the manifest (imported Single -- LoadAll returns
-                       nothing)
+             `Camera.main` means "the enabled camera TAGGED MainCamera". This project has always built its
+             camera with `new GameObject("Main Camera")` and never set the tag -- with a comment claiming
+             input "looks for Camera.main by component". It does not. So Camera.main was null, every pointer
+             position became -1, and every hover and every click was dropped. THE ROOM STILL DREW, because
+             the camera component was real and framed correctly, which is why this looked like broken input
+             rather than a missing tag.
 
-    WHY THE GATES WERE GREEN WHILE THE GAME WAS DEAD: a Single import is a legal, loading, drawable sprite.
-    The PNG, the manifest, the frames, the palette and the compile were all fine. Only the AGREEMENT between
-    them was missing, and no gate was checking for agreement. Now one is.
+             Fixed twice, on purpose: the camera is now tagged and carries the AudioListener Unity expects
+             on one, AND the conversion no longer touches a camera at all -- a 480x270 page scaled to the
+             window is a proportion, and HotspotHitTest.ScreenToCanvasNdc already computes it (every other
+             pointer path in that file already called it). With no camera in the expression, a missing tag
+             can never eat your input again.
+
+    BUG-153  THE CS0618 WARNINGS WERE A REAL BUG, and you spotted it. Unity 6 REMOVED
+             TextureImporter.spritesheet and keeps it only so old code compiles: writing it does nothing.
+             v130.39 wrote slices through it, so it would have compiled, said "fixed import settings", and
+             sliced nothing. Slices now go through ISpriteEditorDataProvider (new Editor/SpriteSlicer.cs),
+             which returns the number of rects that REALLY landed. The reason it had never been written
+             this way: one asmdef line (Unity.2D.Sprite.Editor) was missing, and two earlier rounds read
+             that compile error as "the API is unavailable".
+
+    BUG-154  THE SPAM. A Debug.LogError inside MenuView.Paint (12 fps) plus a re-printed bake report in
+             ScreenLight.Repaint. New HrLog: first occurrence is loud and names the fix, the rest are
+             silent. The "no audio listeners" line is also gone (it was the untagged camera again).
+
+    PROVEN TO FAIL WHEN BROKEN, on purpose:
+        delete the tag       -> [FAIL] GameBoot.cs: creates a Camera and never tags it MainCamera
+        flip the y sign      -> FAIL pointer_conversion_hits_all_four_corners: got (0, 0)
+        assign .spritesheet  -> [FAIL] HRZeroDayMenu.cs: assigns .spritesheet -- removed in Unity 6
 
     WHAT TO DO
-      1. Paste this block. When it finishes, Unity is told to reimport in the repair pass.
-      2. In your open Unity window: HR//0D > Setup Project (one click) -- it no longer breaks the strips --
-         then HR//0D > Open Game (play).
-      3. If the Game view is still black, send me the Console line and gate-v130.39.log. The new test runs in
-         the log, so it will name the strip that disagrees.
+      1. Paste this block. Wait for DONE.
+      2. Your Unity window should reimport. Then HR//0D > Setup Project (one click), then
+         HR//0D > Open Game (play).
+      3. CLICK THE APPLICANT. Hover should light the corner brackets. L opens the letter, A approves.
+      4. If it is still dead, send gate-v130.40.log and the FIRST console line after "desk built".
 
     WHAT I NEED BACK
-      - gate-v130.39.log
-      - whether the desk appears (the beige room, the monitor on the right, a person on the left)
-      - still owed: the LETTER screenshot (COVER LETTER, MIRA VOSS) and the HELP screenshot (FINDING
-        THINGS). I have never seen either page.
+      - gate-v130.40.log
+      - does hover work; does a click do anything
+      - STILL OWED, never seen: the LETTER screenshot (COVER LETTER, MIRA VOSS) and the HELP screenshot
+        (FINDING THINGS). Every letter gate is green and no human has ever looked at that page.
+
+    NEW, READ THIS AND KEEP IT: docs/92-THE-LEDGER.md. Everything finished, with the proof; everything open;
+    every phase with its bar; what is owed by you. It is updated at the end of every round.
 #>
 
 
@@ -82,9 +95,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.39.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.40.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.39'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.40'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -92,12 +105,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.39 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.40 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.39 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.40 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -108,12 +121,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.39.ps1') {
-    Die ("this zip is not the v130.39 bundle -- it has no HR-ZeroDay/orders/RUN-v130.39.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.40.ps1') {
+    Die ("this zip is not the v130.40 bundle -- it has no HR-ZeroDay/orders/RUN-v130.40.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.39 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.40 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -162,7 +175,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.39). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.40). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -220,7 +233,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.39.log'
+$log = Join-Path $repo 'gate-v130.40.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.

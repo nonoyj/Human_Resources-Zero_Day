@@ -1,0 +1,199 @@
+# 92 -- THE LEDGER: everything finished, everything open, everything next
+
+**What this file is.** You asked for *"a file in which you update at every end of a task... all finished parts
+on the game, implemented instructions, recommendations, suggestions, fixes, to fix, phases, steps in each
+phase, and to do."*
+
+This is that file. It is written to be **read top-down by a human**, not by an agent (the agent-facing version
+is `orders/05-phases.md`). It is updated **at the end of every round**, and every line says which of these it
+is:
+
+| Mark | Means |
+|---|---|
+| **DONE (seen)** | Built, gated, **and you looked at it and said it is right**. The only mark that closes an item. |
+| **DONE (gated)** | Built and a gate proves it. Nobody has looked at it yet. |
+| **BUILT, UNSEEN** | Code exists and compiles; no gate reads it and no eye has seen it. Weakest state. |
+| **BROKEN** | You reported it and it is not fixed yet. |
+| **FIXED (waiting on you)** | Fixed in the repo, needs one paste and one look from you to close. |
+| **NEXT** | Agreed, scheduled, not started. |
+| **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
+| **NOT DECIDED** | Needs your choice before it can be scheduled. |
+
+**Last updated:** v130.40 -- 2026-11-25.
+
+---
+
+## 1. WHERE WE ARE, IN ONE PARAGRAPH
+
+The game has been **completely built on paper and never once played by a human**. 320+ rule tests pass, the art
+is gated pixel by pixel, the 5-day arc and all three endings are proven headlessly -- and for the last four
+rounds the thing standing between you and a playable game has been the *Unity setup path*, not the game. This
+round finds and fixes the last of that: **the camera had no `MainCamera` tag, so the game could draw the whole
+room and receive none of your clicks.** That is why "I can't hover or tap anything" survived every previous
+fix. It is fixed, gated, and proven to fail when deliberately broken.
+
+---
+
+## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
+
+| What you said | What it actually was | State |
+|---|---|---|
+| *"The console is repeatedly spamming this"* | Two separate faults. **BUG-154:** a `Debug.LogError` inside `MenuView.Paint` (12 fps) and a re-printed bake report in `ScreenLight.Repaint`. Now `HrLog` -- first occurrence loud, the rest silent. **BUG-152** below is the *other* half of that same console. | **FIXED (waiting on you)** |
+| *"I can't hover or tap anything in the screen"* | **BUG-152.** `GameInputRouter.ToCanvas` began `var cam = Camera.main; if (cam == null) return -1;`. `Camera.main` means *the camera tagged `MainCamera`*, and this project never set the tag. Every pointer position became `-1` and every click was silently dropped. The room still drew, because the camera component itself was fine. | **FIXED (waiting on you)** |
+| *"There are no audio listeners in the scene"* | **BUG-154** (second half). The camera was created with `AddComponent<Camera>()` and no `AudioListener`. Added in `GameBoot.EnsureCamera()`; gated so any future camera must be tagged **and** heard. | **FIXED (waiting on you)** |
+| The `CS0618` warnings on `TextureImporter.spritesheet` | **BUG-153, and you caught a real one.** Unity 6 *removed* that property and keeps it only so old code compiles -- writing it does nothing. Last round's fix would have compiled, said "fixed", and sliced nothing. Now written through `ISpriteEditorDataProvider` in the new `SpriteSlicer.cs`, with a gate that refuses `.spritesheet =` anywhere. | **FIXED (waiting on you)** |
+| *"URP Global Settings Asset has been created for you"* | Benign. Unity 6 creates it on first open of any URP project. Nothing to fix; do not delete it. | **NOT A BUG** |
+
+---
+
+## 3. THE BLOCKER CHAIN -- WHY THIS TOOK FOUR ROUNDS
+
+Worth reading once, because it is the reason every round felt like it fixed nothing. Each item hid the next:
+
+| # | Blocker | Found in | What it looked like from your side |
+|---|---|---|---|
+| 1 | `Fix Applicant Frames` forced `Single` import on the applicant strips | BUG-151 / v130.39 | "sprite not found" -- the error told you to run the very menu that broke it |
+| 2 | All 28 `.meta` files said `Single` while the manifest said `Multiple` | BUG-151 / v130.39 | identical: black Game view, "sprite not found" |
+| 3 | The editor-side slice write used a removed API, so it was a no-op | BUG-153 / v130.40 | green compile, four warnings, still no slices |
+| 4 | **No `MainCamera` tag -- the pointer never mapped to the canvas** | **BUG-152 / v130.40** | **the room draws, and nothing responds** |
+
+**The lesson, now in `orders/09-what-we-learned.md`:** *a screen that draws proves the renderer works and
+nothing else.* Every one of these four had a green gate at the time.
+
+---
+
+## 4. FIXES IN THIS ROUND (v130.40), WITH THE PROOF
+
+| Fix | Files | Proof |
+|---|---|---|
+| Camera tagged `MainCamera` + `AudioListener`, with a fallback lookup | `GameBoot.cs`, `HRZeroDayMenu.cs` | art gate `the pointer never depends on a camera`; negative control prints `[FAIL] GameBoot.cs: creates a Camera and never tags it MainCamera ... (BUG-152)` |
+| **The pointer no longer uses a camera at all** -- `ToCanvas` is now a call to `HotspotHitTest.ScreenToCanvasNdc` | `GameInputRouter.cs` | 4 new CoreTests, incl. 81 points on a 1366x768 window; negative control: flipping the y sign gives `FAIL pointer_conversion_hits_all_four_corners: got (0, 0)` |
+| Slices written through `ISpriteEditorDataProvider`; returns the count that really landed | `SpriteSlicer.cs` (new), `HRZeroDayMenu.cs`, `HRZeroDay.Editor.asmdef` | art gate `no removed Unity API is written through`; negative control prints `[FAIL] HRZeroDayMenu.cs: assigns .spritesheet -- removed in Unity 6, writes nothing` |
+| `HrLog`: say it once, not sixty times a second | `HrLog.cs` (new), `MenuView.cs`, `ScreenLight.cs`, `GameBoot.cs` | every per-frame-capable message routed through it; first occurrence still loud and still names the fix |
+| Input-backend warning (one line, once) | `GameBoot.cs` | if the project were set to the old Input Manager, `Mouse.current` is null and the game is again unclickable -- this now says so instead of nothing |
+| Stubs that would have lied | `AssetProviderStubs.cs` (new), `UnityStubs.cs` | `TextureImporter.spritesheet` is now marked `[Obsolete]` **in the stub too**, so the local gate cannot go green on code Unity ignores |
+
+**Round gates, all run on a real tree:** CoreTests **322 PASS / ALL TESTS PASSED**; CompileCheck **0 Error(s)**;
+`Test-ArtPipeline.ps1` **ART PIPELINE OK** (3 skips = Pillow/numpy not installed here, not verdicts); ASCII
+**PASS**; PowerShell syntax **PASS 34**; orders **PASS 12**.
+
+---
+
+## 5. THE PHASES -- WHAT IS FINISHED IN EACH
+
+Eight phases, and there have only ever been eight. `[##........]` is 2 of 10 steps.
+
+| # | Phase | Bar | State | What is actually left |
+|---|---|---|---|---|
+| **P1** | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[########..]` 8/10 | **DONE (gated)** except two steps | step 8 audio hooks; step 9 Android build; **step 10 "the room is the menu's room" is done** |
+| **P2** | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[#########.]` 9/10 | **DONE (gated)** | the reason list under the stamp is short (3 reasons where the design wants 6) |
+| **P3** | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | **DONE (gated) v97** | nothing |
+| **P4** | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | **DONE (gated)** | the spoken intro waits on a voice actor (BE2 / ADR-009) |
+| **P5** | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **DONE (seen)** -- you approved the menu | nothing, but the *game room* inherits it (done v130) |
+| **P6** | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | **started v119.6** | QA on 3 shapes, signing, store assets, consent screen, Field Manual, 2 more endings |
+| **P7** | **The contain loop** -- third verdict, shrinking pool, evasion ramp | `[#####.....]` 5/7 | **DONE (gated) v130.16** | the desk it lives on only became clickable this round |
+| **P8** | **The night shift** -- incidents, guided puzzles, cost of containing | `[#########.]` 9/10 | **DONE (gated) v130.23** | the night's own alarm bed; 12 of 13 teaching lines unreachable in a clean run |
+
+**About 60 % of the build is behind us. What is left is breadth (ship, audio, content), not new mechanics.**
+
+---
+
+## 6. WHAT IS BUILT, IN PLAIN LANGUAGE
+
+Read this as "what will be on screen when you press Play". Everything here is gated; the ones marked *(unseen)*
+have never been looked at by a human.
+
+**The front door** *(unseen -- this is what you are about to see)*
+- A dark office: a wall of six live CRT readouts cycling cybersecurity chatter, a window with city lights, a
+  server cabinet, a desk, a warm lamp.
+- Five rows on the main monitor: CONTINUE (only with a save) / NEW SHIFT / SETTINGS / CONSENT / CREDITS.
+- The lamp (**K** or click), the monitor stack (**M**), the main tube (**T**) each switch, and switching one
+  changes the light on the objects around it -- measured in steps of the palette's own ramps, not blended.
+- A five-beat intro card after START: 5 beats, 15.5 s, skippable.
+- Consent is a real screen with a real save field behind it; silence is a no.
+
+**The desk** *(unseen)*
+- 480x270, one pixel = one pixel, 7 layers, a person sitting across from you breathing in 4 frames.
+- 9 clickable artifacts on the body and the desk, each with a corner-bracket outline that lights on hover.
+- A CRT card on the monitor: day, name, trust bar, and the prompt that names the key.
+- The letter: a real 456x246 sheet, 28 columns by 11 rows, paginated, with five named flag tabs
+  (MON PRE TEM REF SIG), PREV / NEXT / CLOSE FILE on one control band.
+- The help page: two pages, "FINDING THINGS", closing on its own pad.
+- Three verdict pads: APPROVE / REJECT / CONTAIN (contain is drawn dead until you have opened a surface).
+- A shift clock 08:40 -> 00:00 that only advances with progress, and stops behind any full-screen page.
+- The room darkens day -> dusk -> night as the shift goes on, in stepped ramps.
+
+**The day**
+- 4/4/5/5/5 applicants over five days; 3 hires of a synthetic ends the run.
+- A stamp, a receipt, a day summary in four ordered beats.
+- The after-hours walk: one page per floor, traces that name the person you actually passed.
+- A night incident from day 3 (six written incidents, three answers each, one of which is right).
+- Three endings, costed in numbers, and a fifth-day arc that cannot run a sixth day.
+
+**Systems**
+- Seeded generation: 200 seeds of invariants, same seed = same run, no duplicate identities.
+- Save / resume at any day boundary, with a checksum that detects tampering.
+- Security rating: 5-cell bar before it is a number, 60/30/10 weights, bands at 70 and 40.
+- 9 sounds, 7 cues, each >= 6 dB over the bed, mute exactly 0.0.
+- Colour: one palette, 95 colours, 17 ramps, every printed pair above a 3.0 luma floor.
+
+---
+
+## 7. WHAT IS OWED BY YOU (nothing can close these without you)
+
+| # | Item | Why it matters |
+|---|---|---|
+| **A1** | Paste the v130.40 block, send `gate-v130.40.log` | The gates run on *your* machine; mine cannot see your editor version's behaviour |
+| **A2** | **Can you hover and click now?** Click the applicant, press L, press A | This is THE question of the round. Every previous round died here |
+| **A3** | The **LETTER** screenshot -- "COVER LETTER", "MIRA VOSS", no welded pairs | Owed since v130.35. Every letter gate is green and **nobody has ever seen the page** |
+| **A4** | The **HELP** screenshot -- "FINDING THINGS" | Owed since v130.35, same reason |
+| **A5** | The menu screen with all features (the full front-door list) | **NOT DECIDED** -- needs your choice: what belongs on it |
+| **A6** | 120 s or 180 s per applicant now that a day can be 5? | **NOT DECIDED** (I recommend 120) |
+
+---
+
+## 8. MY RECOMMENDATIONS, IN ORDER (smallest first)
+
+1. **Do not add a feature until you have played one full day.** The game has 322 green tests and has never been
+   played. Every round spent on new systems is a round the pointer could still be dead.
+2. **The letter and help pages need eyes before anything else.** They are painted by one producer, checked by
+   twelve gates, and unseen. If they are wrong, they are wrong in a way no gate can see.
+3. **Then the clip board (v131) and the six-applicant day (v132)** -- those are the two design decisions already
+   written down in `docs/89-decided.md`, and they are P1/P2 mechanics, not polish.
+4. **Delete the four old zips from this workspace each round.** Hygiene order holds: one round's files live here.
+5. **Do not chase the URP Global Settings message.** It is Unity 6 behaving normally.
+6. **Keep the Editor open.** Each paste reimports 370 PNGs; a closed editor means the next open reimports them all
+   again and you will think it hung.
+
+---
+
+## 9. WHAT IS DELIBERATELY *NOT* BEING DONE
+
+So you can see the shape of the thing and complain about the right omission:
+
+- **No backend.** It is a local single-player game. `docs/09` exists but is parked.
+- **No landscape/portrait switch.** 480x270 landscape only (ADR-005).
+- **No real-time shadows.** Light is stepped integer ramps on purpose; a blended shadow would stop it being pixel art.
+- **No face customisation, no LFS, no Google Docs handoffs.**
+- **No seventh phase.** If someone adds one, that is a defect.
+
+---
+
+## 10. HOW THIS FILE STAYS TRUE
+
+At the end of every round I will, in this order:
+
+1. Run the gates. If any is red, this file says **BROKEN** and the round is not over.
+2. Move everything that closed into section 4 with its proof, and delete it from section 7.
+3. Re-print the phase board with new bars -- never remove a phase, never add one.
+4. Add a line to section 2 for **every sentence you sent me**, with what it actually was.
+5. Anything still marked **DONE (gated)** goes up on the list of things you have never looked at; that list is
+   the debt, and it only shrinks when you send a screenshot.
+
+---
+
+## CHANGE LOG OF THIS FILE
+
+| Round | What changed here |
+|---|---|
+| v130.40 | Created. BUG-152/153/154 added; the blocker chain written out; 322 CoreTests; P1 step 10 closed. |
