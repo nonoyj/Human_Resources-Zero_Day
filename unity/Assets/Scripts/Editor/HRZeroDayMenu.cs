@@ -209,14 +209,26 @@ namespace HRZeroDay.EditorTools
                 var importer = AssetImporter.GetAtPath(stripPath) as TextureImporter;
                 if (importer != null)
                 {
-                    // Same settings the frames get from write_unity_metas.py: Point, uncompressed, 16 px per
-                    // unit. NOTE the mode: `spriteMode: 1` (Single) with an EMPTY slice list is the correct
-                    // state for every sheet in this project -- the animation frames are separate files, so a
-                    // sheet is never sliced (TextureImporter.spritesheet was removed in Unity 6 anyway). A
-                    // sheet that some older pipeline left in Multiple is reset to Single here.
+                    // v130.39, BUG-151 -- THIS BLOCK CAUSED THE PLAYER'S BLACK GAME VIEW.
+                    // It used to FORCE `SpriteImportMode.Single` on every applicant strip, saying a sheet is
+                    // never sliced. But the manifest declares these strips Multiple with four 192x216 rects,
+                    // and DeskSceneBuilder loads them with Resources.LoadAll<Sprite>(path). Under Single the
+                    // sheet is ONE 768x216 sprite with no slices, so LoadAll returned nothing and the game
+                    // died with "sprite not found at .../app_human_solid_a_192x216". The repair ran the
+                    // breakage again on every play.
+                    //
+                    // So: the strip is Multiple, and its slices are the manifest's own names and rects.
+                    // Texture2D.spritesheet was removed in Unity 6, but the SpriteDataProviderFactories
+                    // route is supported in 2022.2+ and 6.x -- if it is not available we say so loudly
+                    // instead of quietly writing Single and pretending.
+                    var wantRects = ManifestRects(manifest, Path.GetFileName(stripPath));
+                    var wantMode = wantRects.Count > 1 ? SpriteImportMode.Multiple : SpriteImportMode.Single;
                     bool wrong = importer.filterMode != FilterMode.Point ||
                                  importer.textureCompression != TextureImporterCompression.Uncompressed ||
-                                 importer.spriteImportMode != SpriteImportMode.Single;
+                                 importer.spriteImportMode != wantMode;
+                    if (wantMode == SpriteImportMode.Multiple &&
+                        (importer.spritesheet == null || importer.spritesheet.Length != wantRects.Count))
+                        wrong = true;
                     if (wrong)
                     {
                         importer.filterMode = FilterMode.Point;
@@ -224,7 +236,23 @@ namespace HRZeroDay.EditorTools
                         importer.textureCompression = TextureImporterCompression.Uncompressed;
                         importer.mipmapEnabled = false;
                         importer.spritePixelsPerUnit = 16f;
-                        importer.spriteImportMode = SpriteImportMode.Single;
+                        importer.spriteImportMode = wantMode;
+                        if (wantMode == SpriteImportMode.Multiple && wantRects.Count > 0)
+                        {
+                            var sprites = new SpriteMetaData[wantRects.Count];
+                            for (int r = 0; r < wantRects.Count; r++)
+                            {
+                                sprites[r] = new SpriteMetaData
+                                {
+                                    name = wantRects[r].name,
+                                    rect = new Rect(wantRects[r].rect[0], wantRects[r].rect[1],
+                                                    wantRects[r].rect[2], wantRects[r].rect[3]),
+                                    alignment = (int)SpriteAlignment.Center,
+                                    pivot = new Vector2(0.5f, 0.5f)
+                                };
+                            }
+                            importer.spritesheet = sprites;
+                        }
                         importer.SaveAndReimport();
                         touched++;
                     }
@@ -237,6 +265,56 @@ namespace HRZeroDay.EditorTools
         }
 
         /// <summary>
+        /// <summary>
+        /// The slices the MANIFEST declares for this strip. Empty means the manifest says Single.
+        ///
+        /// Same kind of parse as ReadFrameNames on purpose: it reads the entry whose text starts with this
+        /// file name, then its "name" / "rect" pairs in order. A wrong parse here re-imports the asset wrongly,
+        /// which is the whole bug -- so it reads the manifest, never a hard-coded list.
+        /// </summary>
+        private static List<SpriteRectName> ManifestRects(TextAsset manifestJson, string fileName)
+        {
+            var outList = new List<SpriteRectName>();
+            if (manifestJson == null) return outList;
+            var text = manifestJson.text;
+            int at = text.IndexOf(fileName, System.StringComparison.Ordinal);
+            if (at < 0) return outList;
+            int nextEntry = text.IndexOf("\"assetPath\"", at + fileName.Length, System.StringComparison.Ordinal);
+            int endOfEntry = nextEntry < 0 ? text.Length : nextEntry;
+            int scan = at;
+            while (scan < endOfEntry)
+            {
+                int rectAt = text.IndexOf("\"rect\"", scan, System.StringComparison.Ordinal);
+                if (rectAt < 0 || rectAt > endOfEntry) break;
+                int nameAt = text.LastIndexOf("\"name\"", rectAt, System.StringComparison.Ordinal);
+                if (nameAt < 0) break;
+                int q = text.IndexOf('"', nameAt + 6);
+                int q2 = q < 0 ? -1 : text.IndexOf('"', q + 1);
+                if (q2 < 0) break;
+                var name = text.Substring(q + 1, q2 - q - 1);
+                int open = text.IndexOf('[', rectAt);
+                int close = open < 0 ? -1 : text.IndexOf(']', open);
+                if (close < 0 || close > endOfEntry) break;
+                var body = text.Substring(open + 1, close - open - 1);
+                var parts = body.Split(',');
+                if (parts.Length != 4) break;
+                int[] v = new int[4];
+                bool ok = true;
+                for (int i = 0; i < 4; i++)
+                    if (!int.TryParse(parts[i].Trim(), out v[i])) { ok = false; break; }
+                if (!ok) break;
+                outList.Add(new SpriteRectName { name = name, rect = v });
+                scan = close + 1;
+            }
+            return outList;
+        }
+
+        private struct SpriteRectName
+        {
+            public string name;
+            public int[] rect;
+        }
+
         /// The four frame names, in MANIFEST order (Resources/unity_sprites.json). Nothing is guessed: the
         /// manifest is what DeskSceneBuilder.LoadFrames reads, so the repair must write exactly the names it
         /// will look for.

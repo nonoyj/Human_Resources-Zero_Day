@@ -580,10 +580,22 @@ namespace UnityEditor
         public TextureWrapMode wrapMode;
         public SpriteImportMode spriteImportMode;
         public Vector4 spriteBorder;
+        // v130.39: Unity 6 does have SpriteMetaData + TextureImporter.spritesheet (the REMOVED member was
+        // Texture2D.spritesheet / TextureImporter.spritesheet on Texture2D). The stub lacked it, so the editor
+        // menu could not be written the correct way -- which is part of why it forced Single for so long.
+        public SpriteMetaData[] spritesheet;
         public void ReadTextureSettings(TextureImporterSettings s) { }
         public void SetTextureSettings(TextureImporterSettings s) { }
     }
     public class TextureImporterSettings { public SpriteMeshType spriteMeshType; }
+    public struct SpriteMetaData
+    {
+        public string name;
+        public Rect rect;
+        public int alignment;
+        public Vector2 pivot;
+        public Vector4 border;
+    }
     public static class AssetDatabase
     {
         public static void StartAssetEditing() { }

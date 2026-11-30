@@ -39,6 +39,7 @@ breaks a reference that Unity has already resolved.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import uuid
@@ -141,11 +142,59 @@ def unity_guid(asset_rel_path: str) -> str:
 #     survived, which is exactly what the player's console line reported:
 #         Objects: mug (no ink of its own reached), keyboard 100% of 1010 px, papers (no ink reached)
 #     Do not "simplify" this away: textureFormat is the storage format, textureCompression is the decision.
-def sprite_meta(guid: str, ppu: int = 16, readable: bool = False) -> str:
+def slice_block(rects) -> tuple:
+    """
+    The `sprites:` list and the `internalIDToNameTable` for a Multiple-mode sheet, or ('[]', '[]') when the
+    texture is a Single sprite.
+
+    WHY THIS EXISTS (BUG-151). The manifest says 14 applicant strips are `spriteMode: Multiple` with four
+    192x216 rects, and DeskSceneBuilder loads them with Resources.LoadAll<Sprite>(path) + [0]. But every meta
+    this writer produced said `spriteMode: 1` with `sprites: []`, so Unity imported those strips as ONE
+    768x216 sprite with no slices. LoadAll then returned either nothing (the player's black Game view:
+    "sprite not found at Resources/Art/Kit/applicants/app_human_solid_a_192x216") or one whole-strip sprite.
+    The gate could not catch it because a Single sprite is a legal, loading, drawable sprite -- it is just the
+    wrong one, and nothing was comparing the meta against the manifest.
+
+    Only the SCRIPTED path can name an asset: nothing outside the editor can invent a fileID, so the ids are
+    derived from the slice index (21300000 + n) and the name table maps them back.
+    """
+    if not rects:
+        return '[]', '[]'
+    ids = [(21300000 + i, r['name']) for i, r in enumerate(rects)]
+    table = '\n'.join(
+        '  - first:\n      {0}: {1}\n    second: {2}'.format(i, 21300000 + i, n) for i, n in ids)
+    rows = []
+    for i, r in enumerate(rects):
+        x, y, w, h = r['rect']
+        rows.append(
+            '    - serializedVersion: 2\n'
+            '      name: {name}\n'
+            '      rect:\n        serializedVersion: 2\n        x: {x}\n        y: {y}\n'
+            '        width: {w}\n        height: {h}\n'
+            '      alignment: 0\n'
+            '      pivot: {{x: 0.5, y: 0.5}}\n'
+            '      border: {{x: 0, y: 0, z: 0, w: 0}}\n'
+            '      outline: []\n'
+            '      physicsShape: []\n'
+            '      tessellationDetail: 0\n'
+            '      bones: []\n'
+            '      spriteID: {sid}\n'
+            '      internalID: {iid}\n'
+            '      vertices: []\n'
+            '      indices: \n'
+            '      edges: []\n'
+            '      weights: []\n'.format(name=r['name'], x=x, y=y, w=w, h=h,
+                                         sid=str(i + 1).zfill(32), iid=21300000 + i))
+    return '\n' + ''.join(rows), '\n' + table
+
+
+def sprite_meta(guid: str, ppu: int = 16, readable: bool = False, rects=None) -> str:
+    sprites, table = slice_block(rects)
+    mode = 2 if rects else 1
     return f"""fileFormatVersion: 2
 guid: {guid}
 TextureImporter:
-  internalIDToNameTable: []
+  internalIDToNameTable: {table}
   externalObjects: {{}}
   serializedVersion: 12
   mipmaps:
@@ -168,7 +217,7 @@ TextureImporter:
     filterMode: 0
     aniso: 1
     mipBias: 0
-  spriteMode: 1
+  spriteMode: {mode}
   spriteExtrude: 0
   spriteMeshType: 0
   alignment: 0
@@ -182,7 +231,7 @@ TextureImporter:
   textureShape: 1
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites: {sprites}
     outline: []
     physicsShape: []
   userData:
@@ -289,12 +338,26 @@ def expected_sizes() -> dict:
     return sizes
 
 
-def stale_reason(meta_text: str) -> str:
-    """Why a .meta cannot be trusted, or '' when it is fine."""
-    if 'spriteMode: 1' not in meta_text:
-        return 'spriteMode is not Single'
-    if 'sprites: []' not in meta_text and 'sprites:\n    - ' in meta_text:
-        return 'it declares sub-sprite slices'
+def stale_reason(meta_text: str, want_slices=None) -> str:
+    """
+    Why a .meta cannot be trusted, or '' when it is fine.
+
+    v130.39, BUG-151: this used to demand Single for everything, which is how 14 applicant strips ended up
+    imported as one 768x216 sprite with no slices while the manifest and the game wanted four. The rule is now
+    "the meta has to agree with the MANIFEST": Multiple with N slices where the manifest says Multiple, Single
+    everywhere else. `want_slices` is None for a file the manifest does not call Multiple.
+    """
+    mode = mode_of(meta_text)
+    if want_slices:
+        if mode != 2:
+            return 'the manifest says Multiple and it is imported %s' % ('Single' if mode == 1 else 'mode %d' % mode)
+        if slices_of(meta_text) != len(want_slices):
+            return 'it has %d slices, the manifest names %d' % (slices_of(meta_text), len(want_slices))
+    else:
+        if mode != 1:
+            return 'SpriteMode is %d, not Single' % mode
+        if 'sprites:\n    - ' in meta_text:
+            return 'it declares sub-sprite slices the manifest does not have'
     if 'textureType: 8' not in meta_text:
         return 'textureType is not Sprite'
     return ''
@@ -314,14 +377,17 @@ def readable_meta(guid: str, rel: str) -> str:
     return texture_meta(guid) if is_atlas(rel) else sprite_meta(guid, readable=True)
 
 
-def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool) -> str:
+def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool, want_slices=None) -> str:
     """Rewrite one .meta if it is stale. Returns a short label, or '' when nothing was needed."""
     text = open(meta_path, encoding='utf-8').read()
     if readable:
         # Readability is the requirement, and a readable sprite is still a sprite: the only thing that can be
         # wrong with a readable asset is that it is not readable (or that it was flattened to a plain texture
         # by an earlier run of this script -- which is a real bug, so it is repaired too).
-        if 'isReadable: 1' in text and (is_atlas(rel_under_assets) or 'spriteMode: 1' in text):
+        if 'isReadable: 1' in text and (is_atlas(rel_under_assets) or
+                                        'spriteMode: 1' in text or (want_slices and mode_of(text) == 2)):
+            if want_slices and not is_atlas(rel_under_assets):
+                return stale_reason(text, want_slices)   # readable is not enough: the slices must match too
             return ''
         why = 'not readable, but the game reads its pixels' if 'isReadable: 1' not in text \
             else 'readable, but no longer a sprite'
@@ -332,7 +398,7 @@ def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool) -> 
         with open(meta_path, 'w', encoding='utf-8') as fh:
             fh.write(readable_meta(guid, rel_under_assets))
         return why
-    why = stale_reason(text)
+    why = stale_reason(text, want_slices)
     if not why:
         return ''
     if dry:
@@ -340,7 +406,7 @@ def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool) -> 
     guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')]
     guid = guid[0] if guid else unity_guid(rel_under_assets)
     with open(meta_path, 'w', encoding='utf-8') as fh:
-        fh.write(sprite_meta(guid))
+        fh.write(sprite_meta(guid, readable=('isReadable: 1' in text), rects=want_slices))
     return why
 
 
@@ -369,10 +435,60 @@ def source_metas(dry: bool) -> list:
             # BUG-082: the authoring copy gets the SAME Read/Write setting as the mirror. The game only ever
             # loads Assets/Resources, but two copies of one asset that disagree about a hard requirement is
             # how BUG-075 happened -- and ArtKitImporter now sets both, so the committed metas must match.
-            why = repair(rel, meta_path, any(rel.endswith(r) for r in READABLE), dry)
+            want = manifest_slices().get(rel)
+            why = repair(rel, meta_path, any(rel.endswith(r) for r in READABLE), dry, want)
             if why:
                 notes.append(('stale    ' if dry else 'repaired ') + rel + '  (' + why + ')')
     return notes
+
+
+
+def manifest_slices() -> dict:
+    """
+    rel path under unity/ -> the four rects the manifest declares for it, for the sheets that ARE Multiple.
+    Read from the MANIFEST, not from a list here: the manifest is what the game loads by, so it is the thing
+    the meta has to agree with (BUG-151).
+    """
+    out = {}
+    man = os.path.join(ROOT, 'unity', 'Assets', 'Resources', 'unity_sprites.json')
+    if not os.path.isfile(man):
+        return out
+    try:
+        data = json.load(open(man, encoding='utf-8'))
+    except Exception:
+        return out
+    for e in data.get('sprites', []):
+        if e.get('spriteMode') != 'Multiple':
+            continue
+        rects = [r for r in (e.get('sprites') or []) if r.get('rect')]
+        if len(rects) < 2:
+            continue
+        ap = e.get('assetPath') or ''
+        # key by BOTH copies: the source tree (Assets/Art/Kit/...) and the runtime mirror
+        # (Assets/Resources/Art/Kit/...). They are two files of one asset and must agree.
+        out[ap] = rects
+        out['Assets/Resources/' + ap.replace('Assets/', '', 1)] = rects
+    return out
+
+
+def mode_of(meta_text: str) -> int:
+    for line in meta_text.splitlines():
+        t = line.strip()
+        if t.startswith('spriteMode:'):
+            try:
+                return int(t.split(':', 1)[1])
+            except ValueError:
+                return -1
+    return -1
+
+
+def slices_of(meta_text: str) -> int:
+    """How many named slices this meta declares."""
+    n = 0
+    for line in meta_text.splitlines():
+        if line.strip().startswith('- serializedVersion:') and line.startswith('    - '):
+            n += 1
+    return n
 
 
 def main() -> int:
@@ -390,6 +506,8 @@ def main() -> int:
     if repair_notes and not args.check:
         print('    repaired/wrote %d source .meta file(s)' % len(repair_notes))
 
+    want_slices = manifest_slices()
+    resliced = []
     written, missing, already, fixed_readable = 0, [], 0, 0
     for dirpath, _dirs, files in os.walk(MIRROR):
         for name in sorted(files):
@@ -416,6 +534,22 @@ def main() -> int:
             if os.path.isfile(meta_path):
                 already += 1
                 text = open(meta_path, encoding='utf-8').read()
+                # BUG-151: a strip the manifest says is Multiple MUST be imported as Multiple with its
+                # rects. A Single import loads as one 768x216 sprite with no slices, and the game asks
+                # Resources.LoadAll for the slices -- which is his black Game view.
+                want = want_slices.get(rel)
+                if want:
+                    if mode_of(text) == 2 and slices_of(text) == len(want):
+                        continue
+                    if args.check:
+                        missing.append('%s (imported as %s, needs Multiple with %d slice(s))'
+                                       % (rel, 'Single' if mode_of(text) == 1 else 'mode %d' % mode_of(text), len(want)))
+                        continue
+                    guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')][0]
+                    with open(meta_path, 'w', encoding='utf-8') as fh:
+                        fh.write(sprite_meta(guid, readable=False, rects=want))
+                    resliced.append(rel)
+                    continue
                 if is_readable and 'isReadable: 1' in text and (is_atlas(rel) or 'spriteMode: 1' in text):
                     continue                                  # readable sprite: nothing to do
                 if stale_reason(text) and not (is_readable and 'isReadable: 1' in text):
@@ -446,6 +580,11 @@ def main() -> int:
 
     if fixed_readable:
         print('made %d existing sprite(s) readable for in-game compositing' % fixed_readable)
+    if resliced:
+        print('%d strip(s) declared Multiple with the manifest\'s own rects (they were imported as Single)'
+              % len(resliced))
+        for r in resliced[:4]:
+            print('   ', r)
 
     if args.check:
         if repair_notes:

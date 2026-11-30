@@ -29,6 +29,7 @@ namespace HRZeroDay.Tests
             yield return CheckEveryLayoutLayerResolves();
             yield return CheckEveryResourcesLoadHasAFile();
             yield return EverySpriteMetaIsUncompressed();
+            yield return EveryMultipleStripIsSliceImported();
             yield return CheckTheMenuRoomIsReadable();
             yield return CheckEveryDeskLayerIsReadable();
         }
@@ -426,6 +427,82 @@ namespace HRZeroDay.Tests
         /// A whole-project check on purpose. A per-sprite list is how 373 metas ended up shipped without the
         /// key while one list in one script was being maintained by hand.
         /// </summary>
+
+        /// <summary>
+        /// BUG-151 (v130.39): a strip the MANIFEST calls Multiple must be imported as Multiple with the
+        /// manifest's own rects -- in BOTH copies of the art.
+        ///
+        /// The player's black Game view said: "sprite not found at
+        /// Resources/Art/Kit/applicants/app_human_solid_a_192x216". Every meta in the repo said
+        /// `spriteMode: 1` with `sprites: []`, so Unity imported each applicant strip as ONE 768x216 sprite
+        /// with no slices, while the game asked Resources.LoadAll<Sprite> for the four slices. Worse, the
+        /// editor menu's repair set them to Single on every play, so the repair re-broke the thing it was
+        /// repairing. Nothing compared the meta against the manifest; this does.
+        /// </summary>
+        private static string EveryMultipleStripIsSliceImported()
+        {
+            var manifestPath = Path.Combine("unity", "Assets", "Resources", "unity_sprites.json");
+            if (!File.Exists(manifestPath)) return "FAIL  " + manifestPath + " is missing";
+            var text = File.ReadAllText(manifestPath);
+            var checkedStrips = 0;
+            var bad = new List<string>();
+
+            // entries whose "spriteMode": "Multiple" -- read by hand: the test runs against the JSON the game
+            // ships, and a JsonUtility type that lags behind the file is exactly what this is guarding.
+            var parts = text.Split(new[] { "\"assetPath\":" }, StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 1; i < parts.Length; i++)
+            {
+                var entry = parts[i];
+                if (!entry.Contains("\"spriteMode\": \"Multiple\"")) continue;
+                var q1 = entry.IndexOf('"');
+                var q2 = q1 < 0 ? -1 : entry.IndexOf('"', q1 + 1);
+                if (q2 < 0) continue;
+                var assetPath = entry.Substring(q1 + 1, q2 - q1 - 1);            // Assets/Art/Kit/...png
+                var rects = 0;
+                var scan = entry;
+                while (true)
+                {
+                    var r = scan.IndexOf("\"rect\":", StringComparison.Ordinal);
+                    if (r < 0) break;
+                    rects++;
+                    scan = scan.Substring(r + 6);
+                }
+                if (rects < 2) continue;
+                checkedStrips++;
+
+                var rel = assetPath.Substring("Assets/".Length);
+                foreach (var mirror in new[] { "unity/Assets/", "unity/Assets/Resources/" })
+                {
+                    var meta = Path.Combine(mirror.Replace('/', Path.DirectorySeparatorChar), rel + ".meta");
+                    if (!File.Exists(meta)) { bad.Add(Path.GetFileName(meta) + " (missing)"); continue; }
+                    var body = File.ReadAllText(meta);
+                    if (!body.Contains("spriteMode: 2"))
+                        bad.Add(Path.GetFileName(meta) + " (imported Single -- LoadAll<Sprite> returns nothing)");
+                    else if (CountSlices(body) != rects)
+                        bad.Add(Path.GetFileName(meta) + " (" + CountSlices(body) + " slices, manifest says " + rects + ")");
+                }
+            }
+
+            if (checkedStrips == 0) return "FAIL  no Multiple strip found in the manifest -- the parse is wrong";
+            if (bad.Count > 0)
+            {
+                bad.Sort(StringComparer.Ordinal);
+                return "FAIL  " + bad.Count + " of " + (checkedStrips * 2) + " strip metas disagree with the manifest " +
+                       "(first: " + bad[0] + "). Unity will not hand the game the four frames it loads. " +
+                       "Run: python tools/art/write_unity_metas.py";
+            }
+            return "PASS  all " + checkedStrips + " applicant strips are Multiple with the manifest's own four rects, " +
+                   "in both copies (" + (checkedStrips * 2) + " metas)";
+        }
+
+        private static int CountSlices(string metaBody)
+        {
+            var n = 0;
+            foreach (var line in metaBody.Split('\n'))
+                if (line.StartsWith("    - serializedVersion:") && line.Contains("2")) n++;
+            return n;
+        }
+
         private static string EverySpriteMetaIsUncompressed()
         {
             var root = Path.Combine("unity", "Assets");

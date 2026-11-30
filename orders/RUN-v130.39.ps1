@@ -1,50 +1,53 @@
 ﻿<#
 .SYNOPSIS
-    v130.38, one paste: verify the bundle, extract, apply, push, run every gate into a log, merge to main,
-    clean up, and -- this round -- say whether the editor is ALREADY open instead of launching another one.
+    v130.39, one paste: verify the bundle, extract, apply, push, run every gate into a log, merge to main,
+    clean up. THIS ROUND FIXES THE BLACK GAME VIEW.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    THIS ROUND: two things in your v130.37 log were mine, not Unity's.
+    BUG-151  "COULD NOT START THE GAME: sprite not found at Resources/Art/Kit/applicants/
+             app_human_solid_a_192x216". THE PNG WAS NEVER MISSING. THE IMPORT SETTING WAS.
 
-    BUG-148  THE WATCHER WAS READING A FILE NOBODY WAS WRITING.
-             Your log, six times:
-                 still waiting (15 s) -- the log is 545,044 KB
-             Same number every time, because the launcher passes -logFile unity-import.log and Unity writes
-             THAT file; Editor.log sat at its old size. Then the "did it open" block read Editor.log, found a
-             Content root path from the PREVIOUS session, and printed it as this run's answer. Both halves
-             now read the file the launch actually writes.
+             unity_sprites.json says those applicant strips are Multiple with four 192x216 rects:
+                 neutral, breathe, breathe_fidget, blink
+             and the game loads them with Resources.LoadAll<Sprite>(path) and takes the first slice.
+             Every .meta in the repo -- 28 of them, both copies -- said:
+                 spriteMode: 1        sprites: []
+             so Unity imported each strip as ONE 768x216 sprite with NO slices. LoadAll then returned
+             nothing, and the desk could not be built. publish_to_unity.py was not the fix; the art was
+             already byte-identical.
 
-    BUG-149  IT LAUNCHED AN EDITOR YOU ALREADY HAD OPEN.
-             You asked twice "do I open unity hub and open the unity editor?" -- and both times the editor was
-             already on screen. The script could not tell, so it started another one. It now checks the tail
-             of Editor.log for a Content root path naming THIS project and, if it finds one, prints:
-                 ALREADY OPEN -- this run opened nothing and changed nothing in the editor.
-             and exits. Proven both ways: this project's line -> ALREADY OPEN; another project's line ->
-             it claims nothing and carries on.
+             Worse: HR//0D > Fix Applicant Frames -- the menu item the error tells you to run -- FORCED
+             Single back on every strip. The repair was re-breaking it on every play.
 
-    BUG-150  THE HUB PROJECT LIST IS IN THE WINDOWS REGISTRY, NOT IN %APPDATA%.
-             v130.37 listed fourteen JSON files under %APPDATA%\UnityHub and none of them was a project list,
-             while your Hub was listing projects. Hub 3 keeps those paths in the registry. The script now
-             reads it and prints every project path it can see, case-insensitively, and says whether this
-             project is among them. It NEVER writes the registry -- a bad edit there breaks the Hub.
-             If it says "NOT in the Hub registry list", the fix is one line you do by hand:
-                 Hub > Projects > Add > Add project from disk > <home>\HR-ZeroDay\unity
+             Fixed in four places: the meta writer now emits Multiple with the manifest's own rects,
+             all 28 metas are rewritten (spriteMode: 2 + four named slices), the editor menu sets the
+             slices from the manifest instead of forcing Single, and the headless stubs gained
+             SpriteMetaData + TextureImporter.spritesheet so the menu could be written correctly at all.
 
-    WHAT TO DO RIGHT NOW, IF UNITY IS ALREADY OPEN (it is, in your screenshot)
-      1. Do NOT open the Hub. Your window already has the project: Assets shows Art, Content, Resources,
-         Scripts.
-      2. In that window's menu bar: HR//0D > Setup Project. If the menu is not there yet, the editor is
-         still importing scripts -- wait for the progress bar to finish and it will appear.
-      3. Press Play. L opens the letter, H the help page.
-      4. Screenshot the letter and the help page and send them.
+             PROVEN BY A NEW STANDING TEST, in both copies:
+                 PASS  all 14 applicant strips are Multiple with the manifest's own four rects (28 metas)
+             and proven to bite -- setting one meta back to Single gives:
+                 FAIL  1 of 28 strip metas disagree with the manifest (imported Single -- LoadAll returns
+                       nothing)
+
+    WHY THE GATES WERE GREEN WHILE THE GAME WAS DEAD: a Single import is a legal, loading, drawable sprite.
+    The PNG, the manifest, the frames, the palette and the compile were all fine. Only the AGREEMENT between
+    them was missing, and no gate was checking for agreement. Now one is.
+
+    WHAT TO DO
+      1. Paste this block. When it finishes, Unity is told to reimport in the repair pass.
+      2. In your open Unity window: HR//0D > Setup Project (one click) -- it no longer breaks the strips --
+         then HR//0D > Open Game (play).
+      3. If the Game view is still black, send me the Console line and gate-v130.39.log. The new test runs in
+         the log, so it will name the strip that disagrees.
 
     WHAT I NEED BACK
-      - gate-v130.38.log (this script writes it)
-      - the LETTER screenshot (COVER LETTER, MIRA VOSS) and the HELP screenshot (FINDING THINGS, no welded
-        pairs). I have still never seen either, so I cannot claim those pages are right.
-      - whether HR//0D > Setup Project appears in that open window
+      - gate-v130.39.log
+      - whether the desk appears (the beige room, the monitor on the right, a person on the left)
+      - still owed: the LETTER screenshot (COVER LETTER, MIRA VOSS) and the HELP screenshot (FINDING
+        THINGS). I have never seen either page.
 #>
 
 
@@ -79,9 +82,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.38.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.39.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.38'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.39'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -89,12 +92,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.38 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.39 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.38 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.39 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -105,12 +108,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.38.ps1') {
-    Die ("this zip is not the v130.38 bundle -- it has no HR-ZeroDay/orders/RUN-v130.38.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.39.ps1') {
+    Die ("this zip is not the v130.39 bundle -- it has no HR-ZeroDay/orders/RUN-v130.39.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.38 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.39 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -159,7 +162,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.38). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.39). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -217,7 +220,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.38.log'
+$log = Join-Path $repo 'gate-v130.39.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.

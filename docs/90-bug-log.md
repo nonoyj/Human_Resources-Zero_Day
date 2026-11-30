@@ -3809,3 +3809,60 @@ every project path it finds:
 
 **It never writes the registry.** A wrong edit there breaks the Hub itself, and that is not a repair I can
 prove from here.
+
+## BUG-151 -- the player's black Game view: the manifest said Multiple, every .meta said Single
+
+His report, with the editor finally open on the project:
+
+```
+[HR//0D] could not start the game: sprite not found at
+Resources/Art/Kit/applicants/app_human_solid_a_192x216. Run: python tools/art/publish_to_unity.py
+  at HRZeroDay.Game.DeskSceneBuilder.LoadPrimarySprite (SpriteEntry entry) ... DeskSceneBuilder.cs:227
+```
+
+`publish_to_unity.py` was not the fix -- the PNG was there, byte-identical, and so was its `.meta`. The
+mismatch was inside the meta:
+
+| what | said |
+|---|---|
+| `unity_sprites.json` | `"spriteMode": "Multiple"`, four rects of 192x216 (`neutral`, `breathe`, `breathe_fidget`, `blink`) |
+| every `app_*.png.meta`, **28 of them** (both copies) | `spriteMode: 1`, `sprites: []` |
+| `DeskSceneBuilder.LoadPrimarySprite` | `Resources.LoadAll<Sprite>(path)` and take `[0]` |
+
+Under `Single`, Unity imports a 768x216 strip as **one** sprite with **no slices**. `LoadAll` then returns
+either nothing (his error, exactly) or one whole-strip sprite. The manifest, the game and the import settings
+had disagreed since the strips were first published, and nothing compared the third with the first two.
+
+**And the built-in repair made it worse.** `HR//0D > Fix Applicant Frames` forced
+`importer.spriteImportMode = SpriteImportMode.Single` on every strip, with a comment asserting that a sheet is
+never sliced. So the menu item the error message tells the player to run re-applied the breakage, every time.
+
+**Fix, in four places:**
+
+1. `tools/art/write_unity_metas.py` writes **Multiple with the manifest's own rects** for the 14 applicant
+   strips (in both copies), and `--check` now FAILS on a meta that disagrees with the manifest instead of
+   demanding `Single` everywhere. The stale-meta rule is now "the meta must agree with the manifest", which is
+   the only rule that cannot drift.
+2. The 28 metas were rewritten: `spriteMode: 2` plus four named slices each.
+3. `HRZeroDayMenu.cs` sets Multiple + `SpriteMetaData[]` from the manifest, so the in-editor repair repairs.
+4. `UnityStubs.cs` gained `SpriteMetaData` and `TextureImporter.spritesheet` -- the stubs did not have them,
+   which is part of why the editor menu was written the wrong way in the first place.
+
+**New standing test** (`EveryMultipleStripIsSliceImported`), which reads the manifest and both meta copies and
+compares them. Proven to bite:
+
+```
+PASS  all 14 applicant strips are Multiple with the manifest's own four rects, in both copies (28 metas)
+
+after deliberately setting one meta back to Single:
+FAIL  1 of 28 strip metas disagree with the manifest (first: app_human_solid_a_192x216.png.meta
+      (imported Single -- LoadAll<Sprite> returns nothing)) ...
+```
+
+**Why every gate was green while the game was dead:** `Single` is a legal, loading, drawable sprite. Nothing
+was wrong with the PNG, the manifest, the frames, the palette or the compile. Only the *agreement* was missing,
+and no gate was looking for agreement.
+
+**What the player does about it:** nothing, if he applies v130.39 and lets Unity reimport. His editor is already
+open on the project; the bundle's new metas are what it imports. If he prefers the menu route, `HR//0D >
+Setup Project (one click)` now sets the slices correctly, and `Fix Applicant Frames` no longer breaks them.

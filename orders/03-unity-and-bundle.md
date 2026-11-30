@@ -225,3 +225,33 @@ really a project list. If the editor's log then says it loaded a **different** f
 fault gets missed later): a missing `Packages\manifest.json` reported "parses as JSON", and a `Content root path`
 for a different folder -- or a leftover line from the previous session -- counted as "Unity LOADED this project".
 The watcher now records the log's length before launching and only counts lines written after it.
+
+### v130.39 -- the black Game view was an import setting, and the menu that "fixed" it broke it again
+
+His console:
+
+```
+[HR//0D] could not start the game: sprite not found at
+Resources/Art/Kit/applicants/app_human_solid_a_192x216. Run: python tools/art/publish_to_unity.py
+```
+
+**The sprite was there.** The PNG and its `.meta` both existed and the art matched `art/kit` byte for byte.
+What disagreed was the import mode:
+
+| the manifest says | the 28 metas said | the game does |
+|---|---|---|
+| `"spriteMode": "Multiple"`, 4 rects of 192x216 | `spriteMode: 1`, `sprites: []` | `Resources.LoadAll<Sprite>` then `[0]` |
+
+Single import = one 768x216 sprite, no slices, so `LoadAll` finds nothing. And `HR//0D > Fix Applicant Frames`
+-- the one menu item the error message names -- explicitly set `SpriteImportMode.Single` on every strip. The
+repair item was the cause.
+
+| what he runs | what it does now |
+|---|---|
+| `HR//0D > Setup Project (one click)` | writes Multiple + the manifest's four slices into both copies, and reimports |
+| `HR//0D > Fix Applicant Frames (rebuild missing)` | same import settings (no longer Single), still writes missing frame PNGs |
+| `HR//0D > Open Game (play)` | builds the desk from `GameBoot` |
+| gate | `EveryMultipleStripIsSliceImported` reads the manifest and **both** meta copies: 14 strips, 28 metas |
+
+Why every gate was green: a Single sprite is legal, loads, and draws. Nothing was wrong with the pixels, the
+manifest, the frames or the compile -- only their agreement, and nothing was testing agreement.

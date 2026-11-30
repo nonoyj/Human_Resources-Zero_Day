@@ -465,9 +465,13 @@ try {
         if ((Invoke-PyGate 'animation frames (committed)' @((Join-Path $repo 'tools\art\extract_frames.py'), '--check')) -ne 0) {
             $failed++; Write-Host '  [FAIL] animation frames missing -- run: python tools/art/extract_frames.py' -ForegroundColor Red
         } else { OK 'all animation frames exist in both mirrors' }
+        # BUG-151: write_unity_metas.py --check now also refuses a strip the MANIFEST calls Multiple that is
+        # imported as Single. That mismatch shipped for three rounds and showed up as the player's black Game
+        # view ("sprite not found at Resources/Art/Kit/applicants/app_human_solid_a_192x216"): a Single import
+        # is one 768x216 sprite with no slices, and the game asks LoadAll for the slices.
         if ((Invoke-PyGate 'import settings' @((Join-Path $repo 'tools\art\write_unity_metas.py'), '--check')) -ne 0) {
-            $failed++; Write-Host '  [FAIL] a runtime image has no .meta -- Unity would import it as a plain texture, not a sprite' -ForegroundColor Red
-        } else { OK 'every runtime image has import settings' }
+            $failed++; Write-Host '  [FAIL] an import setting is wrong -- a .meta is missing, or a strip the manifest calls Multiple is imported as Single (run: python tools/art/write_unity_metas.py)' -ForegroundColor Red
+        } else { OK 'every runtime image has import settings, and every Multiple strip is sliced' }
 
     S 'font atlas is imported readable (no menu needed on a fresh clone)'
         $metas = @('unity\Assets\Resources\fonts\monitor_font_5x7.png.meta',
