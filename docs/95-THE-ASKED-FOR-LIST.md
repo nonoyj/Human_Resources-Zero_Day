@@ -21,9 +21,9 @@ written by the next agent will only carry what this table says.
    acceptance criterion.
 5. Every row has an **ID** (`A01`...). Talk about rows by ID in replies, commits and the bug log.
 
-States: **DONE** (shipped + proven) · **PARTLY** (some of it is in the game, and this file says which part) ·
-**BUILT-UNSEEN** (code and gates exist, the player has not exercised it) · **DESIGNED** (a plan file exists, no
-code) · **NOT STARTED** · **BLOCKED** (needs a decision or a dependency outside the code).
+States: **DONE** (shipped + proven) -- **PARTLY** (some of it is in the game, and this file says which part) --
+**BUILT-UNSEEN** (code and gates exist, the player has not exercised it) -- **DESIGNED** (a plan file exists, no
+code) -- **NOT STARTED** -- **BLOCKED** (needs a decision or a dependency outside the code).
 
 ---
 

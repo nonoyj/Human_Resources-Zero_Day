@@ -1,53 +1,63 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.48, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.49, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
 
-    BUG-175 -- YOU DIAGNOSED IT AND YOU WERE RIGHT. "the problem is the buttons IN them".
+    THIS ROUND IS PAPER AND GUARD RAILS. No gameplay changed. Read this anyway, because it is about YOU.
 
-        Your dump proved it in two adjacent lines:
-            asked for       letter x2   help x2
-            HelpVisible     False   page 0
-        Both pages opened TWICE and were shut by the same press. Not refused -- flinched.
+    BUG-177 -- "I have noticed some missing features that I asked for to do but seems to be unrecorded."
 
-        THE CAUSE WAS ONE `return`. In GameInputRouter.Update() every keyboard branch ends with a bare
-        `return;`, and the whole mouse-press block sat BELOW them, under `if (kb != null)`. So these two
-        guards --
-            if (game.HelpVisible) { ... return; }
-            if (game.LetterOpen)  { ... return; }
-        -- returned on EVERY FRAME while a page was up, BEFORE the mouse was ever read. The pad that OPENS
-        a page lives above those guards, so it worked. Nothing INSIDE the page ever received a press. The
-        only input that still arrived was the keyboard, which is why the page seemed to open and vanish.
+        You read the v130.48 handover and named four features that were not in it:
 
-        THE FIX IS A MOVE, NOT A FEATURE: the pointer block now sits ABOVE the key guards, so a full-screen
-        surface owns the pointer and the keys on the same frame. Third time in this project that ordering
-        was the bug (BUG-096, BUG-100, now 175).
+            the day's emails          judge AI from human, what to click, what to approve
+            the walk with floors      including a DATABASE ROOM; floors show how far the AIs got
+            the fork between          continue interviewing, or step out and investigate
+            attacks as PUZZLES        hinted, solvable, cybersecurity
 
-        WHY 338 GREEN TESTS MISSED IT: they all modelled the PAGE or the RULES. Nothing asked whether the
-        router reads the pointer AT ALL while a page is up -- that is a property of the order of statements
-        in one method. tools/CoreTests/PagePadTests.cs now asserts exactly that, reads the source with the
-        comments stripped, and refuses to pass if the pointer sits below the guard.
+        Every one of them had been asked for in an earlier round. None of them was in the handover, and the
+        reason is the shape of that document: it was written from the CODE, and the code does not contain
+        those four things, so a document organised by the code could not contain them either. The place they
+        DID live was docs/86-whats-owed.md, dated 2026-11-27, whose last line points at a plan that then
+        went quiet. A request written in a stale file pointing at a superseded plan has been forgotten
+        with paperwork.
 
-    BUG-176 -- THE DUMP PRINTED "version 130.45" ON A v130.47 BUILD.
+        THE FIX IS docs/95-THE-ASKED-FOR-LIST.md. One row per request, in your words, 31 of them, each with:
 
-        A hardcoded string in the diagnostic that three rounds of evidence were read through. It has cost
-        me a day before. There is one BuildVersion constant now and a gate refuses any second literal.
+            an ID           A01 .. A31
+            a state         DONE / PARTLY / BUILT-UNSEEN / DESIGNED / NOT STARTED / BLOCKED
+            an EVIDENCE     a file, a gate name, or the literal word "unproven"
 
-    ALSO IN THIS BUNDLE:
-        docs/94-pacing-plan.md  -- your twelve pacing ideas, integrated into ONE mechanic:
-                                   "the interview clock does not start when the applicant sits down,
-                                    it starts when you look at them"
-                                   plus three new proposals (what more we can do).
-        docs/21-agent-handover.md -- rewritten so any other AI can read the state and continue.
+        and tools/check_asks.py, which fails the build if the file is deleted, if a row is removed, if a row
+        loses its state, or if a row stops naming its evidence. The four you named may not read DONE at all
+        until somebody edits the gate's own list on purpose.
 
-    AFTER IT APPLIES, THE FOUR PRESSES THAT CLOSE SIX ROUNDS:
-        1. Press L, then click CLOSE FILE on the page.
-        2. Press L again, then click NEXT, then CLOSE FILE.
-        3. Press H, then click NEXT, then CLOSE.
-        4. Press L, then click a flag tab (MON / PRE / TEM / REF / SIG).
-    If all four answer, nothing in this game is a dead control for the first time.
+        WHAT THE ROWS SAY, without softening them:
+            the emails     15 templates are WRITTEN and validated, 5 of them malicious, each with a legit
+                           twin and its own tell. NOTHING IN THE GAME READS THEM. No screen has ever shown
+                           an email.
+            the walk       exists, and it REPORTS: one page per floor of traces. It does not let you
+                           investigate. There is no database room. The floor count reads your damage, not
+                           the AIs' progress.
+            the fork       does not exist; the day is a fixed queue.
+            the attacks    six of them, each a pick-one-of-three CARD. That is a guess, not a puzzle.
+
+        The build order I recommend is at the bottom of docs/95 and it is NOT the order you listed them in:
+        emails first (the content already exists, only the screen is missing), then the walk and its floors,
+        then the puzzles (their hints come from the emails and the rooms, so they come after those), then
+        the fork last (it is the only one that changes the day's shape, and building it first means the
+        other three arrive into a shape that is still moving).
+
+    ALSO RECORDED THIS ROUND, all still open, all yours already:
+        the lighting is too dark on the GAME room (A11, the menu is the approved look),
+        the art consistency pass (A12), the animations beyond the intro (A13),
+        the HUD against That's Not My Neighbor and other references (A15),
+        one text scale instead of two unnamed ones (A16).
+
+    AND: your sentence "the buttons in the letter and help tabs now works properly" is now the evidence
+    that BUG-175 is closed. Six rounds, one return, and you were the one who said which half of the screen
+    was broken. It is recorded as DONE with your words, not with my gate.
 
     THE TWO-VARIANT RULE (BUG-049): the PASTE block keeps $want EMPTY, because a hash written into it
     becomes a lie the moment the zip is rebuilt.
@@ -87,9 +97,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.48.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.49.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.48'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.49'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -97,12 +107,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.48 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.49 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.48 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.49 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -113,12 +123,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.48.ps1') {
-    Die ("this zip is not the v130.48 bundle -- it has no HR-ZeroDay/orders/RUN-v130.48.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.49.ps1') {
+    Die ("this zip is not the v130.49 bundle -- it has no HR-ZeroDay/orders/RUN-v130.49.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.48 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.49 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -167,7 +177,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.48). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.49). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -225,7 +235,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.48.log'
+$log = Join-Path $repo 'gate-v130.49.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -242,19 +252,17 @@ function Try-Run ($label, $block) {
     git -C $repo status --short
 
     '=== the round is where I said it is (expect: each line below to print) ==='
-    $rt   = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\GameInputRouter.cs'
+    $asks = Join-Path $repo 'docs\95-THE-ASKED-FOR-LIST.md'
+    $gate = Join-Path $repo 'tools\check_asks.py'
     $dump = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs'
-    $ppt  = Join-Path $repo 'tools\CoreTests\PagePadTests.cs'
     $map  = Join-Path $repo 'docs\90-bug-log.md'
-    Select-String -Path $rt   -Pattern 'THE POINTER IS READ BEFORE THE KEYS' | ForEach-Object { '    ' + $_.Line.Trim() }
     Select-String -Path $dump -Pattern 'BuildVersion = ' | ForEach-Object { '    ' + $_.Line.Trim() }
-    if (Test-Path $ppt) { '    the page-pad gate is in this bundle' } else { 'FAIL PagePadTests.cs is missing' }
-    # the ordering itself, checked from the log: the pointer must be sampled before the page guard
-    $pl = (Select-String -Path $rt -Pattern 'down = mouse.leftButton.wasPressedThisFrame' | Select-Object -First 1).LineNumber
-    $gl = (Select-String -Path $rt -Pattern 'if \(game.HelpVisible\)' | Where-Object { $_.Line -notmatch '//' } | Select-Object -First 1).LineNumber
-    if ($pl -and $gl -and ($pl -lt $gl)) { "    the pointer (line $pl) is read BEFORE the page key guard (line $gl) -- BUG-175 is fixed" }
-    else { "FAIL the pointer (line $pl) is read AFTER the page guard (line $gl) -- BUG-175 is back" }
-    foreach ($id in @('BUG-175','BUG-176')) {
+    if (Test-Path $asks) { '    the asked-for list is in this bundle' } else { 'FAIL docs/95-THE-ASKED-FOR-LIST.md is missing' }
+    if (Test-Path $gate) { '    the gate over it is in this bundle' } else { 'FAIL tools/check_asks.py is missing' }
+    foreach ($id in @('A07','A08','A09','A10')) {
+        if (Test-Path $asks) { if (Select-String -Path $asks -Pattern ([regex]::Escape('| ' + $id))) { "    $id is in the list (the four that went missing)" } else { "FAIL $id is not in docs/95" } }
+    }
+    foreach ($id in @('BUG-175','BUG-176','BUG-177')) {
         if (Test-Path $map) { if (Select-String -Path $map -Pattern $id -Quiet) { "    $id is in the bug log" } else { "FAIL $id is not in the bug log" } }
     }
 
@@ -277,28 +285,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.48, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.49, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.48: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.49: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.48, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.49, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.48, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.49, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.48: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.49: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 
@@ -405,17 +413,17 @@ if (-not (Test-Path -LiteralPath $unity)) {
 
 # ---------------------------------------------------------------- 6. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-175|BUG-176|BUG-173|the pointer \(line|page guard|BuildVersion|page controls across|pressable turn|Invoke-PyGate|did it open|Editor.log|CLEAN-UP|could not run here|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped|asmdef|noEngineReferences|compile error' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-177|BUG-176|BUG-175|check_asks|asked-for|BuildVersion|A07|95-THE-ASKED-FOR-LIST|Invoke-PyGate|did it open|Editor.log|CLEAN-UP|could not run here|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped|asmdef|noEngineReferences|compile error' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
-Write-Host 'Send me that log, and the ANSWER TO THE FOUR PRESSES:' -ForegroundColor Cyan
-Write-Host '  1. L, then CLOSE FILE          2. L, then NEXT, then CLOSE FILE' -ForegroundColor Cyan
-Write-Host '  3. H, then NEXT, then CLOSE    4. L, then any flag tab (MON PRE TEM REF SIG)' -ForegroundColor Cyan
-Write-Host 'If all four answer, six rounds of the same complaint are closed.' -ForegroundColor Cyan
-Write-Host 'If any still fail, send the state dump -- it now prints version 130.48 at the top, and if it' -ForegroundColor Cyan
-Write-Host 'prints anything else the bundle did not apply and nothing else in the file is evidence.' -ForegroundColor Cyan
+Write-Host 'Send me that log. Nothing in this round needs your hands in the game -- it changed no gameplay.' -ForegroundColor Cyan
+Write-Host 'What I need back is three answers, and the first one is the only urgent one:' -ForegroundColor Cyan
+Write-Host '  1. WHICH OF THE FOUR FIRST: emails / walk+floors / puzzles / the fork. My order is in docs/95.' -ForegroundColor Cyan
+Write-Host '  2. ONE SCREENSHOT OF THE DESK AS IT LOOKS NOW -- you say the lighting is too dark and I have not' -ForegroundColor Cyan
+Write-Host '     seen a frame of it since v130.46. A number cannot tell me it looks right.' -ForegroundColor Cyan
+Write-Host '  3. Anything in docs/95 that is wrong or that I have still missed. It is meant to be YOUR list.' -ForegroundColor Cyan
 Write-Host 'And tell me the Unity line: did it open, and did the Hub list it again?' -ForegroundColor Cyan
 
 # ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------
