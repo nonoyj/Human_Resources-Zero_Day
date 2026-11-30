@@ -1,4 +1,4 @@
-// HR//0D -- WHAT THE RUNNING GAME ACTUALLY HAS (v130.45)
+// HR//0D -- WHAT THE RUNNING GAME ACTUALLY HAS (v130.48)
 // Assembly: HRZeroDay.Game
 //
 // WHY THIS FILE EXISTS. v130.44's report carried six faults and not one of them is visible from the repo:
@@ -21,6 +21,13 @@ namespace HRZeroDay.Game.Interaction
 {
     public static class RuntimeStateDump
     {
+        /// <summary>
+        /// THE ONE PLACE THIS ROUND'S VERSION IS WRITTEN DOWN (v130.48). Bumped with every bundle that changes
+        /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
+        /// no evidence. If this is wrong, every line under it is suspect.
+        /// </summary>
+        public const string BuildVersion = "130.48";
+
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
         public const string FileName = "HRZeroDay-state.txt";
@@ -44,7 +51,13 @@ namespace HRZeroDay.Game.Interaction
             var sb = new StringBuilder();
             sb.AppendLine("HR//0D runtime state");
             sb.AppendLine("written   " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("version   130.45   unity " + Application.unityVersion);
+            // ---- THIS LINE SAID "130.45" IN A v130.47 BUILD, AND IT COST A ROUND.
+            //
+            // It was a hardcoded literal. The player sent a state dump from a v130.46 build, it printed 130.45,
+            // and I read the counters in it as evidence about a build that did not have them -- a day spent
+            // looking in the wrong file. A diagnostic that names a version must READ one, so there is exactly
+            // one constant now, next to the build it describes, and every branch of this dump prints it.
+            sb.AppendLine("version   " + BuildVersion + "   unity " + Application.unityVersion);
             sb.AppendLine("window    " + Screen.width + "x" + Screen.height + "   camera " + CameraText());
             sb.AppendLine();
 

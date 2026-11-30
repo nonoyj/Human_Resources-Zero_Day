@@ -4600,3 +4600,91 @@ the gate as an assertion (`busiestDay < HireLimitPerDay`) so the next content ch
 **Not changed, because it is a content decision and not mine:** day sizes, the number of synthetics per day,
 the five-day arc, and the human bait. Raising a day to eight applicants with three synthetics would make the
 budget real. **This is the open question below**, and it is the natural companion to the pacing request.
+
+## BUG-175 -- the pages opened and shut themselves: the pointer was read BELOW the key guards
+
+**The player, v130.47, sixth report of the same two plates -- and the first one that named the right half:**
+
+> *"I will do one last fix, the problem is that the Letter and the help button DOES open the tabs, but the
+> problem is the buttons IN them."*
+
+He was right, and his own state dump had already proved it in two adjacent lines:
+
+```
+asked for       letter x2   help x2
+HelpVisible     False   page 0
+```
+
+**Both pages were opened twice and both were closed again by the same press.** Not refused. Flinched. Five
+rounds of "the plates are dead" were really one round of "input stops when a page is up", and v130.47's clock fix
+is what made the pages open far enough for the second half to become visible.
+
+**The cause, and it is a `return`.** In `GameInputRouter.Update()` every keyboard branch ends with a bare
+`return;`, and the entire mouse-press block sat BELOW them, under `if (kb != null)`. The desk branch's two
+guards --
+
+```csharp
+if (game.HelpVisible) { ... return; }
+if (game.LetterOpen)  { ... return; }
+```
+
+-- therefore returned on **every frame** while a page was up, *before the mouse was ever read*. So:
+
+| What the player did | What happened |
+|---|---|
+| click LETTER / HELP | the pad is in the branch ABOVE those guards, so it fired, and the page opened |
+| click CLOSE / PREV / NEXT on the page | the guard above returned first; the press never reached `DispatchPointer` |
+| press SPACE or H | the keyboard branch still ran -- which is why the page seemed to open and instantly vanish |
+
+A page could be opened and could never be closed, turned or flagged by the pointer. The only way out was a key.
+
+**The fix** is a move, not a feature: the pointer block is lifted to sit **above** the key guards, so a full
+screen surface owns the pointer *and* the keys on the same frame. The comment now says why, because this is the
+third round lost to ordering (BUG-096, BUG-100, then this).
+
+**Why 338 green tests missed it, and what now covers it.** Every existing gate modelled the page or the rules --
+54 pads across 6 window shapes, all "answer at their own centre". None asked *whether the router reads the
+pointer at all while a page is up*, because that is a property of the ORDER OF STATEMENTS in one method, not of
+any value. `tools/CoreTests/PagePadTests.cs` now asserts it directly:
+
+```
+PASS  the pointer is resolved before the page's key guard (BUG-175), and the page still swallows every desk key
+PASS  19 page controls across 4 sheets answer at their own centre while their page is up
+PASS  every sheet of the letter and both help sheets have a pressable turn and a pressable way out
+```
+
+and the negative control, moving the block back below the guards:
+
+```
+Unhandled exception: BUG-175 IS BACK: the pointer is read AFTER the page's key guard, so while a page is open the
+guard returns first and the page's CLOSE / PREV / NEXT pads never see a press.
+The pointer must be resolved ABOVE the keyboard block (line 260 vs 355).
+```
+
+**Two more things this gate caught in its own first drafts**, both worth writing down because they are the
+usual shape:
+
+1. It matched its own **comment**. The documentation of BUG-175 literally contains
+   `if (game.HelpVisible) { ... return; }`, and the gate searched raw text and reported the bug at the line
+   where the bug is *described*. It strips comments now -- a gate a comment can trip gets deleted by the next
+   round.
+2. It **lied to the code**. Its first help-page model omitted `HelpPageCount`, so it defaulted to 0, so
+   `HudRules.Available` correctly drew NEXT dead and the gate blamed the button. The button was right and the
+   test was wrong -- the premise is part of the test. It now builds the model the way `GameHudObjects` does.
+
+## BUG-176 -- the state dump printed a version it was not
+
+**The player's v130.47 dump:** `version   130.45` -- from a build that was two rounds newer.
+
+It was a hardcoded string in `RuntimeStateDump`. This is BUG-172's lesson in a new costume: **a diagnostic that
+misstates its own provenance makes every line under it suspect.** It cost a day earlier in the project when I
+read a v130.45 dump as evidence about v130.46 and concluded the letter counters did not exist.
+
+There is now exactly one constant:
+
+```csharp
+public const string BuildVersion = "130.48";
+```
+
+and the gate refuses a second one anywhere in the file, in code (comments excluded -- see BUG-175's first
+draft). `PASS  the state dump reads its own build number (130.48) from one constant`.

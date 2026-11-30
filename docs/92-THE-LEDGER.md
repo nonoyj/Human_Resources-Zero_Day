@@ -19,34 +19,38 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.47 -- 2026-11-25.
+**Last updated:** v130.48 -- 2026-11-25.
 
 ---
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-**The corner plates were never mis-aimed, and five rounds of looking for a geometry bug is what taught me
-that.** LETTER and HELP were reported dead five times. This round a probe measured the plate rect, the router's
-conversion and the drawing at your own window shape, and all three were **correct to the pixel**: the LETTER
-rect is drawn exactly where the rules put it (canvas y 26 lands on screen y 83; the drawn band measures 83), and
-every desk object round-trips through the conversion to itself. The bug was the **clock**. A press released
-between 0.30 s and 0.45 s did *nothing at all* -- no tap, no hold -- and the two plates that die there are the
-two shortest on the screen (74x16 and 46x12) against the pads that always worked (74x24, 74x20). A short plate
-is one you steady your hand before clicking. **And the gate demanded the gap**: `HoldNeverCommits` opened with
-`True(TapSeconds < LongPressSeconds, "a tap and a long press overlap")`. It was green because it was asking for
-the bug. Fixed in three places (the window, a 6 px hand-wobble tolerance, and three `return`s that were eating
-the release), and the new gate dies with your exact symptom if the old number comes back.
+**You had the answer and I had the wrong half of the screen.** You said it exactly: *"the Letter and the help
+button DOES open the tabs, but the problem is the buttons IN them."* Your own dump proved it in two lines --
+`asked for letter x2 help x2` beside `HelpVisible False` -- so both pages **opened twice and were shut by the
+same press.** The cause was one `return`: in `GameInputRouter.Update()` the mouse block sat below the keyboard
+block, and the two guards that stop a page letting keys through to the desk (`if (game.HelpVisible) ... return;`)
+ran *before the mouse was ever read*. A page could be opened (that pad is above the guards) and could never be
+closed, turned or flagged. Six reports, one bug, and it was ordering -- the third time in this project.
 
-**Your rule change is in**: the hire limit is **three per day**, not three per run, and the tube prints today's
-budget. Doing it surfaced a content number nobody had checked -- **no day in the generator contains three
-synthetics** (the plans are 1, 1, 2, 2, 2), so the per-day budget cannot be spent as things stand, and the
-"too many hired" ending is now unreachable by hiring. That is a content decision, listed as an open question
-below, not something I changed on my own.
+**Fixed by moving the block, not by adding a feature**, and gated by the first test that asks the real question:
+*while a page is up, does the router read the pointer at all?* 338 PASS. Both compile passes 0 warnings.
+
+**Your rule change is live but still decorative.** Three hires per day is in, the tube resets daily, and the
+sentence that threatened a false ending is gone. But no day contains three synthetics (the plans are 1,1,2,2,2),
+so the budget cannot be spent -- ledger section 9 has four options and I recommend D.
+
+**Your pacing ideas are answered with a system, not a list**: `docs/94-pacing-plan.md`. The spine is one rule --
+**the interview clock does not start when the applicant sits down, it starts when you look at them.** All twelve
+of the earlier ideas are consequences of it, plus three new ones.
 
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 
 | What you said | What it actually was | State |
 |---|---|---|
+| *"the Letter and the help button DOES open the tabs, but the problem is the buttons IN them"* | **BUG-175, and you diagnosed it.** The pages opened twice each (`asked for letter x2 help x2` in your dump) and were shut by the same press. In `GameInputRouter.Update()` the pointer block sat **below** the keyboard block, and the page guards (`if (game.HelpVisible) ... return;`) returned every frame **before the mouse was read**. So the pad that OPENS a page worked (it is above the guards) and no pad INSIDE the page ever received a press. Moved the pointer above the guards; new gate `PagePadTests` asserts the ordering itself, plus 19 page controls across 4 sheets. | **FIXED (waiting on your press)** |
+| *"Kindly remove unnecessary files in the workspace storage"* | Done: build output, scratch probes, the previous round's zip and the tool caches cleared. The repo is **14 MB** excluding the toolchain; the shipped bundle is a single 21 MB zip. | **DONE** |
+| the dump said `version 130.45` on a v130.47 build | **BUG-176, mine.** A hardcoded version string in the diagnostic that three rounds of evidence were read through. One `BuildVersion` constant now, and a gate refuses a second literal. | **FIXED** |
 | *"The console is repeatedly spamming this"* | Two separate faults. **BUG-154:** a `Debug.LogError` inside `MenuView.Paint` (12 fps) and a re-printed bake report in `ScreenLight.Repaint`. Now `HrLog` -- first occurrence loud, the rest silent. **BUG-152** below is the *other* half of that same console. | **FIXED (waiting on you)** |
 | *"I can't hover or tap anything in the screen"* | **BUG-152.** `GameInputRouter.ToCanvas` began `var cam = Camera.main; if (cam == null) return -1;`. `Camera.main` means *the camera tagged `MainCamera`*, and this project never set the tag. Every pointer position became `-1` and every click was silently dropped. The room still drew, because the camera component itself was fine. | **FIXED (waiting on you)** |
 | *"There are no audio listeners in the scene"* | **BUG-154** (second half). The camera was created with `AddComponent<Camera>()` and no `AudioListener`. Added in `GameBoot.EnsureCamera()`; gated so any future camera must be tagged **and** heard. | **FIXED (waiting on you)** |
@@ -71,7 +75,7 @@ below, not something I changed on my own.
 
 ---
 
-## 3. THE BLOCKER CHAIN -- WHY THIS TOOK FIVE ROUNDS
+## 3. THE BLOCKER CHAIN -- WHY THIS TOOK SIX ROUNDS
 
 Worth reading once, because it is the reason every round felt like it fixed nothing. Each item hid the next:
 
@@ -83,34 +87,37 @@ Worth reading once, because it is the reason every round felt like it fixed noth
 | 4 | **No `MainCamera` tag -- the pointer never mapped to the canvas** | **BUG-152 / v130.40** | **the room draws, and nothing responds** |
 | 5 | **A press released between 0.30 s and 0.45 s was dropped entirely -- too slow to be a tap, too quick to be a hold** | **BUG-173 / v130.47** | **two plates in the corner dead, every pad beside them working** |
 
-Items 4 and 5 are the same story twice: the room looked right, the pads looked right, and the fault was in the
-*input plumbing between the hand and the rule*. The difference is that item 5 had **a gate demanding it** -- so
-five rounds of green gates were five rounds of the same green gate.
+| 6 | **The pointer block sat BELOW the page's key guards, so a page swallowed its own controls** | **BUG-175 / v130.48** | **the pages open, and nothing inside them answers** |
+
+Items 4, 5 and 6 are the same story three times: the room looked right, the pad looked right, and the fault was in
+the *input plumbing between the hand and the rule*. Item 5 had **a gate demanding it**; item 6 had **no gate that
+could see an ordering property at all**. The lesson that finally holds: when a control is reported dead and its
+geometry checks out, measure the CLOCK, then the ORDER OF STATEMENTS, then the PREMISE of the test -- in that
+order, before touching a coordinate.
 
 **The lesson, now in `orders/09-what-we-learned.md`:** *a screen that draws proves the renderer works and
 nothing else.* Every one of these four had a green gate at the time.
 
 ---
 
-## 4. FIXES IN THIS ROUND (v130.47), WITH THE PROOF
+## 4. FIXES IN THIS ROUND (v130.48), WITH THE PROOF
 
 | Fix | Files | Proof |
 |---|---|---|
-| **LETTER and HELP answer** (BUG-173) | `Core/Rules/PointerRules.cs` | `TapSeconds = LongPressSeconds`: there is no longer any duration at which a released press does nothing. `HoldNeverCommits` now sweeps the clock 0.00-1.00 s in 5 ms steps and forbids "neither". Put `0.30` back and the suite dies with the player's own symptom |
-| **A hand that wobbles is still a press** (BUG-173) | `PointerRules.StayedOnTarget`, `GameInputRouter` | 6 canvas px of slop, the same tolerance the hotspots use; a drag across the desk is still a drag (checked both ways) |
-| **Three `return`s stopped eating the release** (BUG-173) | `Game/Interaction/GameInputRouter.cs` | the full-screen page bail now offers the press to the page's own CLOSE FILE / CLOSE PAGE first; the debounce un-arms the plate instead of dropping the whole call; two dead early-returns removed |
-| **The corner plates, pressed like a hand** (new gate) | `tools/CoreTests/CornerPlateTests.cs` | 45 presses across 6 desk objects at 9 durations through the router's own conversion at your window shape (881x382); every one commits or arms. Both plates answer at all nine points of their own rect, not just the middle |
-| **The hire limit is per day** (BUG-174) | `Core/Data/ShiftController.cs`, `GameHudObjects.cs`, `HudRules.cs` | `HireLimitPerDay = 3` measured against `DaySyntheticHired`, which `EndDay` resets; the tube prints today's budget; `NEXT HIRE ENDS IT` -> `3 HIRES MAX PER DAY` (19 of 21 cells) |
-| **The old defeat test rewritten to the new rule** | `Tests/GeneratorInvariantTests.cs` | it asserted a run-wide loss at three hires, which is no longer true. It now reads the same counter the game reads, asserts it never exceeds the day, and asserts the day's budget is reset -- and records that content currently makes the limit unreachable |
-| **A pre-existing ASCII break fixed** | `orders/98-v130.46-what-I-need.md` | `check_ascii` flagged two `->` arrows from last round's hand-off doc; `--fix` applied, gate re-run PASS |
+| **The pads inside a page answer** (BUG-175) | `Game/Interaction/GameInputRouter.cs` | the pointer block moved **above** the keyboard block and the page guards. A page now owns the pointer and the keys on the same frame |
+| **The ordering itself is now a test** | `tools/CoreTests/PagePadTests.cs` | it reads `Update()`, strips comments, and requires the mouse sample to appear before the page's key guard. Negative control: moving the block back prints *"BUG-175 IS BACK ... line 260 vs 355"* |
+| **19 page controls across 4 sheets** | same file | every CLOSE / PREV / NEXT / flag tab answers at its own centre while its page is up, through the router's own press path, at your 881x382 window |
+| **The ends stay grey, never vanish** | same file | PREV dead on sheet one, NEXT dead on the last sheet, on both pages -- checked per sheet |
+| **The dump names its own build** (BUG-176) | `Interaction/RuntimeStateDump.cs` | one `BuildVersion` constant; the gate refuses a second `130.x` literal in code. It printed `130.45` on a v130.47 build |
+| **The pacing plan** | `docs/94-pacing-plan.md` | all twelve ideas integrated into one mechanic plus three new ones; each step has the gate that would prove it |
+| **The handover for whoever is next** | `docs/21-agent-handover.md` | rewritten: what is done, what is broken, every open request in your words, the architecture, the loop, and the eight mistakes a new agent will be tempted to make |
 
-**Round gates:** CoreTests **ALL TESTS PASSED**; CompileCheck **editor 0 Error(s) 0 Warning(s)**; CompileCheck
-**player 0 Error(s) 0 Warning(s)**; ArtPipeline **ART PIPELINE OK, PARTIAL** (the two Pillow/numpy checks skip
-here, as always); `check_scene_bindings` PASS; `check_asmdefs` PASS (4 assemblies, 84 files);
-`check_menu_lamp_target` PASS; Test-Scripts **All scripts healthy**; ASCII PASS; orders PASS 12; PowerShell PASS 24.
+**Round gates:** CoreTests **338 PASS / ALL TESTS PASSED**; CompileCheck **editor 0 Warning(s) 0 Error(s)**;
+CompileCheck **player 0 Warning(s) 0 Error(s)**; ArtPipeline **OK, PARTIAL** (Pillow/numpy skip, as always);
+`check_asmdefs`, `check_scene_bindings`, `check_orders` (12), `check_ascii`, `check_powershell_syntax` all PASS.
 
-**Negative control, run and recorded:** `TapSeconds = 0.30`, `PressSlopCanvasPx = 0` restored ->
-`Unhandled exception: Letter: a 0.30 s press commits nothing and is drawn as nothing -- this is BUG-173`.
+**Workspace cleaned**, as asked: build output, scratch probes, the previous round's zip, and the toolchain caches
+removed. Repo is **14 MB** excluding `.git` and the toolchain; one 21 MB bundle is the only artefact.
 
 ---
 
@@ -178,64 +185,26 @@ have never been looked at by a human.
 
 | What | Why it needs you | What to do |
 |---|---|---|
-| **Press L, then H (or click LETTER, then HELP)** | This is the fifth round this has been reported and the first one with the right cause. It is proven by a gate that reproduces your exact symptom -- but only your hand proves it on your machine. | Press Play, then **L**. The letter should open. Then **X** to close, then **H** for help. |
-| **Send the counters if it is still dead** | If the plates stay dead, the dump now prints `asked for letter xN` / `asked for help xN`. **A number that moved with nothing opening is a different bug in a different file**, and I will not guess a sixth time. | Press the plate a few times, then `HR//0D > Write Runtime State File (while playing)`. |
-| **Press CONTINUE and watch the face** | BUG-171 is proven by a gate that walks a full day for 25 seeds, but the gate uses the same reader your desk uses -- your eyes are the independent witness. | Approve a real applicant, press CONTINUE, check the next face is a different person. |
-| **The hired counter now reads per day** | The tube prints **today's** hires against 3, and it resets when the day closes. You should see `HIRED 0/3` again on day 2 even after three hires on day 1. | Just look at row one on day 2. |
-| **A decision on the day size (see 9 below)** | Under the per-day rule, three hires a day is unreachable: no day contains three synthetics. Making the budget real means more applicants per day, which changes the shape of the shift -- that is your call, not mine. | Answer the question in section 9. |
-| **A decision on the clipboard** | You described the ID/clipboard design. It is a feature, not a fix. | Say "do the clipboard next" and it goes top of the following round. |
+| **Open the letter, then press CLOSE FILE** | BUG-175 is the fix for what you just described. It is proven by a gate that reproduces your own dump, but only your hand proves it on your machine. | Press **L**, then click **CLOSE FILE**. Then press **D** or click **NEXT** to turn the sheet. |
+| **Open help, press NEXT, then CLOSE** | Same fix, second page. Both pages lost their controls the same way. | Press **H**, click **NEXT**, click **CLOSE**. |
+| **Click a flag tab on the letter** | The five tabs (MON / PRE / TEM / REF / SIG) are part of the same bug class -- they are inside the page. | With the letter open, click any tab. It should tick and print its state. |
+| **If any of those still fail, send the dump** | It now prints `version 130.48` at the top. If it prints anything else, the bundle did not apply and nothing else in the file is evidence. | `HR//0D > Write Runtime State File (while playing)` |
+| **Decide the day sizes (ledger 9, or `docs/94-pacing-plan.md` part 5)** | Three hires a day cannot fire because no day has three synthetics. Four longer days (7,7,8,8 with 1,2,3,3) makes the rule real and shortens the arc from five screens to four. | Answer A / B / C / D in ledger section 9, or say "do the pacing plan". |
+| **Say go on the pacing plan** | I have written the design and the order and the gates. It is not built, because it is four rounds and it lands on generation code, which is where a change can make a fair applicant unfair. | "Start step 1" and it begins at `docs/94-pacing-plan.md` step 1. |
 
 ## 8. MY RECOMMENDATIONS, IN ORDER (smallest first)
 
-1. **Do not add a feature until you have played one full day.** The game has 325 green tests and has never been
-   played. Every round spent on new systems is a round the pointer could still be dead.
-2. **The letter and help pages need eyes before anything else.** They are painted by one producer, checked by
-   twelve gates, and unseen. If they are wrong, they are wrong in a way no gate can see.
-3. **Then the clip board (v131) and the six-applicant day (v132)** -- those are the two design decisions already
-   written down in `docs/89-decided.md`, and they are P1/P2 mechanics, not polish.
-4. **Delete the four old zips from this workspace each round.** Hygiene order holds: one round's files live here.
-5. **Do not chase the URP Global Settings message.** It is Unity 6 behaving normally.
-6. **Keep the Editor open.** Each paste reimports 370 PNGs; a closed editor means the next open reimports them all
-   again and you will think it hung.
-
----
-
-## 9. WHAT IS DELIBERATELY *NOT* BEING DONE
-
-So you can see the shape of the thing and complain about the right omission:
-
-- **No backend.** It is a local single-player game. `docs/09` exists but is parked.
-- **No landscape/portrait switch.** 480x270 landscape only (ADR-005).
-- **No real-time shadows.** Light is stepped integer ramps on purpose; a blended shadow would stop it being pixel art.
-- **No face customisation, no LFS, no Google Docs handoffs.**
-- **No seventh phase.** If someone adds one, that is a defect.
-
----
-
-## 10. HOW THIS FILE STAYS TRUE
-
-At the end of every round I will, in this order:
-
-1. Run the gates. If any is red, this file says **BROKEN** and the round is not over.
-2. Move everything that closed into section 4 with its proof, and delete it from section 7.
-3. Re-print the phase board with new bars -- never remove a phase, never add one.
-4. Add a line to section 2 for **every sentence you sent me**, with what it actually was.
-5. Anything still marked **DONE (gated)** goes up on the list of things you have never looked at; that list is
-   the debt, and it only shrinks when you send a screenshot.
-
----
-
-## CHANGE LOG OF THIS FILE
-
-| Round | What changed here |
-|---|---|
-| v130.40 | Created. BUG-152/153/154 added; the blocker chain written out; 322 CoreTests; P1 step 10 closed. |
-| v130.42 | **BUG-161**: the diagnostics file he asked for was itself a compile error, and the gate had been blind to it (`#if UNITY_EDITOR`). Compiles both targets now, editor and player. **BUG-162** the self-check that could not pass. **BUG-163** unread `SaveScene` result. **BUG-164** six files compiled twice. |
-| v130.46 | **BUG-170** (mine: the white monitor -- a heal that built a texture and painted nothing into it). **BUG-171** the applicant never changed: `Current` indexed the roster by the 1-based DAY number. **BUG-172** my own state dump was wrong in three of its lines. Zero warnings on both compile passes. |
-| v130.45 | **BUG-168** the menu lamp's target measured off the PNG's ink instead of its bounding box. **BUG-169** a builder's binding is not saved with the scene -- one null, four of his six faults (lamp fixture, monitor picture, verdict text, callout text). Two new gates, both negative-controlled, both installed in `Test-ArtPipeline`. Three BOM-less scripts fixed; `Test-Scripts` is now clean. |
-| v130.41 | His two reports answered: **BUG-155** (370/370 metas now pin an uncompressed platform override), **BUG-157** (the package `using` that blocked Play mode is gone; the slicer is reflection-only), **BUG-156** (orphan metas), **BUG-158** (the diagnostics file). Three new gates, all negative-controlled. 325 CoreTests. |
-
----
+1. **Press the pads. That is the whole round.** If CLOSE, PREV, NEXT and the flag tabs all answer, six rounds of
+   the same complaint are closed and the game has no known dead control for the first time.
+2. **Then decide the day sizes.** It is a one-line table and it makes your own hire rule real. Everything in the
+   pacing plan is worth less while a stated limit cannot fire.
+3. **Then step 4 of the pacing plan** -- the anti-speed-run bot. It is pure test code, it changes no behaviour,
+   and it is the measuring stick for every mechanic after it. Until it exists, "looking is rewarded" is a claim.
+4. **Then steps 1-3** (the stamp refuses until you look, the clock starts on inspection, a cold guess costs more).
+   One round, small, and together they are the reason to play carefully.
+5. **Nothing else new until you have played one full day.** That has been my recommendation for four rounds and
+   it is still the right one. The project has 338 green tests and one reported dead control per round, which is
+   the signature of a codebase tested against itself instead of against the player.
 
 ## 9. THE OPEN QUESTION: the per-day budget currently cannot fire
 

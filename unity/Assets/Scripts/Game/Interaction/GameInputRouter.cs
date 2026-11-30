@@ -403,6 +403,121 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
 
+            // ==========================================================================================
+            // THE POINTER IS READ BEFORE THE KEYS, AND THIS LINE IS THE WHOLE OF BUG-175 (v130.48).
+            //
+            // THE PLAYER, sixth report of the same two plates, and the first one that named the right half:
+            //     "the Letter and the help button DOES open the tabs, but the problem is the buttons IN them."
+            //
+            // He was exactly right, and his own state dump proves it in two adjacent lines:
+            //     asked for       letter x2   help x2
+            //     HelpVisible     False   page 0
+            // Both pages were opened TWICE and both were shut again by the same press. Not refused -- flinched.
+            //
+            // WHY. Every keyboard branch below ends with a bare `return;`, and this block of pointer code used
+            // to sit BELOW all of them, under `if (kb != null)`. The desk branch's two guards --
+            //     if (game.HelpVisible) { ... return; }
+            //     if (game.LetterOpen) { ... return; }
+            // -- therefore returned on EVERY FRAME while a page was up, before the mouse was ever read. The page
+            // opened (its own pad lives in the branch above those guards), and from that frame onward the page's
+            // CLOSE, PREV and NEXT pads received nothing at all. The only input that still reached the router was
+            // the keyboard, so the one press that could close the page was `H` or `X` -- which is why the page
+            // appeared to open and immediately vanish: a player pressing CLOSE, missing, and touching a key.
+            //
+            // THE RULE, since this is the third round in which ordering was the bug (BUG-096, BUG-100, BUG-166):
+            // A FULL-SCREEN SURFACE OWNS THE POINTER *AND* THE KEYS, AND BOTH ARE READ ON THE SAME FRAME. Neither
+            // may return before the other has had its turn. So the press is resolved FIRST, here, for every state
+            // that has an object layer -- and the branch that takes it does so by returning from THIS function
+            // having already done the work, not by skipping the code that does it.
+            // ==========================================================================================
+            // ---- A PRESS IS DOWN **AND UP**, IN THE SAME PLACE (v130.25, BUG-105).
+            //
+            // The player asked for a hover animation "if it's being long pressed or hovered", which is how you
+            // notice that nothing on this desk ever answered a hold. Every pad fired on `wasPressedThisFrame`
+            // -- the instant the button went DOWN -- so a player who pressed a pad to see whether it was alive
+            // had already stamped the applicant. On the last applicant of a day with nothing approved, that is
+            // the day's refusal, and the next stamp is the next day: the pattern behind "reaching 2/5 in my
+            // fifth day greys out all the choices", and behind a day ending when the player thought he was
+            // only looking.
+            //
+            // Now: down arms the pad (the model draws it ARMED -- the hover animation the player asked for),
+            // and only a QUICK RELEASE on the same object commits. A hold longer than PointerRules.TapSeconds
+            // does nothing at all except stop looking held. A drag off the pad does nothing either.
+            Vector2 point = Vector2.zero;
+            bool pressed = false, down = false, up = false;
+            var mouse = Mouse.current;
+            if (mouse != null)
+            {
+                point = mouse.position.ReadValue();
+                down = mouse.leftButton.wasPressedThisFrame;
+                up = mouse.leftButton.wasReleasedThisFrame;
+                pressed = down || up;
+            }
+            if (!pressed && Touchscreen.current != null)
+            {
+                var touch = Touchscreen.current.primaryTouch;
+                if (touch != null)
+                {
+                    point = touch.position.ReadValue();
+                    down = touch.press.wasPressedThisFrame;
+                    up = touch.press.wasReleasedThisFrame;
+                    pressed = down || up;
+                }
+            }
+
+            if (down)
+            {
+                _pressStartedAt = Time.unscaledTime;
+                _pressStartedOn = ObjectAt(point);          // the pad under the press, or null
+                _pressPoint = point;
+                _pressStartCanvas = ScreenToCanvasTopDown(point, Screen.width, Screen.height);
+                if (bootstrap != null && bootstrap.HudObjects != null &&
+                    bootstrap.HudObjects.IsEmpty == false && _pressStartedOn.HasValue == false)
+                {
+                    // a press on the room is not a hold on anything: it goes straight through, as before
+                }
+                if (bootstrap != null && bootstrap.HudObjects != null)
+                    bootstrap.HudObjects.Press(_pressStartedOn, point);
+                UpdateHoverOnly(point);                     // and the pad lights while it is held
+                return;
+            }
+
+            if (up)
+            {
+                float held = Time.unscaledTime - _pressStartedAt;
+                var releasedOn = ObjectAt(point);
+                // ---- A PRESS MAY SLIDE A LITTLE AND STILL BE THE SAME PRESS (v130.47, BUG-173).
+                //
+                // This used to demand `_pressStartedOn == releasedOn` exactly: down on the object, up on the
+                // SAME object, or the press was discarded as a drag. Hunks of 12 and 16 px (HELP, LETTER) are
+                // where hands settle, so the discards landed on precisely the plates the player kept reporting
+                // dead, while the 24 px stamp pads survived the same wobble. The question is now asked with the
+                // same tolerance the hotspots use, and the two canvas points are compared -- not the screen
+                // points, so a phone and his editor window disagree about nothing.
+                var releaseCanvas = ScreenToCanvasTopDown(point, Screen.width, Screen.height);
+                bool sameObject = _pressStartedOn.HasValue && releasedOn.HasValue &&
+                                  _pressStartedOn.Value == releasedOn.Value &&
+                                  PointerRules.StayedOnTarget(true, true,
+                                      releaseCanvas.X - _pressStartCanvas.X,
+                                      releaseCanvas.Y - _pressStartCanvas.Y);
+                // THE PAD UN-ARMS ON EVERY RELEASE, tap or not (v130.25). The first draft only released on a
+                // hold, so a tapped pad stayed ARMED until the next press -- a control that looks held after you
+                // let go is as wrong as one that fires while you hold it.
+                if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
+                if (PointerRules.IsTap(sameObject, held))
+                {
+                    DispatchPointer(point);
+                }
+                else if (bootstrap != null && _pressStartedOn.HasValue)
+                {
+                    // a hold or a drag on a pad: the desk hears the deny cue and nothing else. No stamp, no day,
+                    // no state. (A press on bare room never reaches here as a "hold" -- it has no object.)
+                    bootstrap.CueDeniedHold();
+                }
+                _pressStartedOn = null;
+                return;
+            }
+
             if (kb != null)
             {
                 // ---- THE HELP PAGE SWALLOWS THE DESK KEYS WHILE IT IS UP (v130.28, BUG-112).
@@ -503,94 +618,6 @@ namespace HRZeroDay.Game.Interaction
             // CS0165: this was declared unassigned and then passed to DispatchPointer under a flag the
             // compiler cannot prove, so the Game assembly did not compile at all (Unity too, not just the
             // headless gate).
-            // ---- A PRESS IS DOWN **AND UP**, IN THE SAME PLACE (v130.25, BUG-105).
-            //
-            // The player asked for a hover animation "if it's being long pressed or hovered", which is how you
-            // notice that nothing on this desk ever answered a hold. Every pad fired on `wasPressedThisFrame`
-            // -- the instant the button went DOWN -- so a player who pressed a pad to see whether it was alive
-            // had already stamped the applicant. On the last applicant of a day with nothing approved, that is
-            // the day's refusal, and the next stamp is the next day: the pattern behind "reaching 2/5 in my
-            // fifth day greys out all the choices", and behind a day ending when the player thought he was
-            // only looking.
-            //
-            // Now: down arms the pad (the model draws it ARMED -- the hover animation the player asked for),
-            // and only a QUICK RELEASE on the same object commits. A hold longer than PointerRules.TapSeconds
-            // does nothing at all except stop looking held. A drag off the pad does nothing either.
-            Vector2 point = Vector2.zero;
-            bool pressed = false, down = false, up = false;
-            var mouse = Mouse.current;
-            if (mouse != null)
-            {
-                point = mouse.position.ReadValue();
-                down = mouse.leftButton.wasPressedThisFrame;
-                up = mouse.leftButton.wasReleasedThisFrame;
-                pressed = down || up;
-            }
-            if (!pressed && Touchscreen.current != null)
-            {
-                var touch = Touchscreen.current.primaryTouch;
-                if (touch != null)
-                {
-                    point = touch.position.ReadValue();
-                    down = touch.press.wasPressedThisFrame;
-                    up = touch.press.wasReleasedThisFrame;
-                    pressed = down || up;
-                }
-            }
-
-            if (down)
-            {
-                _pressStartedAt = Time.unscaledTime;
-                _pressStartedOn = ObjectAt(point);          // the pad under the press, or null
-                _pressPoint = point;
-                _pressStartCanvas = ScreenToCanvasTopDown(point, Screen.width, Screen.height);
-                if (bootstrap != null && bootstrap.HudObjects != null &&
-                    bootstrap.HudObjects.IsEmpty == false && _pressStartedOn.HasValue == false)
-                {
-                    // a press on the room is not a hold on anything: it goes straight through, as before
-                }
-                if (bootstrap != null && bootstrap.HudObjects != null)
-                    bootstrap.HudObjects.Press(_pressStartedOn, point);
-                UpdateHoverOnly(point);                     // and the pad lights while it is held
-                return;
-            }
-
-            if (up)
-            {
-                float held = Time.unscaledTime - _pressStartedAt;
-                var releasedOn = ObjectAt(point);
-                // ---- A PRESS MAY SLIDE A LITTLE AND STILL BE THE SAME PRESS (v130.47, BUG-173).
-                //
-                // This used to demand `_pressStartedOn == releasedOn` exactly: down on the object, up on the
-                // SAME object, or the press was discarded as a drag. Hunks of 12 and 16 px (HELP, LETTER) are
-                // where hands settle, so the discards landed on precisely the plates the player kept reporting
-                // dead, while the 24 px stamp pads survived the same wobble. The question is now asked with the
-                // same tolerance the hotspots use, and the two canvas points are compared -- not the screen
-                // points, so a phone and his editor window disagree about nothing.
-                var releaseCanvas = ScreenToCanvasTopDown(point, Screen.width, Screen.height);
-                bool sameObject = _pressStartedOn.HasValue && releasedOn.HasValue &&
-                                  _pressStartedOn.Value == releasedOn.Value &&
-                                  PointerRules.StayedOnTarget(true, true,
-                                      releaseCanvas.X - _pressStartCanvas.X,
-                                      releaseCanvas.Y - _pressStartCanvas.Y);
-                // THE PAD UN-ARMS ON EVERY RELEASE, tap or not (v130.25). The first draft only released on a
-                // hold, so a tapped pad stayed ARMED until the next press -- a control that looks held after you
-                // let go is as wrong as one that fires while you hold it.
-                if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
-                if (PointerRules.IsTap(sameObject, held))
-                {
-                    DispatchPointer(point);
-                }
-                else if (bootstrap != null && _pressStartedOn.HasValue)
-                {
-                    // a hold or a drag on a pad: the desk hears the deny cue and nothing else. No stamp, no day,
-                    // no state. (A press on bare room never reaches here as a "hold" -- it has no object.)
-                    bootstrap.CueDeniedHold();
-                }
-                _pressStartedOn = null;
-                return;
-            }
-
             // ...and nothing at all is delivered while the button is simply held down.
             if (mouse != null) UpdateHoverOnly(mouse.position.ReadValue());
         }

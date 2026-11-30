@@ -1,63 +1,53 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.47, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.48, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
 
-    ONE FIX, ONE RULE CHANGE, AND AN ANSWER TO THE QUESTION YOU ASKED.
+    BUG-175 -- YOU DIAGNOSED IT AND YOU WERE RIGHT. "the problem is the buttons IN them".
 
-    BUG-173 -- LETTER AND HELP, THE FIFTH REPORT, AND THE FIRST ONE WITH THE RIGHT CAUSE.
-        You: "Letter and Help tab buttons still does not work."
+        Your dump proved it in two adjacent lines:
+            asked for       letter x2   help x2
+            HelpVisible     False   page 0
+        Both pages opened TWICE and were shut by the same press. Not refused -- flinched.
 
-        FOR FIVE ROUNDS I LOOKED FOR A GEOMETRY BUG. This round I measured the geometry first, and it was
-        correct: the LETTER rect (canvas 6,26 74x16) is drawn exactly where the rules put it (screen y 83,
-        measured 83 on your screenshot), and every desk object converts out to your window and back to
-        itself. The rules were right, the conversion was right, the painter was right.
+        THE CAUSE WAS ONE `return`. In GameInputRouter.Update() every keyboard branch ends with a bare
+        `return;`, and the whole mouse-press block sat BELOW them, under `if (kb != null)`. So these two
+        guards --
+            if (game.HelpVisible) { ... return; }
+            if (game.LetterOpen)  { ... return; }
+        -- returned on EVERY FRAME while a page was up, BEFORE the mouse was ever read. The pad that OPENS
+        a page lives above those guards, so it worked. Nothing INSIDE the page ever received a press. The
+        only input that still arrived was the keyboard, which is why the page seemed to open and vanish.
 
-        THE BUG WAS THE CLOCK. A press released between 0.30 s and 0.45 s did NOTHING AT ALL:
-            released < 0.30 s   a tap     -> commits
-            held    >= 0.45 s   a hold    -> the plate arms, commits nothing
-            released 0.30..0.45 NOTHING   -> 150 ms in which the game ignores you completely
-        And it does not hit the HUD evenly. The plates you reported are the two SHORTEST on the screen --
-        LETTER 74x16 and HELP 46x12 -- while the pads that always worked are 74x24 and 74x20. A short plate
-        is one you steady your hand before clicking, and steadying your hand is how you land in the gap.
+        THE FIX IS A MOVE, NOT A FEATURE: the pointer block now sits ABOVE the key guards, so a full-screen
+        surface owns the pointer and the keys on the same frame. Third time in this project that ordering
+        was the bug (BUG-096, BUG-100, now 175).
 
-        AND MY OWN GATE DEMANDED THE GAP. tools/CoreTests/DeskReadTests.cs opened with
-            True(PointerRules.TapSeconds < PointerRules.LongPressSeconds, "a tap and a long press overlap");
-        It asserted that the dead band existed, so it could never find it. Five rounds of green gates were
-        five rounds of the same green gate.
+        WHY 338 GREEN TESTS MISSED IT: they all modelled the PAGE or the RULES. Nothing asked whether the
+        router reads the pointer AT ALL while a page is up -- that is a property of the order of statements
+        in one method. tools/CoreTests/PagePadTests.cs now asserts exactly that, reads the source with the
+        comments stripped, and refuses to pass if the pointer sits below the guard.
 
-        Fixed in three places: the tap window now EQUALS the hold threshold (no duration where a press is
-        dropped); a press may slide 6 canvas px and still be the same press (a hand is not a pixel, a drag is
-        still a drag); and three `return`s that were eating the release -- including the one that swallowed
-        the press on the page's own CLOSE FILE -- no longer do.
+    BUG-176 -- THE DUMP PRINTED "version 130.45" ON A v130.47 BUILD.
 
-    BUG-174 -- THE HIRE LIMIT IS NOW THREE PER DAY, which is your rule, and it is in:
-        "Ill change the Hired into 3 per day not for the whole game."
-        The tube prints TODAY's hires (it resets when the day closes), and the line that said
-        "NEXT HIRE ENDS IT" now says "3 HIRES MAX PER DAY", because the first sentence is no longer true.
+        A hardcoded string in the diagnostic that three rounds of evidence were read through. It has cost
+        me a day before. There is one BuildVersion constant now and a gate refuses any second literal.
 
-        AND ONE THING YOU SHOULD KNOW, which I measured rather than assumed: no day in the generator
-        contains three synthetics. The day plans are 1, 1, 2, 2, 2 across days of 4, 4, 5, 5, 5. So the
-        per-day budget can never be spent as things stand, and the "too many hired" ending is now
-        unreachable by hiring. That is a CONTENT decision, not a code bug, so I did not change your day
-        sizes on my own. Section 9 of docs/92-THE-LEDGER.md has the four options; D is my recommendation.
+    ALSO IN THIS BUNDLE:
+        docs/94-pacing-plan.md  -- your twelve pacing ideas, integrated into ONE mechanic:
+                                   "the interview clock does not start when the applicant sits down,
+                                    it starts when you look at them"
+                                   plus three new proposals (what more we can do).
+        docs/21-agent-handover.md -- rewritten so any other AI can read the state and continue.
 
-    THE PACING IDEAS YOU ASKED FOR are in docs/93-pacing-ideas.md. They are ideas, not code. The short
-    version: a speed-run is rational because looking pays in paperwork and not in the decision. The three
-    cheapest fixes are (1) the interview clock only starts when you LOOK at something, (2) APPROVE and
-    REJECT refuse until one thing has been inspected, exactly as CONTAIN already does, and (3) a cold guess
-    costs more than a reasoned mistake. All three are small. The big one is making evidence CONTRADICT the
-    letter, so inspection stops being optional.
-
-    AFTER IT APPLIES, THE THREE THINGS I NEED:
-        1. Press L. Does the letter open? Press X, then H. Does the help page open?
-        2. Press the LETTER and HELP plates with the MOUSE. Do they respond now?
-        3. If they are still dead, press each plate a few times, then
-           HR//0D > Write Runtime State File (while playing), and send the file. The dump prints
-           "asked for letter xN" / "asked for help xN". A number that MOVED with nothing opening is a
-           different bug in a different file, and I will not guess a sixth time.
+    AFTER IT APPLIES, THE FOUR PRESSES THAT CLOSE SIX ROUNDS:
+        1. Press L, then click CLOSE FILE on the page.
+        2. Press L again, then click NEXT, then CLOSE FILE.
+        3. Press H, then click NEXT, then CLOSE.
+        4. Press L, then click a flag tab (MON / PRE / TEM / REF / SIG).
+    If all four answer, nothing in this game is a dead control for the first time.
 
     THE TWO-VARIANT RULE (BUG-049): the PASTE block keeps $want EMPTY, because a hash written into it
     becomes a lie the moment the zip is rebuilt.
@@ -97,9 +87,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.47.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.48.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.47'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.48'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -107,12 +97,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.47 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.48 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.47 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.48 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -123,12 +113,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.47.ps1') {
-    Die ("this zip is not the v130.47 bundle -- it has no HR-ZeroDay/orders/RUN-v130.47.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.48.ps1') {
+    Die ("this zip is not the v130.48 bundle -- it has no HR-ZeroDay/orders/RUN-v130.48.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.47 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.48 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -177,7 +167,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.47). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.48). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -235,7 +225,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.47.log'
+$log = Join-Path $repo 'gate-v130.48.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -252,25 +242,19 @@ function Try-Run ($label, $block) {
     git -C $repo status --short
 
     '=== the round is where I said it is (expect: each line below to print) ==='
-    $pr   = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\PointerRules.cs'
     $rt   = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\GameInputRouter.cs'
-    $sh   = Join-Path $repo 'unity\Assets\Scripts\Core\Data\ShiftController.cs'
-    $hud  = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs'
-    $cp   = Join-Path $repo 'tools\CoreTests\CornerPlateTests.cs'
+    $dump = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs'
+    $ppt  = Join-Path $repo 'tools\CoreTests\PagePadTests.cs'
     $map  = Join-Path $repo 'docs\90-bug-log.md'
-    # BUG-173: the two numbers that were 0.30/0.45 must now be ONE number, and the slop must exist.
-    Select-String -Path $pr  -Pattern 'TapSeconds = LongPressSeconds' | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $pr  -Pattern 'PressSlopCanvasPx = ' | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $pr  -Pattern 'StayedOnTarget' | Select-Object -First 1 | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $rt  -Pattern '_pressStartCanvas' | Select-Object -First 1 | ForEach-Object { '    ' + $_.Line.Trim() }
-    if (Select-String -Path $rt -Pattern 'HudObjects.Click\(hx, hy\)' -Quiet) { '    the page still gets its own CLOSE FILE press' }
-    else { 'FAIL the page bail is back -- the CLOSE FILE release is being swallowed again' }
-    # BUG-174: the limit is per day, and the sentence says so.
-    Select-String -Path $sh  -Pattern 'HireLimitPerDay' | Select-Object -First 1 | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $sh  -Pattern 'DaySyntheticHired >= HireLimitPerDay' | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $hud -Pattern 'LimitLine = ' | ForEach-Object { '    ' + $_.Line.Trim() }
-    if (Test-Path $cp) { '    the corner-plate gate is in this bundle' } else { 'FAIL CornerPlateTests.cs is missing' }
-    foreach ($id in @('BUG-173','BUG-174')) {
+    Select-String -Path $rt   -Pattern 'THE POINTER IS READ BEFORE THE KEYS' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $dump -Pattern 'BuildVersion = ' | ForEach-Object { '    ' + $_.Line.Trim() }
+    if (Test-Path $ppt) { '    the page-pad gate is in this bundle' } else { 'FAIL PagePadTests.cs is missing' }
+    # the ordering itself, checked from the log: the pointer must be sampled before the page guard
+    $pl = (Select-String -Path $rt -Pattern 'down = mouse.leftButton.wasPressedThisFrame' | Select-Object -First 1).LineNumber
+    $gl = (Select-String -Path $rt -Pattern 'if \(game.HelpVisible\)' | Where-Object { $_.Line -notmatch '//' } | Select-Object -First 1).LineNumber
+    if ($pl -and $gl -and ($pl -lt $gl)) { "    the pointer (line $pl) is read BEFORE the page key guard (line $gl) -- BUG-175 is fixed" }
+    else { "FAIL the pointer (line $pl) is read AFTER the page guard (line $gl) -- BUG-175 is back" }
+    foreach ($id in @('BUG-175','BUG-176')) {
         if (Test-Path $map) { if (Select-String -Path $map -Pattern $id -Quiet) { "    $id is in the bug log" } else { "FAIL $id is not in the bug log" } }
     }
 
@@ -293,28 +277,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.47, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.48, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.47: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.48: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.47, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.48, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.47, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.48, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.47: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.48: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 
@@ -415,17 +399,17 @@ if (-not (Test-Path -LiteralPath $unity)) {
 
 # ---------------------------------------------------------------- 6. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-173|BUG-174|TapSeconds|PressSlop|HireLimitPerDay|commits nothing and is drawn as nothing|Invoke-PyGate|did it open|Editor.log|CLEAN-UP|could not run here|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped|asmdef|noEngineReferences|compile error' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-175|BUG-176|BUG-173|the pointer \(line|page guard|BuildVersion|page controls across|pressable turn|Invoke-PyGate|did it open|Editor.log|CLEAN-UP|could not run here|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped|asmdef|noEngineReferences|compile error' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
-Write-Host 'Send me that log, and ANSWER THE THREE QUESTIONS FROM THE TOP OF THIS FILE:' -ForegroundColor Cyan
-Write-Host '  1. Press L -- does the letter open? Press X, then H -- does the help page open?' -ForegroundColor Cyan
-Write-Host '  2. Click the LETTER and HELP plates with the mouse -- do they respond?' -ForegroundColor Cyan
-Write-Host '  3. If they are still dead: press each one a few times, then HR//0D > Write Runtime State File' -ForegroundColor Cyan
-Write-Host '     (while playing), and send it. asked for letter xN / asked for help xN settles it in one read.' -ForegroundColor Cyan
-Write-Host 'A screenshot of the letter page open would also close BUG-173 for good.' -ForegroundColor Cyan
+Write-Host 'Send me that log, and the ANSWER TO THE FOUR PRESSES:' -ForegroundColor Cyan
+Write-Host '  1. L, then CLOSE FILE          2. L, then NEXT, then CLOSE FILE' -ForegroundColor Cyan
+Write-Host '  3. H, then NEXT, then CLOSE    4. L, then any flag tab (MON PRE TEM REF SIG)' -ForegroundColor Cyan
+Write-Host 'If all four answer, six rounds of the same complaint are closed.' -ForegroundColor Cyan
+Write-Host 'If any still fail, send the state dump -- it now prints version 130.48 at the top, and if it' -ForegroundColor Cyan
+Write-Host 'prints anything else the bundle did not apply and nothing else in the file is evidence.' -ForegroundColor Cyan
 Write-Host 'And tell me the Unity line: did it open, and did the Hub list it again?' -ForegroundColor Cyan
 
 # ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------
