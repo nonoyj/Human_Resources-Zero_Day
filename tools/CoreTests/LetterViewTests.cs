@@ -323,8 +323,10 @@ namespace HRZeroDay.Tests
         {
             var pages = LetterPaginator.Paginate("COVER LETTER  MARIA SANTOS", CleanLetter, "Regards,", null);
             var texts = pages[0].ToLines().Select(l => (l.text ?? string.Empty).ToUpperInvariant()).ToList();
-            bool saysX = texts.Any(t => t.Contains("X OR ESC") || t.Contains("X DESK"));
-            if (!saysX) return "FAIL  letter_has_no_way_out  no printed key line on the page";
+            // v130.31 (BUG-122): the way out is printed as the pad that leaves -- CLOSE -- not as a bare key. A key
+            // is a shortcut (standing order 42); the page's own words must name the control a thumb can press.
+            bool saysX = texts.Any(t => t.Contains("PREV") && t.Contains("NEXT"));
+            if (!saysX) return "FAIL  letter_has_no_way_out  no printed way-out line on the page";
             if (pages[0].RequiredRows > LetterLayout.TotalRows)
                 return "FAIL  letter_way_out_pushed_the_body_off  the page overflows once the key line is added";
             return "PASS  the page prints its own way out and still fits its rows";
@@ -463,8 +465,8 @@ namespace HRZeroDay.Tests
                             return $"FAIL  letter_row_overflow  {arch} seed {seed} page {sheet.page} needs " +
                                    $"{rows.Count} of {LetterLayout.TotalRows} rows";
                         var last = (rows[rows.Count - 1].text ?? string.Empty).ToUpperInvariant();
-                        if (!last.Contains("X OR ESC") && !last.Contains("X DESK"))
-                            return $"FAIL  letter_has_no_way_out  {arch} seed {seed} page {sheet.page}";
+                        if (!last.Contains("PREV") || !last.Contains("NEXT"))
+                            return $"FAIL  letter_has_no_way_out  {arch} seed {seed} page {sheet.page}: '{last}'";
                         if (letter.signature != null && rows.Any(r => (r.text ?? string.Empty)
                                 .Contains(letter.signature.Split('\n')[0])))
                             sawSignature = true;

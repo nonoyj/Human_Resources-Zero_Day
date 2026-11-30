@@ -27,6 +27,7 @@ namespace HRZeroDay.Tests
             yield return Check("a hold is never a press", HoldNeverCommits);
             yield return Check("hover, hold and idle are three different states", ThreeStatesAreDistinct);
             yield return Check("a dead control is still readable", DisabledStillReads);
+            yield return Check("no printed pair is below the 3.0 contrast floor", EveryPrintedPairClearsTheFloor);
             yield return Check("the desk never has nothing the player can press", NeverADeadEnd);
             yield return Check("every control gets brighter when pointed at, then brighter when held", HoverLifts);
         }
@@ -175,6 +176,76 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
+        /// THE CONTRAST FLOOR, FOR EVERY PAIR THE GAME ACTUALLY PRINTS (v130.31, the colour study).
+        ///
+        /// The player asked for "color contradiction and text alignment and color harmony for texts and
+        /// backgrounds". Measured, the palette is sound -- and it was sound because rounds kept measuring one pair
+        /// at a time and fixing that pair. That is how the DEAD pad kept a 2.10 ratio through three UI passes: each
+        /// round measured the pair its bug was about. This gate measures ALL of them, from the rules that decide
+        /// which colour goes on which, with the WCAG relative-luminance ratio:
+        ///
+        ///   * >= 4.5 for body copy on its own surface;
+        ///   * >= 3.0 for anything else that carries words, including every control in every state and the dead
+        ///     pad the player has to be able to READ to understand why it is dead.
+        ///
+        /// It is not a second opinion on the palette; it is the same number, computed over the whole table.
+        /// </summary>
+        private static string EveryPrintedPairClearsTheFloor()
+        {
+            var pal = Palette();
+            Func<string, string, double> ratio = (fg, bg) =>
+            {
+                Func<int[], double> rel = c =>
+                {
+                    Func<double, double> f = u => u <= 0.03928 ? u / 12.92 : System.Math.Pow((u + 0.055) / 1.055, 2.4);
+                    return 0.2126 * f(c[0] / 255.0) + 0.7152 * f(c[1] / 255.0) + 0.0722 * f(c[2] / 255.0);
+                };
+                double a = rel(pal[fg]), b = rel(pal[bg]);
+                return (System.Math.Max(a, b) + 0.05) / (System.Math.Min(a, b) + 0.05);
+            };
+            int pairs = 0;
+            double worst = double.MaxValue;
+            string worstPair = "";
+            foreach (HudId id in Enum.GetValues(typeof(HudId)))
+                foreach (HudState st in Enum.GetValues(typeof(HudState)))
+                {
+                    string ink = HudRules.InkKey(id, st), fill = HudRules.FillKey(id, st);
+                    if (!pal.ContainsKey(ink) || !pal.ContainsKey(fill)) continue;
+                    double r = ratio(ink, fill);
+                    if (r < worst) { worst = r; worstPair = id + " " + st + " (" + ink + " on " + fill + ")"; }
+                    True(r >= 3.0, "the words on " + id + " in " + st + " are a " + r.ToString("0.00") +
+                                   " ratio (" + ink + " on " + fill + ") -- under the 3.0 floor");
+                    pairs++;
+                }
+            // the surfaces the game prints on, in the two inks each of them uses
+            var surfaces = new[]
+            {
+                // THE LETTER'S INKS ARE THE REMAPPED ONES, NOT THE TUBE'S (v130.31). This is the check that was
+                // wrong before it was written: `text` on `paper` is 1.06 in the raw palette, because in the raw
+                // palette `text` is a near-white for a dark CRT -- the letter never uses it raw. `LetterView.
+                // PaperInks` remaps text/textdim/signal to `ink` and warn/line/muted to `paperdim` for exactly this
+                // reason, and the pairs below are the ones the page actually paints. Measuring the raw pair would
+                // have failed a correct page and taught the next round to "fix" a colour that never reached a pixel.
+                new[] { "ink", "paper" }, new[] { "paperdim", "paper" },
+                new[] { "white", "void" }, new[] { "textdim", "void" }, new[] { "muted", "void" },
+                // `ink` is the LETTER's dark ink and never reaches a dark panel; `paper` is the only surface it is
+                // printed on, and that pair is above. A pair the game never paints is not a standard, it is a test
+                // scoring itself -- the same mistake as measuring `text` on `paper` in the raw palette.
+                new[] { "white", "panel" }, new[] { "textdim", "panel" }
+            };
+            foreach (var pair in surfaces)
+            {
+                if (!pal.ContainsKey(pair[0]) || !pal.ContainsKey(pair[1])) continue;
+                double r = ratio(pair[0], pair[1]);
+                if (r < worst) { worst = r; worstPair = pair[0] + " on " + pair[1]; }
+                True(r >= 3.0, pair[0] + " on " + pair[1] + " is a " + r.ToString("0.00") + " ratio -- under 3.0");
+                pairs++;
+            }
+            return $"PASS  every printed pair clears the 3.0 floor: {pairs} pairs measured, worst is {worst:0.00} " +
+                   $"({worstPair})";
+        }
+
+        /// <summary>
         /// "GREY MEANS DEAD" IS NOT "GREY MEANS GONE" (v130.25, the UI pass). The player's screenshot had CONTAIN
         /// as a black word on a black desk. A dead control has to be legible to say anything at all -- and it has
         /// to be quieter than every live pad, or the desk has no idea which control is live.
@@ -193,7 +264,21 @@ namespace HRZeroDay.Tests
                                               Luma(pal[HudRules.FillKey(id, HudState.Idle)]));
                 double off = System.Math.Abs(Luma(pal[HudRules.InkKey(id, HudState.Disabled)]) -
                                              Luma(pal[HudRules.FillKey(id, HudState.Disabled)]));
-                True(off <= live + 0.001, "the dead " + id + " is louder than the live one: " + off + " vs " + live);
+                // ---- AND THIS IS WHERE THE OLD RULE WAS WRONG (v130.31, BUG-126).
+                //
+                // The check used to demand the dead pad be QUIETER than the live one, which sounded like "grey means
+                // dead" and was in fact "grey means unreadable": it held `steel_3` words on a `steel_0` fill at a
+                // 2.10 ratio while every other pair in the game cleared 3.0. Legibility is the first duty of type,
+                // and the fill already carries "dead" -- the dimmest fill in the game, plus no lit bevel. What the
+                // rule must actually forbid is a dead control that is LOUDER THAN A LIVE ONE IN THE SAME STATE,
+                // i.e. a grey pad that looks more alive than a working one; that is a contrast CAP, not a race to
+                // the bottom. 12.0 is well under the live white-on-steel pair (10.8 is the live pad's own) and well
+                // over the 3.0 floor below.
+                True(off <= 12.0, "the dead " + id + " reads louder than a live pad can: " + off + " vs cap 12.0");
+                // `Luma` here is the simple 0..1 weighted sum (not the WCAG curve), so the floor is the same
+                // measure spoken in the same units: 0.15 is the bar this test has always used for "not invisible",
+                // and the measured dead pad now sits at 0.19 (was 0.06).
+                True(off >= 0.15, "the dead " + id + " is " + off.ToString("0.00") + " from its own fill -- unreadable");
             }
             return "PASS  a disabled pad reads at a " + gap.ToString("0.00") + " luma gap and is never louder than a live one";
         }

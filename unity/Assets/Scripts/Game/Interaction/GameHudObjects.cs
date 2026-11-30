@@ -287,6 +287,56 @@ namespace HRZeroDay.Game.Interaction
             return sb.ToString();
         }
 
+        /// <summary>
+        /// PAINT THE OPEN PAGE, IF THERE IS ONE (v130.31, BUG-120). Returns -1 when no page is open, so `Paint`
+        /// can carry on to the night or the desk.
+        ///
+        /// This exists for ONE reason: the page branch used to live inline in `Paint`, which meant no test could
+        /// call it without a MonoBehaviour, a camera and a frame. The bug this round -- a page drawn without its
+        /// controls -- was therefore invisible to every gate: the rules were tested, the painter was not reachable.
+        /// A branch that cannot be called cannot be tested, so it is a function now, and the pixel gate calls this
+        /// exact function. There is no second copy of the order to drift.
+        /// </summary>
+        public static int PaintPage(Color32[] buffer, int w, int h, HudModel m, List<HudObject> list,
+                                    Dictionary<string, Color32> palette, IGlyphSource glyphs)
+        {
+            if (buffer == null || m == null || list == null) return -1;
+
+            // ---- THE HELP PAGE (v130.28, BUG-112). Checked FIRST: it is the page the player opens when he does
+            // not know what anything is, so a help page drawn under anything else is not help.
+            if (m.HelpVisible)
+            {
+                int painted = HelpPage.Draw(buffer, w, h, palette, glyphs, m.HelpPageIndex);
+                if (painted == 0)
+                {
+                    // the same rule as the letter: a page that prints nothing says so, it does not go blank
+                    painted = HelpPage.Draw(buffer, w, h, palette, glyphs,
+                                            new List<string> { "THE HELP PAGE COULD NOT BE PRINTED.", "",
+                                                               "H OR ESC: BACK TO THE DESK" });
+                }
+                // THE PAGE IS THE BACKGROUND; ITS CONTROLS GO ON TOP (v130.31, BUG-120). This branch used to
+                // RETURN here, so CLOSE PAGE, NEXT and PREV -- three controls the rules had drawn and every gate
+                // had blessed since v130.30 -- were never painted. The player's screenshot is the proof, and his
+                // report was "the next button can't be tapped": it could not be tapped because it was not there.
+                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
+            }
+
+            // ---- THE LETTER (v130.29, BUG-111), painted into THIS plate.
+            var letterPage = m.LetterPage as LetterView;
+            if (letterPage != null && m.LetterOpen)
+            {
+                int painted = letterPage.Paint(buffer, w, h, palette, glyphs);
+                if (painted <= 0)
+                {
+                    Debug.LogError("[HR//0D] the letter page painted nothing (" + painted + "). " +
+                                   "The desk is shown instead of a blank sheet.");
+                    return -1;      // the caller paints the desk; better a desk than a blank sheet
+                }
+                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
+            }
+            return -1;
+        }
+
         private void Paint(HudModel m, List<HudObject> list)
         {
             // clear to fully transparent: the HUD is an overlay, not a picture of the room
@@ -296,21 +346,10 @@ namespace HRZeroDay.Game.Interaction
             // ONE PAINTER, ALSO USED BY THE OFFLINE DUMP (see ObjectPlate.DrawHud): if the dump and the
             // live layer had separate code, the screenshot would stop being evidence of what Unity draws.
             int painted;
-            // ---- THE HELP PAGE (v130.28, BUG-112). It is checked FIRST because it is the page the player opens
-            // when he does not know what anything is: whatever else is on the desk, a help page that draws
-            // under it is a help page that is not help. `HelpVisible` was set by three inputs and read by no
-            // painter at all, which is why pressing HELP changed nothing.
-            if (m.HelpVisible)
+            // ---- A PAGE, IF ONE IS OPEN: content first, its controls last, in ONE place (v130.31).
+            painted = PaintPage(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
+            if (painted >= 0)
             {
-                painted = HelpPage.Draw(_buffer, referenceWidth, referenceHeight, _palette, _glyphs,
-                                        m.HelpPageIndex);
-                if (painted == 0)
-                {
-                    // the same rule as the letter: a page that prints nothing says so, it does not go blank
-                    painted = HelpPage.Draw(_buffer, referenceWidth, referenceHeight, _palette, _glyphs,
-                                            new List<string> { "THE HELP PAGE COULD NOT BE PRINTED.", "",
-                                                               "H OR ESC: BACK TO THE DESK" });
-                }
                 _lastPaintEmpty = painted == 0;
                 MonitorScreenRaster.FlipToTextureOrder(_buffer, referenceWidth, referenceHeight);
                 _tex.SetPixels32(_buffer);
@@ -318,30 +357,7 @@ namespace HRZeroDay.Game.Interaction
                 _renderer.enabled = painted > 0;
                 return;
             }
-            // ---- THE LETTER (v130.29, BUG-111). Checked after help -- help is the page you open when you do
-            // not know what anything is, so it wins -- and before the night, because the night closes the
-            // letter on its way in. Painted into THIS plate: measured twice, the player's blank sheet was the
-            // letter's own sprite, and the help page on the same screen, same frame, was perfect.
-            var letterPage = m.LetterPage as LetterView;
-            if (letterPage != null && m.LetterOpen)
-            {
-                painted = letterPage.Paint(_buffer, referenceWidth, referenceHeight, _palette, _glyphs);
-                if (painted <= 0)
-                {
-                    Debug.LogError("[HR//0D] the letter page painted nothing (" + painted + "). " +
-                                   "The desk is shown instead of a blank sheet.");
-                    painted = ObjectPlate.DrawHud(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
-                }
-                else
-                {
-                    // THE PADS GO ON TOP OF THE PAGE (v130.29). The page fills the whole buffer (it copies its
-                    // own sheet over every pixel), so drawing the object plates first and the page second would
-                    // erase them -- which is exactly what the first render showed. The page is the BACKGROUND
-                    // here; the pads are the controls, and controls are always the last thing painted.
-                    painted += ObjectPlate.DrawObjects(_buffer, referenceWidth, referenceHeight, m, list, _palette, _glyphs);
-                }
-            }
-            else if (m.IncidentOpen && _game != null && _game.IncidentPlan != null)
+            if (m.IncidentOpen && _game != null && _game.IncidentPlan != null)
             {
                 // THE NIGHT IS ONE FRAME, PAINTED BY ONE FUNCTION (v130.23, BUG-102). The card is the
                 // surface and its three rows sit on top of it -- and that order is decided INSIDE

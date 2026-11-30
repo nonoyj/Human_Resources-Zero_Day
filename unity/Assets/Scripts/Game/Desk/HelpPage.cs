@@ -61,7 +61,7 @@ namespace HRZeroDay.Game.Desk
                     "NO EMAIL HERE. THE INBOX IS THE",
                     "BOARD IN THE WALL BEHIND YOU.",
                     "H OR THE PLATE: THIS PAGE",
-                    "X DESK   A PREV  D NEXT  1/2"
+                    "CLOSE   PREV   NEXT   1/2"
                 },
                 new List<string>
                 {
@@ -74,7 +74,7 @@ namespace HRZeroDay.Game.Desk
                     "",
                     "A TAP IS DOWN AND UP IN ONE",
                     "PLACE. A HOLD NEVER STAMPS.",
-                    "X DESK   A PREV  D NEXT  2/2"
+                    "CLOSE   PREV   NEXT   2/2"
                 }
             };
         }

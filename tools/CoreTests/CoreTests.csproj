@@ -64,6 +64,9 @@
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/DeskLightDriver.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/ScreenLight.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/RoomClockView.cs" />
+    <!-- v130.31: the page compositor. The pixel gate that caught BUG-120 calls the game's own painter, and the
+         painter calls this; a compositor the headless runner cannot compile is a compositor no gate can trust. -->
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/PageSurface.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/IncidentCard.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/AlertsPanel.cs" />
     <!-- v130.28: the help page is a painter like the alerts panel, so the headless runner compiles it and a

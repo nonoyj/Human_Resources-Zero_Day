@@ -8,6 +8,8 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] `orders/02-report-format.md` open while writing the reply.
 - [ ] `orders/03-unity-and-bundle.md` open if a bundle is being handed over.
 - [ ] `orders/04-IMPORTANT-MEMORY.md` -- the player's own words, verbatim, this turn's instructions included.
+- [ ] `orders/10-interface-standard.md` re-read before touching ANY screen: one control row, the exit left-most on it,
+      labels that fit their plates, every printed pair above the 3.0 contrast floor.
 - [ ] `orders/05-phases.md` -- know the phase, the phases left, and this phase's remaining steps.
 - [ ] The workspace is clean: no stale bundles, no scratch PNGs, no tool caches.
 - [ ] **THE HYGIENE ORDER HOLDS (2026-12-02):** at the end of THIS round, the round's deliverables are on the

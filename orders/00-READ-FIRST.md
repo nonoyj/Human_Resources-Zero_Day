@@ -16,6 +16,7 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `06-art-and-light-research.md` | the study (colour, light, texture, UI, mobile, animation) with **the enforcer named next to each rule** |
 | `07-THE-REPO.md` | the repo in undeletable memory: what the game is, its mechanics, its locked decisions |
 | `08-angles-and-placement.md` | the second study: perspective, desk zones, occlusion, a person behind a table, mobile hover, pacing, animation |
+| `10-interface-standard.md` | **the interface standard** (v130.31): one control row, one exit, labels that fit, the contrast floor |
 | `09-what-we-learned.md` | **the ledger of every bug, as a rule, sorted by the symptom you would see.** Read this first when something breaks |
 | `../docs/21-agent-handover.md` | **the handover for a NEW agent or a new backend model**: what the game is, the ten rules, what is built, what is not, what to do next |
 | `RUN-v130.ps1` | the one-paste handover for this round |

@@ -35,6 +35,8 @@ REQUIRED = {
     '07-THE-REPO.md': (3000, 'undeletable'),
     '08-angles-and-placement.md': (4000, 'ONE EYE, ONE HORIZON, ONE GRID'),
     '09-what-we-learned.md': (4000, 'WHAT WE LEARNED'),
+    # v130.31: the interface standard, asked for by name ("make it a rule")
+    '10-interface-standard.md': (2500, 'the control row'),
     'CHECKLIST.md': (1000, 'What I did'),
 }
 

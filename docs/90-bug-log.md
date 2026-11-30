@@ -3106,3 +3106,95 @@ the doc, believes the feature is unbuilt, and builds it again. Both corrected. T
 find this and did not, because it looks for identifier-level drift and this was prose -- recorded here as a
 limitation, not fixed by a gate (a doc claim cannot be machine-checked without rewriting the doc as data).
 
+
+## BUG-120 (v130.31) -- THREE CONTROLS THE RULES DREW, THREE GATES BLESSED, AND NOBODY PAINTED
+
+He could not tap NEXT on the help page. It was not on the screen.
+
+v130.30 added `HudId.HelpPage`, `HelpPrev`, `HelpNext`, put them in `HudRules.Objects`, taught `IsLive` and
+`HasAction` to answer them, and wrote a gate (`EveryPrintedKeyHasAPadOnThePage`) that walks the object list and
+asserts all three are drawn, pressable exactly where the turn is legal, and answered. Every one of those
+assertions passed. `GameHudObjects.Paint` painted the page with `HelpPage.Draw` and **returned**, exactly as it
+had since v130.28 -- and the letter, one branch below it, had been drawing its page and then its pads since
+v130.29, with a comment saying why ("controls are always the last thing painted").
+
+**The class, stated plainly: a rules test cannot see a painter's early return.** Four rounds of gates asked
+whether the RULES were right, and they were; the fault lived in the one place no test could reach -- a branch
+inline in a MonoBehaviour's `Paint`.
+
+Fixed, and made structural rather than remembered:
+* `GameHudObjects.PaintPage` -- the page branch is now a public static FUNCTION, so a test can call the code the
+  game runs. A branch that cannot be called cannot be tested.
+* `PageSurface.Compose` (Game/Desk/PageSurface.cs) -- content first, then `ObjectPlate.DrawObjects`. There is one
+  place in the game that does this, and both pages go through it.
+
+Gate: `EveryPagePaintsItsControls` paints each page through `PaintPage` and counts pixels inside the rect of every
+control the rules drew. A drawn control owns its own fill; a missing one leaves the paper there. It is the only
+test in this project that would have failed on the build the player was holding.
+
+## BUG-121 (v130.31) -- EVERY CONTROL IN THE GAME HAD TO BE SIZED BY ITS OWN WORDS
+
+Found by a new gate, not by a screenshot. `EveryControlLabelFitsItsBand` measures each label against the plate it
+is drawn in: a 5 px glyph and its 1 px advance is 6 px of type per character, so a label needs 6n + 10 px of plate
+to clear its own frame by 2 px either side. Its first run: **ALERTS printed 30 px of type inside a 32 px plaque** --
+a label touching its own border on both sides. That is the same fault as a reading wider than its band, and it had
+survived every round because every round measured the pair its bug was about.
+
+The plaques are 38 px now (ALERTS x 396..434, HELP x 438..476, both on the frame's 4 px margin and clear of the
+play band at x 380). The flag tabs are 13 px wide and moved clear of the prose, which starts at x 20: at 18 px they
+were printing 4 px into the first letter of every line, which is the smear in his screenshot.
+
+## BUG-122 (v130.31) -- THE PAGES TOLD THE PLAYER TO USE A KEYBOARD
+
+The letter's last row read `X DESK   A PREV  D NEXT  1/3` and the help page's read the same, on a game the player
+plays on a phone, directly above pads a thumb can press. Standing order 42 has said since v130.16 that a key is a
+shortcut and never a control; the copy had never been held to it.
+
+Both now read `CLOSE   PREV   NEXT   1/2`. The gate (`PagesNameTheirPadsNotTheirKeys`) fails on `A PREV`, `D NEXT`
+or `X DESK` anywhere in a page's copy -- and fails in the other direction too, if a pad is on the page that the copy
+does not name. The second half is what caught the next fault before it shipped (BUG-125).
+
+## BUG-123 (v130.31) -- "WE HAVE A 1 2 3 4 5 BUTTONS ON THE LEFT SIDE WHICH I'M WONDERING ABOUT"
+
+He was wondering because the page never said. Five black tabs with a numeral on them, printed on top of the letter's
+own prose, and not one word anywhere about what they flag. The options have carried labels since v130.5 --
+"ASKING FOR MONEY / FEES" and four more -- and the page printed none of them.
+
+Fixed without spending a row, because the page does not have one: the budget is 11 rows and every row is spoken for
+(title, rule, five of prose, gap, sign-off, prompt, way out), so a five-line legend would have cost two lines of the
+letter on every sheet. The PROMPT ROW names the flag the player is on instead -- `1 ASKING FOR MONEY / FEES` -- and
+returns to `> FLAG WHAT IS WRONG` when he lifts off. One row, no budget, and the answer arrives at the moment he
+asks the question.
+
+## BUG-124 (v130.31) -- THE CORNER WAS TRIED, AND THE RENDER SAID NO
+
+He said "There is no tap close page button on the top left". The button existed in the rules and was never painted
+(BUG-120), so the honest fix was to give him what he looked for: CLOSE at the paper's top-left, 16,16. The render of
+the LETTER with that change put the plaque straight through the letterhead -- `CLOSE FILE  LETTER  MARIA SANTOS` --
+which is **the exact fault in the second screenshot he sent**, where a black plaque cuts the letter's title in half.
+
+Measured: at 2x type the title's first row starts at y 20, a 12 px plaque at y 16 lands on it, and the page has 10 px
+of spare height in its whole 11-row budget. There is no free corner. So the exit is the LEFT-MOST control on the one
+control row, on every page -- the only band on a full-screen page that carries no copy in any state. He was not asking
+for a corner; he was reporting an empty screen.
+
+## BUG-125 (v130.31) -- THE COPY NAMED A PAD IN A PLACE THE PAD WAS NOT
+
+Self-inflicted, inside the same round: with CLOSE moved to the corner, the letter's footer still printed
+`CLOSE   PREV   NEXT` while drawing only two pads. The gate that names pads in copy (BUG-122) caught it in the other
+direction. The footer is now built from what the row draws. Recorded because it is the round's own lesson one layer
+down: **copy that promises a control is a control bug**, whether the promise names a key or a place.
+
+## BUG-126 (v130.31) -- THE ONE UNREADABLE PAIR IN THE GAME WAS THE ONE THAT EXPLAINED WHY
+
+The colour study, measured over EVERY pair the game prints rather than a sample: **95 pairs, worst 3.13** (REJECT
+idle, `void` on `amber_3`). One pair was under the floor -- a DEAD control's words: `steel_3` (luma 0.066) on its own
+`steel_0` fill (0.005) = **2.10**, and 1.79 against its own 1 px border. So the only control whose words say "not
+now, and here is why" was the only text in the game a player could not read.
+
+It is `muted` now: 4.48 on the same fill, three steps above `steel_3`, still plainly dimmer than a live pad's white
+(10.77). A dead control keeps the dimmest FILL in the game and no longer keeps the dimmest words.
+
+Why it survived three UI passes: the gate that was supposed to protect it demanded the dead pad be QUIETER than a live
+one -- "grey means dead" implemented as "grey means invisible". It now enforces a contrast CAP (the dead pad may not be
+louder than a live one can be) AND a 3.0 FLOOR, so legibility cannot be traded away for quietness again.

@@ -74,8 +74,8 @@ def page_lines(body, title, signature='Regards, Northstar Logistics', page=1, pa
     while len(lines) < wanted:
         lines.append(('', 'text'))
     lines.append(('> FLAG WHAT IS WRONG', 'warn'))
-    lines.append(('X DESK   A PREV  D NEXT  %d/%d' % (page, pages), 'muted') if pages > 1
-                 else ('X OR ESC: BACK TO THE DESK', 'muted'))
+    lines.append(('CLOSE   PREV   NEXT   %d/%d' % (page, pages), 'muted') if pages > 1
+                 else ('CLOSE   ONE SHEET, NO MORE PAGES', 'muted'))
     return lines
 
 
@@ -139,8 +139,9 @@ def render(scam=False, short=False, title='COVER LETTER  MARIA SANTOS'):
 
 # ---- v130.29: THE MOBILE PADS. The numbers are HudRules' own, copied here for the render only --
 # TurnY 184, TurnW 56, TurnH 16, TurnPrevX 20, TurnNextX 392, inside the page's paper.
-TURN_W, TURN_H, TURN_Y = 32, 12, 240
-TURN_NEXT_X, TURN_PREV_X = 392, 428
+TURN_W, TURN_H, TURN_Y = 74, 12, 240        # v130.31 (BUG-121): the standard control row
+TURN_NEXT_X, TURN_PREV_X = 390, 312           # v130.31: NEXT right-most, PREV beside it
+CLOSE_X, CLOSE_W = 238, 70                    # v130.31: the exit is the row's left-most control
 MARGIN_X = MARGIN
 PLATE_X, PLATE_Y, PLATE_W, PLATE_H = 6, 26, 74, 16
 
@@ -176,7 +177,7 @@ def with_pads(page, metrics, pal, sheet=1, sheets=2):
 
     pad(TURN_NEXT_X, top(TURN_Y, TURN_H), TURN_W, TURN_H, 'NEXT', live=sheet < sheets)
     pad(TURN_PREV_X, top(TURN_Y, TURN_H), TURN_W, TURN_H, 'PREV', live=sheet > 1)
-    pad(PLATE_X, top(PLATE_Y, PLATE_H), PLATE_W, PLATE_H, 'CLOSE FILE')
+    pad(CLOSE_X, top(TURN_Y, TURN_H), CLOSE_W, TURN_H, 'CLOSE FILE')   # v130.31: on the row
     return canvas
 
 

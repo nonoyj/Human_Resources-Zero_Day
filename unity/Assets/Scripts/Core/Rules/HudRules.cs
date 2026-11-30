@@ -282,7 +282,10 @@ namespace HRZeroDay.Core.Rules
         public const int BoardX = 372, BoardY = 6, BoardW = 102, BoardH = 30;
         // The plaques sit to the RIGHT of the play band's edge (x 380), under the board. They were at x 372
         // for one draft, which the band test caught: 8 px of ALERTS were in the applicant's face.
-        public const int AlertsX = 406, AlertsY = 40;
+        // v130.31: ALERTS starts where the wider plaque needs it to, and HELP keeps its right edge on the frame's
+        // 4 px margin -- 38 + 4 + 38 = 80, from x 396 to x 476, which clears the play band at x 380 and the
+        // board above at x 372..474 by a row.
+        public const int AlertsX = 396, AlertsY = 40;
 
         // ---- THE ALERTS PANEL (v130.25). The panel's rect lives HERE, in the rules, for one reason: the CLOSE
         // plaque that shuts it is an OBJECT, and an object's rect is Core's business. The painter reads these
@@ -293,10 +296,32 @@ namespace HRZeroDay.Core.Rules
         /// <summary>Where CLOSE sits while the panel is open: its own bottom-right corner, inside the frame.</summary>
         public const int PanelCloseX = PanelX + PanelW - PlaqueW - 6,
                          PanelCloseY = PanelY + PanelH - PlaqueH - 6;
-        public const int HelpX = 442, HelpY = 40;
-        public const int PlaqueW = 32, PlaqueH = 12;
+        public const int HelpX = 438, HelpY = 40;
+        /// <summary>
+        /// THE PLAQUES ARE SIZED BY THEIR OWN WORDS (v130.31, BUG-121). At 32 px, "ALERTS" printed 30 px of type
+        /// with a 1 px frame either side -- the label touching its own border, which is the same fault the letter's
+        /// pads had at 56 px. 38 px gives the six-cell label a 2 px margin either side, which is the standard the
+        /// control row uses (`ControlRow.BandFor`). The plaques keep their y and their height; only the width moves,
+        /// and ALERTS/HELP stay right-aligned against HelpX + 38 so the pair still lines up with the frame.
+        /// </summary>
+        public const int PlaqueW = 38, PlaqueH = 12;
 
-        public const int FlagX = 6, FlagY0 = 46, FlagW = 18, FlagH = 13, FlagGap = 2;
+        // ---- THE FLAG SPINE (v130.31, BUG-123). The player's own question, sent with the letter's screenshot:
+        // "we have a 1 2 3 4 5 buttons on the left side which I'm wondering about".
+        //
+        // MEASURED, and this is why he was wondering. The page's prose starts at x 20 (the paper's 12 + its 8 px
+        // inset), and the tabs were at x 6..24 -- so 4 px of every tab printed ON THE FIRST LETTER of every line,
+        // which is the smear in his screenshot ("[CAR [NAME]," with "2" and "4" inside it). And they were numerals
+        // on black with no word saying what they flag.
+        //
+        // A thumb target is 24 px and the margin between the frame and the prose is 14 px, so the tabs cannot be
+        // wider than 13 and stay clear of the type. The standard from v130.31 is that the PLATE prints the number
+        // and the PAGE prints the words -- LetterView now lists all five flags by name under its prompt, on every
+        // sheet -- and the tab keeps the number because that is what the number keys press.
+        //
+        // 13x13 at a 2 px gap: five tabs run y 46..121, and the spine stays inside the prose's own top edge. The
+        // words are on the page; the tab is the target.
+        public const int FlagX = 6, FlagY0 = 46, FlagW = 13, FlagH = 13, FlagGap = 2;
         /// <summary>
         /// The letter's page-turn pads (v130.29). They sit INSIDE the page's own paper (the page is 12..468 by
         /// 12..258), on the row the printed key line occupies, one at each end so a thumb reaches either without
@@ -319,8 +344,95 @@ namespace HRZeroDay.Core.Rules
         // is clear of all of them, sits inside the paper (12..258), and is where a right thumb already rests.
         // (The spine under the flag tabs was tried first; the render showed it sitting on the last two text
         // rows, because the prose runs to y 232 and the flags only to 178.)
-        public const int TurnW = 32, TurnH = 12, TurnY = 240;
-        public const int TurnNextX = 392, TurnPrevX = 428;
+        // ---- THE ROW MOVED IN v130.31 (BUG-121), AND THE MOVE IS THE PLAYER'S REPORT.
+        //
+        // He sent two screenshots: the HELP page with no controls at all, and the LETTER page with NEXT and
+        // PREV sitting at x 392..460, y 240..252 -- 8 px above the paper's bottom edge, on top of its own printed
+        // hint row, printed at 1x in an 11 px box. "The letter tab is the one that has a next and prev button
+        // ... not the help tab", and separately: "it should be highlighted that it is tappable".
+        //
+        // So the pads were on the sheet but they were not ON THE SHEET'S CONTROL ROW: they floated over the
+        // prose with nothing lining them up, and nothing in the game said pads live in one place. There is now
+        // one control row for every full-screen page (ControlRow.Y = 240), and every pad in the game
+        // lands on it, right-aligned from x 464. The letter's pads keep their order -- NEXT then PREV, reading
+        // left to right -- and gain 24 px of width each, which is the difference between a target a finger can
+        // find and a target it has to aim at.
+        //
+        // MEASURED against everything else on the paper (nothing below y 232 is prose):
+        //   the prose ends at y 232, the stamps are x 6..160, CONTAIN is x 6..80 at y 212..232
+        //   so x 336..464, y 240..252 touches none of them and sits inside the paper (12..258).
+        /// <summary>
+        /// THE CONTROL ROW: one band, at the bottom of every full-screen page, where that page's controls live
+        /// (v130.31, BUG-121). This is the standard the player asked for in the same message as the bug report
+        /// ("Run a full standardization through out the game interfaces and make it a rule").
+        ///
+        /// MEASURED off the frame: the paper is 12..468 x 12..258; the prose's last printed row ends at y 232;
+        /// the desk's stamp rack is 6..160 x 240..264 and is NOT drawn while a page is up (this method returns
+        /// only the page's own objects in those states). So y 240..252 is free in every page state, and it is
+        /// 6 px above the paper's bottom edge -- a thumb resting at the bottom of a phone screen is already on
+        /// it.
+        ///
+        /// THE RULES THIS ROW MAKES, and they are the interface standard from v130.31 on:
+        ///   1. every full-screen page's controls sit ON this row, right-aligned against ControlRight;
+        ///   2. a control is as wide as its own label needs (BandFor) and no wider;
+        ///   3. the way OUT is always the left-most control of the group, in reading order; the turns follow it;
+        ///   4. a control that cannot act is DRAWN DEAD, never omitted;
+        ///   5. the page's own printed hint row names these controls, never the keys.
+        /// </summary>
+        public static class ControlRow
+        {
+            public const int Y = 240;
+            public const int H = 12;
+            /// <summary>The right edge of the row: 4 px in from the paper's right edge at 468.</summary>
+            public const int Right = 464;
+            public const int Gap = 4;
+            /// <summary>
+            /// One band per label: 6 px of type per character (a 5 px glyph and its 1 px advance, the same step
+            /// the hint row prints at) plus 5 px of margin either side. CLOSE FILE (10) = 70, CLOSE (5) = 40,
+            /// PREV/NEXT (4) = 34. Measured -- the first draft gave every pad 56 px and "CLOSE FILE" came out
+            /// 60 px of type wider than its own plate.
+            /// </summary>
+            public static int BandFor(string label)
+            {
+                int cells = label == null ? 0 : label.Length;
+                return cells * 6 + 10;
+            }
+            /// <summary>The widest band the row will ever need: CLOSE FILE, 70 px.</summary>
+            public const int WidestBand = 70;
+            /// <summary>Where the index-th control from the right of the row starts (0 = the right-most).</summary>
+            public static int X(int indexFromRight, int width)
+            {
+                return Right - width - indexFromRight * (width + Gap);
+            }
+        }
+
+        /// <summary>
+        /// The turn pads are 74 px -- the stamp rack's own width -- because they are the two controls a thumb uses
+        /// most on the page and the row under the paper is 456 px of empty margin. Measured: 2 x 74 + a 4 px gap
+        /// = 152 px of the row, right-aligned from x 464, so they start at x 312 and stop at 464, clear of the
+        /// prose (which ends at y 232) and clear of the paper's edge at 468.
+        /// </summary>
+        public const int TurnW = 74, TurnH = 12, TurnY = 240;
+        public const int TurnNextX = 312, TurnPrevX = 390;
+
+        /// <summary>
+        /// WHY THE WAY OUT IS ON THE ROW AND NOT IN THE CORNER (v130.31, BUG-124) -- measured, after trying it.
+        ///
+        /// The player said of the help page: "There is no tap close page button on the top left". So the corner was
+        /// tried: CLOSE at 16,16, the paper's own top-left interior. The render of the LETTER with that change put
+        /// the plaque straight through the letterhead -- "CLOSE FILE  LETTER  MARIA SANTOS" -- which is *the exact
+        /// fault in the second screenshot he sent*, where a black CLOSE FILE plaque cuts the title in half. The
+        /// corner is not free: at 2x type the title's first row starts at y 20 and a 12 px plaque at y 16 lands on
+        /// top of it, and the page has 10 px of spare height in its whole 11-row budget.
+        ///
+        /// The one band on a full-screen page that carries no copy in any state is the row under the prose, so
+        /// every page action lives there -- the exit left-most, the turns after it, right-aligned as a group. That
+        /// is one place to look, it covers nothing, and it is the same place on the letter and on the help page. The
+        /// "top-left" he was looking at was where the OLD build drew nothing at all (BUG-120): he was not asking for
+        /// a corner, he was reporting an empty screen.
+        /// </summary>
+        public const int PageExitW = 70;      // CLOSE FILE's band; CLOSE on the help page is 40
+
 
         public const int StampY = 240, StampW = 74, StampH = 24;
         public const int ApproveX = 6, RejectX = 86;
@@ -571,9 +683,29 @@ namespace HRZeroDay.Core.Rules
             // the desk is still gone, so no press meant for the page can stamp the applicant behind it.
             if (m.HelpVisible)
             {
-                list.Add(Make(HudId.HelpPage, PlateX, PlateY, PlateW, PlateH, "CLOSE PAGE", m));
-                list.Add(Make(HudId.HelpNext, TurnNextX, TurnY, TurnW, TurnH, "NEXT", m));
-                list.Add(Make(HudId.HelpPrev, TurnPrevX, TurnY, TurnW, TurnH, "PREV", m));
+                // ---- ALL THREE ON THE CONTROL ROW, WHERE A THUMB ALREADY IS (v130.31, BUG-120 + BUG-121).
+                //
+                // CLOSE PAGE used to be a 74x16 plate in the top-left corner -- `PlateX/PlateY`, the LETTER
+                // plate's rect on the desk -- and the player could not find it: "There is no tap close page
+                // button on the top left, only a x keyboard shortcut." He was right about the corner and wrong
+                // about the reason: the button EXISTED in the rules and was never painted (BUG-120). Nothing in
+                // the top-left corner of a page looks like a control, and a page's way out should not be the one
+                // thing that follows a different idiom from everything else on it.
+                //
+                // So the page's three controls are one row at the bottom right, in reading order, the same row
+                // the letter uses: CLOSE on the left of the group, then PREV, then NEXT. Dead ends stay dead and
+                // visible (a grey pad says "nothing this way"; a missing pad says "there was never anything").
+                // laid out from the right: NEXT is index 0, PREV 1, CLOSE 2 -- then read left to right as
+                // CLOSE / PREV / NEXT. Each band is its own label's width, so no label is wider than its plate.
+                // THE WAY OUT IS IN THE CORNER, THE TURNS ARE ON THE ROW -- the same split the letter uses
+                // (v130.31, BUG-124). One page cannot teach the player one habit and the next page another.
+                //   464 - 74 (NEXT) - 4 - 74 (PREV) - 4 - 40 (CLOSE) = 268
+                int wClose = ControlRow.BandFor("CLOSE");
+                int nextX = ControlRow.Right - TurnW;
+                int prevX = nextX - ControlRow.Gap - TurnW;
+                list.Add(Make(HudId.HelpPage, prevX - ControlRow.Gap - wClose, ControlRow.Y, wClose, ControlRow.H, "CLOSE", m));
+                list.Add(Make(HudId.HelpNext, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
+                list.Add(Make(HudId.HelpPrev, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
                 return list;
             }
 
@@ -589,13 +721,39 @@ namespace HRZeroDay.Core.Rules
                     list.Add(Make(id, FlagX, FlagY0 + i * (FlagH + FlagGap), FlagW, FlagH,
                                   (i + 1).ToString(), m));
                 }
-                list.Add(Make(HudId.Letter, PlateX, PlateY, PlateW, PlateH, "CLOSE FILE", m));
+                // ---- CLOSE FILE MOVES OUT OF THE CORNER AND ONTO THE ROW (v130.31, BUG-121).
+                //
+                // On the desk, the LETTER plate belongs in the top-left where it has always been. ON THE PAGE it
+                // was the odd control out: at PlateX/PlateY (6,26) it hovered over the letter's own title and
+                // dashed rule -- the player's screenshot shows "COVER LETTER  ENRIQUE GALLARDO" cut through by a
+                // black CLOSE FILE plaque. A page's controls belong on the page's control row, under the copy,
+                // not on top of it.
+                // ---- CLOSE FILE GOES TOP-LEFT, WHERE HE LOOKED FOR IT (v130.31, BUG-124).
+                //
+                // The player said, of the help page: "There is no tap close page button on the top left". He was
+                // looking in the corner because a full-screen page's way out lives in the corner -- and this game
+                // had put it in the corner for one version (v130.28..130.30) and never painted it (BUG-120).
+                // Rather than train him out of a correct habit, the corner is now the standard for the way out:
+                // the page's exit sits at the paper's top-left, clear of the prose, and the TURNS stay on the
+                // control row at the bottom right where a thumb rests. Two places, because they are two
+                // different jobs: leaving, and reading on.
+                // the group, right-aligned as a whole: CLOSE FILE / PREV / NEXT, read left to right
+                //   464 - 74 (NEXT) - 4 - 74 (PREV) - 4 - 70 (CLOSE FILE) = 238
+                int turnRight = ControlRow.Right;
+                int nextX = turnRight - TurnW;
+                int prevX = nextX - ControlRow.Gap - TurnW;
+                int closeX = prevX - ControlRow.Gap - PageExitW;
+                list.Add(Make(HudId.Letter, closeX, ControlRow.Y, PageExitW, ControlRow.H, "CLOSE FILE", m));
                 // ---- THE PAGE TURNS WITH A THUMB (v130.29). The page prints "X DESK   A PREV  D NEXT" and on a
                 // phone two of those three are unreachable words. These two pads sit on the page's bottom edge,
                 // where the printed line is, so the words and the controls are in the same place. PREV is drawn
                 // dead on page 1 and NEXT dead on the last page -- grey means dead, it never vanishes.
-                list.Add(Make(HudId.NextPage, TurnNextX, TurnY, TurnW, TurnH, "NEXT", m));
-                list.Add(Make(HudId.PrevPage, TurnPrevX, TurnY, TurnW, TurnH, "PREV", m));
+                // PREV and NEXT are the WHOLE row: two 74 px pads, the stamp rack's own width, one at each end of
+                // the paper's bottom margin. The first draft gave them 34 px each, right-aligned, and the render
+                // showed two small dark chips in a 456 px empty strip -- a target you have to aim at, which is the
+                // complaint this round exists to answer ("it should be highlighted that it is tappable").
+                list.Add(Make(HudId.NextPage, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
+                list.Add(Make(HudId.PrevPage, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
                 list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
                 list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
                 list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
@@ -1119,7 +1277,7 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static string InkKey(HudId id, HudState s)
         {
-            if (s == HudState.Disabled) return "steel_3";
+            if (s == HudState.Disabled) return "muted";
             // v130.4, BUG-040 -- "Texts are hardly visible", measured rather than argued.
             //   The label on a bright pad used to be `void` when idle and `white` when hovered/armed. On the
             //   HOVERED/ARMED fill (cyan_3, luma 0.74) white is a 0.20 gap and void is 0.72; on a plain pad
@@ -1159,6 +1317,9 @@ namespace HRZeroDay.Core.Rules
         /// <summary>A flag tab's ink: ticked or not. Ticked is the ARMED fill, so a set flag is visible.</summary>
         public static string FlagFillKey(bool flagged, HudState s)
         {
+            // ---- MEASURED, THE SAME WAY AS InkKey (v130.31, BUG-126): `steel_3` on `steel_0` is a 2.10 ratio, and
+            // the words on it are the only thing that tells the player WHY a control is grey. `muted` is 4.48. A
+            // dead control keeps the dimmest FILL in the game; it no longer keeps the dimmest words.
             if (s == HudState.Disabled) return "steel_0";      // v130.25: same quiet pair as a dead pad
             if (flagged) return "amber_2";
             return s == HudState.Idle ? "steel_1" : "paper_1";
@@ -1168,7 +1329,7 @@ namespace HRZeroDay.Core.Rules
 
         public static string FlagInkKey(bool flagged, HudState s)
         {
-            if (s == HudState.Disabled) return "steel_3";
+            if (s == HudState.Disabled) return "muted";
             // a TICKED flag is amber_2 fill (0.23): void ink on it is a 0.21 gap, i.e. the tick was invisible
             // exactly when it mattered. The tick is white on amber, 0.71.
             return "white";

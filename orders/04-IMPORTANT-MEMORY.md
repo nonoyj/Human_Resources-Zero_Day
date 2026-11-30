@@ -6,6 +6,40 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-03 (v130.31 -- the page whose buttons were never painted, and the interface standard)
+
+- **"For the help, the next button can't be tapped, also it should be highlighted that it is tappable."** ->
+  **BUG-120.** It could not be tapped because it was not on the screen. `HudRules` drew CLOSE PAGE, NEXT and PREV
+  from v130.30, three gates asserted they were drawn, pressable and answered -- and `GameHudObjects.Paint` returned
+  as soon as it had painted the page, so nothing painted them. The letter looked like the page that worked only
+  because its painter had been taught the order a version earlier. **THE RULE: a full-screen page is composed, never
+  painted alone -- content first, its own controls last, through ONE function (`PageSurface.Compose`). Never add a
+  page as a bare branch in `Paint` again.** The gate that catches it looks at PIXELS inside each control's rect,
+  because no rules test can see a painter's early `return`.
+- **"There is no tap close page button on the top left, only a x keyboard shortcut."** He was looking in the corner
+  because that is where a page's way out belongs -- and the button existed in the rules and was never painted. The
+  corner was then TRIED (CLOSE at 16,16) and it put the plaque through the letterhead: the exact fault in his own
+  second screenshot. The page has no free corner at 2x type. So the exit is the LEFT-MOST control on the one control
+  row, on every page, and the copy names it.
+- **"The letter tab is the one that has a next and prev button and a close file button on the top left not the help
+  tab, but the contain approve and reject buttons show up as well in the tab"** -> the letter's controls were right;
+  the help page's did not exist on screen; and the stamp rack under the page is DELIBERATE (read, flag, stamp is one
+  gesture). Recorded so the next round does not "fix" the rack away.
+- **"we have a 1 2 3 4 5 buttons on the left side which I'm wondering about"** -> **BUG-123.** The tabs printed a
+  numeral and nothing else, ever. Worse, they were at x 6..24 and the prose starts at x 20, so 4 px of every tab
+  printed on the first letter of every line. The spine is now 13 px wide and clear of the type, and the page's PROMPT
+  ROW names the flag under the player's finger in full ("1 ASKING FOR MONEY / FEES") -- at no cost to the 11-row
+  budget, which cannot hold a five-line legend.
+- **"you should always make it that the texts are normalized to a readable form"** and **"Study color contradiction
+  and text alignment and color harmony for texts and backgrounds for games"** -> the contrast study, and a gate over
+  every pair the game prints: **95 pairs, worst 3.13**. The one real fault it found: a DEAD control's words were
+  `steel_3` on `steel_0` = **2.10**, the only unreadable pair in the game, on the one control whose words explain why
+  it is dead. Now `muted` = **4.48**. The old gate demanded the dead pad be QUIETER than a live one, which is how it
+  stayed invisible through three UI passes.
+- **"Run a full standardization through out the game interfaces and make it a rule"** -> **`orders/10-interface-standard.md`**,
+  added to the index and the checklist: one control row (`HudRules.ControlRow`, y 240 h 12, right edge 464), the exit
+  left-most on it, labels measured against their own plates, copy naming pads not keys, and the 3.0 contrast floor.
+
 ## 2026-12-02 (v130.30 -- the full code check: "check for problems or contradictions or misalignment")
 
 - **"Run full codes check through out the program check for problems or contradictions or misalignment to what

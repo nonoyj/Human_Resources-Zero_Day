@@ -33,12 +33,12 @@ PAGES = [
     ["FINDING THINGS", "",
      "L OR THE LETTER PLATE OPENS THE", "COVER LETTER, READ FLAG STAMP.", "",
      "TAB: THE ALERTS BOARD. THERE IS", "NO EMAIL HERE. THE INBOX IS THE", "BOARD IN THE WALL BEHIND YOU.",
-     "H OR THE PLATE: THIS PAGE", "X DESK   A PREV  D NEXT  1/2"],
+     "H OR THE PLATE: THIS PAGE", "CLOSE   PREV   NEXT   1/2"],
     ["THE DESK", "",
      "A APPROVE  S REJECT  C CONTAIN", "C NEEDS A SCAN TAKEN FIRST.",
      "F MONITOR   K LAMP   TAP BOTH", "1 2 3 4 5 TICK A LETTER FLAG", "",
      "A TAP IS DOWN AND UP IN ONE", "PLACE. A HOLD NEVER STAMPS.",
-     "X DESK   A PREV  D NEXT  2/2"],
+     "CLOSE   PREV   NEXT   2/2"],
 ]
 HEADINGS = {"FINDING THINGS", "THE DESK", "READING THE PERSON", "LEAVING"}
 
@@ -92,6 +92,7 @@ def render(page_index=0, on_desk=True):
     # the pads the HUD draws on the page: NEXT live before the last page, PREV live after the first
     draw_pad(img, pal, TURN_NEXT_X, TURN_Y, "NEXT", page_index < len(PAGES) - 1)
     draw_pad(img, pal, TURN_PREV_X, TURN_Y, "PREV", page_index > 0)
+    draw_pad(img, pal, 268, TURN_Y, "CLOSE", True, w=40)   # v130.31: BandFor("CLOSE") = 40
     return img
 
 
@@ -99,23 +100,26 @@ def render(page_index=0, on_desk=True):
 # "A PREV  D NEXT" and only the keys reached page 2; the render has to show what the HUD now draws on it, or the
 # picture would flatter the code. TurnW/H 32x12 at TurnY 240, NextX 392, PrevX 428 -- dead (grey fill, dim ink)
 # where the turn is not legal, which is exactly how the HUD paints a pad that cannot act.
-TURN_W, TURN_H, TURN_Y, TURN_NEXT_X, TURN_PREV_X = 32, 12, 240, 392, 428
+TURN_W, TURN_H, TURN_Y = 74, 12, 240        # v130.31: HudRules.ControlRow, TurnW/TurnH
+TURN_NEXT_X, TURN_PREV_X = 390, 312           # NEXT right-most from x 464
 
 
-def draw_pad(img, pal, x, y, label, live):
+def draw_pad(img, pal, x, y, label, live, w=None):
     px = img.load()
+    if w is None:
+        w = TURN_W
     fill = pal['steel_2'] if live else pal['steel_0']   # HudRules.FillKey: live = steel_2, dead = steel_0
     ink = pal['white'] if live else pal['steel_3']      # HudRules.InkKey: live = white, dead = steel_3
     for yy in range(y, y + TURN_H):
-        for xx in range(x, x + TURN_W):
-            edge = xx in (x, x + TURN_W - 1) or yy in (y, y + TURN_H - 1)
+        for xx in range(x, x + w):
+            edge = xx in (x, x + w - 1) or yy in (y, y + TURN_H - 1)
             px[xx, yy] = pal['line'] if edge else fill
     # the label, centred at 1x through the same atlas the page uses
     metrics, _ = load()
     atlas = Image.open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.png')).convert('RGBA')
     rects = {g['ch']: (g['x'], g['y']) for g in metrics['glyphs']}
-    w = len(label) * (GLYPH_W + LETTER_GAP) - LETTER_GAP
-    cx = x + (TURN_W - w) // 2
+    label_px = len(label) * (GLYPH_W + LETTER_GAP) - LETTER_GAP
+    cx = x + (w - label_px) // 2
     cy = y + (TURN_H - GLYPH_H) // 2
     for ch in label:
         o = rects.get(ch)

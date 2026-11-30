@@ -24,6 +24,10 @@ namespace HRZeroDay.Tests
             yield return EveryPagePrintsItsWayOut();
             yield return ThePageCoversTheDeskWhileItIsUp();
             yield return EveryPrintedKeyHasAPadOnThePage();
+            yield return EveryPagePaintsItsControls();
+            yield return ControlsSitOnTheStandardRow();
+            yield return EveryControlLabelFitsItsBand();
+            yield return PagesNameTheirPadsNotTheirKeys();
             yield return EveryStateWithAPageHasAPaintedExit();
         }
 
@@ -94,10 +98,11 @@ namespace HRZeroDay.Tests
             for (int i = 0; i < pages.Count; i++)
             {
                 var page = pages[i];
-                bool exit = page.Any(l => (l ?? "").Contains("X DESK") || (l ?? "").Contains("X OR ESC"));
-                if (!exit) return $"FAIL  help_page_has_no_way_out  page {i + 1} prints no key line";
+                // v130.31 (BUG-122): the way out is printed as the pad that leaves -- CLOSE -- not as a bare key.
+                bool exit = page.Any(l => (l ?? "").Contains("CLOSE"));
+                if (!exit) return $"FAIL  help_page_has_no_way_out  page {i + 1} prints no way out";
                 string last = page[page.Count - 1] ?? "";
-                if (!last.Contains("X DESK") && !last.Contains("X OR ESC"))
+                if (!last.Contains("CLOSE"))
                     return $"FAIL  help_way_out_is_not_the_last_row  page {i + 1} ends '{last}'";
             }
             return $"PASS  every one of the {pages.Count} help pages prints its own way out on its last row";
@@ -133,13 +138,263 @@ namespace HRZeroDay.Tests
             var close = objects.FirstOrDefault(o => o.Id == HudId.HelpPage);
             if (close == null) return "FAIL  help_page_has_no_close  nothing on the page says CLOSE PAGE";
             if (!close.Clickable) return "FAIL  help_page_close_is_dead  CLOSE PAGE is drawn disabled";
-            if (close.X != HudRules.PlateX || close.Y != HudRules.PlateY)
-                return "FAIL  help_close_moved  CLOSE PAGE is not where the LETTER plate was";
+            // v130.31 (BUG-124): the exit sits in the page's top-left corner -- the one place the player looked
+            // for it -- and on the same rect on every page, so one habit works everywhere.
+            if (close.Y != HudRules.ControlRow.Y)
+                return $"FAIL  help_close_moved  CLOSE is at y {close.Y}, not on the control row ({HudRules.ControlRow.Y})";
             foreach (var o in objects)
                 if (!HudRules.HasAction(o.Id))
                     return $"FAIL  help_page_control_has_no_action  the page draws {o.Id} and nothing answers it";
             return $"PASS  HELP owns the screen: {objects.Count} page controls and no desk object, CLOSE PAGE in " +
                    "the LETTER plate's own rect, every one of them answered";
+        }
+
+        /// <summary>
+        /// THE GATE FOR BUG-120, AND IT LOOKS AT PIXELS. This is the one that would have caught it.
+        ///
+        /// Every gate written before this one asked the RULES whether a page had controls: `Objects(m)` was right,
+        /// `IsLive` was right, `HasAction` was right, and the page still shipped with nothing on it, because the
+        /// painter returned before it drew them. A rules test cannot see a painter's `return`. So this test paints
+        /// each full-screen page through the REAL painter and then counts the pixels INSIDE THE RECT OF EVERY
+        /// CONTROL THE RULES DREW FOR IT. A control that is drawn has its own fill in most of its own rect. A
+        /// control that is missing leaves the page's paper there instead. No reflection, no assumptions about
+        /// which painter ran -- just: is there a button where the rules say there is a button.
+        /// </summary>
+        private static string EveryPagePaintsItsControls()
+        {
+            var glyphs = RealAtlas();
+            var palette = RealPalette();
+            int w = 480, h = 270;
+            var pages = new List<KeyValuePair<string, HudModel>>
+            {
+                new KeyValuePair<string, HudModel>("letter", new HudModel { Day = 1, Subject = 1, LetterOpen = true,
+                    LetterAvailable = false, LetterPageIndex = 0, LetterPageCount = 2 }),
+                new KeyValuePair<string, HudModel>("help", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
+                    HelpPageIndex = 0, HelpPageCount = HelpCopy.PageCount })
+            };
+            int checkedControls = 0;
+            foreach (var page in pages)
+            {
+                var buf = new Color32[w * h];
+                var objs = HudRules.Objects(page.Value);
+                if (page.Key == "letter")
+                {
+                    // a real page, built the way the game builds one, on a view with no scene behind it
+                    var view = new LetterView();
+                    var ops = new LetterPage[3];
+                    for (int i = 0; i < ops.Length; i++)
+                        ops[i] = new LetterPage { title = "COVER LETTER  " + (i + 1), page = i + 1, pageCount = 3,
+                                                  body = new List<string> { "A LINE", "ANOTHER LINE" },
+                                                  signature = "REGARDS", flagPrompt = "> FLAG WHAT IS WRONG" };
+                    view.SetSessionForTest(new LetterSession { pages = new List<LetterPage>(ops) });
+                    page.Value.LetterPage = view;
+                }
+                // THE LIVE PAINTER, CALLED -- not a re-implementation of it (BUG-120's own lesson)
+                int composed = HudPixels.PaintPage(buf, w, h, page.Value, objs, palette, glyphs);
+                if (composed <= 0)
+                    return $"FAIL  page_painted_nothing  the '{page.Key}' page painted {composed} pixels";
+                foreach (var o in objs)
+                {
+                    if (!o.Clickable && o.State != HudState.Disabled) continue;
+                    // count pixels in the control's rect that are NOT the page's paper: a plate is a flat fill
+                    // inside a 1 px frame, so a drawn control owns the clear majority of its own rect
+                    Color32 paper = palette["paper"];
+                    int inside = 0, foreign = 0;
+                    for (int y = o.Y + 1; y < o.Y + o.H - 1; y++)
+                        for (int x = o.X + 1; x < o.X + o.W - 1; x++)
+                        {
+                            inside++;
+                            var c = buf[y * w + x];
+                            if (c.r != paper.r || c.g != paper.g || c.b != paper.b) foreign++;
+                        }
+                    if (inside == 0) return $"FAIL  zero_extent_control  {o.Id} on the '{page.Key}' page has no interior";
+                    double share = (double)foreign / inside;
+                    if (share < 0.5)
+                        return $"FAIL  control_not_on_the_page  {o.Id} on the '{page.Key}' page is " +
+                               $"{o.X},{o.Y} {o.W}x{o.H} and only {share:P0} of its own interior is anything but paper " +
+                               "-- the rules drew it and no painter did";
+                    checkedControls++;
+                }
+            }
+            return $"PASS  every control the rules draw is painted where it says: {checkedControls} control(s) across " +
+                   "the letter and help pages have their own fill inside their own rect";
+        }
+
+        /// <summary>
+        /// THE INTERFACE STANDARD, AS A GATE (v130.31). The player asked for one standard across the game's
+        /// interfaces and for it to be a RULE; a rule that lives only in a comment is the kind that gets broken by
+        /// the next page. Every control of every full-screen page must sit ON the control row -- same y, same
+        /// height -- and the row must be inside the canvas and clear of the desk's own furniture.
+        /// </summary>
+        private static string ControlsSitOnTheStandardRow()
+        {
+            var states = new List<KeyValuePair<string, HudModel>>
+            {
+                new KeyValuePair<string, HudModel>("letter", new HudModel { Day = 1, Subject = 1, LetterOpen = true,
+                    LetterAvailable = false, LetterPageIndex = 1, LetterPageCount = 3 }),
+                new KeyValuePair<string, HudModel>("help p1", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
+                    HelpPageIndex = 0, HelpPageCount = 2 }),
+                new KeyValuePair<string, HudModel>("help p2", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
+                    HelpPageIndex = 1, HelpPageCount = 2 })
+            };
+            int controls = 0;
+            foreach (var state in states)
+            {
+                var objs = HudRules.Objects(state.Value);
+                if (objs.Count == 0) return $"FAIL  no_controls  the '{state.Key}' page has no objects at all";
+                foreach (var o in objs)
+                {
+                    // THE TWO JOBS, TWO PLACES (v130.31, BUG-124): leaving and reading on. The exit lives in the
+                    // page's top-left corner -- where the player looked for it -- and the turns live on the row.
+                    // THE FLAG SPINE IS NOT A PAGE ACTION (v130.31). It is the letter's five toggles, on the paper's
+                    // left spine beside the prose they refer to, and moving them to the bottom row would put them
+                    // 200 px from the sentence they flag. The standard row governs what TURNS and LEAVES a page.
+                    if (o.Id == HudId.Flag1 || o.Id == HudId.Flag2 || o.Id == HudId.Flag3 ||
+                        o.Id == HudId.Flag4 || o.Id == HudId.Flag5)
+                    {
+                        if (o.X != HudRules.FlagX || o.Y < HudRules.FlagY0 || o.W != HudRules.FlagW)
+                            return $"FAIL  flag_spine_moved  {o.Id} on the '{state.Key}' page is at {o.X},{o.Y} " +
+                                   $"{o.W}x{o.H}; the spine is x {HudRules.FlagX}, {HudRules.FlagW} wide, from y " +
+                                   $"{HudRules.FlagY0}";
+                        controls++;
+                        continue;
+                    }
+                    // THE STAMP RACK ALSO DELIBERATELY STAYS (v130.31). A stamp is not a page action: the whole
+                    // gesture is read, flag, stamp without closing the page, and the rack is where the desk's two
+                    // stamps always are (y 240, h 24). The row's job is the page's own controls.
+                    if (o.Id == HudId.Approve || o.Id == HudId.Reject || o.Id == HudId.Contain)
+                    {
+                        if (o.Y != HudRules.StampY && o.Y != HudRules.ContainY)
+                            return $"FAIL  stamp_rack_moved  {o.Id} on the '{state.Key}' page is at y {o.Y}";
+                        controls++;
+                        continue;
+                    }
+                    if (o.Y != HudRules.ControlRow.Y || o.H != HudRules.ControlRow.H)
+                        return $"FAIL  control_off_the_row  {o.Id} on the '{state.Key}' page is at y {o.Y} h {o.H}; " +
+                               $"the row is y {HudRules.ControlRow.Y} h {HudRules.ControlRow.H}";
+                    if (o.X + o.W > HudRules.ControlRow.Right)
+                        return $"FAIL  control_past_the_margin  {o.Id} ends at x {o.X + o.W}, past {HudRules.ControlRow.Right}";
+                    // the group is right-aligned and grows leftward; it may not cross into the paper's own margin
+                    // (12 + 8 px inset = 20) or reach the stamps on the desk below it. Measured for the widest group
+                    // the game has -- CLOSE FILE 70 + 4 + PREV 74 + 4 + NEXT 74 = 226 px, starting at x 238.
+                    if (o.X < 20)
+                        return $"FAIL  control_past_the_left_margin  {o.Id} starts at x {o.X}, left of the paper's " +
+                               "inset at 20";
+                    controls++;
+                }
+                // and the whole group is inside the paper, which is 12..468 x 12..258
+                // the spine hangs off the paper's edge by design (its tabs are the paper's margin, x 6), so the
+                // "inside the sheet" check covers the controls that sit ON the page, not the tabs beside it
+                foreach (var o in objs)
+                {
+                    // the stamp rack is the desk's, not the page's: it hangs below the paper (y 240..264) exactly as
+                    // it does on the desk, and the page keeps it so read-flag-stamp stays one gesture
+                    bool deskOwned = (o.Id >= HudId.Flag1 && o.Id <= HudId.Flag5) ||
+                                     o.Id == HudId.Approve || o.Id == HudId.Reject || o.Id == HudId.Contain;
+                    if (deskOwned) continue;
+                    if (o.X < 12 || o.X + o.W > 468 || o.Y + o.H > 258)
+                        return $"FAIL  control_off_the_paper  {o.Id} at {o.X},{o.Y} {o.W}x{o.H} leaves the sheet";
+                }
+                int right = objs.Where(o => o.Id != HudId.Flag1 && o.Id != HudId.Flag2 && o.Id != HudId.Flag3 &&
+                                             o.Id != HudId.Flag4 && o.Id != HudId.Flag5 &&
+                                             o.Id != HudId.Approve && o.Id != HudId.Reject && o.Id != HudId.Contain)
+                                .Max(o => o.X + o.W);
+                if (right != HudRules.ControlRow.Right)
+                    return $"FAIL  row_does_not_reach_its_margin  the '{state.Key}' page's right-most control ends at " +
+                           $"x {right}, not {HudRules.ControlRow.Right} -- the row is one place, so it ends in one place";
+            }
+            // THE WAY OUT IS THE LEFT-MOST THING ON THE ROW (v130.31, BUG-124), on every page: one place to look,
+            // one order to learn.
+            foreach (var state in states)
+            {
+                var objs = HudRules.Objects(state.Value);
+                var exit = objs.FirstOrDefault(o => o.Id == HudId.HelpPage || o.Id == HudId.Letter);
+                if (exit == null) return $"FAIL  page_has_no_exit  the '{state.Key}' page draws no CLOSE";
+                // the row is the band at y 240 with the page's own height; the stamp rack is at y 240 with h 24 and
+                // is the desk's, so it is not in this comparison
+                int leftMost = objs.Where(o => o.Y == HudRules.ControlRow.Y && o.H == HudRules.ControlRow.H)
+                                   .Min(o => o.X);
+                if (exit.X != leftMost)
+                    return $"FAIL  exit_is_not_the_first_control  on the '{state.Key}' page {exit.Id} starts at x " +
+                           $"{exit.X} and the row's left-most control starts at {leftMost}";
+            }
+            return $"PASS  every page control sits on the one control row (y {HudRules.ControlRow.Y}, h " +
+                   $"{HudRules.ControlRow.H}, right edge x {HudRules.ControlRow.Right}): {controls} control(s) on " +
+                   "the letter and both help pages, all inside the paper";
+        }
+
+        /// <summary>
+        /// A LABEL CANNOT BE WIDER THAN THE PLATE IT SITS ON (v130.31). The first draft of the row gave every pad
+        /// 56 px and printed "CLOSE FILE" at 60 px of type inside it -- the same fault as a reading wider than its
+        /// band, and the same class the player has reported three times in other words ("cut", "smeared",
+        /// "unreadable"). Measured against the atlas the game draws with, not against an estimate.
+        /// </summary>
+        private static string EveryControlLabelFitsItsBand()
+        {
+            var glyphs = RealAtlas();
+            var states = new List<HudModel>
+            {
+                new HudModel { Day = 1, Subject = 1, LetterOpen = true, LetterAvailable = false, LetterPageIndex = 0, LetterPageCount = 2 },
+                new HudModel { Day = 1, Subject = 1, HelpVisible = true, HelpPageIndex = 0, HelpPageCount = 2 },
+                new HudModel { Day = 1, Subject = 1, LetterAvailable = true },
+                new HudModel { Day = 1, Subject = 1, AlertsOpen = true }
+            };
+            int labels = 0;
+            foreach (var m in states)
+                foreach (var o in HudRules.Objects(m))
+                {
+                    if (string.IsNullOrEmpty(o.Label) || o.Flat) continue;
+                    int typeW = o.Label.Length * glyphs.CellW * o.Scale;
+                    if (typeW > o.W - 4)
+                        return $"FAIL  label_wider_than_its_plate  {o.Id} prints '{o.Label}' at {typeW} px inside a " +
+                               $"{o.W} px plate -- a label must clear the plate's frame by 2 px either side";
+                    labels++;
+                }
+            return $"PASS  every control label fits inside its own plate with a 2 px margin: {labels} label(s), " +
+                   $"widest {HudRules.ControlRow.WidestBand} px band (CLOSE FILE)";
+        }
+
+        /// <summary>
+        /// THE COPY NAMES THE PADS, NOT THE KEYS (v130.31, BUG-122). Standing order 42 says a key is a shortcut and
+        /// never a control; the letter's hint row read "X DESK   A PREV  D NEXT" and the help page's read the same,
+        /// directly above three pads a thumb could actually press. Both now say CLOSE / PREV / NEXT. This gate holds
+        /// the whole game to it: no painter may print a bare key as though it were a control while a pad exists.
+        /// </summary>
+        private static string PagesNameTheirPadsNotTheirKeys()
+        {
+            // the letter's turn row, on a two-sheet page and on a one-sheet page
+            var view = new LetterView();
+            var two = new List<LetterPage>();
+            for (int i = 0; i < 2; i++)
+                two.Add(new LetterPage { title = "COVER LETTER", page = i + 1, pageCount = 2,
+                                          body = new List<string> { "A LINE" }, signature = "REGARDS" });
+            view.SetSessionForTest(new LetterSession { pages = two });
+            var lines = view.PageLines();
+            string last = lines[lines.Count - 1];
+            // the footer names the two pads it draws. CLOSE is not on this row -- it is the corner exit -- so the
+            // row must NOT promise it (BUG-125: copy that names a pad in the wrong place is the same fault as
+            // copy that names a key).
+            if (!last.Contains("PREV") || !last.Contains("NEXT"))
+                return $"FAIL  letter_hint_row_ignores_its_pads  the letter's last row reads '{last}'";
+            if (!last.Contains("CLOSE"))
+                return $"FAIL  letter_hint_row_ignores_its_exit  '{last}' does not name the CLOSE pad that is the " +
+                       "first control on its own row";
+            if (last.Contains("A PREV") || last.Contains("D NEXT") || last.Contains("X DESK"))
+                return $"FAIL  letter_hint_row_names_bare_keys  '{last}' tells the player to use a keyboard while three " +
+                       "pads sit under it (standing order 42)";
+            // the help copy, every page
+            int rows = 0;
+            foreach (var page in HelpCopy.Pages())
+            {
+                string tail = page[page.Count - 1];
+                if (tail.Contains("A PREV") || tail.Contains("D NEXT") || tail.Contains("X DESK"))
+                    return $"FAIL  help_hint_row_names_bare_keys  '{tail}'";
+                if (!tail.Contains("PREV") || !tail.Contains("NEXT") || !tail.Contains("CLOSE"))
+                    return $"FAIL  help_hint_row_ignores_its_pads  '{tail}'";
+                rows++;
+            }
+            return $"PASS  both pages name their pads in their own words: the letter's last row '{last}', and " +
+                   $"PREV/NEXT/CLOSE on all {rows} help pages -- no bare key printed as a control";
         }
 
         /// <summary>
@@ -219,6 +474,21 @@ namespace HRZeroDay.Tests
                         return $"FAIL  drawn_without_an_action  '{state.Key}' draws {o.Id} and nothing answers it";
             }
             return $"PASS  every full-screen state ({states.Count}) has something pressable with a real action";
+        }
+
+        /// <summary>
+        /// THE GAME'S OWN PAGE PAINTER, called from a test (v130.31). `GameHudObjects.PaintPage` is the function the
+        /// live HUD calls; this is a thin adapter so the test does not need a MonoBehaviour, a camera or a frame.
+        /// If PaintPage ever stops drawing the controls, this gate turns red -- which is the whole point of
+        /// pulling the branch out of `Paint` this round.
+        /// </summary>
+        private static class HudPixels
+        {
+            public static int PaintPage(Color32[] buffer, int w, int h, HudModel m, List<HudObject> objects,
+                                        Dictionary<string, Color32> palette, IGlyphSource glyphs)
+            {
+                return HRZeroDay.Game.Interaction.GameHudObjects.PaintPage(buffer, w, h, m, objects, palette, glyphs);
+            }
         }
 
         // ------------------------------------------------------------------ the shipping art, not a fake

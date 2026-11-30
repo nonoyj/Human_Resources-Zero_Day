@@ -100,6 +100,25 @@ namespace HRZeroDay.Game
         {
             return HRZeroDay.Core.Rules.TextWrap.WrapParagraphs(text, cols);
         }
+
+        /// <summary>
+        /// THE FLAG'S SHORT NAME (v130.31, BUG-123). The player, sent the letter: "we have a 1 2 3 4 5 buttons on
+        /// the left side which I'm wondering about". He was wondering because the page never told him: five black
+        /// tabs with a numeral on them, sitting where the letter's own text runs, and not one word about what they
+        /// flag. The options have had labels since v130.5 -- "ASKING FOR MONEY / FEES" and four more -- and the
+        /// page printed none of them.
+        ///
+        /// THE RULE FROM v130.31 ON: a control that has a name prints it. Five tabs down the left spine cannot hold
+        /// a whole label at 13 px, so the tab prints a short form and the page prints the full list on its own
+        /// rows, under the prompt. That is where the player looks after reading the letter, and it is where the
+        /// numbers stop being a mystery.
+        /// </summary>
+        public static string ShortFlag(string label, int max)
+        {
+            string up = (label ?? string.Empty).Trim().ToUpperInvariant();
+            if (max <= 0 || up.Length <= max) return up;
+            return up.Substring(0, max - 1) + "~";     // '~' is the game's own mark for a cut, never a wrap
+        }
     }
 
     /// <summary>One page of text, already wrapped and paginated. Pure data -- no Unity.</summary>
@@ -110,12 +129,36 @@ namespace HRZeroDay.Game
         public string signature;
         public string flagPrompt;
         public int page, pageCount;
+        /// <summary>The flag options, in tab order, and how many of them are ticked right now (v130.31).</summary>
+        public List<string> flagList;
+        public int flaggedCount;
+        /// <summary>Which flag the player is on (-1 for none): the prompt row names it (v130.31, BUG-123).</summary>
+        public int flagPromptIndex = -1;
+        public bool HasNext { get { return page < pageCount; } }
+        public bool HasPrev { get { return page > 1; } }
 
         /// <summary>The rule is drawn from the same budget the body wraps to, never a magic number.</summary>
         public static string Rule => new string('-', LetterLayout.Cols);
 
-        public bool HasNext => page < pageCount;
-        public bool HasPrev => page > 1;
+        /// <summary>
+        /// THE TURN ROW'S WORDS (v130.31, BUG-122). One place, read by the painter and by any gate that wants to
+        /// know what a page promises: CLOSE and the two turns, in the order the pads are laid out -- and the
+        /// keys AFTER them, in brackets, because a key is a shortcut and never the control (standing order 42).
+        /// </summary>
+
+
+        public string TurnRow(int page, int pageCount)
+        {
+            // ---- THE ROW ONLY NAMES WHAT IS ON THE ROW (v130.31, BUG-125).
+            //
+            // The first draft printed "CLOSE   PREV   NEXT" and drew only PREV and NEXT, because CLOSE had just
+            // moved to the paper's top-left corner (BUG-124) -- so the copy promised a pad in a place the pad was
+            // not. That is this round's own fault one layer down, and it is the reason the words here are built
+            // from what the footer DRAWS: the two pads and the sheet counter, nothing else. The exit is announced
+            // by the exit itself, in the corner where the player already looks for it.
+            if (pageCount > 1) return "CLOSE   PREV   NEXT" + "   " + page + "/" + pageCount;
+            return "CLOSE   ONE SHEET, NO MORE PAGES";
+        }
 
         /// <summary>
         /// Total rows this page needs, so the caller can assert it fits before drawing.
@@ -149,16 +192,40 @@ namespace HRZeroDay.Game
             int wanted = LetterLayout.TotalRows - 2;                    // reserve the prompt and the way out
             while (lines.Count < wanted) lines.Add(new MonitorScreen.LineSpec(string.Empty, "text"));
 
-            lines.Add(new MonitorScreen.LineSpec(
-                flagPrompt ?? "> FLAG WHAT IS WRONG", "warn"));
+            // the prompt row: the flag under the player's finger, or the question
+            string prompt = flagPrompt ?? "> FLAG WHAT IS WRONG";
+            if (flagList != null && flagPromptIndex >= 0 && flagPromptIndex < flagList.Count)
+            {
+                string name = LetterLayout.ShortFlag(flagList[flagPromptIndex], LetterLayout.Cols - 2);
+                if (!string.IsNullOrEmpty(name)) prompt = (flagPromptIndex + 1).ToString() + " " + name;
+            }
+            lines.Add(new MonitorScreen.LineSpec(prompt, "warn"));
+
+            // ---- AND WHAT THE NUMBERS MEAN (v130.31, BUG-123), WITHOUT SPENDING A ROW.
+            //
+            // Five rows of legend under the prompt do not fit: the page's budget is 11 rows and every one of them
+            // is spoken for (title, rule, five of prose, gap, sign-off, prompt, way out). Squeezing the legend in
+            // would have cost two lines of the letter on every sheet, and the letter is the game.
+            //
+            // So the prompt row does the work it is already in the right place for. It says "FLAG WHAT IS WRONG"
+            // until the player touches a tab; then it names THAT flag in full -- "1 ASKING FOR MONEY / FEES" -- and
+            // goes back when the finger lifts. That is one row, no budget, and it answers the question he actually
+            // asked ("what are these 1 2 3 4 5 buttons"), at the moment he is asking it. A pointer hover does the
+            // same thing on a desktop. `flagList` is the page's own list of flags, in tab order, set by the open
+            // path; `flagPromptIndex` is which one the player is on, set by the HUD before it paints.
 
             // THE WAY OUT IS PART OF THE PAGE (v130.27, BUG-109). The player's own words: "no way out unless
             // clicking in the same place as the letter button". A page that covers the desk and does not say
             // how to leave it is a trap whatever its contrast is. Two exits are honoured (X, ESC) and the
             // LETTER plate toggles it; this line is the shortest true sentence about them.
-            lines.Add(new MonitorScreen.LineSpec(
-                pageCount > 1 ? "X DESK   A PREV  D NEXT  " + page + "/" + pageCount
-                              : "X OR ESC: BACK TO THE DESK", "muted"));
+            // ---- THE CONTROL ROW NAMES THE PADS, NOT THE KEYS (v130.31, BUG-122).
+            //
+            // It used to read "X DESK   A PREV  D NEXT  1/3": the first row of words under a letter whose own
+            // buttons sit right below it, and every word in it told the player to use a keyboard he is not
+            // holding. The pads are the controls; the keys are the shortcut. Built from the same list the page's
+            // pads are built from (`PageSurface.HintRow`), so the words and the pads cannot disagree -- if a pad
+            // is dead at the end of the page, the copy still names it and the pad is drawn grey, never missing.
+            lines.Add(new MonitorScreen.LineSpec(TurnRow(page, pageCount), "muted"));
             return lines;
         }
     }
@@ -168,7 +235,8 @@ namespace HRZeroDay.Game
     {
         public static List<LetterPage> Paginate(string title, string body, string signature,
                                                 string flagPrompt, int bodyRows = LetterLayout.BodyRows,
-                                                int cols = 0)
+                                                int cols = 0,
+                                                List<string> flagLabels = null, int flaggedCount = 0)
         {
             // cols = 0 means "as many as the paper holds", asked of the painter rather than defaulted to a
             // constant that could outlive it
@@ -210,6 +278,11 @@ namespace HRZeroDay.Game
                 pages[i].page = i + 1;
                 pages[i].pageCount = pages.Count;
             }
+            // EVERY SHEET CARRIES THE FLAG LIST (v130.31, BUG-123): the numbers are on the spine of every page, so
+            // the words that explain them must be on every page too. A list printed only on sheet one explains
+            // four of the five numbers the player is looking at.
+            if (flagLabels != null)
+                foreach (var p in pages) { p.flagList = flagLabels; p.flaggedCount = flaggedCount; }
             return pages;
         }
     }
@@ -307,6 +380,14 @@ namespace HRZeroDay.Game
         private MonitorScreen.GlassRect _page;
         private bool _ready;
 
+        /// <summary>The labels of a flag set, in tab order -- one list, read by both open paths (v130.31).</summary>
+        public static List<string> LabelsOf(List<FlagOption> flags)
+        {
+            var labels = new List<string>();
+            if (flags != null) foreach (var f in flags) labels.Add(f == null ? string.Empty : f.label);
+            return labels;
+        }
+
         public bool Open(ApplicantRecord applicant, string letterBody, string signature)
         {
             if (!_ready && !Initialise()) return false;
@@ -317,7 +398,9 @@ namespace HRZeroDay.Game
             session = new LetterSession
             {
                 applicant = applicant,
-                pages = LetterPaginator.Paginate(title, letterBody, signature, null),
+                pages = LetterPaginator.Paginate(title, letterBody, signature, null, cols: 0,
+                                                 flagLabels: LabelsOf(LetterFlags.Build(applicant, letterBody + "\n" + signature)),
+                                                 flaggedCount: 0),
                 flags = LetterFlags.Build(applicant, letterBody + "\n" + signature)
             };
             if (root != null) root.SetActive(true);
@@ -330,6 +413,14 @@ namespace HRZeroDay.Game
         /// flags (and their hidden isReal) are decided once by Paperwork.For, never re-derived here.
         /// The flagged set is shared with Paperwork so the HUD and the scoring see the same choices.
         /// </summary>
+        /// <summary>
+        /// THE TEST SEAM (v130.31). Opens a session directly, so a gate can paint a real page without a scene,
+        /// an atlas load or a MonoBehaviour lifecycle. It sets the session and nothing else -- no repaint, no
+        /// state, no side effect a running game could reach: `Open` and `OpenPaperwork` are the only paths the
+        /// game itself takes, and this one is not reachable from any control.
+        /// </summary>
+        public void SetSessionForTest(LetterSession s) { session = s; }
+
         public bool OpenPaperwork(Paperwork paper)
         {
             if (paper == null) return false;
@@ -338,7 +429,9 @@ namespace HRZeroDay.Game
             {
                 applicant = paper.applicant,
                 pages = LetterPaginator.Paginate(paper.title, paper.body, paper.signature,
-                                                 "> FLAG WHAT IS WRONG"),
+                                                 "> FLAG WHAT IS WRONG", cols: 0,
+                                                 flagLabels: LabelsOf(paper.flags),
+                                                 flaggedCount: paper.flagged == null ? 0 : paper.flagged.Count),
                 flags = paper.flags,
                 flagged = paper.flagged
             };
