@@ -242,6 +242,7 @@ namespace UnityEngine
         public float aspect = 16f / 9f;      // Unity: the viewport's aspect; 16:9 here so headless builds match
         public Color backgroundColor;
         public static Camera main;
+        public string tag;                   // Unity: Component.tag; the stub's Behaviour has none
         public Vector3 ScreenToWorldPoint(Vector3 screen) { return new Vector3(); }
     }
 
@@ -360,7 +361,17 @@ namespace UnityEngine
     public static class EditorApplication
     {
         public static bool isPlaying;
+        public static System.Action delayCall;
         public static void ExitPlaymode() { }
+    }
+
+    // v130.41: the diagnostics menu (Assets/Scripts/Editor/Diagnostics.cs) answers "All compiler errors have to
+    // be fixed" arriving as a screenshot with no error text in it. These are real, editor-only, and unreachable
+    // from Game code.
+    public class InitializeOnLoadAttribute : Attribute { }
+    public static class EditorGUIUtility
+    {
+        public static string systemCopyBuffer;
     }
 
     // UnityEditor build-settings surface. The editor menu (merged layer) registers the Desk scene in
@@ -394,7 +405,7 @@ namespace UnityEngine
 
     public enum KeyCode { None, Escape, Space, Return }
 
-    public static class Time { public static float unscaledTime; public static float unscaledDeltaTime; public static float deltaTime; }
+    public static class Time { public static float unscaledTime; public static float unscaledDeltaTime; public static float deltaTime; public static int frameCount; }
     /// <summary>
     /// UnityEngine.JsonUtility. The stub USED TO return default(T), which quietly made every headless test
     /// that read shipped JSON pass on an empty dictionary -- the v119 palette test failed to notice that the
@@ -536,6 +547,7 @@ namespace UnityEngine
     public static class Application
     {
         public static string dataPath { get { return "unity/Assets"; } }
+        public static string unityVersion = "6000.3.29f1";   // Unity: the editor's own version string
         public static string persistentDataPath = System.IO.Path.Combine(
             System.IO.Path.GetTempPath(), "hr0d-headless");
     }
@@ -613,6 +625,8 @@ namespace UnityEditor
     public static class EditorUtility
     {
         public static bool DisplayDialog(string a, string b, string c) { return true; }
+        public static bool scriptCompilationFailed;
+        public static void RevealInFinder(string path) { }
     }
     public class MenuItem : Attribute
     {
@@ -639,4 +653,15 @@ namespace UnityEditor.SceneManagement
 namespace UnityEngine.SceneManagement
 {
     public struct Scene { }
+}
+
+namespace UnityEditor.Compilation
+{
+    /// <summary>v130.41: compile-finished hook, used only to write a diagnostics file when a compile fails.</summary>
+    public static class CompilationPipeline
+    {
+        public delegate void CompilationFinishedDelegate(object context);
+        public static event CompilationFinishedDelegate compilationFinished;
+        public static void Raise(object context) { if (compilationFinished != null) compilationFinished(context); }
+    }
 }

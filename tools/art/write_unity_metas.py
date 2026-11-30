@@ -212,6 +212,20 @@ TextureImporter:
   textureFormat: 1
   compressionQuality: 50
   compressionLevel: 0
+  platformSettings:
+  - serializedVersion: 3
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   textureSettings:
     serializedVersion: 2
     filterMode: 0
@@ -260,6 +274,20 @@ TextureImporter:
   maxTextureSize: 2048
   textureCompression: 0
   textureFormat: 1
+  platformSettings:
+  - serializedVersion: 3
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   textureSettings:
     serializedVersion: 2
     filterMode: 0
@@ -360,6 +388,13 @@ def stale_reason(meta_text: str, want_slices=None) -> str:
             return 'it declares sub-sprite slices the manifest does not have'
     if 'textureType: 8' not in meta_text:
         return 'textureType is not Sprite'
+    # v130.41, BUG-155. `textureCompression: 0` is the TOP-LEVEL default and Unity 6 ignores it for a sprite:
+    # the per-platform list is what ships. Without an override there, the player's editor block-compresses
+    # every sprite, the dither drifts off the palette, and the light -- which is an EXACT rgb lookup -- skips
+    # every pixel it drifted on. This is the difference between a gate that reads a file and a gate that
+    # knows what the importer does with it.
+    if 'platformSettings:' not in meta_text:
+        return 'no per-platform override: Unity will block-compress it (textureCompression: 0 alone is not enough)'
     return ''
 
 
@@ -384,6 +419,19 @@ def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool, wan
         # Readability is the requirement, and a readable sprite is still a sprite: the only thing that can be
         # wrong with a readable asset is that it is not readable (or that it was flattened to a plain texture
         # by an earlier run of this script -- which is a real bug, so it is repaired too).
+        #
+        # v130.41, BUG-155: AND "READABLE" IS NOT "CORRECT". This branch returned early for any readable
+        # sprite, which is why 36 readable metas -- the whole room, the sweep art, the atlas -- kept shipping
+        # without a per-platform override and arrived in the player's editor block-compressed. Readable is one
+        # requirement; uncompressed is the other; this now requires both.
+        if 'platformSettings:' not in text:
+            if dry:
+                return 'no per-platform override: Unity will block-compress it'
+            guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')]
+            guid = guid[0] if guid else unity_guid(rel_under_assets)
+            with open(meta_path, 'w', encoding='utf-8') as fh:
+                fh.write(readable_meta(guid, rel_under_assets))
+            return 'no per-platform override: Unity will block-compress it'
         if 'isReadable: 1' in text and (is_atlas(rel_under_assets) or
                                         'spriteMode: 1' in text or (want_slices and mode_of(text) == 2)):
             if want_slices and not is_atlas(rel_under_assets):
@@ -415,10 +463,26 @@ def source_metas(dry: bool) -> list:
     The SOURCE folder (Assets/Art/Kit) is what the player's Unity has imported since round 1. It had no
     committed metas, which is why the stale slices survived an install: Unity kept the ones it made itself.
     Every published PNG now gets a meta here too, and a stale one is replaced.
+
+    v130.41, BUG-156: a .meta with NO asset beside it. The source folder carried metas for menu/glow_lamp,
+    glow_tube and glow_window while the PNGs themselves exist only in the runtime mirror. Unity treats an
+    orphan .meta as a deleted asset with a pending import and re-emits it, and this script's own gate could
+    not see it because it walked PNGs and looked for THEIR metas, never metas and looked for THEIR PNGs.
     """
     notes = []
     if not os.path.isdir(SOURCE):
         return notes
+    for dirpath, _dirs, files in os.walk(SOURCE):
+        for name in sorted(files):
+            if not name.endswith('.png.meta'):
+                continue
+            png = os.path.join(dirpath, name[:-5])
+            if os.path.isfile(png):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, name), os.path.join(ROOT, 'unity')).replace('\\', '/')
+            notes.append(('orphan   ' if dry else 'removed  ') + rel + '  (no PNG beside it)')
+            if not dry:
+                os.remove(os.path.join(dirpath, name))
     for dirpath, _dirs, files in os.walk(SOURCE):
         for name in sorted(files):
             if not name.endswith('.png'):
@@ -441,6 +505,49 @@ def source_metas(dry: bool) -> list:
                 notes.append(('stale    ' if dry else 'repaired ') + rel + '  (' + why + ')')
     return notes
 
+
+
+# The TWO trees the mirror/source pair does not cover (v130.41, BUG-155):
+#   unity/Assets/Resources/fonts  -- the copy the runtime loads as Resources/fonts/monitor_font_5x7
+#   art/kit                       -- the repo's authoring copy of the same atlas
+# Both shipped a meta with no platform override, so Unity compressed the glyph atlas and the CRT read its
+# own letters through a filter. Small trees, and they were invisible because nothing walked them.
+EXTRA_TREES = (
+    os.path.join(ROOT, 'unity', 'Assets', 'Resources', 'fonts'),
+    os.path.join(ROOT, 'art', 'kit', 'fonts'),
+)
+
+
+def extra_metas(dry: bool) -> list:
+    """Walk the two small trees above and give every PNG a meta that pins it uncompressed and readable."""
+    notes = []
+    for tree in EXTRA_TREES:
+        if not os.path.isdir(tree):
+            continue
+        for name in sorted(os.listdir(tree)):
+            if not name.endswith('.png'):
+                continue
+            path = os.path.join(tree, name)
+            meta_path = path + '.meta'
+            want = texture_meta(unity_guid(os.path.relpath(path, ROOT).replace('\\', '/')))
+            if os.path.isfile(meta_path):
+                text = open(meta_path, encoding='utf-8').read()
+                if 'platformSettings:' in text and 'isReadable: 1' in text:
+                    continue
+                why = 'no per-platform override / not readable'
+            else:
+                text, why = '', 'no .meta at all'
+            if dry:
+                notes.append('missing  ' + os.path.relpath(path, ROOT) + '  (' + why + ')')
+                continue
+            guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')]
+            if not guid:
+                open(meta_path, 'w', encoding='utf-8').write(want)
+            else:
+                rebuilt = want.replace(unity_guid(os.path.relpath(path, ROOT).replace('\\', '/')), guid[0])
+                open(meta_path, 'w', encoding='utf-8').write(rebuilt)
+            notes.append('repaired ' + os.path.relpath(path, ROOT) + '  (' + why + ')')
+    return notes
 
 
 def manifest_slices() -> dict:
@@ -500,7 +607,7 @@ def main() -> int:
         print('FAIL: %s does not exist -- run tools/art/publish_to_unity.py first' % MIRROR)
         return 1
 
-    repair_notes = source_metas(args.check)
+    repair_notes = source_metas(args.check) + extra_metas(args.check)
     for n in repair_notes[:12]:
         print('   ', n)
     if repair_notes and not args.check:
@@ -508,7 +615,7 @@ def main() -> int:
 
     want_slices = manifest_slices()
     resliced = []
-    written, missing, already, fixed_readable = 0, [], 0, 0
+    written, missing, already, fixed_readable, pinned = 0, [], 0, 0, 0
     for dirpath, _dirs, files in os.walk(MIRROR):
         for name in sorted(files):
             if name.endswith('.wav'):
@@ -538,8 +645,23 @@ def main() -> int:
                 # rects. A Single import loads as one 768x216 sprite with no slices, and the game asks
                 # Resources.LoadAll for the slices -- which is his black Game view.
                 want = want_slices.get(rel)
+                # BUG-155: `textureCompression: 0` at the top of the meta is the DEFAULT, not the setting.
+                # Unity 6 ships the per-platform list (format -1 = automatic -> block-compressed), so every
+                # sprite the player's editor imported got squashed and the light's exact-rgb lookup stopped
+                # finding the palette. One branch, before every other case, so nothing can route around it.
+                if 'platformSettings:' not in text:
+                    if args.check:
+                        missing.append(rel + ' (no per-platform override -- Unity will block-compress it)')
+                        continue
+                    guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')][0]
+                    with open(meta_path, 'w', encoding='utf-8') as fh:
+                        fh.write(readable_meta(guid, rel) if is_readable
+                                 else sprite_meta(guid, readable=('isReadable: 1' in text), rects=want))
+                    pinned += 1
+                    continue
                 if want:
-                    if mode_of(text) == 2 and slices_of(text) == len(want):
+                    # ...and the platform override, or Unity block-compresses the sheet (BUG-155).
+                    if mode_of(text) == 2 and slices_of(text) == len(want) and 'platformSettings:' in text:
                         continue
                     if args.check:
                         missing.append('%s (imported as %s, needs Multiple with %d slice(s))'
@@ -550,8 +672,9 @@ def main() -> int:
                         fh.write(sprite_meta(guid, readable=False, rects=want))
                     resliced.append(rel)
                     continue
-                if is_readable and 'isReadable: 1' in text and (is_atlas(rel) or 'spriteMode: 1' in text):
-                    continue                                  # readable sprite: nothing to do
+                if (is_readable and 'isReadable: 1' in text and 'platformSettings:' in text
+                        and (is_atlas(rel) or 'spriteMode: 1' in text)):
+                    continue                    # readable sprite, and pinned uncompressed: nothing to do
                 if stale_reason(text) and not (is_readable and 'isReadable: 1' in text):
                     why = stale_reason(text)
                     if args.check:
@@ -578,6 +701,9 @@ def main() -> int:
                 fh.write(texture_meta(unity_guid(rel)) if is_readable else sprite_meta(unity_guid(rel)))
             written += 1
 
+    if pinned:
+        print('%d .meta file(s) pinned uncompressed per platform (textureCompression: 0 alone is not enough)'
+              % pinned)
     if fixed_readable:
         print('made %d existing sprite(s) readable for in-game compositing' % fixed_readable)
     if resliced:

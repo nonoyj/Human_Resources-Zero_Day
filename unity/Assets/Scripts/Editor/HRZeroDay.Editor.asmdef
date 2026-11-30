@@ -1,7 +1,7 @@
 {
     "name": "HRZeroDay.Editor",
     "rootNamespace": "HRZeroDay.EditorTools",
-    "references": ["HRZeroDay.Core", "HRZeroDay.Game", "Unity.2D.Sprite.Editor"],
+    "references": ["HRZeroDay.Core", "HRZeroDay.Game"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

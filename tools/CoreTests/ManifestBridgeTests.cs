@@ -509,21 +509,42 @@ namespace HRZeroDay.Tests
             if (!Directory.Exists(root)) return "FAIL  unity/Assets is missing";
             var metas = Directory.GetFiles(root, "*.png.meta", SearchOption.AllDirectories);
             if (metas.Length < 100) return "FAIL  only " + metas.Length + " png metas found; expected hundreds";
+            // v130.41, BUG-155. THE PLAYER'S RUN FOUND WHAT MINE COULD NOT: 361 of 370 metas "failed" on his
+            // machine against 0 on mine, because the working tree was green and the COMMITTED tree was not --
+            // my gate read the tree I had just repaired, not the tree I had shipped. Two lessons, one check:
+            //   1. ask the question in the form Unity asks it. `textureCompression: 0` is the top-level
+            //      DEFAULT; Unity 6 ships the per-platform `platformSettings` list, where `textureFormat: -1`
+            //      means "automatic" and automatic means BLOCK-COMPRESSED. A meta without that list is
+            //      compressed no matter what the line above it says.
+            //   2. a .meta with no PNG beside it is a ghost Unity re-creates on every import (BUG-156).
             var bad = new List<string>();
+            var orphans = new List<string>();
             foreach (var path in metas)
             {
-                if (File.ReadAllText(path).Contains("textureCompression: 0")) continue;
+                if (!File.Exists(path.Substring(0, path.Length - 5))) orphans.Add(Path.GetFileName(path));
+                var text = File.ReadAllText(path);
+                if (text.Contains("platformSettings:") && text.Contains("textureCompression: 0")) continue;
                 bad.Add(Path.GetFileName(path));
+            }
+            if (orphans.Count > 0)
+            {
+                orphans.Sort(StringComparer.Ordinal);
+                return "FAIL  " + orphans.Count + " .meta file(s) have no PNG beside them (first: " + orphans[0] +
+                       "). Unity treats an orphan meta as a deleted asset and re-imports it every time. " +
+                       "Run: python tools/art/write_unity_metas.py";
             }
             if (bad.Count > 0)
             {
                 bad.Sort(StringComparer.Ordinal);
-                return "FAIL  " + bad.Count + " of " + metas.Length + " sprite metas do not pin " +
-                       "textureCompression: 0 (first: " + bad[0] + "). Unity will block-compress them, the " +
-                       "dither will drift off the palette, and the light will skip every surface it drifts on.";
+                return "FAIL  " + bad.Count + " of " + metas.Length + " sprite metas do not pin an uncompressed " +
+                       "per-platform override (first: " + bad[0] + "). `textureCompression: 0` alone is the " +
+                       "DEFAULT and Unity 6 ignores it for sprites: without a platformSettings list with " +
+                       "textureCompression: 0, the editor block-compresses the sheet, the dither drifts off the " +
+                       "palette, and the light -- an exact-rgb lookup -- skips every surface it drifts on. " +
+                       "Run: python tools/art/write_unity_metas.py";
             }
-            return "PASS  all " + metas.Length + " sprite metas are uncompressed: the room's pixels are the " +
-                   "PNG's pixels when the light reads them";
+            return "PASS  all " + metas.Length + " sprite metas pin an uncompressed platform override: the " +
+                   "room's pixels are the PNG's pixels when the light reads them";
         }
 
         private static string CheckTheMenuRoomIsReadable()

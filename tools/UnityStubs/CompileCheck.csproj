@@ -20,8 +20,6 @@
     <!-- Package stubs (Unity.InputSystem) are compiled HERE and only here. Unity never builds this
          project, so the engine stub file stays free of package namespaces (ASSEMBLY-RULES.md). -->
     <Compile Include="InputSystemStubs.cs" />
-    <!-- Package stubs #2: the 2D Sprite data provider. See AssetProviderStubs.cs for why this is allowed. -->
-    <Compile Include="AssetProviderStubs.cs" />
     <Compile Include="../../unity/Assets/Scripts/Core/**/*.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/**/*.cs" />
     <Compile Include="../../unity/Assets/Scripts/Editor/**/*.cs" />

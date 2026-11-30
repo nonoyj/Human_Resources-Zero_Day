@@ -15,7 +15,13 @@ namespace HRZeroDay.Game.Interaction
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void StartGame()
         {
-            if (UnityEngine.Object.FindFirstObjectByType<DeskBootstrap>() != null) return;
+            // v130.41: every Play writes its own facts to Library/HRZeroDay-runtime.txt. The player reports with
+            // a screenshot of three console lines; this file is what turns that into a diagnosis. It is a read
+            // of state the game already has, wrapped so that it can never be the reason Play fails.
+            var existing = UnityEngine.Object.FindFirstObjectByType<DeskBootstrap>();
+            EnterPlayMode.Record(existing != null ? "play.from-saved-scene" : "play.from-empty-scene",
+                EnterPlayMode.DescribeInput());
+            if (existing != null) return;
 #if !UNITY_EDITOR
             // A phone has no Editor console, so a message there is a message to nobody. The desk itself
             // already says what to do (HUD line 3), which is where the player will look.
@@ -40,6 +46,8 @@ namespace HRZeroDay.Game.Interaction
                 // v130.1: the old text here said "Run HR//0D > Setup Project" -- which has never once been
                 // the fix, and cost the player 40 minutes at a time (orders/09 G3). What an actionable error
                 // actually needs is: what failed, where, and what to send me.
+                EnterPlayMode.Record("play.boot-failed", "exception    " + ex.GetType().Name + ": " + ex.Message +
+                    "\n" + (ex.StackTrace ?? string.Empty).Split('\n')[0]);
                 Debug.LogError("[HR//0D] could not start the game: " + ex.Message +
                                "\n  at " + (ex.StackTrace ?? string.Empty).Split('\n')[0] +
                                "\n\nSend me gate-v130.log. If this says a sprite or a frame is missing, run " +

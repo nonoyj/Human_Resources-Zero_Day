@@ -17,6 +17,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="ManifestBridgeTests.cs" />
+    <Compile Include="RepoShapeTests.cs" />
     <Compile Include="DaylightTests.cs" />
     <Compile Include="SweepTests.cs" />
     <Compile Include="SweepScriptTests.cs" />
@@ -60,6 +61,7 @@
     <Compile Include="../../unity/Assets/Scripts/Game/Audio/*.cs" />
     <!-- v130.40: HrLog. MenuView and ScreenLight print through it, and both are compiled here. -->
     <Compile Include="../../unity/Assets/Scripts/Game/HrLog.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/EnterPlayMode.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Applicant/*.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/MonitorScreenView.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Layout/*.cs" />
@@ -83,7 +85,6 @@
     <!-- Package stubs live in their own file, included here and ONLY here: Unity never compiles
          anything under tools/, so the engine stubs stay package-free (ASSEMBLY-RULES.md). -->
     <Compile Include="../UnityStubs/InputSystemStubs.cs" />
-    <Compile Include="../UnityStubs/AssetProviderStubs.cs" />
     <Compile Include="GameDataTests.cs" />
     <Compile Include="MonitorScreenTests.cs" />
     <Compile Include="MonitorScreenRasterTests.cs" />

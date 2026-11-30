@@ -295,11 +295,18 @@ try {
         # rule 2, written because a stub that invents a package type makes this gate green while Unity refuses
         # to compile and opens in Safe Mode. SpriteSlicer needs the sprite data provider (Unity 6 removed
         # TextureImporter.spritesheet, BUG-153) and com.unity.2d.sprite was already a dependency.
+        # v130.41: the exception is GONE, and the gate that enforced it went with it. v130.40 shipped both the
+        # stub file and the asmdef reference, and the player's editor then refused to enter Play mode with 25
+        # errors -- a package namespace reached through a `using` is a hard compile dependency, and no gate in
+        # this repo can prove that a package reference resolves on HIS machine. SpriteSlicer now reaches the
+        # provider by reflection and has no `using` for it, so nothing here needs the exception. If the stub file
+        # ever comes back, the check below fails: silence is how the last one shipped by accident.
         $providerStubs = Join-Path $repo 'tools\UnityStubs\AssetProviderStubs.cs'
         if (Test-Path -LiteralPath $providerStubs) {
             $editorAsmdef = Get-Content (Join-Path $repo 'unity\Assets\Scripts\Editor\HRZeroDay.Editor.asmdef') -Raw
             if ($editorAsmdef -notmatch 'Unity\.2D\.Sprite\.Editor') {
-                $offenders += 'AssetProviderStubs.cs exists but the Editor asmdef does not reference Unity.2D.Sprite.Editor'
+                $offenders += ('AssetProviderStubs.cs exists again: a package namespace must be reached by ' +
+                               'reflection, not stubbed and `using`-ed (BUG-157 -- it blocked his Play mode)')
             }
             $used = Get-ChildItem (Join-Path $repo 'unity\Assets\Scripts\Editor') -Filter *.cs |
                     Where-Object { (Get-Content $_.FullName -Raw) -match 'UnityEditor\.U2D\.Sprites' }
@@ -443,17 +450,25 @@ try {
         }
         $slicer = Join-Path $editorDir 'SpriteSlicer.cs'
         $asmdef = Join-Path $editorDir 'HRZeroDay.Editor.asmdef'
+        # THE RULE CHANGED DIRECTION IN v130.41. v130.40 required the Editor asmdef to REFERENCE
+        # Unity.2D.Sprite.Editor, and the player's editor answered with 25 compile errors and a blocked Play
+        # mode: a package reference is a hard compile dependency, and whether it resolves depends on HIS editor,
+        # not on this gate. SpriteSlicer now reaches the provider by reflection, so the asmdef must NOT
+        # reference the package and no file may `using` it. Demanding the absence is the check that keeps the
+        # old shape from coming back.
         if (Test-Path -LiteralPath $slicer) {
-            if (-not (Test-Path -LiteralPath $asmdef)) {
-                $bad += 'SpriteSlicer.cs needs HRZeroDay.Editor.asmdef to reference Unity.2D.Sprite.Editor'
-            } elseif ((Get-Content $asmdef -Raw) -notmatch 'Unity\.2D\.Sprite\.Editor') {
-                $bad += 'HRZeroDay.Editor.asmdef does not reference Unity.2D.Sprite.Editor -- "using UnityEditor.U2D.Sprites" fails with CS0234 on the player box'
+            $slicerCode = [regex]::Replace((Get-Content $slicer -Raw), '(?m)//.*$', '')
+            if ($slicerCode -match 'using\s+UnityEditor\.U2D\.Sprites') {
+                $bad += 'SpriteSlicer.cs has a `using UnityEditor.U2D.Sprites` -- that is a hard package dependency and it blocked his Play mode (BUG-157); reach it by reflection'
+            }
+            if ((Test-Path -LiteralPath $asmdef) -and ((Get-Content $asmdef -Raw) -match 'Unity\.2D\.Sprite\.Editor')) {
+                $bad += 'HRZeroDay.Editor.asmdef references Unity.2D.Sprite.Editor again -- nothing needs it since SpriteSlicer went reflection-only (BUG-157)'
             }
         }
         if ($bad.Count -gt 0) {
             $failed++
             foreach ($b in $bad) { Write-Host "  [FAIL] $b" -ForegroundColor Red }
-        } else { OK 'sprite slices are written through the one API Unity 6 still honours' }
+        } else { OK 'sprite slices go through reflection, so no package reference can block a compile' }
 
     S 'assets the game reads pixels from are imported readable'
         $bad = @()

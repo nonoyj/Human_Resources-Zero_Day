@@ -34,6 +34,7 @@ internal static class Program
         lines.AddRange(ScreenMetricsTests.RunAll());   // one source of truth for the glass grid
         lines.AddRange(PaperworkTests.RunAll());       // slow-clock ruling, one-read ruling, letter generation
         lines.AddRange(ManifestBridgeTests.RunAll());  // json -> Unity: serializable, frame names, rects
+        lines.AddRange(RepoShapeTests.RunAll());       // v130.41: asmdef vs code, and every asset has a .meta
         lines.AddRange(DaylightTests.RunAll());        // day -> dusk -> night, from the shift clock
         lines.AddRange(InteractionTests.RunAll());     // hotspots, evidence ledger, tool budget
         lines.AddRange(SweepTests.RunAll());           // after-hours sweep: one trace per wrong hire

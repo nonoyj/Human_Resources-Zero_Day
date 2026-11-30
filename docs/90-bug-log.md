@@ -3972,3 +3972,90 @@ could not be read is an error, once.
 
 **The "no audio listeners" line** was `GameBoot` creating a camera without the listener Unity expects on one.
 `EnsureCamera()` adds it. Same gate as BUG-152 (`... and every camera it builds is tagged and heard`).
+
+## BUG-155 -- 361 of 370 metas were block-compressed on his machine
+
+His gate log, first line of the run:
+
+    FAIL  361 of 370 sprite metas do not pin textureCompression: 0 (first: app_human_bait_a_192x216.png.meta)
+
+Mine said `PASS: all 195 runtime images have import settings` on the same commit.
+
+**Why he was right and I was green.** Two separate faults, and the second is the one that cost rounds:
+
+1. `textureCompression: 0` at the top of a TextureImporter meta is the *default*, not the setting. Unity 6
+   ships a per-platform `platformSettings` list, and its `textureFormat: -1` means "automatic", which means
+   **block-compressed**. A meta with no platform list is compressed no matter what the line above it says.
+   Every sprite in the tree was in that state, and the light -- an exact-RGB table lookup -- was reading
+   pixels that had drifted off the palette.
+2. `write_unity_metas.py` had three early exits that returned "nothing to do" for anything already readable,
+   and walked only the mirror and the source folders. So 87 metas were never even looked at, and `--check`
+   reported PASS about a tree it had skipped.
+
+**The fix:** `ImageMeta` now writes the platform list (`platformSettings`, serializedVersion 3,
+`buildTarget: DefaultTexturePlatform`, `textureCompression: 0`) next to the top-level pin; `stale_reason`
+treats a meta without that list as stale; the three fast paths now ask for it; and two trees that were never
+walked (`Assets/Resources/fonts`, `art/kit/fonts`) are covered. **370 of 370** metas now pin it.
+
+**The gate that should have caught it** is `EverySpriteMetaIsUncompressed` in `tools/CoreTests/ManifestBridgeTests.cs`.
+It now requires `platformSettings`, not the word `textureCompression`. Negative control: strip the list from
+`monitor_M.png.meta` and it fails with that one file named.
+
+## BUG-156 -- a .meta with no PNG beside it
+
+Found while fixing BUG-155: `Assets/Art/Kit/menu/` carried `glow_lamp.png.meta`, `glow_tube.png.meta` and
+`glow_window.png.meta`, and those three PNGs exist only in the runtime mirror. Unity treats an orphan meta as
+a deleted asset with a pending import and re-emits it forever.
+
+The gate could not see it **because of the direction it looked**: it walked PNGs and asked for their metas, so
+a meta with no PNG was invisible by construction. It now walks both ways. The writer deletes them and says so.
+
+## BUG-157 -- 25 compile errors and a Play mode he could not enter
+
+His screenshot: **`All compiler errors have to be fixed before you can enter playmode!`**, Console badge
+**25 errors**, and the three visible console lines all describing a setup that had SUCCEEDED.
+
+**What I could not do:** see the errors. The round shipped a screenshot with no error text in it, and I spent
+this round guessing: asmdef references, C# version, package resolution, stub gaps. Two of those guesses were
+wrong and are worth writing down as wrong:
+
+- `HRZeroDay.Core.asmdef` says `noEngineReferences: true`, and 25 of 29 Core files *mention* UnityEngine. It
+  looked like a perfect match for "25 errors". **It is not a bug:** every mention is in a prose comment, the
+  code uses no engine type, and I verified by compiling Core alone against the stubs with **0 errors**. Fixed
+  anyway (Core is compiled with the engine available, because that is honest), but it was not the cause.
+- Unity 6 compiles **C# 9** and the .NET 8 SDK defaults to **C# 12**, so the gate could pass syntax Unity
+  rejects. Game + Core compile clean at `LangVersion 9` too. Not the cause either -- but the gate now pins 9,
+  because that mismatch is a real trap for the next round.
+
+**What did ship, and is the most likely cause:** v130.40 added `using UnityEditor.U2D.Sprites;` to
+`SpriteSlicer.cs` plus an asmdef reference to `Unity.2D.Sprite.Editor`. A package namespace in a `using` is a
+hard compile dependency on *his* editor, and nothing in this repo can prove it resolves there. That is the
+only new compile-unit-level change in the round, and it is the only thing that was in the Editor assembly.
+
+**The fix:** `SpriteSlicer` now reaches the sprite data provider **by reflection** -- no `using`, no asmdef
+reference, and if the types are absent it logs one line and returns 0 instead of stopping the build. The
+package is not required for correctness anyway: the slices are declared in the `.meta` files, which is what
+Unity imports. `AssetProviderStubs.cs` is **deleted**.
+
+**Three gates, all new, all negative-controlled:**
+
+- `tools/check_asmdefs.py` -- reads every `.asmdef` against the `using`s of the 83 files inside it. Bans
+  `noEngineReferences: true` over engine code, UnityEditor outside an Editor-only assembly, and any `using`
+  of a package namespace. Wired into `RUN-v130.40.ps1`.
+- `tools/CoreTests/RepoShapeTests.cs` -- the same asmdef rule, plus "every `.cs`/`.json`/`.asmdef` under
+  `Assets` has a committed `.meta`". That last one found **117** files with no meta, including every script:
+  inside a generated scene a script is referenced by a GUID that only exists in its `.meta`, so a fresh clone
+  was inventing new GUIDs on every machine.
+- `Test-ArtPipeline.ps1` -- the BUG-153 section was demanding the *presence* of the package reference. It now
+  demands its **absence**, which is the rule that keeps this from coming back.
+
+## BUG-158 -- the report I get is a screenshot of three lines
+
+Standing complaint, now addressed with code instead of a request. `unity/Assets/Scripts/Game/EnterPlayMode.cs`
+writes `Library/HRZeroDay-runtime.txt` on every Play: Unity version, every camera with its tag, and whether
+`Camera.main` / `Mouse.current` / `Keyboard.current` exist -- the three facts that decide whether a pointer can
+work at all. `unity/Assets/Scripts/Editor/Diagnostics.cs` adds three menu items: **Write Diagnostics File**,
+**Copy Errors to Clipboard**, and **Open Runtime Log**; and a failed compile writes
+`Library/HRZeroDay-diagnostics.txt` by itself, with every console error line and every `.asmdef` in it.
+
+A screenshot of a console can be three lines. A file cannot.
