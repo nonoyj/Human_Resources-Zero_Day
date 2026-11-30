@@ -31,8 +31,12 @@ CELL_W = (GLYPH_W + LETTER_GAP) * SCALE                        # 14
 CELL_H = (GLYPH_H + LINE_GAP) * SCALE                          # 20
 PAGE_W, PAGE_H = 480 - 2 * MARGIN, 270 - 2 * MARGIN           # 456 x 246 paper
 TEXT_W, TEXT_H = PAGE_W - 2 * INSET, PAGE_H - 2 * INSET       # 440 x 230 text area
-COLS = (TEXT_W + LETTER_GAP * SCALE) // CELL_W                # 31
-BODY_ROWS, TOTAL_ROWS = 5, 11
+# v130.32 (BUG-128): the page's line is 29 cells -- the paper's 31 less nothing gained, because the pen now starts
+# three cells in (LetterLayout.Cols = 29, PROSE_LEFT = 55). The spine's gutter is drawn, not printed.
+COLS = 28
+BODY_ROWS, TOTAL_ROWS = 5, 10
+# v130.32 (BUG-128): the prose starts AFTER the flag spine, on a cell boundary. LetterLayout.PROSE_LEFT.
+PROSE_CELLS = 3
 
 CLEAN = ("Dear Ms Santos,\n\nWe reviewed your application for the data entry post and would like to "
          "invite you for an interview on Monday at nine in the morning. Please bring one government "
@@ -63,8 +67,16 @@ def wrap(text, cols=COLS):
 
 
 def page_lines(body, title, signature='Regards, Northstar Logistics', page=1, pages=1):
-    """Mirrors LetterPage.ToLines: title, rule, body, sign-off, the flag prompt, the way out."""
-    lines = [(title, 'warn'), ('-' * COLS, 'line')]
+    """Mirrors LetterPage.ToLines: title, RULE (with the sheet number), body, sign-off, flag prompt.
+
+    v130.32 (BUG-127): there is no copy row. The old one printed "CLOSE PREV NEXT n/m" at 2x, one row above
+    three 1x pads, and the player pressed the words. The sheet number moved to the rule's right end.
+    """
+    rule = '-' * COLS
+    if pages > 1:
+        num = '%d/%d' % (page, pages)
+        rule = '-' * max(0, COLS - len(num) - 1) + ' ' + num
+    lines = [(title, 'warn'), (rule, 'line')]
     lines += [(l, 'text') for l in body]
     if signature:                                   # a gap, then the sign-off, under the prose
         if len(lines) + 2 <= TOTAL_ROWS - 2:
@@ -74,8 +86,6 @@ def page_lines(body, title, signature='Regards, Northstar Logistics', page=1, pa
     while len(lines) < wanted:
         lines.append(('', 'text'))
     lines.append(('> FLAG WHAT IS WRONG', 'warn'))
-    lines.append(('CLOSE   PREV   NEXT   %d/%d' % (page, pages), 'muted') if pages > 1
-                 else ('CLOSE   ONE SHEET, NO MORE PAGES', 'muted'))
     return lines
 
 
@@ -108,7 +118,7 @@ def render(scam=False, short=False, title='COVER LETTER  MARIA SANTOS'):
         if not text:
             y += CELL_H; continue
         if y + CELL_H > PAGE_H - INSET: break
-        pen = INSET
+        pen = INSET + PROSE_CELLS * CELL_W          # v130.32: the spine's gutter, in cells
         ink = pal.get(PAPER_INKS.get(colour, 'ink'), pal['ink'])
         for ch in text[:COLS]:
             o = rects.get(ch) or rects.get(ch.upper())
@@ -139,11 +149,36 @@ def render(scam=False, short=False, title='COVER LETTER  MARIA SANTOS'):
 
 # ---- v130.29: THE MOBILE PADS. The numbers are HudRules' own, copied here for the render only --
 # TurnY 184, TurnW 56, TurnH 16, TurnPrevX 20, TurnNextX 392, inside the page's paper.
-TURN_W, TURN_H, TURN_Y = 74, 12, 240        # v130.31 (BUG-121): the standard control row
+TURN_W, TURN_H, TURN_Y = 74, 26, 232        # v130.32 (BUG-127): the band, 26 px, thumb-sized
 TURN_NEXT_X, TURN_PREV_X = 390, 312           # v130.31: NEXT right-most, PREV beside it
 CLOSE_X, CLOSE_W = 238, 70                    # v130.31: the exit is the row's left-most control
 MARGIN_X = MARGIN
 PLATE_X, PLATE_Y, PLATE_W, PLATE_H = 6, 26, 74, 16
+
+
+# v130.32 (BUG-128): HudRules' own spine -- 24x20 tabs at x 14, from y 46, 4 px apart, each printing its flag.
+FLAG_X, FLAG_Y0, FLAG_W, FLAG_H, FLAG_GAP = 14, 46, 24, 20, 4
+FLAG_WORDS = ['MON', 'PRE', 'TEM', 'REF', 'SIG']
+
+
+def draw_spine(canvas, metrics, pal):
+    """The five flag tabs, in the rects HudRules.Objects() draws them, with their own names on them."""
+    from PIL import ImageDraw
+    atlas = Image.open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.png')).convert('RGBA')
+    rects = {g['ch']: (g['x'], g['y']) for g in metrics['glyphs']}
+    draw = ImageDraw.Draw(canvas)
+    for i, word in enumerate(FLAG_WORDS):
+        y = FLAG_Y0 + i * (FLAG_H + FLAG_GAP)
+        draw.rectangle([FLAG_X, y, FLAG_X + FLAG_W - 1, y + FLAG_H - 1],
+                       fill=(46, 46, 54, 255), outline=pal['line'])
+        tx = FLAG_X + (FLAG_W - (len(word) * (GLYPH_W + 1) - 1)) // 2
+        ty = y + (FLAG_H - GLYPH_H) // 2
+        for ch in word:
+            o = rects.get(ch)
+            if o:
+                g = atlas.crop((o[0], o[1], o[0] + GLYPH_W, o[1] + GLYPH_H))
+                canvas.paste(Image.new('RGBA', (GLYPH_W, GLYPH_H), pal['ink']), (tx, ty), g)
+            tx += GLYPH_W + 1
 
 
 def with_pads(page, metrics, pal, sheet=1, sheets=2):
@@ -177,7 +212,8 @@ def with_pads(page, metrics, pal, sheet=1, sheets=2):
 
     pad(TURN_NEXT_X, top(TURN_Y, TURN_H), TURN_W, TURN_H, 'NEXT', live=sheet < sheets)
     pad(TURN_PREV_X, top(TURN_Y, TURN_H), TURN_W, TURN_H, 'PREV', live=sheet > 1)
-    pad(CLOSE_X, top(TURN_Y, TURN_H), CLOSE_W, TURN_H, 'CLOSE FILE')   # v130.31: on the row
+    pad(CLOSE_X, top(TURN_Y, TURN_H), CLOSE_W, TURN_H, 'CLOSE FILE')   # on the band
+    draw_spine(canvas, metrics, pal)                                  # v130.32: the gutter, with names on it
     return canvas
 
 

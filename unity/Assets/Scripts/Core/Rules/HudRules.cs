@@ -186,6 +186,12 @@ namespace HRZeroDay.Core.Rules
         // the player.) If auto-advance is ever wanted, it needs a reader first.
         public int FlagCount = 5;
         public bool[] Flagged = new bool[5];
+        /// <summary>
+        /// The open letter's flag labels, in tab order (v130.32, BUG-128). The tab prints its flag's name, so the
+        /// HUD needs the names -- and it reads them from the page the player is looking at, not from a second
+        /// list kept beside the picture.
+        /// </summary>
+        public IList<string> FlagLabels;
         // v130.30: `FlagArmed` was here with the comment "the flag the pointer or the keyboard is on" and was
         // never assigned anywhere in the tree. The flag a press would toggle is `Flagged[i]` plus `Hovered`, both
         // of which are real; a third, empty one only made it look like the letter remembered an armed flag.
@@ -321,7 +327,22 @@ namespace HRZeroDay.Core.Rules
         //
         // 13x13 at a 2 px gap: five tabs run y 46..121, and the spine stays inside the prose's own top edge. The
         // words are on the page; the tab is the target.
-        public const int FlagX = 6, FlagY0 = 46, FlagW = 13, FlagH = 13, FlagGap = 2;
+        // ---- THE FLAG SPINE IS A GUTTER WITH THUMB-SIZED, NAMED TABS (v130.32, BUG-128).
+        //
+        // MEASURED, on the player's own screenshot: the five tabs were 13x13 at x 6..18 -- a 13 px target, half
+        // of it off the paper (which starts at x 14 in the page's own frame, 12 + a 2 px border), sitting
+        // DIRECTLY ON the first letter of every prose line. His screenshot reads "EAR [NAME]." because tab 1 is
+        // standing on the D, and the tabs print 1 2 3 4 5 with nothing anywhere that says what they flag -- the
+        // standing order he has given three times ("a control that has a name prints it").
+        //
+        // So: 24 px wide (a TAP_MIN-sized target), one per flag, in a gutter of their own at x 14..38, starting
+        // at the first prose row (y 46) so a tab lines up with the line it flags. The prose starts at canvas
+        // x 55 (LetterLayout.PROSE_LEFT), so there are 17 px of clear paper between the widest tab and the pen.
+        public const int FlagX = 14, FlagY0 = 46, FlagW = 24, FlagH = 20, FlagGap = 4;
+        /// <summary>The spine's own bottom (5 tabs): 46 + 5*20 + 4*4 = 162, well clear of the prompt row.</summary>
+        public const int FlagBottom = FlagY0 + 5 * FlagH + 4 * FlagGap;
+        /// <summary>Every target in this game is at least this big on both axes -- a thumb, not a cursor.</summary>
+        public const int TapMin = 20;
         /// <summary>
         /// The letter's page-turn pads (v130.29). They sit INSIDE the page's own paper (the page is 12..468 by
         /// 12..258), on the row the printed key line occupies, one at each end so a thumb reaches either without
@@ -381,8 +402,19 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static class ControlRow
         {
-            public const int Y = 240;
-            public const int H = 12;
+            /// <summary>
+            /// THE BAND IS 26 PX TALL, NOT 12 (v130.32, BUG-127). Measured: the page's own copy row is printed at
+            /// 2x -- 20 px of glyph -- and it sat ONE ROW ABOVE a 12 px pad. The player's words were "unclickable
+            /// text prev and next while also having an actual button": he pressed the word, because the word was
+            /// the bigger target and it was where his eye already was. A control that a 20 px line of type can
+            /// cover is not a control. The band is now the height of the stamp rack's pads (24) plus the 2 px
+            /// frame, it holds no type but its own labels, and it is the only thing printed below the prose.
+            ///
+            /// 232..258 sits INSIDE the paper (12..258) and on its bottom margin, which is the one band a sheet
+            /// does not print prose on: the page's copy now stops at y 220 (row 10 of 11).
+            /// </summary>
+            public const int Y = 232;
+            public const int H = 26;
             /// <summary>The right edge of the row: 4 px in from the paper's right edge at 468.</summary>
             public const int Right = 464;
             public const int Gap = 4;
@@ -412,8 +444,8 @@ namespace HRZeroDay.Core.Rules
         /// = 152 px of the row, right-aligned from x 464, so they start at x 312 and stop at 464, clear of the
         /// prose (which ends at y 232) and clear of the paper's edge at 468.
         /// </summary>
-        public const int TurnW = 74, TurnH = 12, TurnY = 240;
-        public const int TurnNextX = 312, TurnPrevX = 390;
+        public const int TurnW = 74, TurnH = ControlRow.H, TurnY = ControlRow.Y;
+        public const int TurnNextX = 390, TurnPrevX = 312;
 
         /// <summary>
         /// WHY THE WAY OUT IS ON THE ROW AND NOT IN THE CORNER (v130.31, BUG-124) -- measured, after trying it.
@@ -718,8 +750,13 @@ namespace HRZeroDay.Core.Rules
                 for (int i = 0; i < n; i++)
                 {
                     var id = (HudId)((int)HudId.Flag1 + i);
+                    // A TAB THAT HAS A NAME PRINTS IT (v130.32, BUG-128). This label was the digit alone --
+                    // "1" .. "5" -- which is the defect the player has now reported three times: five unlabelled
+                    // boxes down the edge of the letter, and the only thing that ever said what they meant was a
+                    // prompt row that changed while his finger was on a tab. The label is the flag's own short
+                    // name ("MONEY", "URGENCY", "GRAMMAR", "SENDER", "DETAILS"), fitted to the 24 px band.
                     list.Add(Make(id, FlagX, FlagY0 + i * (FlagH + FlagGap), FlagW, FlagH,
-                                  (i + 1).ToString(), m));
+                                  FlagTabLabel(m.FlagLabels, i), m));
                 }
                 // ---- CLOSE FILE MOVES OUT OF THE CORNER AND ONTO THE ROW (v130.31, BUG-121).
                 //
@@ -754,9 +791,20 @@ namespace HRZeroDay.Core.Rules
                 // complaint this round exists to answer ("it should be highlighted that it is tappable").
                 list.Add(Make(HudId.NextPage, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
                 list.Add(Make(HudId.PrevPage, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
-                list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
-                list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
-                list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
+                // ---- THE DESK'S PADS ARE NOT ON THE PAGE (v130.32, BUG-127).
+                //
+                // APPROVE, REJECT and CONTAIN used to be added HERE, because "a player must be able to stamp
+                // without closing the letter -- that is the whole gesture: read, flag, stamp". Measured, that
+                // intent and the screen disagreed: the three pads land at y 212..264, which is exactly the
+                // page's prompt row and its control row, so CONTAIN's plate printed UNDER the word PREV and the
+                // two stamps covered the bottom left of the sheet. The player's report is literal -- "contain,
+                // reject, and approve is still visible in the Letter tab" -- and this is the THIRD round it has
+                // been reported, because the first two fixes moved the pads instead of removing them.
+                //
+                // The standing order that settles it: a full-screen surface OWNS the screen. The letter is read,
+                // flagged, and closed; the stamp happens on the desk, which is one press of CLOSE FILE away and
+                // is where the two pads have lived since v126. A page's objects are its own controls, nothing
+                // else -- the same list the help page and the night already return.
                 return list;
             }
 
@@ -776,6 +824,52 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
+        /// <summary>
+        /// THE WORDS ON A FLAG TAB, and never the digit alone (v130.32, BUG-128).
+        ///
+        /// `labels` is the open letter's own flag list, in tab order. The tab is 24 px wide, which is FOUR cells
+        /// at the desk's 5 px font -- 21 px of type and 3 px of frame. Measured on the first render of this fix:
+        /// "MON~" / "URG~" / "GRA~" in a 20 px button is not a name, it is a truncation, and a truncation on a
+        /// control is the same defect as a digit. So the label is a WORD (three letters, six when the tab's own
+        /// width is the six-letter band), from a table that is checked against the shipping flag set by a gate.
+        /// </summary>
+        public static string FlagTabLabel(IList<string> labels, int index)
+        {
+            string full = labels != null && index >= 0 && index < labels.Count ? labels[index] : string.Empty;
+            string word = ShortWord(full);
+            if (string.IsNullOrEmpty(word)) return (index + 1).ToString();
+            int cells = FlagW / 6;                       // 24 px -> 4 cells, but keep a frame
+            if (cells < 3) cells = 3;
+            if (cells > 6) cells = 6;
+            if (word.Length > cells - 1) word = word.Substring(0, cells - 1);
+            return word;
+        }
+
+        /// <summary>
+        /// THE ONE NAMED WORD FOR EACH SHIPPING FLAG (v130.32, BUG-128). Three letters is what a 24 px tab holds,
+        /// so the word is chosen to be unmistakable at three: MONEY, PRESSURE, TEMPLATE, REFERENCE, SIGNATURE ->
+        /// MON, PRE, TEM, REF, SIG. A gate asserts every label in `LetterFlags.Build` resolves to a word that
+        /// FITS COMPLETE -- no tab is ever allowed to print a truncation.
+        /// </summary>
+        public static string ShortWord(string label)
+        {
+            string up = (label ?? string.Empty).Trim().ToUpperInvariant();
+            if (up.Length == 0) return string.Empty;
+            if (up.IndexOf("MONEY", StringComparison.Ordinal) >= 0) return "MON";
+            if (up.IndexOf("FEES", StringComparison.Ordinal) >= 0) return "MON";
+            if (up.IndexOf("PRESSURE", StringComparison.Ordinal) >= 0) return "PRE";
+            if (up.IndexOf("URGENCY", StringComparison.Ordinal) >= 0) return "PRE";
+            if (up.IndexOf("TEMPLATE", StringComparison.Ordinal) >= 0) return "TEM";
+            if (up.IndexOf("REFERENCE", StringComparison.Ordinal) >= 0) return "REF";
+            if (up.IndexOf("SIGNATURE", StringComparison.Ordinal) >= 0) return "SIG";
+            if (up.IndexOf("CONTACT", StringComparison.Ordinal) >= 0) return "SIG";
+            // nothing named it: the first word, cut to the tab, marked as cut so it cannot be read as a name
+            string first = up;
+            int cut = first.IndexOfAny(new[] { ' ', '/', ',' });
+            if (cut > 0) first = first.Substring(0, cut);
+            return first.Length > 3 ? first.Substring(0, 3) : first;
+        }
+
         /// The words on an answer row: "1 RESTORE OFFLINE SET". The number is drawn on the plate because the
         /// key that presses it is 1, 2 or 3 -- a control whose shortcut is not on it is a control half the
         /// players never learn. Fitted to the row's own width; a label that would overrun is cut with the

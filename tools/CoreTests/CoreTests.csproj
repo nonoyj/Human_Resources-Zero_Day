@@ -84,6 +84,10 @@
     <Compile Include="MonitorScreenRasterTests.cs" />
     <Compile Include="LetterViewTests.cs" />
     <Compile Include="HelpPageTests.cs" />
+    <!-- v130.32: the page gates. They paint the whole frame through GameHudObjects.PaintPage and drive the
+         router's own press path, because v130.31's gates asked the rules and the player's screenshots proved
+         the rules were not the question. -->
+    <Compile Include="PageTests.cs" />
     <Compile Include="ScreenMetricsTests.cs" />
     <Compile Include="PaperworkTests.cs" />
   </ItemGroup>

@@ -3198,3 +3198,70 @@ It is `muted` now: 4.48 on the same fill, three steps above `steel_3`, still pla
 Why it survived three UI passes: the gate that was supposed to protect it demanded the dead pad be QUIETER than a live
 one -- "grey means dead" implemented as "grey means invisible". It now enforces a contrast CAP (the dead pad may not be
 louder than a live one can be) AND a 3.0 FLOOR, so legibility cannot be traded away for quietness again.
+
+## BUG-127 (v130.32) -- THE DESK'S PADS WERE PAINTED ON THE LETTER, WHICH IS THE THIRD TIME HE SAID SO
+
+His words: "contain, reject, and approve is still visible in the Letter tab", and, of the copy under the prose,
+"unclickable text prev and next while also having an actual button".
+
+Both sentences are the same defect: **two kinds of thing in one band**. `HudRules.Objects` added APPROVE, REJECT and
+CONTAIN in letter mode on purpose ("read, flag, stamp, that is the whole gesture") and they land at y 212..264 -- the
+page's prompt row and its control row -- so CONTAIN's plate printed *under* the word PREV while the two stamps covered
+the bottom-left of the sheet. Above them, the page printed its own controls as a 2x row of type, `CLOSE   PREV   NEXT
+1/3`, which the painter then covered with three 1x pads.
+
+The fix is a rule, not a move: **a full-screen surface owns the screen.** No desk object may draw or accept a press
+while a page is up (the help page and the night already obeyed it; the letter now does too). A page's objects are its
+own controls -- CLOSE FILE, PREV, NEXT, and its flags. The stamp is one press of CLOSE FILE away, on the desk, where it
+lives. And the page prints no copy of its controls at all: the copy row is deleted, `TurnRow()` returns the empty
+string, and the sheet number moved onto the rule (`--------------- 1/3`).
+
+Measured, in the render this round's harness makes: the three pads are gone from the page, and both pads of the copy
+("PREV", "NEXT") exist only as plates.
+
+## BUG-128 (v130.32) -- THE FLAG SPINE WAS STANDING ON THE PROSE, AND THE TABS HAD NO NAMES
+
+His screenshot's first line reads `EAR [NAME].`: tab 1 is on the D. The tabs were 13x13 at x 6..18, the paper starts at
+x 14 and the prose at x 20 -- so a tab was half off the sheet and its right edge touched the first letter of the line.
+And they printed `1 2 3 4 5`: five unlabelled 13 px boxes, the thing he has now reported three times ("a control that
+has a name prints it").
+
+The spine is a gutter now: 24x20 tabs (a thumb, not a cursor) at x 14..38, from the first prose row, naming their own
+flags -- **MON / PRE / TEM / REF / SIG** for the five shipping flags. The prose starts at canvas x 55 and wraps to 28
+cells. The word table is three letters because that is what the band holds; a gate asserts every shipping flag
+resolves to a complete word, so a truncation (`MON~`) fails like a digit does.
+
+## BUG-129 (v130.32) -- THE LETTER'S PROSE WAS PAINTED IN THE MONITOR'S INK
+
+Measured on his screenshot and then on this round's own first render: "I HAVE REVIEWED YOUR REQUIREMENTS" is pale blue
+on cream. `PaperInks()` -- the paper's own palette remap, written in v130.6 -- was applied to the paper's FRAME and
+never to the words: `Paint` handed `TextPanel` the HUD's glyph source, which carries the CRT palette, so every key the
+page prints resolved to the monitor's near-white. The Python preview never showed it because the preview applies
+`PAPER_INKS` itself; the game did not.
+
+The painter builds its pen from the paper inks, every paint. This is the reason `PageDump` exists: a preview that
+prettifies what the painter does hides exactly this class of fault.
+
+## BUG-130 (v130.32) -- THE LETTER PAGE DID NOT SWALLOW KEYS OR PRESSES
+
+The help page has been a mode since BUG-112. The letter had not: `A` reached the desk as APPROVE *and* means PREV on a
+page, so a player turning back a sheet **stamped the applicant he had not finished reading**; a press that missed a pad
+fell through to the monitor's power switch, the lamp and the applicant's hotspots. `GameInputRouter` now has the same
+branch for the letter that the help page has -- A/LEFT is PREV, D/RIGHT is NEXT, 1..5 tick a flag, L/X/ESC close, and
+every other key answers with the deny cue instead of doing something behind a sheet. `DispatchPointer` swallows what the
+page's objects do not take, with one predicate for both pages.
+
+The gate that could not have existed at v130.31: `PageTests.EveryPaintedPadAnswersAtItsOwnCentre` drives the router's
+own `EncodePressForTest` -- its real screen->canvas->hit path, extracted rather than copied -- at the centre of every
+live pad on both pages at three window shapes.
+
+## BUG-131 (v130.32) -- THE SHEET WAS THE SCREEN
+
+The letter was painted into the full 480x270 buffer, so the cream ran to all four edges and the desk around the page
+was gone -- while `LetterLayout` said 456x246 at (12,12) and `TextRect` inset it by 8. The paint had drifted from the
+layout for versions because nothing measured a frame; the control band was the last 26 px of the *screen* rather than
+the sheet's bottom margin.
+
+The page is painted at the sheet's own size and composited at the sheet's rect. `PageTests.TheSheetIsASheetNotTheScreen`
+paints into a cleared buffer and asserts the painted extent IS the sheet's rect: one pixel outside and the desk is being
+covered.

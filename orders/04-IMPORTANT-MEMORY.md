@@ -6,6 +6,30 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-04 (v130.32) -- a page owns the screen, and it is a sheet
+
+Six defects, one batch, all from his three screenshots and one sentence each:
+
+1. "contain, reject, and approve is still visible in the Letter tab." -> `HudRules.Objects` no longer adds a single
+   desk object in letter mode. A page's objects are its own controls. The stamp is one press of CLOSE FILE away.
+2. "unclickable text prev and next while also having an actual button." -> the page's copy row is DELETED, on the letter
+   and on the help page. The sheet number rides the rule / the heading. The band is 26 px and carries nothing but pads.
+3. "the pads are there but unclickable" -> they were 12 px under 20 px type, and A meant APPROVE as well as PREV. The
+   band is thumb-sized, and `GameInputRouter` now treats the letter as a mode (BUG-130).
+4. The flag spine stood on the prose ("EAR [NAME].") and printed 1 2 3 4 5. It is a gutter now: 24x20 tabs at x 14,
+   named MON / PRE / TEM / REF / SIG, prose at x 55, 28 cells.
+5. The letter's prose was painted in the MONITOR's ink (pale blue on cream) since v130.6 -- `PaperInks` went to the
+   frame and never to the words (BUG-129).
+6. The sheet was painted full-screen, so the desk around the page was gone (BUG-131).
+
+**The instrument that matters from this round:** `tools/UnityStubs/PageDump.cs` paints the real pages through the real
+painters and writes the PNG. Every one of the six defects above is visible in ONE render of it, and not one of them was
+visible to any of the 309 gates v130.31 shipped. When the question is "what does the player see", the answer has to come
+from a painted frame -- not from the rules, and not from a preview script that applies its own inks.
+
+Gates added: PageTests (7) -- no desk pad on a page, no type in the band, prose clear of the spine, every painted pad
+answers at its own centre through the router's own press path, thumb-sized controls, named tabs, sheet-not-screen.
+
 ## 2026-12-03 (v130.31 -- the page whose buttons were never painted, and the interface standard)
 
 - **"For the help, the next button can't be tapped, also it should be highlighted that it is tappable."** ->

@@ -60,8 +60,7 @@ namespace HRZeroDay.Game.Desk
                     "TAB: THE ALERTS BOARD. THERE IS",
                     "NO EMAIL HERE. THE INBOX IS THE",
                     "BOARD IN THE WALL BEHIND YOU.",
-                    "H OR THE PLATE: THIS PAGE",
-                    "CLOSE   PREV   NEXT   1/2"
+                    "H OR THE PLATE: THIS PAGE"
                 },
                 new List<string>
                 {
@@ -73,8 +72,7 @@ namespace HRZeroDay.Game.Desk
                     "1 2 3 4 5 TICK A LETTER FLAG",
                     "",
                     "A TAP IS DOWN AND UP IN ONE",
-                    "PLACE. A HOLD NEVER STAMPS.",
-                    "CLOSE   PREV   NEXT   2/2"
+                    "PLACE. A HOLD NEVER STAMPS."
                 }
             };
         }
@@ -118,8 +116,14 @@ namespace HRZeroDay.Game.Desk
         public const int LineH = (MonitorScreen.GlyphH + MonitorScreen.LineGap) * Scale;     // 20
         /// <summary>Characters across the page at this scale (31, the letter's own budget).</summary>
         public const int Cols = 31;
-        /// <summary>Full lines the page prints (11).</summary>
-        public const int Rows = 11;
+        /// <summary>
+        /// Full lines the page prints (10, not 11 -- v130.32, BUG-127).
+        ///
+        /// Row 11 ends at y 240, which is INSIDE the control band (232..258) now that the band is thumb-sized.
+        /// A page may not print type under its own controls, so the budget is one row shorter and the page
+        /// counter -- the only thing the old last line carried that is not on a pad -- went up to the heading.
+        /// </summary>
+        public const int Rows = 10;
 
         /// <summary>
         /// Paints the page into a canvas-sized buffer. Returns the number of glyph pixels drawn, so a gate can
@@ -140,7 +144,15 @@ namespace HRZeroDay.Game.Desk
             if (pages.Count == 0) return 0;
             if (index < 0) index = 0;
             if (index >= pages.Count) index = pages.Count - 1;
-            return Draw(buffer, w, h, palette, glyphs, pages[index]);
+            // ---- THE SHEET NUMBER IS PART OF THE HEADING (v130.32, BUG-127).
+            //
+            // It used to be the last line of the copy, printed next to the words PREV and NEXT, where it read as
+            // a third control -- and it was drawn 20 px ABOVE the pads that do the job. A sheet number belongs
+            // on the sheet's first line, and the same rule as the letter's letterhead puts it there.
+            var lines = new List<string>(pages[index]);
+            if (lines.Count > 0)
+                lines[0] = Headline(lines[0], index + 1, pages.Count);
+            return Draw(buffer, w, h, palette, glyphs, lines);
         }
 
         public static int Draw(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette,
@@ -172,6 +184,23 @@ namespace HRZeroDay.Game.Desk
                 top += LineH;
             }
             return painted;
+        }
+
+        /// <summary>
+        /// A heading with the sheet number at its right edge, on the heading's own 31-cell line. The title is
+        /// shortened if it must be -- no page ever prints a number on top of its own words.
+        /// </summary>
+        public static string Headline(string title, int page, int pageCount)
+        {
+            string t = title ?? string.Empty;
+            if (pageCount <= 1) return t;
+            string number = page.ToString() + "/" + pageCount.ToString();
+            int room = Cols - number.Length - 2;
+            if (room < 0) room = 0;
+            if (t.Length > room) t = t.Substring(0, room);
+            int pad = Cols - t.Length - number.Length;
+            if (pad < 1) pad = 1;
+            return t + new string(' ', pad) + number;
         }
 
         /// <summary>A block title, so the page has four places for the eye to land. Explicit, because a guess

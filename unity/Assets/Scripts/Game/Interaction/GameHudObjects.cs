@@ -208,6 +208,12 @@ namespace HRZeroDay.Game.Interaction
                 int n = Mathf.Min(5, p.flags.Count);
                 m.FlagCount = n;
                 for (int i = 0; i < n; i++) m.Flagged[i] = p.flagged.Contains(p.flags[i].id);
+                // ---- AND THEIR NAMES (v130.32, BUG-128). The tabs print what they flag; that word comes from
+                // the same flag list the page was opened with, so a tab can never name a flag the letter does
+                // not have.
+                var names = new List<string>(n);
+                for (int i = 0; i < n; i++) names.Add(p.flags[i] == null ? string.Empty : p.flags[i].label);
+                m.FlagLabels = names;
             }
             return m;
         }

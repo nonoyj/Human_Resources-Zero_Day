@@ -31,7 +31,7 @@ namespace HRZeroDay.Tests
             yield return Check("no object without an action, no action without an object", ObjectsMatchActions);
             yield return Check("the security board is a shape before a number", BoardIsAShape);
             yield return Check("the hud never prints a key legend", NoKeyLegendInTheObjects);
-            yield return Check("letter mode keeps the stamp pads reachable", StampWhileReading);
+            yield return Check("a full-screen page is not the desk: no stamp pad on the letter", StampWhileReading);
             yield return Check("the walk and the menu own their own screens", OverlaysSuppressTheDesk);
             yield return Check("every model field that changes the screen is in the repaint signature",
                                EveryModelFieldThatChangesTheScreenRepaints);
@@ -353,15 +353,42 @@ namespace HRZeroDay.Tests
 
         private static string StampWhileReading()
         {
-            // the gesture is: open the letter, flag what is wrong, stamp it. All three in one screen.
-            var m = new HudModel { LetterAvailable = true, LetterOpen = true, FlagCount = 5 };
+            // ---- THE RULE, AS THE PLAYER STATED IT TWICE (v130.32, BUG-127).
+            //
+            // "contain, reject, and approve is still visible in the Letter tab." This gate used to assert the
+            // opposite -- that the three pads stay drawn while the letter is open -- because the design note said
+            // "read, flag, stamp, that is the whole gesture". Measured on his screenshot, the gesture and the
+            // screen disagreed: the pads land on the page's prompt row and its control band, CONTAIN printed
+            // under the word PREV, and the two stamps covered the bottom-left of the sheet. A full-screen
+            // surface owns the screen; the pad is one press of CLOSE FILE away, on the desk, where it lives.
+            var open = new HudModel { LetterAvailable = true, LetterOpen = true, FlagCount = 5 };
             var ids = new HashSet<HudId>();
-            foreach (var o in HudRules.Objects(m)) ids.Add(o.Id);
+            foreach (var o in HudRules.Objects(open)) ids.Add(o.Id);
             True(ids.Contains(HudId.Flag1) && ids.Contains(HudId.Flag5), "the flag tabs are not drawn in letter mode");
-            True(ids.Contains(HudId.Approve) && ids.Contains(HudId.Reject),
-                 "the stamp pads vanish while the letter is open -- the player must close the letter to stamp");
-            True(ids.Contains(HudId.Letter), "the letter cannot be closed from the letter");
-            return "PASS  read, flag and stamp all happen on one screen";
+            True(ids.Contains(HudId.Letter), "the letter has no way to close in letter mode");
+            True(ids.Contains(HudId.PrevPage) && ids.Contains(HudId.NextPage),
+                 "the letter has no turn pads in letter mode");
+            // NOT ONE desk pad on a page: the exact three the player named.
+            if (ids.Contains(HudId.Approve)) throw new Exception("APPROVE is drawn on the letter page (BUG-127)");
+            if (ids.Contains(HudId.Reject)) throw new Exception("REJECT is drawn on the letter page (BUG-127)");
+            if (ids.Contains(HudId.Contain)) throw new Exception("CONTAIN is drawn on the letter page (BUG-127)");
+            if (ids.Contains(HudId.Alerts) || ids.Contains(HudId.Help))
+                throw new Exception("a desk plaque is drawn on the letter page");
+
+            // AND THE DESK STILL HAS THEM when the page is shut -- nothing was deleted, it was scoped.
+            var desk = new HudModel { LetterAvailable = true };
+            var deskIds = new HashSet<HudId>();
+            foreach (var o in HudRules.Objects(desk)) deskIds.Add(o.Id);
+            True(deskIds.Contains(HudId.Approve) && deskIds.Contains(HudId.Reject) && deskIds.Contains(HudId.Contain),
+                 "the stamp rack left the desk as well as the page");
+
+            // the help page: the same rule, checked the same way
+            var help = new HudModel { HelpVisible = true };
+            foreach (var o in HudRules.Objects(help))
+                if (o.Id == HudId.Approve || o.Id == HudId.Reject || o.Id == HudId.Contain)
+                    throw new Exception(o.Id + " is drawn on the help page (BUG-112, one screen over)");
+            return "PASS  the letter draws its own five named tabs and three controls, and no desk pad; " +
+                   "the desk keeps APPROVE / REJECT / CONTAIN when no page is up";
         }
 
         private static string OverlaysSuppressTheDesk()

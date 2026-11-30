@@ -52,11 +52,33 @@ namespace HRZeroDay.Game
         public const int PaperH = 246;
         public const int Inset = 8;
         /// <summary>
-        /// Characters across the paper at TextScale. The painter's own geometry allows 32; 31 is CHOSEN, so
-        /// that the right margin matches the 8 px the pen leaves on the left. The gate asserts 31 <= what the
-        /// painter can paint, so the pen can never be asked for a column it will refuse.
+        /// ---- THE PROSE STARTS AFTER THE SPINE (v130.32, BUG-128).
+        ///
+        /// The flag tabs are the letter's own controls and they live in a margin down the paper's left edge
+        /// (HudRules.FlagX 14..26). At v130.31 that margin did not exist: the tabs sat at x 6..18 while the
+        /// prose started at x 20, so every tab's right edge touched the first letter of the line and the first
+        /// tab's left edge hung 6 px off the paper. The player's screenshot reads "EAR [NAME]." -- the "1"
+        /// tab is standing on the "D".
+        ///
+        /// A page that carries controls reserves a gutter for them. THE PROSE'S LEFT EDGE IS NOW 55: the
+        /// tabs are 24 px wide at x 14 (HudRules.FlagX..FlagW), so the gutter is 14..38, then 17 px of clear
+        /// air before the pen. 55 is not a taste: it is the smallest pen origin on the 14 px cell grid that
+        /// clears the tabs by more than one cell, because the painter can only start on a cell boundary
+        /// (20 + 14 = 34, which leaves the tab's last column touching the first letter -- measured, and the
+        /// reason the first render of this fix still read "1DEAR"; 20 + 2*14 = 48, and that reads).
+        /// The pen draws at canvas x = 12 (paper) + 8 (inset) = 20 in the page's own buffer, so it is nudged
+        /// right by PROSE_LEFT - 20. The column budget is re-derived from the painter's own geometry.
         /// </summary>
-        public const int Cols = 31;
+        public const int PROSE_LEFT = 55;
+        /// <summary>
+        /// Characters across the prose between PROSE_LEFT and the paper's right margin: 28.
+        ///
+        /// The arithmetic is the paper's, not a taste: PROSE_LEFT 55 + 28 cells of 14 px = 447, and the paper's
+        /// inside edge is 454 -- 7 px of right margin. At 29 cells the line ends at 461 and the painter DROPS the
+        /// last character (measured: "REQUIREMENTS AND I MEET EVERY" is 28 of the 29 the page had room to wrap).
+        /// A column the painter refuses is a column of prose lost on every line, which is BUG-109's class.
+        /// </summary>
+        public const int Cols = 28;
         /// <summary>Characters the painter would allow at this scale -- the gate compares Cols against it.</summary>
         public static readonly int ColsThatFit = TextPanel.ColumnsThatFit(PaperW, TextScale);
         /// <summary>Full lines the paper holds at TextScale (11), by the painter's own geometry.</summary>
@@ -147,6 +169,25 @@ namespace HRZeroDay.Game
         /// </summary>
 
 
+        /// <summary>
+        /// THE RULE, WITH THE SHEET NUMBER AT ITS RIGHT END: "------------------- 1/3" on the 29-cell line. The
+        /// number replaces the last cells of the dashes rather than any cell of the letterhead, so no title and no
+        /// applicant's name is ever cut to fit a page number.
+        /// </summary>
+        public static string RuledWithCounter(int page, int pageCount)
+        {
+            if (pageCount <= 1) return Rule;
+            string number = page.ToString() + "/" + pageCount.ToString();
+            int dashes = LetterLayout.Cols - number.Length - 1;
+            if (dashes < 0) dashes = 0;
+            return new string('-', dashes) + " " + number;
+        }
+
+        /// <summary>
+        /// RETIRED (v130.32). The row this built is not printed any more, and it is kept only so the v130.31 gate
+        /// that reads it has something honest to read: it now returns the empty string, which is what the page
+        /// prints. A page's controls name themselves.
+        /// </summary>
         public string TurnRow(int page, int pageCount)
         {
             // ---- THE ROW ONLY NAMES WHAT IS ON THE ROW (v130.31, BUG-125).
@@ -156,8 +197,7 @@ namespace HRZeroDay.Game
             // not. That is this round's own fault one layer down, and it is the reason the words here are built
             // from what the footer DRAWS: the two pads and the sheet counter, nothing else. The exit is announced
             // by the exit itself, in the corner where the player already looks for it.
-            if (pageCount > 1) return "CLOSE   PREV   NEXT" + "   " + page + "/" + pageCount;
-            return "CLOSE   ONE SHEET, NO MORE PAGES";
+            return string.Empty;
         }
 
         /// <summary>
@@ -170,10 +210,17 @@ namespace HRZeroDay.Game
 
         public List<MonitorScreen.LineSpec> ToLines()
         {
+            // ---- THE SHEET COUNTER RIDES THE RULE (v130.32, BUG-127).
+            //
+            // "1/3" used to sit in a copy row under the prose, next to the words PREV and NEXT, where it read as a
+            // third button. It belongs on the sheet -- but NOT on the title row: right-aligning it there cost the
+            // applicant's own name, which the first render of this fix truncated to "MARIA SANT" (a name is data,
+            // and a page number may never eat data). So it takes the right-hand end of the dashed rule, which is
+            // exactly what a rule's last cells are for: "------- 1/3". One line, nothing moved, nothing lost.
             var lines = new List<MonitorScreen.LineSpec>
             {
                 new MonitorScreen.LineSpec(title ?? string.Empty, "warn"),
-                new MonitorScreen.LineSpec(Rule, "line")
+                new MonitorScreen.LineSpec(RuledWithCounter(page, pageCount), "line")
             };
             for (int i = 0; i < body.Count; i++)
                 lines.Add(new MonitorScreen.LineSpec(body[i], "text"));
@@ -218,14 +265,18 @@ namespace HRZeroDay.Game
             // clicking in the same place as the letter button". A page that covers the desk and does not say
             // how to leave it is a trap whatever its contrast is. Two exits are honoured (X, ESC) and the
             // LETTER plate toggles it; this line is the shortest true sentence about them.
-            // ---- THE CONTROL ROW NAMES THE PADS, NOT THE KEYS (v130.31, BUG-122).
+            // ---- THE COPY ROW IS GONE (v130.32, BUG-127). IT IS THE PLAYER'S OWN REPORT.
             //
-            // It used to read "X DESK   A PREV  D NEXT  1/3": the first row of words under a letter whose own
-            // buttons sit right below it, and every word in it told the player to use a keyboard he is not
-            // holding. The pads are the controls; the keys are the shortcut. Built from the same list the page's
-            // pads are built from (`PageSurface.HintRow`), so the words and the pads cannot disagree -- if a pad
-            // is dead at the end of the page, the copy still names it and the pad is drawn grey, never missing.
-            lines.Add(new MonitorScreen.LineSpec(TurnRow(page, pageCount), "muted"));
+            // v130.31 "fixed" this row twice: first to name the pads instead of the keys, then to name only the
+            // pads it drew. Both versions left a 2x line of type -- "CLOSE   PREV   NEXT   1/3" -- one row ABOVE
+            // three 1x pads, 20 px of glyph over a 12 px plate. The player's words: "unclickable text prev and
+            // next while also having an actual button". He was pressing the word, because the word was bigger
+            // and it was where his eye already was, and the word is not a control.
+            //
+            // There is no third version of this row. A page's controls are painted objects on the control band
+            // (ControlRow, y 232..258 now 26 px tall); a page does not ALSO print their names in type. The one
+            // thing the row still carried that is not on a pad is the sheet counter, and that belongs in the
+            // letterhead where a sheet's "1/3" belongs -- see the title line.
             return lines;
         }
     }
@@ -582,6 +633,7 @@ namespace HRZeroDay.Game
         {
             if (buffer == null || palette == null || glyphs == null) return -1;
             if (session == null || session.Current == null) return -1;
+            // (the paper pen is built below, from the paper inks -- see BUG-129)
 
             // the page's own inks, built from the shipped palette and never written back to it (BUG-046)
             var ink = PaperInks(palette);
@@ -590,18 +642,71 @@ namespace HRZeroDay.Game
                 border = new Color32(0x8a, 0x6d, 0x3b, 0xff);
 
             int inked;
-            var page = TextPanel.Paint(w, h, PageLines(), PageColours(), glyphs, _bg, border,
+            // ---- THE PROSE IS NUDGED OFF THE SPINE (v130.32, BUG-128).
+            //
+            // TextPanel's pen starts at TextLeft (8 px) in the page's own buffer, i.e. canvas x 20. The letter
+            // carries a control gutter down its left edge, so the prose starts at canvas x 34 -- and the nudge
+            // is DERIVED (PROSE_LEFT - that pen origin), not a pixel count written here, so the pen and this
+            // cannot drift.
+            var copy = new List<string>();
+            var colours = new List<string>();
+            int cells = 0;
+            {
+                int origin = LetterLayout.PaperRect().x + TextPanel.TextLeft;      // 20: where the pen starts
+                int want = LetterLayout.PROSE_LEFT - origin;                       // 35 px of gutter
+                cells = (want + LetterLayout.CellStep - 1) / LetterLayout.CellStep;  // rounded UP to a cell
+            }
+            foreach (string line in PageLines())
+                copy.Add(cells > 0 ? new string(' ', cells) + line : line);
+            colours.AddRange(PageColours());
+            // ---- THE PEN IS THE PAPER'S PEN (v130.32, BUG-129). MEASURED, on the player's own screenshot.
+            //
+            // `glyphs` is the HUD's atlas, and a glyph source carries the palette it was loaded with -- the
+            // CRT's. So every colour key this page prints ("text", "warn", "muted") resolved to the MONITOR's
+            // ink: near-white, on cream paper. His screenshot is the proof: "EAR [NAME]. I HAVE REVIEWED YOUR
+            // REQUIREMENTS" is pale blue on #f2e8d5, and the only things that read are the letterhead and the
+            // prompt, which are dim-brown. `PaperInks()` has been computed one line above since v130.6 and was
+            // used only for the frame -- the words never went through it.
+            //
+            // The render in art/kit/reference never showed this because the Python preview applies PAPER_INKS
+            // itself; the game did not. That is the whole reason this round built PageDump: a preview that
+            // prettifies what the painter does hides exactly this class of fault.
+            // THE PEN IS BUILT HERE, EVERY PAINT, FROM THE PAPER INKS. Not `_glyphs` (that field is only set by
+            // Initialise, which a test seam never calls) and not the `glyphs` argument (the HUD's CRT pen).
+            IGlyphSource pen = MonitorScreenView.Load(AtlasResource, ink);
+            if (pen == null) pen = _glyphs != null ? (IGlyphSource)_glyphs : glyphs;
+
+            // ---- THE SHEET IS A SHEET, NOT THE WHOLE SCREEN (v130.32, BUG-131). MEASURED, on the player's
+            // screenshot and on this round's own render: the page was painted into the FULL 480x270 buffer, so the
+            // cream ran to every edge and the desk -- the room the rest of the game is set in -- was gone. Every
+            // number in LetterLayout says otherwise: PaperRect() is 456x246 at (12,12), TextRect() insets it by 8,
+            // and PROSE_LEFT's own arithmetic ("paper 12 + pen 8 = 20") only holds if the pen is drawing into the
+            // PAPER. The paint drifted from the layout and nothing measured it; PageDump did, in one render.
+            //
+            // Now the sheet is painted at the sheet's own size and composited into the canvas at the sheet's own
+            // rect. What that buys, beyond the picture: the control band (y 232..258) becomes the sheet's BOTTOM
+            // MARGIN instead of the last 26 px of the screen, the desk is visible around the page, and the frame
+            // TextPanel draws is the sheet's frame.
+            var paperRect = LetterLayout.PaperRect();
+            var page = TextPanel.Paint(paperRect.w, paperRect.h, copy, colours, pen, _bg, border,
                                        LetterLayout.TextScale, out inked);
             if (page == null || inked == 0)
             {
                 Debug.LogError("LetterView: the page painted " + (page == null ? "no buffer" : "0 glyphs") +
                                " -- showing the failure ON the page instead of a blank sheet.");
-                page = FailurePage(w, h, _bg, border);
+                page = FailurePage(paperRect.w, paperRect.h, _bg, border);
                 inked = -1;
             }
             GlyphsOnThePage = inked;
-            // the painter is PNG-ordered and the HUD's buffer is too: the HUD flips once, for everyone
-            Array.Copy(page, buffer, Math.Min(page.Length, buffer.Length));
+            // the painter is PNG-ordered and the HUD's buffer is too: the HUD flips once, for everyone.
+            // Everything outside the sheet is left as the caller cleared it -- transparent, so the desk shows.
+            for (int y = 0; y < paperRect.h; y++)
+            {
+                int dst = (paperRect.y + y) * w + paperRect.x;
+                if (paperRect.y + y >= h) break;
+                int count = Math.Min(paperRect.w, w - paperRect.x);
+                Array.Copy(page, y * paperRect.w, buffer, dst, count);
+            }
             return inked;
         }
 

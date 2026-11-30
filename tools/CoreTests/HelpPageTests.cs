@@ -35,6 +35,22 @@ namespace HRZeroDay.Tests
         /// THE GATE THAT WOULD HAVE CAUGHT BUG-112. Draw the real page into a real 480x270 buffer with the real
         /// palette and the real atlas, and count ink. A page that draws nothing is the bug.
         /// </summary>
+        /// <summary>Is `word` a whole word of `text`? ("PREV" is a button; "PREVIOUS" is prose.)</summary>
+        private static bool HasWord(string text, string word)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(word)) return false;
+            int at = 0;
+            while ((at = text.IndexOf(word, at, StringComparison.Ordinal)) >= 0)
+            {
+                bool left = at == 0 || !char.IsLetter(text[at - 1]);
+                int after = at + word.Length;
+                bool right = after >= text.Length || !char.IsLetter(text[after]);
+                if (left && right) return true;
+                at = after;
+            }
+            return false;
+        }
+
         private static string ThePageDrawsAtAll()
         {
             var glyphs = RealAtlas();
@@ -90,22 +106,32 @@ namespace HRZeroDay.Tests
                    $"and every page is within {HelpPage.Rows} rows";
         }
 
-        /// <summary>"No way out unless clicking in the same place as the letter button" (BUG-110). Every page
-        /// prints its own exit, and the exit names a key the router really answers.</summary>
+        /// <summary>
+        /// "No way out unless clicking in the same place as the letter button" (BUG-110) -- and v130.32's answer is
+        /// that the way out is a PAD, not a line of type.
+        ///
+        /// v130.31 satisfied this by printing "CLOSE PREV NEXT 1/2" as the page's last row. The player then sent a
+        /// photograph of that row sitting 8 px above three real pads and called it "unclickable text prev and next
+        /// while also having an actual button". Printed copy is not a way out; a control is. So this gate now asks
+        /// the OBJECT LIST for the exit -- and separately that the copy prints no second copy of it.
+        /// </summary>
         private static string EveryPagePrintsItsWayOut()
         {
-            var pages = HelpCopy.Pages();
-            for (int i = 0; i < pages.Count; i++)
-            {
-                var page = pages[i];
-                // v130.31 (BUG-122): the way out is printed as the pad that leaves -- CLOSE -- not as a bare key.
-                bool exit = page.Any(l => (l ?? "").Contains("CLOSE"));
-                if (!exit) return $"FAIL  help_page_has_no_way_out  page {i + 1} prints no way out";
-                string last = page[page.Count - 1] ?? "";
-                if (!last.Contains("CLOSE"))
-                    return $"FAIL  help_way_out_is_not_the_last_row  page {i + 1} ends '{last}'";
-            }
-            return $"PASS  every one of the {pages.Count} help pages prints its own way out on its last row";
+            var m = new HudModel { HelpVisible = true, HelpPageCount = HelpCopy.PageCount, HelpPageIndex = 0 };
+            var objs = HudRules.Objects(m);
+            if (!objs.Any(o => o.Id == HudId.HelpPage)) return "FAIL  help_page_has_no_way_out  no CLOSE pad";
+            if (!objs.Any(o => o.Id == HudId.HelpNext)) return "FAIL  help_page_has_no_way_on  no NEXT pad";
+            if (!objs.Any(o => o.Id == HudId.HelpPrev)) return "FAIL  help_page_has_no_way_back  no PREV pad";
+            foreach (var page in HelpCopy.Pages())
+                foreach (var line in page)
+                {
+                    string up = (line ?? string.Empty).ToUpperInvariant();
+                    if (HasWord(up, "PREV") || HasWord(up, "NEXT"))
+                        return $"FAIL  help_copy_is_a_second_set_of_buttons  the page prints '{line}' and the pads " +
+                               "are on the band under it -- the player's own report (BUG-127)";
+                }
+            return $"PASS  the help page's way out is its CLOSE pad; none of its {HelpCopy.PageCount} pages prints " +
+                   "a copy of the controls";
         }
 
         /// <summary>
@@ -355,14 +381,16 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// THE COPY NAMES THE PADS, NOT THE KEYS (v130.31, BUG-122). Standing order 42 says a key is a shortcut and
-        /// never a control; the letter's hint row read "X DESK   A PREV  D NEXT" and the help page's read the same,
-        /// directly above three pads a thumb could actually press. Both now say CLOSE / PREV / NEXT. This gate holds
-        /// the whole game to it: no painter may print a bare key as though it were a control while a pad exists.
+        /// ---- NO PAGE PRINTS A SECOND SET OF CONTROLS IN TYPE (v130.32, BUG-127).
+        ///
+        /// v130.31's answer to standing order 42 was to print the pads' names in a row under the prose instead of the
+        /// keys. The player's answer to that was a screenshot: "unclickable text prev and next while also having an
+        /// actual button". Both rows were the same mistake -- a page that says what its controls are, in words, next
+        /// to the controls. The rule is now: a page prints its CONTENT and its sheet number, and the only words
+        /// about its controls are ON the controls.
         /// </summary>
         private static string PagesNameTheirPadsNotTheirKeys()
         {
-            // the letter's turn row, on a two-sheet page and on a one-sheet page
             var view = new LetterView();
             var two = new List<LetterPage>();
             for (int i = 0; i < 2; i++)
@@ -370,31 +398,22 @@ namespace HRZeroDay.Tests
                                           body = new List<string> { "A LINE" }, signature = "REGARDS" });
             view.SetSessionForTest(new LetterSession { pages = two });
             var lines = view.PageLines();
-            string last = lines[lines.Count - 1];
-            // the footer names the two pads it draws. CLOSE is not on this row -- it is the corner exit -- so the
-            // row must NOT promise it (BUG-125: copy that names a pad in the wrong place is the same fault as
-            // copy that names a key).
-            if (!last.Contains("PREV") || !last.Contains("NEXT"))
-                return $"FAIL  letter_hint_row_ignores_its_pads  the letter's last row reads '{last}'";
-            if (!last.Contains("CLOSE"))
-                return $"FAIL  letter_hint_row_ignores_its_exit  '{last}' does not name the CLOSE pad that is the " +
-                       "first control on its own row";
-            if (last.Contains("A PREV") || last.Contains("D NEXT") || last.Contains("X DESK"))
-                return $"FAIL  letter_hint_row_names_bare_keys  '{last}' tells the player to use a keyboard while three " +
-                       "pads sit under it (standing order 42)";
-            // the help copy, every page
-            int rows = 0;
-            foreach (var page in HelpCopy.Pages())
+            foreach (var raw in lines)
             {
-                string tail = page[page.Count - 1];
-                if (tail.Contains("A PREV") || tail.Contains("D NEXT") || tail.Contains("X DESK"))
-                    return $"FAIL  help_hint_row_names_bare_keys  '{tail}'";
-                if (!tail.Contains("PREV") || !tail.Contains("NEXT") || !tail.Contains("CLOSE"))
-                    return $"FAIL  help_hint_row_ignores_its_pads  '{tail}'";
-                rows++;
+                string up = (raw ?? string.Empty).ToUpperInvariant();
+                if (HasWord(up, "PREV") || HasWord(up, "NEXT") || HasWord(up, "CLOSE"))
+                    return $"FAIL  letter_prints_its_buttons_as_words  the page prints '{raw}' above the pads " +
+                           "that do the same job (BUG-127)";
             }
-            return $"PASS  both pages name their pads in their own words: the letter's last row '{last}', and " +
-                   $"PREV/NEXT/CLOSE on all {rows} help pages -- no bare key printed as a control";
+            // the sheet number rides the rule row, so no title is ever cut to fit it
+            string rule = lines.Count > 1 ? (lines[1] ?? string.Empty) : string.Empty;
+            if (!rule.Contains("1/2"))
+                return $"FAIL  letter_has_no_sheet_number  the rule row reads '{rule}'";
+            if (!(lines[0] ?? string.Empty).Contains("COVER LETTER"))
+                return $"FAIL  sheet_number_ate_the_letterhead  the title row reads '{lines[0]}'";
+            if (two[0].TurnRow(1, 2).Length != 0)
+                return "FAIL  letter_turn_row_is_back  TurnRow() still builds a row the page must not print";
+            return "PASS  the letter prints no copy of its own controls; its sheet number is on the letterhead";
         }
 
         /// <summary>
@@ -493,7 +512,7 @@ namespace HRZeroDay.Tests
 
         // ------------------------------------------------------------------ the shipping art, not a fake
         private static IGlyphSource _atlas;
-        private static IGlyphSource RealAtlas()
+        internal static IGlyphSource RealAtlas()
         {
             if (_atlas != null) return _atlas;
             var root = RepoRoot();
@@ -514,7 +533,7 @@ namespace HRZeroDay.Tests
         }
 
         private static Dictionary<string, Color32> _palette;
-        private static Dictionary<string, Color32> RealPalette()
+        internal static Dictionary<string, Color32> RealPalette()
         {
             if (_palette != null) return _palette;
             var pal = new Dictionary<string, Color32>();
@@ -532,7 +551,7 @@ namespace HRZeroDay.Tests
             return pal;
         }
 
-        private static string RepoRoot()
+        internal static string RepoRoot()
         {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !(Directory.Exists(Path.Combine(dir.FullName, "art", "kit")) &&
@@ -541,7 +560,7 @@ namespace HRZeroDay.Tests
             return dir == null ? AppContext.BaseDirectory : dir.FullName;
         }
 
-        private sealed class Atlas : IGlyphSource
+        internal sealed class Atlas : IGlyphSource
         {
             private readonly Dictionary<char, string[]> _map;
             private readonly Dictionary<string, Color32> _pal;

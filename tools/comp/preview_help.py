@@ -25,7 +25,7 @@ CELL_H = (GLYPH_H + LINE_GAP) * SCALE            # 20
 PAGE_X, PAGE_Y, PAGE_W, PAGE_H = 12, 12, 456, 246
 PAD = 8
 COLS = (PAGE_W - 2 * PAD) // CELL_W              # 31
-ROWS = (PAGE_H - 2 * PAD) // CELL_H              # 11
+ROWS = (PAGE_H - 2 * PAD) // CELL_H              # 11 by geometry; the page prints 10 (the band owns the 11th)
 
 # HelpCopy.Pages(), kept in lockstep by tools/check_help_copy.py -- this render is only evidence if it
 # prints THE SAME LINES the game prints.
@@ -33,12 +33,12 @@ PAGES = [
     ["FINDING THINGS", "",
      "L OR THE LETTER PLATE OPENS THE", "COVER LETTER, READ FLAG STAMP.", "",
      "TAB: THE ALERTS BOARD. THERE IS", "NO EMAIL HERE. THE INBOX IS THE", "BOARD IN THE WALL BEHIND YOU.",
-     "H OR THE PLATE: THIS PAGE", "CLOSE   PREV   NEXT   1/2"],
+     "H OR THE PLATE: THIS PAGE"],
     ["THE DESK", "",
      "A APPROVE  S REJECT  C CONTAIN", "C NEEDS A SCAN TAKEN FIRST.",
      "F MONITOR   K LAMP   TAP BOTH", "1 2 3 4 5 TICK A LETTER FLAG", "",
      "A TAP IS DOWN AND UP IN ONE", "PLACE. A HOLD NEVER STAMPS.",
-     "CLOSE   PREV   NEXT   2/2"],
+     ],
 ]
 HEADINGS = {"FINDING THINGS", "THE DESK", "READING THE PERSON", "LEAVING"}
 
@@ -74,7 +74,10 @@ def render(page_index=0, on_desk=True):
         for x in range(ox, ox + PAGE_W):
             edge = x in (ox, ox + PAGE_W - 1) or y in (oy, oy + PAGE_H - 1)
             px[x, y] = frame if edge else paper
-    lines = PAGES[page_index]
+    lines = list(PAGES[page_index])
+    # v130.32 (BUG-127): the sheet number rides the heading, exactly as HelpPage.Headline builds it
+    number = '%d/%d' % (page_index + 1, len(PAGES))
+    lines[0] = lines[0] + ' ' * max(1, COLS - len(lines[0]) - len(number)) + number
     if len(lines) > ROWS:
         raise SystemExit('page %d has %d lines, the paper prints %d' % (page_index + 1, len(lines), ROWS))
     y = oy + PAD
@@ -92,7 +95,7 @@ def render(page_index=0, on_desk=True):
     # the pads the HUD draws on the page: NEXT live before the last page, PREV live after the first
     draw_pad(img, pal, TURN_NEXT_X, TURN_Y, "NEXT", page_index < len(PAGES) - 1)
     draw_pad(img, pal, TURN_PREV_X, TURN_Y, "PREV", page_index > 0)
-    draw_pad(img, pal, 268, TURN_Y, "CLOSE", True, w=40)   # v130.31: BandFor("CLOSE") = 40
+    draw_pad(img, pal, 268, TURN_Y, "CLOSE", True, w=40)   # BandFor("CLOSE") = 40, on the 232 band
     return img
 
 
@@ -100,7 +103,9 @@ def render(page_index=0, on_desk=True):
 # "A PREV  D NEXT" and only the keys reached page 2; the render has to show what the HUD now draws on it, or the
 # picture would flatter the code. TurnW/H 32x12 at TurnY 240, NextX 392, PrevX 428 -- dead (grey fill, dim ink)
 # where the turn is not legal, which is exactly how the HUD paints a pad that cannot act.
-TURN_W, TURN_H, TURN_Y = 74, 12, 240        # v130.31: HudRules.ControlRow, TurnW/TurnH
+# v130.32 (BUG-127): the band is 26 px tall, not 12 -- the 2x copy row that used to sit above it is gone, and
+# the pads are the size a thumb needs. HudRules.ControlRow.Y/H and FlagW are the source; these mirror them.
+TURN_W, TURN_H, TURN_Y = 74, 26, 232
 TURN_NEXT_X, TURN_PREV_X = 390, 312           # NEXT right-most from x 464
 
 

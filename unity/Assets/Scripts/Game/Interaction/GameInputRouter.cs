@@ -6,6 +6,7 @@
 // and this keeps pointer handling identical in the Editor, on a phone and in a player build.
 // All gameplay actions are delegated to DeskBootstrap; this file owns no rules.
 using HRZeroDay.Core.Rules;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -275,6 +276,37 @@ namespace HRZeroDay.Game.Interaction
                         game.CueDeniedHold();
                     return;
                 }
+                // ---- THE LETTER PAGE OWNS THE DESK KEYS WHILE IT IS UP (v130.32, BUG-130).
+                //
+                // Same structure as the help page above, and it is here for the same reason: a full-screen page
+                // that lets A/S/C through stamps the applicant standing behind the sheet the player is still
+                // reading. That was not a hypothetical -- A also means PREV on the pages this game prints, so a
+                // player pressing A to turn back a sheet STAMPED the person they had not read. The page's keys
+                // are the page's controls: A/LEFT is PREV, D/RIGHT is NEXT (a shortcut for the pads that are
+                // painted on the band), 1..5 tick a flag, L/X/ESC close it. Everything else answers with the
+                // deny cue, because a key that does nothing silently is indistinguishable from a crash.
+                if (game.LetterOpen)
+                {
+                    if (kb.lKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame ||
+                        kb.escapeKey.wasPressedThisFrame)
+                    { game.ToggleLetter(); return; }
+                    if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+                    { game.LetterTurn(-1); return; }
+                    if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
+                    { game.LetterTurn(+1); return; }
+                    if (kb.digit1Key.wasPressedThisFrame) { game.NumberKey(1); return; }
+                    if (kb.digit2Key.wasPressedThisFrame) { game.NumberKey(2); return; }
+                    if (kb.digit3Key.wasPressedThisFrame) { game.NumberKey(3); return; }
+                    if (kb.digit4Key.wasPressedThisFrame) { game.NumberKey(4); return; }
+                    if (kb.digit5Key.wasPressedThisFrame) { game.NumberKey(5); return; }
+                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
+                        kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
+                        kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame ||
+                        kb.hKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame ||
+                        kb.digit6Key.wasPressedThisFrame)
+                        game.CueDeniedHold();
+                    return;
+                }
                 if (kb.lKey.wasPressedThisFrame) game.ToggleLetter();
                 if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) game.CloseLetter();
                 if (kb.hKey.wasPressedThisFrame) game.ToggleHelp();
@@ -524,18 +556,20 @@ namespace HRZeroDay.Game.Interaction
             // standing behind it -- an approve that inspects a body part is a way to lose a shift by
             // accident. The objects get the click first, and if one takes it, the desk never sees it.
             //
-            // The exception is the LETTER's own page: while a letter is open the page covers the middle of
-            // the screen and its own gestures (page turns) live on the page, but the flag tabs and the stamp
-            // pads are the letter's edge and must stay live. HudRules already decides which objects exist in
-            // that state, so there is nothing to special-case here.
+            // The HUD's objects get the press first; if one takes it, the desk never sees it. HudRules decides
+            // which objects exist in each state, so there is nothing to special-case about WHICH.
             if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty && bootstrap.HudObjects.Click(hx, hy))
                 return;
 
-            // ---- THE HELP PAGE IS A FULL-SCREEN MODE (v130.28, BUG-112). Its one object is CLOSE, and a press
-            // anywhere else on the page is a press on a page: it must not fall through to the monitor's power
-            // switch, the lamp, the applicant or a stamp pad standing behind it. (This block sits AFTER the
-            // object layer on purpose -- CLOSE is an object and it has to be able to answer.)
-            if (bootstrap.HelpVisible) return;
+            // ---- A FULL-SCREEN PAGE SWALLOWS THE PRESSES IT DOES NOT TAKE (v130.32, BUG-130).
+            //
+            // The help page has had this since BUG-112. The LETTER had not, and the comment that used to sit
+            // above this line said why: "the flag tabs and the stamp pads are the letter's edge and must stay
+            // live, so there is nothing to special-case here". The pads are gone from the page (BUG-127), so the
+            // letter is now in exactly the help page's position: a press that misses its controls is a press on
+            // a sheet of paper and must not reach the monitor's power switch, the lamp, or the applicant behind
+            // it. One predicate, both pages, so the next page inherits it instead of re-learning it.
+            if (bootstrap.HelpVisible || bootstrap.LetterOpen) return;
 
             // A TAP ON THE MONITOR IS ITS POWER BUTTON (v130.4). The glass is the one object on the desk that
             // the brief says the player must be able to switch, and a key alone is not discoverable on a
@@ -677,5 +711,38 @@ namespace HRZeroDay.Game.Interaction
             if (scale <= 0f) scale = 1f;
             return new Vector2(p.x * ReferencePpu / scale, p.y * ReferencePpu / scale);
         }
+        // ==================================================================== the press path, testable
+        // (v130.32, BUG-127). The two functions below are the router's OWN arithmetic, exposed so a gate can drive
+        // the press path without a scene. They are not copies: `EncodePressForTest` calls the same
+        // `HotspotHitTest.ScreenToCanvasNdc` + `HudRules.Hit` pair that `HudClick` and `DispatchPointer` call, and
+        // `CanvasToScreenForTest` is the invertible form of the same 480x270 mapping. A copy of this arithmetic is
+        // exactly what would have passed a gate while the live path went somewhere else (BUG-050's shape).
+
+        /// <summary>A canvas point -> the screen point a finger would land on, for a window of w x h.</summary>
+        public static Vector2 CanvasToScreenForTest(int canvasX, int canvasY, int screenW, int screenH)
+        {
+            if (screenW <= 0) screenW = 1;
+            if (screenH <= 0) screenH = 1;
+            return new Vector2(canvasX * (float)screenW / ReferenceWidth,
+                               (ReferenceHeight - canvasY) * (float)screenH / ReferenceHeight);
+        }
+
+        /// <summary>A screen point -> the HUD object the press lands on, through the router's own conversion.</summary>
+        public static HudId? EncodePressForTest(Vector2 screenPoint, int screenW, int screenH,
+                                                IList<HudObject> objects)
+        {
+            if (objects == null) return null;
+            int w = Mathf.Max(1, screenW), h = Mathf.Max(1, screenH);
+            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
+            var point = HotspotHitTest.ScreenToCanvasNdc(
+                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
+            int hx = Mathf.RoundToInt(point.X);
+            int hy = Mathf.RoundToInt(ReferenceHeight - point.Y);
+            var list = objects as List<HudObject>;
+            if (list == null) list = new List<HudObject>(objects);
+            var hit = HudRules.Hit(list, hx, hy);
+            return hit == null ? (HudId?)null : hit.Id;
+        }
+
     }
 }

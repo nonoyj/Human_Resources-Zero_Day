@@ -316,20 +316,60 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// "no way out unless clicking in the same place as the letter button". A page that covers the desk
-        /// must print its own exit. The assertion is on the ROWS THE PAGE PRINTS, not on a comment.
+        /// "no way out unless clicking in the same place as the letter button". A page that covers the desk must
+        /// OFFER its own exit -- and since v130.32 that is asked of the object list, not of a printed row.
+        ///
+        /// This gate used to demand the words PREV and NEXT on the page's last line. The player then photographed
+        /// exactly that line sitting on top of three real pads: "unclickable text prev and next while also having an
+        /// actual button". A printed word is not an exit; a pad is. The page still prints its sheet number, on the
+        /// letterhead, which is where a page number belongs.
         /// </summary>
         private static string ThePageSaysHowToLeaveIt()
         {
             var pages = LetterPaginator.Paginate("COVER LETTER  MARIA SANTOS", CleanLetter, "Regards,", null);
             var texts = pages[0].ToLines().Select(l => (l.text ?? string.Empty).ToUpperInvariant()).ToList();
-            // v130.31 (BUG-122): the way out is printed as the pad that leaves -- CLOSE -- not as a bare key. A key
-            // is a shortcut (standing order 42); the page's own words must name the control a thumb can press.
-            bool saysX = texts.Any(t => t.Contains("PREV") && t.Contains("NEXT"));
-            if (!saysX) return "FAIL  letter_has_no_way_out  no printed way-out line on the page";
+            if (texts.Any(t => HasWord(t, "PREV") || HasWord(t, "NEXT") || HasWord(t, "CLOSE")))
+                return "FAIL  letter_has_no_way_out  the page still prints its controls as words (BUG-127)";
+            string rule = texts.Count > 1 ? texts[1] : string.Empty;
+            if (pages.Count > 1 && !rule.Contains("1/" + pages.Count))
+                return $"FAIL  letter_has_no_sheet_number  the rule row reads '{rule}'";
+
+            // the exit itself: the letter's object list must carry CLOSE FILE and both turns, on the band
+            var m = new HRZeroDay.Core.Rules.HudModel { LetterOpen = true, LetterPageCount = pages.Count,
+                                                        LetterPageIndex = 0, FlagCount = 5 };
+            var objs = HRZeroDay.Core.Rules.HudRules.Objects(m);
+            bool close = objs.Any(o => o.Id == HRZeroDay.Core.Rules.HudId.Letter);
+            bool turns = objs.Any(o => o.Id == HRZeroDay.Core.Rules.HudId.NextPage) &&
+                         objs.Any(o => o.Id == HRZeroDay.Core.Rules.HudId.PrevPage);
+            if (!close) return "FAIL  letter_has_no_way_out  no CLOSE FILE pad on the letter";
+            if (!turns) return "FAIL  letter_has_no_way_out  no PREV / NEXT pads on the letter";
+            foreach (var o in objs)
+                if (o.Id == HRZeroDay.Core.Rules.HudId.Letter || o.Id == HRZeroDay.Core.Rules.HudId.NextPage ||
+                    o.Id == HRZeroDay.Core.Rules.HudId.PrevPage)
+                    if (o.Y != HRZeroDay.Core.Rules.HudRules.ControlRow.Y ||
+                        o.H != HRZeroDay.Core.Rules.HudRules.ControlRow.H)
+                        return $"FAIL  letter_control_off_the_band  {o.Id} is at y {o.Y} h {o.H}, band is " +
+                               $"{HRZeroDay.Core.Rules.HudRules.ControlRow.Y}/{HRZeroDay.Core.Rules.HudRules.ControlRow.H}";
             if (pages[0].RequiredRows > LetterLayout.TotalRows)
-                return "FAIL  letter_way_out_pushed_the_body_off  the page overflows once the key line is added";
-            return "PASS  the page prints its own way out and still fits its rows";
+                return "FAIL  letter_way_out_pushed_the_body_off  the page overflows its rows";
+            return "PASS  the letter's way out is its CLOSE FILE pad and its two turn pads, all on the control band, " +
+                   "and the sheet prints none of those words";
+        }
+
+        /// <summary>Is `word` a whole word of `text`? ("PREV" is a control; "PREVIOUS" is prose.)</summary>
+        private static bool HasWord(string text, string word)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(word)) return false;
+            int at = 0;
+            while ((at = text.IndexOf(word, at, StringComparison.Ordinal)) >= 0)
+            {
+                bool left = at == 0 || !char.IsLetter(text[at - 1]);
+                int after = at + word.Length;
+                bool right = after >= text.Length || !char.IsLetter(text[after]);
+                if (left && right) return true;
+                at = after;
+            }
+            return false;
         }
 
         /// <summary>
@@ -402,18 +442,18 @@ namespace HRZeroDay.Tests
             if (proseRow < 2 || texts[proseRow].Length == 0)
                 return $"FAIL  letter_signature_ate_the_prose  the row above the sign-off is '{texts[Math.Max(proseRow, 0)]}'";
             int rows = lastRow - firstRow + 1;
-            var noExit = new List<string>(texts);
-            noExit[noExit.Count - 1] = string.Empty;
-            var buf2 = TextPanel.Paint(w, h, noExit, colours, glyphs, new Color32(242, 232, 213, 255),
-                                       inks["warn"], LetterLayout.TextScale);
-            MonitorScreenRaster.FlipToTextureOrder(buf2, w, h);
-            MonitorScreenRaster.FlipToTextureOrder(buf2, w, h);
-            int last2 = -1;
-            for (int y = h - 2; y > 0; y--)
-                for (int x = 1; x < w - 1; x++) if (buf2[y * w + x].r < 235) { last2 = y; goto found; }
-            found:
-            if (last2 == lastRow)
-                return "FAIL  letter_has_no_printed_exit  the way-out line paints nothing on the page";
+            // ---- THE PROMPT IS THE LAST THING PAINTED, AND NOTHING PRINTS UNDER IT (v130.32, BUG-127).
+            //
+            // This used to check that the LAST row of ink was the copy row. There is no copy row: the page's last
+            // printed row is its prompt ("> FLAG WHAT IS WRONG" / "1 ASKING FOR MONEY / FEES"), and what must be
+            // true is that nothing at all is printed in the band the controls occupy -- the page may not put type
+            // under its own pads. The band is ControlRow.Y..+H in canvas pixels; the page's buffer is the paper.
+            int bandTopInPage = HudRules.ControlRow.Y - LetterLayout.PaperRect().y;
+            for (int y = Math.Max(1, bandTopInPage); y < h - 1; y++)
+                for (int x = 1; x < w - 1; x++)
+                    if (buf[y * w + x].r < 235)
+                        return $"FAIL  letter_prints_type_under_its_controls  ink at page row {y} (canvas " +
+                               $"{y + LetterLayout.PaperRect().y}), band starts at {HudRules.ControlRow.Y}";
 
             return $"PASS  the printed page holds every row between {firstRow} and {lastRow} of 246 " +
                    $"({rows} rows of ink) and the way-out line paints the last of them";
@@ -464,9 +504,18 @@ namespace HRZeroDay.Tests
                         if (rows.Count > LetterLayout.TotalRows)
                             return $"FAIL  letter_row_overflow  {arch} seed {seed} page {sheet.page} needs " +
                                    $"{rows.Count} of {LetterLayout.TotalRows} rows";
+                        // ---- THE PAGE ENDS IN ITS PROMPT, AND NAMES NO CONTROLS (v130.32, BUG-127).
+                        foreach (var r in rows)
+                        {
+                            string t = (r.text ?? string.Empty).ToUpperInvariant();
+                            // whole words only: "my previous supervisor" is prose, "PREV" is a button
+                            if (HasWord(t, "PREV") || HasWord(t, "NEXT") || HasWord(t, "CLOSE"))
+                                return $"FAIL  letter_prints_its_buttons_as_words  {arch} seed {seed} page " +
+                                       $"{sheet.page}: '{r.text}'";
+                        }
                         var last = (rows[rows.Count - 1].text ?? string.Empty).ToUpperInvariant();
-                        if (!last.Contains("PREV") || !last.Contains("NEXT"))
-                            return $"FAIL  letter_has_no_way_out  {arch} seed {seed} page {sheet.page}: '{last}'";
+                        if (string.IsNullOrWhiteSpace(last))
+                            return $"FAIL  letter_lost_its_prompt  {arch} seed {seed} page {sheet.page} prints nothing last";
                         if (letter.signature != null && rows.Any(r => (r.text ?? string.Empty)
                                 .Contains(letter.signature.Split('\n')[0])))
                             sawSignature = true;
