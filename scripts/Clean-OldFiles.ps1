@@ -35,7 +35,10 @@
 param(
     [switch]$WhatIf,
     [int]$KeepZips = 1,
-    [int]$KeepLogs = 1
+    [int]$KeepLogs = 1,
+    # a folder to leave alone no matter what it matches -- the handover passes its own extraction stage
+    # here, because "clean up the old ones" must never mean "delete the one that is running"
+    [string[]]$ExcludePath = @()
 )
 
 $ErrorActionPreference = 'Continue'
@@ -119,6 +122,14 @@ foreach ($t in $TARGETS) {
     $n = 0
     foreach ($item in $sorted) {
         $n++
+        $excluded = $false
+        foreach ($x in @($ExcludePath)) {
+            if (-not $x) { continue }
+            $xn = $x.TrimEnd('\', '/').ToLowerInvariant()
+            $in = $item.FullName.TrimEnd('\', '/').ToLowerInvariant()
+            if ($in -eq $xn -or $in.StartsWith($xn + '\') -or $in.StartsWith($xn + '/')) { $excluded = $true; break }
+        }
+        if ($excluded) { [void]$skipped.Add("$($item.FullName)  (in use by this run -- ExcludePath)"); continue }
         $isDir = $item.PSIsContainer
         $size = if ($isDir) {
             (Get-ChildItem -LiteralPath $item.FullName -Recurse -Force -File -ErrorAction SilentlyContinue |

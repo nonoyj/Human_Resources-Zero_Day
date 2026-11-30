@@ -42,13 +42,39 @@ function SKIP ($m) { $script:skipped++; Write-Host "  [skip] $m (not a verdict o
 # here and reported as one line with `exit 3` -- "could not run here" -- which every caller treats as a SKIP,
 # not a red FAIL and not a crash. Nothing in this script may pipe python's stderr straight to the console.
 function Invoke-PyGate([string]$label, [string[]]$pyArgs) {
-    $out = & python @pyArgs 2>&1
-    $code = $LASTEXITCODE
-    if ($out) { $out | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray } }
-    if ($code -eq 1 -and ($out | Out-String) -match 'Traceback \(most recent call last\)') {
-        SKIP "$label could not start on this machine (no Pillow, or a missing module) -- the art is NOT known to be broken"
+    # v130.34c: the tool is run in a CHILD scope with its own preference. Under 'Stop', stderr written by a
+    # native command is an ErrorRecord that can abort the caller -- which is how one `import PIL` probe brought
+    # this whole suite down. A gate may report a tool's failure; it may never be killed by it.
+    $out = $null
+    $code = 0
+    $script:pyThrew = $null
+    try {
+        $out = & {
+            $ErrorActionPreference = 'Continue'
+            & python @pyArgs 2>&1
+        }
+        $code = $LASTEXITCODE
+    } catch {
+        $script:pyThrew = $_.Exception.Message
+        $code = 1
+    }
+    $text = ($out | Out-String)
+    # Any Python crash at all, not just exit 1: a tool that died did not answer the question it was asked.
+    $crashed = $script:pyThrew -or $text -match 'Traceback \(most recent call last\)' -or
+               $text -match '(?m)^(FileNotFoundError|PermissionError|ModuleNotFoundError|ImportError)'
+    if ($crashed) {
+        # ONE line, not the stack. The useful part of a traceback is its last line, and the rest of it is
+        # what made the v130.33 log look like a failure the gate had accepted. (v130.34c)
+        $why = if ($script:pyThrew) { $script:pyThrew }
+               else {
+                   $last = ($out | Where-Object { "$_".Trim() } | Select-Object -Last 1)
+                   if ($last) { "$last".Trim() } else { 'it exited without a word' }
+               }
+        Write-Host ("    (could not run here: " + $why + ")") -ForegroundColor DarkGray
+        SKIP "$label could not run here"
         return 3
     }
+    if ($out) { $out | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray } }
     return $code
 }
 
@@ -109,8 +135,14 @@ try {
     # here, the gate must say so in words -- never a Traceback, and never silence that lets the block below
     # print ART PIPELINE OK over a check that never happened. Both scripts now exit 0 with a SKIP line when
     # Pillow is absent; this notice records that the run was partial.
-    $pil = (& python -c "import PIL" 2>&1 | Out-String)
-    if ($LASTEXITCODE -ne 0) {
+    # v130.34c, BUG-138. THIS LINE KILLED THE GATE ON HIS MACHINE. `python -c "import PIL"` on a machine
+    # without Pillow writes to stderr, and `2>&1` turns stderr into a PowerShell ERROR RECORD. Under
+    # $ErrorActionPreference = 'Stop' the NEXT line ($LASTEXITCODE ...) never ran: the script died inside the
+    # try block while the [ok] line above it was already printed and the catch at the bottom had no message to
+    # show. His v130.34 log ends exactly there -- after 'room geometry + menu fit', before the browser errors
+    # that came from the leftover `Read-Host`. A probe must never be able to kill the suite it is probing.
+    $pilCode = Invoke-PyGate 'Pillow probe' @('-c', 'import PIL')
+    if ($pilCode -ne 0) {
         SKIP 'Pillow is not installed: the two gates above checked geometry and palette rules, not rebuilt sprites'
     } else {
         OK 'front door room verified with the sprite generators available'

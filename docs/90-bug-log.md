@@ -3448,3 +3448,100 @@ without the editor, which is the correct answer and names the installer.
 **The rule:** when he says "help me set it up", the deliverable is the thing running, not a description of
 where to click. Only what genuinely cannot be scripted (an in-editor menu item) stays a click -- and that one
 is named, in order, with what it does.
+
+## BUG-138 -- the gate died again, and it was NOT one of the thirteen lines I converted
+
+His v130.34 log, in full, for the art gate:
+
+```
+==> front door room: sprites + composite
+    SKIP: Pillow is not installed, so the sprites cannot be built here; ...
+  [ok]   room sprites palette clean
+    PASS: title, tagline, five rows, footer and six props fit the 228x152 tube and the frame
+  [ok]   room geometry + menu fit
+    (could not run: Traceback (most recent call last):)
+```
+
+and then the browser's `Unable to create cache` lines, which are the leftover `Read-Host` in the handover
+pressing Enter. **BUG-136 fixed the composite tool. It did not fix the gate.** The line that killed it was the
+next one:
+
+```powershell
+$pil = (& python -c "import PIL" 2>&1 | Out-String)      # <-- line 112
+if ($LASTEXITCODE -ne 0) { SKIP '...' } else { OK '...' }
+```
+
+Three things about that line, all of which had to be true at once:
+
+1. on a machine with **no Pillow**, `import PIL` writes to *stderr*;
+2. `2>&1` turns a native command's stderr into a PowerShell **ErrorRecord**;
+3. the file runs under `$ErrorActionPreference = 'Stop'`, so the *next* line -- the one that would have
+   printed the counted SKIP -- never ran. The script died inside its `try` block with the message swallowed,
+   after `[ok] room geometry + menu fit` had already been printed. That is exactly the log he sent.
+
+**Why BUG-136's fix did not cover it:** I converted the thirteen *tool* call sites and left a *probe* inline.
+A probe is a tool. The rule is not "tools that check art go through the helper"; it is **no python call in this
+script may write to stderr unwrapped.**
+
+**The fix, in three layers:**
+
+* the probe is now `Invoke-PyGate 'Pillow probe' @('-c', 'import PIL')`, which returns 3 and a counted SKIP;
+* `Invoke-PyGate` runs the tool inside `& { $ErrorActionPreference = 'Continue'; & python @pyArgs 2>&1 }`, so
+  a native command's stderr **cannot** abort the caller no matter what the file's preference is -- a gate may
+  report a tool's failure, it may never be killed by one;
+* a crash of any exit code (`Traceback`, `ImportError`, `FileNotFoundError`, `PermissionError`, or a thrown
+  exception) becomes **one line** -- the last meaningful line of the tool's output -- plus a counted SKIP, and
+  the stack is no longer printed at all. The v130.33 log's problem was not only that the gate died; it was that
+  the traceback was printed in the same grey as real output, so it read like a result.
+
+**Proven with Pillow deliberately removed** (`PYTHONPATH=/tmp/nopil`, a `PIL.py` that raises `ImportError`):
+
+```
+  (could not run here: ImportError: no pillow on this machine)
+  [skip] Pillow probe could not run here (not a verdict on the commit)
+  [skip] Pillow is not installed: the two gates above checked geometry and palette rules, ...
+...
+  PASS: the intro script is showable: 5 beats, 15.5s, all rows fit the card
+ART PIPELINE OK, PARTIAL -- 2 check(s) could not run here and are NOT a verdict on the art.
+```
+
+40 `[ok]`, 0 FAIL, exit 0, and the suite **finished**. With Pillow installed: `ART PIPELINE OK`, unchanged.
+
+## BUG-139 -- the Unity script repaired on a DRY RUN, and "asked the Hub to open it" was a claim
+
+His log, running `Reopen-UnityProject.ps1` (the bundle's older copy):
+
+```
+  UNITY PROJECT -- back in the Hub
+  CHECK ONLY: nothing will be opened or changed
+  ...
+  [ok]   asked the Hub to open the project -- it will appear in My Projects again
+```
+
+Three faults in one paragraph:
+
+1. **`-NoLaunch` did not mean "change nothing".** It was consulted in exactly one place -- whether to start the
+   editor -- while the repair block above it ran first. `Setup-UnityProject.ps1` inherited that shape, so the
+   report he was told to read *safely* had already written files. A dry run that writes is a lie with a
+   progress bar. `-NoLaunch` now returns from every section with `[ok] ... left alone` / `[warn] ... this run
+   would create it`, and writes nothing.
+2. **Nothing verified the editor opened.** "asked the Hub to open the project" is an opinion about a process
+   that was started. Unity writes its own log to `%LOCALAPPDATA%\Unity\Editor\Editor.log`; the script now waits
+   up to 90 s for that file to mention **this project path** and prints the lines that do -- or says it never
+   happened. `unity-import.log` (from `-logFile`) is only written by the editor process itself, which is why
+   his machine has none: **no editor process started.**
+3. **It would have started a third editor while two were running.** His log: `[warn] 2 Unity process(es) are
+   running`, then it launched anyway. Two editors on one project fight over `Library\` and the loser's import
+   is thrown away. It now refuses, prints each process id and window title, and offers `-ForceLaunch`.
+
+Also: the Hub list. His log says `no Hub project list yet (%APPDATA%\UnityHub\projects-v1.json)` while the Hub
+plainly has one, so Hub 3 keeps it elsewhere. The script now reports **every** candidate path
+(`projects-v1.json`, `projects-v2.json`, `project-list.json`, `Settings\projects-v1.json`) and writes to the one
+that exists, instead of guessing once and declaring there is no list.
+
+## BUG-140 -- the clean-up deleted the handover that was running
+
+The dry run listed `%TEMP%\hrd-v130.34` -- the folder the running script was executing from -- as "extraction
+scratch, recreated by the next paste". True and useless: deleting it mid-run is how a handover takes its own legs
+out. `Clean-OldFiles.ps1` now takes `-ExcludePath` and the handover passes its own stage, so the stage is skipped
+by name and the report says `(in use by this run -- ExcludePath)`.

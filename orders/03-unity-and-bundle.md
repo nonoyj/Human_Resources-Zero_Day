@@ -127,3 +127,37 @@ nothing, and `Setup-UnityProject.ps1` puts the project back into it.
 publishes `Assets/Art/Kit` into `Resources`, applies the sprite import settings (Point, PPU 16, no
 compression) and builds the desk scene. That is an editor menu item; python cannot open his editor, and the
 Hub cannot run a menu item. Everything before it, and everything after it (press Play), is scripted.
+
+### v130.34c / v130.35 -- his log answered the Unity question, and it was not the answer he wanted
+
+His v130.34 log, the Unity section:
+
+```
+  [ok]   editor found: C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Unity.exe
+  [warn] no Hub project list yet (%APPDATA%\UnityHub\projects-v1.json)
+  [warn] 2 Unity process(es) are running
+  [ok]   asked the Hub to open the project -- it will appear in My Projects again
+```
+
+and: *"There is no unity-import.log"*.
+
+**That sentence is the answer.** `-logFile` is written by the editor process. No `unity-import.log` = **no editor
+process started**. Everything above it is a report about files (`Unity.exe` exists, `Library\` is 2,891 MB, the
+project's `ProjectVersion.txt` says 6000.3.29f1). The launch itself produced nothing.
+
+What the checks now do, so this cannot be claimed again:
+
+| question | how it is answered now |
+|---|---|
+| did the editor start? | the script waits up to 90 s for `%LOCALAPPDATA%\Unity\Editor\Editor.log` to mention **this project path**, then prints those lines; if it never does, it says so |
+| was there already an editor? | it lists each `Unity.exe` process **with its window title** and refuses to start a third unless `-ForceLaunch` |
+| where does the Hub keep its list? | it reports all four candidate paths and writes to the one that exists, after backing it up |
+| did the dry run change anything? | `-NoLaunch` writes nothing at all now; every line is `left alone` or `would create it` |
+
+**The manual route, when a script is not the problem.** Unity is installed (`C:\Program Files\Unity\Hub\Editor\
+6000.3.29f1`), the project is fine, `Library\` is built. So:
+
+1. close **both** running Unity windows (two processes on one project fight over `Library\`);
+2. Unity Hub > **Projects** > **Add** > **Add project from disk** > `C:\Users\User\HR-ZeroDay\unity`
+   (never the repo root, and **never** the `New project` page -- that makes an empty project);
+3. open it, wait for the bar, then **HR//0D > Setup Project (one click)**, then **Play**.

@@ -1,66 +1,69 @@
 ﻿<#
 .SYNOPSIS
-    v130.34, one paste: verify the bundle, extract it, apply it, push, MERGE TO main, run the gates into a log,
-    then clean up your machine and put the Unity project back in the Hub.
+    v130.35, one paste: verify the bundle, extract it, apply it, push, run every gate into a log, merge to main,
+    clean up your machine, and open Unity on the project.
 
 .DESCRIPTION
     Run this from anywhere (PowerShell 5.1 or 7). Nothing here needs editing.
 
-    THIS ROUND: THE GATE THAT DIED, YOUR DISK, AND YOUR UNITY PROJECT.
+    THIS ROUND: THE THREE THINGS YOUR LAST LOG PROVED.
 
-    You asked for three things and this round is exactly those three.
+    I read the v130.34 log you sent, line by line. It says:
 
-    BUG-136  THE ART GATE PRINTED A PYTHON TRACEBACK AND THEN STOPPED.
-             Your v130.33 log reads:
-                 SKIP: Pillow is not installed, so the sprites cannot be built here ...
-               [ok]   room sprites palette clean
+    BUG-138  THE GATE STILL DIED, AND THIS TIME THE LINE IS KNOWN.
+             Your log ends at:
+                 [ok]   room geometry + menu fit
                  (could not run: Traceback (most recent call last):)
-             and then NOTHING. No font gate, no audio gate, no intro gate, no layout checks. Two faults:
-             (1) the gate piped a tool's error output into the log and read the exit code as if the tool had
-                 answered -- a crash is not a verdict;
-             (2) tools/art/make_menu_composite.py built its lamp mask at IMPORT time, so on your machine
-                 without Pillow it died on "NoneType has no attribute 'open'" BEFORE its own Pillow guard
-                 could print the counted SKIP that v130.32 added for this exact case.
-             Now: every python call in the gate goes through one helper that prints the tool's output, and
-             turns a traceback into a counted SKIP. The composite mask is built on first use, and the intro
-             check no longer needs Pillow at all -- it reads the atlas JSON, which is what actually decides
-             whether a character can be painted.
-             PROOF, on a machine with Pillow deliberately removed (mine):
-                 make_menu_composite.py --check   PASS (was: Traceback, exit 1)
-                 preview_intro.py --check         PASS (was: "Pillow required", exit 2)
-                 whole art gate                   40 [ok], 0 FAIL, 1 counted SKIP,
-                                                  ends "ART PIPELINE OK, PARTIAL"
-             So on your machine the gate now finishes, and the line at the end tells you which checks could
-             not run here instead of dying on the first one.
+             -- and then nothing. The line that killed it was NOT one of the thirteen I converted last round.
+             It was the Pillow probe:
+                 $pil = (& python -c "import PIL" 2>&1 | Out-String)
+             On your machine that command writes to STDERR, `2>&1` turns stderr into a PowerShell ErrorRecord,
+             and the file runs under `$ErrorActionPreference = 'Stop'` -- so the NEXT line never ran and the
+             script died with the message swallowed. The browser's "Unable to create cache" lines underneath it
+             were the leftover Read-Host pressing Enter.
+             Fixed three ways: the probe goes through the same helper as every other python call; the helper runs
+             the tool in a child scope with its own preference so no tool can kill the suite; and a crash is now
+             ONE line (the useful one) plus a counted SKIP, never a stack. Nothing is hidden any more.
+             PROVEN with Pillow deliberately removed: 40 [ok], 0 FAIL, 2 counted SKIPs,
+             "ART PIPELINE OK, PARTIAL". With Pillow: "ART PIPELINE OK", unchanged.
 
-    CLEAN-UP  YOU ASKED ME TO REMOVE OLD FILES. scripts\Clean-OldFiles.ps1 is a WHITELIST, and the handover
-             runs it in -WhatIf mode first so you read the list BEFORE anything goes. It only matches:
-                 Downloads\HR-ZeroDay-bundle-v*.zip   keep the newest version, delete the rest
-                 %TEMP%\hrd-v130.*  and  %TEMP%\hr0d-clone-*      scratch from past pastes
-                 <repo>\gate-v*.log                                   keep the newest, delete older
-                 <repo>\screen_preview*.png, intro_*.png, art_preview*.png   human-only renders
-                 <repo>\tools\**\bin, obj                              dotnet rebuilds these in seconds
-             It never touches unity\Library, unity\Assets, art\kit, .git, your saves or your screenshots, and
-             it refuses any path outside those three roots. Every deletion is reversible by re-downloading.
-             It prints bytes freed. If you do not like the list, nothing has happened yet.
+    BUG-139  THE UNITY SCRIPT REPAIRED ON A DRY RUN, AND NEVER PROVED IT OPENED ANYTHING.
+             You ran it and it printed "CHECK ONLY: nothing will be opened or changed" twice -- once from the
+             bundle's OLD copy (that is why the log shows the old text), and it had already written files
+             before that message. A dry run that writes is a lie. `-NoLaunch` now changes nothing at all: every
+             section reports what it WOULD do.
+             And "asked the Hub to open the project" was a CLAIM. Unity keeps its own log at
+             %LOCALAPPDATA%\Unity\Editor\Editor.log; this round waits up to 90 s for that file to mention
+             THIS project and prints the lines that do. If it never does, it says so. It also refuses to start a
+             third editor while two are already running (your log had two) -- that is how a Library gets locked.
 
-    UNITY     YOU DELETED THE PROJECT FROM THE HUB LIST. Nothing was lost: that list is one JSON file of
-             shortcuts (%APPDATA%\UnityHub\projects-v1.json); the project is <repo>\unity and it is in git.
-             scripts\Setup-UnityProject.ps1 reads the version the project asks for (6000.3.29f1), checks that
-             editor is installed, backs up the Hub list, says whether unity\Library exists (missing = a
-             reimport of ~390 sprites, minutes, normal), then opens the project so the Hub re-registers it.
-             The scene will be EMPTY -- that is correct, this game builds its desk from code. Press Play.
+    BUG-140  THE CLEAN-UP DELETED THE HANDOVER THAT WAS RUNNING.
+             It listed %TEMP%\hrd-v130.34 -- the very folder this script was executing from. A file that
+             deletes itself mid-run is a bug, not housekeeping. The stage is now passed to the clean-up as
+             -ExcludePath and is skipped by name.
 
-    WHAT TO LOOK AT IN PLAY MODE -- two pages, and I read the words on them:
-      1. open the LETTER. It must read COVER LETTER and MIRA VOSS. Not AIRA VOSS, not CLQSE.
-      2. press H. It must read FINDING THINGS and no two letters welded together.
+    GOOD NEWS, from the same log: your machine is fine. CoreTests ALL TESTS PASSED, CompileCheck 0 Error(s),
+    orders intact, 33 PowerShell files parsed, fresh clone PASS, push 0f98726..8608580 on front-end, main
+    fast-forwarded. Unity 6000.3.29f1 is INSTALLED at C:\Program Files\Unity\Hub\Editor and your Library\ is
+    already built (2,891 MB). Nothing was broken. The gate crashed after all of that.
 
-    THEN IT MERGES. After the gates it checks out main, fast-forwards it onto front-end, pushes both. It
-    REFUSES rather than forcing if main has anything front-end lacks. Undo is printed at the end.
+    WHAT THIS SCRIPT DOES, IN ORDER
+      0. checks the zip is really v130.35 (by looking inside it, not at its name)
+      1. extracts it beside the repo
+      2. applies it
+      3. pushes front-end
+      4. prints the clean-up list (dry run, nothing deleted)
+      5. runs every gate into <repo>\gate-v130.35.log
+      6. merges front-end into main (fast-forward only, refuses rather than forcing)
+      7. removes exactly what step 4 listed
+      8. repairs the Unity project if anything is missing, then opens it -- and prints Unity's own log lines
+         for this project so "did it open" has an answer you can read
 
-    What it leaves behind for me:
-        <repo>\gate-v130.34.log     every gate's full output, plus the ERROR/FAIL lines at the end
+    WHAT I NEED BACK: gate-v130.35.log, and two screenshots once the game is up: the LETTER open (it must read
+    COVER LETTER and MIRA VOSS) and the HELP page (FINDING THINGS, no welded pairs). Plus one line: did Unity
+    open, and does the Hub list the project.
 #>
+
 
 
 
@@ -92,9 +95,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.34.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.35.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.34'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.35'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -102,12 +105,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.34 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.35 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.34 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.35 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -118,12 +121,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.34.ps1') {
-    Die ("this zip is not the v130.34 bundle -- it has no HR-ZeroDay/orders/RUN-v130.34.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.35.ps1') {
+    Die ("this zip is not the v130.35 bundle -- it has no HR-ZeroDay/orders/RUN-v130.35.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.34 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.35 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -172,7 +175,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.34). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.35). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -223,14 +226,14 @@ Write-Host '  [note] main is untouched. To compare the two later: git diff main.
 Step 'clean-up: the list first, nothing deleted yet'
 $clean = Join-Path $repo 'scripts\Clean-OldFiles.ps1'
 if (Test-Path -LiteralPath $clean) {
-    & $clean -WhatIf
+    & $clean -WhatIf -ExcludePath $stage
 } else {
     Write-Host '  [skip] this bundle has no scripts\Clean-OldFiles.ps1' -ForegroundColor Yellow
 }
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.34.log'
+$log = Join-Path $repo 'gate-v130.35.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -348,30 +351,38 @@ if ($fe.Code -ne 0) {
 # ---------------------------------------------------------------- 5.5 clean up for real, then Unity
 Step 'clean-up: removing the files you just saw listed'
 if (Test-Path -LiteralPath $clean) {
-    & $clean
+    & $clean -ExcludePath $stage
     Write-Host '  (nothing you may still need was in that list: the newest bundle, the newest log, the project,' -ForegroundColor DarkGray
     Write-Host '   your saves and your screenshots are excluded by name)' -ForegroundColor DarkGray
 }
 
 Step 'Unity: set the project up again and open it'
 $unity = Join-Path $repo 'scripts\Setup-UnityProject.ps1'
-if (Test-Path -LiteralPath $unity) {
-    # This REPAIRS the project (it writes back any generated setting that is missing or empty, re-adds the
-    # project to the Hub list with a backup of that list taken first), checks the exact editor version, then
-    # starts the editor with -logFile so a bad import leaves a file instead of a description of a bar.
+if (-not (Test-Path -LiteralPath $unity)) {
+    Write-Host '  [FAIL] this bundle has no scripts\Setup-UnityProject.ps1 -- the Unity step cannot run' -ForegroundColor Red
+} else {
+    Write-Host '  --- the report (changes nothing) ---' -ForegroundColor DarkGray
     & $unity -NoLaunch 2>&1 | ForEach-Object { Write-Host "  $_" }
     Write-Host ''
+    Write-Host '  --- the repair and the launch ---' -ForegroundColor DarkGray
     & $unity 2>&1 | ForEach-Object { Write-Host "  $_" }
     Write-Host ''
-    Write-Host '  If Unity does not open, send me:' -ForegroundColor Yellow
-    Write-Host ("  " + (Join-Path $repo 'unity-import.log')) -ForegroundColor Yellow
-} else {
-    Write-Host '  [skip] this bundle has no scripts\Setup-UnityProject.ps1' -ForegroundColor Yellow
+    # "did it open" is answered by a FILE, never by my opinion of a window.
+    $edLog = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
+    Write-Host '=== UNITY: DID IT OPEN? ===' -ForegroundColor Cyan
+    if ($edLog -and (Test-Path -LiteralPath $edLog)) {
+        $picked = Select-String -Path $edLog -Pattern 'HR-ZeroDay' -ErrorAction SilentlyContinue | Select-Object -Last 8
+        if ($picked) { $picked | ForEach-Object { Write-Host ('  ' + $_.Line.Trim()) } }
+        else { Write-Host '  Editor.log exists but never mentions HR-ZeroDay -- the project was not opened' -ForegroundColor Yellow }
+        Write-Host ("  full log: " + $edLog) -ForegroundColor DarkGray
+    } else {
+        Write-Host ("  no Editor.log at " + $edLog + " -- Unity has never started on this machine account") -ForegroundColor Yellow
+    }
 }
 
 # ---------------------------------------------------------------- 6. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-132|BUG-133|BUG-134|BUG-135|BUG-136|Invoke-PyGate|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-132|BUG-133|BUG-134|BUG-135|BUG-136|BUG-137|Invoke-PyGate|did it open|Editor.log|CLEAN-UP|could not run here|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 

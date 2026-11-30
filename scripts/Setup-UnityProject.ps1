@@ -40,12 +40,21 @@
 [CmdletBinding()]
 param(
     [switch]$NoLaunch,
+    # kept as an alias so either spelling means "report only, touch nothing"
+    [Alias('WhatIfDry')][switch]$WhatIfRun,
     [switch]$Force,
+    # start a second editor even though one is already running (rarely right: two editors on one project
+    # fight over Library\ and the loser's import is thrown away)
+    [switch]$ForceLaunch,
     [string]$ProjectPath = '',
     [string]$Unity = ''
 )
 
 $ErrorActionPreference = 'Continue'
+# v130.34c: -NoLaunch means "change NOTHING". It did not: the repair block below ran first and used -NoLaunch
+# only to decide whether to OPEN the editor, so the report the player was told to read safely had already
+# written files. A dry run that writes is a lie with a progress bar.
+$DryRun = ($NoLaunch -or $WhatIfDry)
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -78,6 +87,7 @@ Ok "project: $ProjectPath"
 foreach ($need in @('Assets', 'ProjectSettings', 'Packages')) {
     $p = Join-Path $ProjectPath $need
     if (Test-Path -LiteralPath $p) { Ok "$need\ is there" }
+    elseif ($DryRun) { Warn "$need\ is MISSING -- this run would create it" }
     else {
         New-Item -ItemType Directory -Force -Path $p | Out-Null
         Fixd "created $need\ (Unity refuses a project folder without it)"
@@ -98,6 +108,11 @@ Step 'the settings Unity needs to open the project'
 
 function Write-IfMissing ([string]$path, [string]$text, [string]$what) {
     $exists = Test-Path -LiteralPath $path
+    if ($DryRun) {
+        if ($exists) { Ok "$what is there ($((Get-Item -LiteralPath $path).Length) bytes) -- left alone" }
+        else { Warn "$what is MISSING -- this run would create it (drop -NoLaunch to do it)" }
+        return
+    }
     if ($exists -and -not $Force) {
         $len = (Get-Item -LiteralPath $path).Length
         if ($len -gt 0) { Ok "$what keeps its existing copy ($len bytes)"; return }
@@ -189,6 +204,7 @@ Write-IfMissing (Join-Path $ProjectPath 'Packages\manifest.json') @'
 foreach ($folder in @('Assets\Scenes', 'Assets\Resources', 'Assets\Art')) {
     $p = Join-Path $ProjectPath $folder
     if (Test-Path -LiteralPath $p) { Ok "$folder\ is there" }
+    elseif ($DryRun) { Warn "$folder\ is MISSING -- this run would create it" }
     else { New-Item -ItemType Directory -Force -Path $p | Out-Null; Fixd "created $folder\" }
 }
 
@@ -253,12 +269,30 @@ else {
 
 # ---------------------------------------------------------------- 4b. the Hub's shortcut list
 Step 'the Hub project list'
-$hubList = JP $env:APPDATA 'UnityHub\projects-v1.json'
+# v130.34c: his log says "no Hub project list yet (%APPDATA%\UnityHub\projects-v1.json)" while the Hub clearly
+# has one -- Hub 3 keeps the list somewhere else. So: read EVERY candidate, report each, and write to the one
+# that exists. A shortcut file is not worth guessing at twice.
+$hubCandidates = @(
+    (JP $env:APPDATA 'UnityHub\projects-v1.json'),
+    (JP $env:APPDATA 'UnityHub\projects-v2.json'),
+    (JP $env:APPDATA 'UnityHub\project-list.json'),
+    (JP $env:APPDATA 'UnityHub\Settings\projects-v1.json')
+) | Where-Object { $_ }
+Step 'where the Hub keeps its project list'
+foreach ($c in $hubCandidates) {
+    if (Test-Path -LiteralPath $c) { Ok "found: $c ($((Get-Item -LiteralPath $c).Length) bytes)" }
+    else { Write-Host "       not present: $c" -ForegroundColor DarkGray }
+}
+$hubList = $hubCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $hubList) { $hubList = $hubCandidates[0] }
 if ($hubList -and (Test-Path -LiteralPath $hubList)) {
+    if ($DryRun) { Ok 'dry run: the list is not touched' }
+    elseif ($true) {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $bak = "$hubList.bak-$stamp"
     Copy-Item -LiteralPath $hubList -Destination $bak -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $bak) { Ok "backed up the list: $(Split-Path -Leaf $bak)" }
+    }
     try {
         $json = Get-Content -LiteralPath $hubList -Raw | ConvertFrom-Json
         # the Hub writes { "schema_version": 1, "data": { "<path>": {...} } }; older builds put the map at
@@ -271,6 +305,7 @@ if ($hubList -and (Test-Path -LiteralPath $hubList)) {
         $listed = $false
         foreach ($x in $paths) { if ($x.TrimEnd('\') -ieq $ProjectPath.TrimEnd('\')) { $listed = $true } }
         if ($listed) { Ok 'this project IS in the list' }
+        elseif ($DryRun) { Warn 'this project is NOT in the list -- this run would add it' }
         else {
             Warn 'this project is NOT in the list (that is what you deleted) -- adding it back below'
             # The Hub owns this file, so we add ONE entry in its own shape rather than rewriting it. The key is
@@ -314,8 +349,19 @@ if (-not $editorExe) {
     exit 1
 }
 $busy = @(Get-Process -Name 'Unity' -ErrorAction SilentlyContinue)
-if ($busy.Count -gt 0) {
-    Warn "Unity is already running ($($busy.Count) process) -- close it first; this opens one project per process"
+if ($busy.Count -gt 0 -and -not $ForceLaunch) {
+    # v130.34c: his log had TWO Unity processes while he was asking how to open the project. Launching a third
+    # is how a Library gets locked and an import gets thrown away, so this refuses and tells him how to look.
+    Warn "Unity is ALREADY running ($($busy.Count) process(es)) -- not starting another"
+    foreach ($b in $busy) {
+        $title = ''
+        try { $title = $b.MainWindowTitle } catch { }
+        Write-Host ("         pid " + $b.Id + "  " + $title) -ForegroundColor DarkGray
+    }
+    Write-Host '       If one of those windows has HR-ZeroDay open, use it: click it, then HR//0D > Setup Project' -ForegroundColor Yellow
+    Write-Host '       (one click) > Play. If none of them does, close them all and run this again.' -ForegroundColor Yellow
+    Write-Host '       To start a second editor anyway:  .\scripts\Setup-UnityProject.ps1 -ForceLaunch' -ForegroundColor DarkGray
+    exit 0
 }
 
 Step 'opening the project (this is the step the Hub does for you)'
@@ -335,6 +381,35 @@ try {
     Write-Host '       Resources, applies the sprite import settings, and builds the desk scene.' -ForegroundColor DarkGray
     Write-Host '    4. Press Play. L opens the letter, H the help page.' -ForegroundColor DarkGray
     Write-Host '    5. To have the Hub list it again: Hub > Projects > Add > Add project from disk > this path.' -ForegroundColor DarkGray
+    Write-Host ''
+    # ---- EVIDENCE, not a claim: Unity writes its own log at %LOCALAPPDATA%\Unity\Editor\Editor.log ----
+    # "did it open" is a question with a file for an answer. This waits up to 90 s for that file to mention
+    # THIS project, then prints the lines that do. If nothing appears, it says so instead of pretending.
+    Step 'watching Unity'"'"'s own log for this project (up to 90 s)'
+    $edLog = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log' } else { $null }
+    $found = $false
+    if ($edLog) {
+        for ($i = 0; $i -lt 18; $i++) {
+            Start-Sleep -Seconds 5
+            if (-not (Test-Path -LiteralPath $edLog)) { continue }
+            try {
+                $hit = Select-String -Path $edLog -Pattern ([regex]::Escape($ProjectPath)) -SimpleMatch -ErrorAction SilentlyContinue |
+                       Select-Object -Last 6
+            } catch { $hit = $null }
+            if ($hit) {
+                $found = $true
+                Ok "Unity has this project open -- its own log says so:"
+                foreach ($h in $hit) { Write-Host ("         " + $h.Line.Trim()) -ForegroundColor DarkGray }
+                break
+            }
+        }
+    }
+    if (-not $found) {
+        Warn 'Unity has not written about this project yet'
+        Write-Host ("       its log: " + $edLog) -ForegroundColor DarkGray
+        Write-Host '       If the Hub window opened instead of the project, click the project in Hub > Projects,' -ForegroundColor Yellow
+        Write-Host '       or: Hub > Add > Add project from disk > the path above. Then run this script again.' -ForegroundColor Yellow
+    }
     Write-Host ''
     Write-Host "  If it does not open, send me this file: $log" -ForegroundColor Yellow
     Write-Host '  The last 40 lines say why. That is better than describing a progress bar.' -ForegroundColor Yellow
