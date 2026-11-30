@@ -28,6 +28,63 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
+        /// THE pointer conversion. Every pointer path in this file goes through this ONE function (v130.43,
+        /// BUG-165); before that, five call sites each inlined their own copy of the arithmetic.
+        ///
+        /// ---- WHAT `screenPixels` IS, IN ONE SENTENCE ------------------------------------------------
+        /// It is whatever `Mouse.current.position.ReadValue()` returns, UNCHANGED: screen pixels with
+        /// (0,0) at the BOTTOM-left and y increasing UP.
+        ///
+        /// That single fact is the whole bug. Unity's docs describe the Input System mouse position as
+        /// "in screen pixels from the bottom left corner, like Input.mousePosition", and `Input.mousePosition`
+        /// is documented as "the bottom-left of the screen or window is at (0,0)". This file used to treat
+        /// the value as if it were y DOWN from the TOP and flipped it again -- twice. ReadValue gives y up;
+        /// the old code mirrored it; the artists paint y down and the painters flip once on their way to the
+        /// texture. Do that arithmetic and the pointer lands on the object mirrored about the canvas's
+        /// horizontal centre line. Two things hid it:
+        ///
+        ///   1. THE FRONT DOOR'S ROWS SIT AT canvas y 90..149, CENTRED ON THE MIDDLE OF A 270 px SCREEN
+        ///      (MenuLayout.PillTop = 92, bands run to PillTop + count * PillStep = 148; the canvas centre is
+        ///      135). A flip about y = 135 maps that band 92..148 almost exactly onto itself. So rows hovered
+        ///      in a scrambled order and the ERROR LOOKED SMALL, while everything away from the centre --
+        ///      the lamp, the keyboard, the pads in the corners -- was blatantly mirrored. That is the
+        ///      player's report: "everything does not match my mouse location", "hovering goes up as I go
+        ///      down".
+        ///   2. THE GATES AGREED WITH THE CODE, NOT WITH THE ENGINE. `ScreenPointToCanvasForTest` does
+        ///      `1f - screenY/sh`, so a test that wants "screen top-left is canvas (0, 270)" passes a
+        ///      TOP-DOWN screen y and gets the answer it asserted. Feeding it `ReadValue`'s actual y-up value
+        ///      gives the mirrored answer instead. A second, independent copy of the arithmetic is exactly
+        ///      how a gate stays green while the game is wrong (the shape of BUG-050 and BUG-161).
+        ///
+        /// So: ONE function, ONE truth, and it is fed `ReadValue()` with nothing done to it.
+        /// </summary>
+        public static PixelPoint ScreenToCanvas(UnityEngine.Vector2 screenPixels, int screenW, int screenH)
+        {
+            int w = Mathf.Max(1, screenW), h = Mathf.Max(1, screenH);
+            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
+            // (0,0) bottom-left, y UP -- the same origin as the canvas. Only the scale differs, so this is
+            // a multiplication, not a flip.
+            return HotspotHitTest.ScreenToCanvasNdc(
+                new PixelPoint(screenPixels.x / w, screenPixels.y / h), canvas);
+        }
+
+        /// <summary>
+        /// Screen pixels -> the rects the RULES use: canvas px, 480x270, **y DOWN from the top**.
+        ///
+        /// Two conventions live in this game and both are correct: the collision maths and the players'
+        /// page coordinates are y UP (HotspotHitTest, DeskLayout anchors, PixelsToUnits), while every
+        /// authored rect the rules consult -- MenuLayout's pills, HudObject's plates, the page art -- is
+        /// y DOWN from the top. This wrapper is the single, explicit place the two meet. Anything that
+        /// reaches a `Contains`/`RowAt`/`InGlass` wants THIS; anything that talks to a BoxCollider2D or a
+        /// sprite anchor wants ScreenToCanvas above.
+        /// </summary>
+        public static PixelPoint ScreenToCanvasTopDown(UnityEngine.Vector2 screenPixels, int screenW, int screenH)
+        {
+            var p = ScreenToCanvas(screenPixels, screenW, screenH);
+            return new PixelPoint(p.X, ReferenceHeight - p.Y);
+        }
+
+        /// <summary>
         /// Screen pixels -> the layout's 480x270 canvas pixels, y DOWN from the top (the front door's own
         /// convention, because MenuLayout's rows are top-down).
         ///
@@ -50,13 +107,11 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         private void ToCanvas(UnityEngine.Vector2 screen, out int x, out int y)
         {
-            int sw = Mathf.Max(1, Screen.width);
-            int sh = Mathf.Max(1, Screen.height);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            var p = HotspotHitTest.ScreenToCanvasNdc(
-                new PixelPoint(screen.x / sw, 1f - screen.y / sh), canvas);
+            // The front door's rects are top-down, so this one asks for the top-down form. `screen` is
+            // ReadValue() unchanged -- see ScreenToCanvas for why that is the whole of BUG-165.
+            var p = ScreenToCanvasTopDown(screen, Screen.width, Screen.height);
             x = Mathf.RoundToInt(p.X);
-            y = Mathf.RoundToInt(ReferenceHeight - p.Y);
+            y = Mathf.RoundToInt(p.Y);
             x = x < 0 ? 0 : (x > ReferenceWidth - 1 ? ReferenceWidth - 1 : x);
             y = y < 0 ? 0 : (y > ReferenceHeight - 1 ? ReferenceHeight - 1 : y);
         }
@@ -66,10 +121,8 @@ namespace HRZeroDay.Game.Interaction
         public static PixelPoint ScreenPointToCanvasForTest(float screenX, float screenY, int screenW,
                                                             int screenH)
         {
-            int sw = Mathf.Max(1, screenW);
-            int sh = Mathf.Max(1, screenH);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            return HotspotHitTest.ScreenToCanvasNdc(new PixelPoint(screenX / sw, 1f - screenY / sh), canvas);
+            // NOT a copy: the same function the live path calls, so a gate cannot agree with itself.
+            return ScreenToCanvas(new UnityEngine.Vector2(screenX, screenY), screenW, screenH);
         }
 
         private void Update()
@@ -472,13 +525,8 @@ namespace HRZeroDay.Game.Interaction
         private HudId? ObjectAt(Vector2 screenPoint)
         {
             if (bootstrap == null || bootstrap.HudObjects == null || bootstrap.HudObjects.IsEmpty) return null;
-            int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            var p = HotspotHitTest.ScreenToCanvasNdc(
-                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
-            int hx = Mathf.RoundToInt(p.X);
-            int hy = Mathf.RoundToInt(ReferenceHeight - p.Y);
-            return bootstrap.HudObjects.IdAt(hx, hy);
+            var p = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
+            return bootstrap.HudObjects.IdAt(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
         }
 
         private float _pressStartedAt;
@@ -501,12 +549,9 @@ namespace HRZeroDay.Game.Interaction
             var game = bootstrap;
             if (game == null || game.HudObjects == null || game.HudObjects.IsEmpty) return;
 
-            int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            var point = HotspotHitTest.ScreenToCanvasNdc(
-                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
+            var point = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
             int hx = Mathf.RoundToInt(point.X);
-            int hy = Mathf.RoundToInt(ReferenceHeight - point.Y);
+            int hy = Mathf.RoundToInt(point.Y);
             game.HudObjects.Click(hx, hy);
             if (game.HudObjects != null) game.HudObjects.Hover(hx, hy);
         }
@@ -572,13 +617,10 @@ namespace HRZeroDay.Game.Interaction
             if (bootstrap == null || bootstrap.ShowingSweep) return;
             if (bootstrap.ShowingMenu || bootstrap.ShowingIntro) return;
 
-            int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            var point = HotspotHitTest.ScreenToCanvasNdc(
-                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
-            // HotspotHitTest returns canvas px with y UP; HudRules.Rects are top-down, like the page art.
+            // HudRules' rects are top-down, like the page art, so the top-down form is the one the rules want.
+            var point = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
             int hx = Mathf.RoundToInt(point.X);
-            int hy = Mathf.RoundToInt(ReferenceHeight - point.Y);
+            int hy = Mathf.RoundToInt(point.Y);
 
             // THE HUD IS ON TOP OF THE ROOM (v126). It used to be prose, so a click anywhere went to the
             // desk. Now it is a rack of objects, and a press on APPROVE must not also land on the applicant
@@ -702,12 +744,8 @@ namespace HRZeroDay.Game.Interaction
             // layer as well as the desk hotspots. It is fed the same canvas point the click path computes.
             if (bootstrap != null && bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty)
             {
-                int w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
-                var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-                var point = HotspotHitTest.ScreenToCanvasNdc(
-                    new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
-                bootstrap.HudObjects.Hover(Mathf.RoundToInt(point.X),
-                                            Mathf.RoundToInt(ReferenceHeight - point.Y));
+                var point = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
+                bootstrap.HudObjects.Hover(Mathf.RoundToInt(point.X), Mathf.RoundToInt(point.Y));
             }
 
             if (bootstrap == null || bootstrap.LetterOpen || bootstrap.ShowDebrief ||
@@ -761,12 +799,9 @@ namespace HRZeroDay.Game.Interaction
                                                 IList<HudObject> objects)
         {
             if (objects == null) return null;
-            int w = Mathf.Max(1, screenW), h = Mathf.Max(1, screenH);
-            var canvas = new PixelRect(0f, 0f, ReferenceWidth, ReferenceHeight);
-            var point = HotspotHitTest.ScreenToCanvasNdc(
-                new PixelPoint((float)screenPoint.x / w, (float)screenPoint.y / h), canvas);
+            var point = ScreenToCanvasTopDown(screenPoint, screenW, screenH);
             int hx = Mathf.RoundToInt(point.X);
-            int hy = Mathf.RoundToInt(ReferenceHeight - point.Y);
+            int hy = Mathf.RoundToInt(point.Y);
             var list = objects as List<HudObject>;
             if (list == null) list = new List<HudObject>(objects);
             var hit = HudRules.Hit(list, hx, hy);

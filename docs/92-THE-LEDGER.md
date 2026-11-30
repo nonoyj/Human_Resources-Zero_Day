@@ -19,23 +19,23 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.40 -- 2026-11-25.
+**Last updated:** v130.43 -- 2026-11-25.
 
 ---
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-The game is built and **has still never been played by a human** -- and the reason is now precise rather than
-mysterious. **v130.41 shipped a compile error in the very file I wrote to end the guessing.** You pasted it:
-`Diagnostics.cs(44,19): error CS0103: CompilationPipeline`, and your HR//0D menu screenshot confirms it -- my
-three new menu items are missing because that file never compiled. Underneath that error was a worse one: my
-compile gate never saw the file at all, because it was wrapped in `#if UNITY_EDITOR` and the gate never defined
-that symbol. So "Game + Editor compile: 0 Error(s)" was a true statement about an **empty file**, for a whole
-round. Both are fixed, and the gate now compiles **both** targets Unity compiles -- editor and player -- so this
-specific blindness cannot recur. Along the way the same pass found three more live faults, including a self-check
-that had been printing "art not imported at all" over a desk that was visibly drawing.
-
----
+The game is built, and it is **playable enough that you could point at it with a mouse -- and the pointer was
+mirrored**. v130.42 was a genuine win: your paste applied cleanly, every gate went green **on your machine**,
+the diagnostics file finally compiled (`errors 0 warnings 0`), and both compile passes reported `0 Error(s)`.
+The round's bar was still not met, because the bar was never "green gates" -- it was *hover and click land where
+you point*, and they did not. v130.43 is that bug: `Mouse.current.position.ReadValue()` returns y **up** from the
+bottom-left, the conversion treated it as y down from the top and flipped it twice, and the resulting mirror was
+hidden by the front door's rows sitting almost exactly on the canvas's centre line. The gates were green because
+my corner test **hand-fed the conversion the opposite convention to the one Unity sends** -- both wrongs
+cancelled inside the test. There is now one conversion, one flip, and a gate that fails when the old line is put
+back. **What is unproven is the only thing that matters: whether your pointer lands where you aim.** One paste
+and one hover settles it.
 
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 
@@ -50,6 +50,7 @@ that had been printing "art not imported at all" over a desk that was visibly dr
 | **`[HR//0D] art not imported at all`** (pasted as text) | **BUG-162.** The check asked `LoadAssetAtPath<TextureImporter>` -- an importer is NOT an asset, so it always returned null and told you to re-import art that was fine. It now asks whether the strip loads as a `Sprite` and is imported `Multiple`, which can answer both ways. | **FIXED** |
 | Six `CS2002: Source file ... specified multiple times` warnings | **BUG-164.** Six files listed individually *and* by a glob in the test project; each compiled twice. Harmless in output, unread for a round. | **FIXED** |
 | The `CS0618` warnings on `TextureImporter.spritesheet` | **BUG-153, and you caught a real one.** Unity 6 *removed* that property and keeps it only so old code compiles -- writing it does nothing. Last round's fix would have compiled, said "fixed", and sliced nothing. Now written through `ISpriteEditorDataProvider` in the new `SpriteSlicer.cs`, with a gate that refuses `.spritesheet =` anywhere. | **FIXED (waiting on you)** |
+| *"It feels wierd hovering like everything does not match my mouse location"* / *"Hovering goes up as I go down or vice versa"* | **BUG-165.** `ReadValue()` gives screen px with (0,0) at the **bottom-left, y up** -- the same origin as the canvas. `GameInputRouter` treated it as y-down and flipped it **twice** (`1f - y/h`, then `ReferenceHeight - p.Y`): a mirror about canvas y = 135. Four of five call sites did it; only the desk's hotspot path was y-up and correct. Hidden by the front door's rows living at y 92..148, almost mirror-invariant about 135 -- so rows hovered *scrambled* rather than reversed, while the lamp, keyboard and corner pads mirrored outright. Now one function (`ScreenToCanvas`, fed `ReadValue()` unchanged) plus one explicit `ScreenToCanvasTopDown`; exactly one `ReferenceHeight -` flip remains in the file. New gate `pointing_at_a_row_lights_that_same_row` goes red in four places when the old line is restored. | **FIXED (waiting on your hover)** |
 | *"URP Global Settings Asset has been created for you"* | Benign. Unity 6 creates it on first open of any URP project. Nothing to fix; do not delete it. | **NOT A BUG** |
 
 ---

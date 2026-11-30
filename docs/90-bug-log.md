@@ -4125,3 +4125,66 @@ His log carried six `CS2002: Source file specified multiple times` warnings: `Ca
 `CoreTests.csproj` **and** matched the `Interaction/*.cs` glob twelve lines below. Harmless in output, but it
 means the test project compiled those six files twice and the warning sat in the log unread for a round. One
 glob now, no duplicates, `0` occurrences of CS2002.
+
+## BUG-165 -- the pointer was mirrored, and my own gate was holding the mirror in place
+
+**His report, verbatim.** *"It feels wierd hovering like everything does not match my mouse location."*
+*"Hovering goes up as I go down or vice versa."* No console errors. This is the round's whole bar and it
+was not met: hover and click have to land where he points.
+
+**What it was not.** Not the camera. His runtime log settled that in one line -- `Main Camera tag=MainCamera
+ortho=True size=8.4375 enabled=True`, `Camera.main` resolved, `size` exactly `270 / 2 / 16` -- and `Camera.main`
+being null was BUG-152's cause, already fixed. Not the tagging, not the ortho size, not the *desk* hit test:
+`FindAt` and `HotspotHitTest` both work in canvas pixels with **y up**, and `DeskSceneBuilder.PixelsToUnits`
+places every sprite from the same bottom-left origin, so the room's hotspots were never mirrored. That is why
+the applicants hovered plausibly while the front door did not: two different paths, one of them correct.
+
+**What it was.** One sign, in `GameInputRouter`, applied twice.
+
+`Mouse.current.position.ReadValue()` returns screen pixels with **(0,0) at the bottom-left, y up** -- Unity
+documents it as "screen pixels from the bottom left corner, like `Input.mousePosition`", and `Input.mousePosition`
+as "the bottom-left of the screen or window is at (0,0)". The file treated that value as if it were measured
+**down from the top** and converted it with `1f - y / h`, then flipped the result a second time with
+`ReferenceHeight - p.Y`. Two flips of one value is a mirror about canvas y = 135. Four of the five call sites
+did this (the front door, `ObjectAt`, `HudCall`, `UpdateHoverOnly`, `EncodePressForTest`); only the desk's
+`FindAt` was right.
+
+**Why it survived a green board.** Two reasons, and the second is the one that matters.
+
+1. **The front door's rows are nearly mirror-invariant.** `MenuLayout.PillTop = 92`, bands end at
+   `92 + 4 * 14 = 148`, and the canvas centre is `135`. A flip about 135 maps `92..148` onto `122..178` -- it
+   overlaps the real band, so rows hovered in a scrambled order and the error read as "slightly odd" instead of
+   "upside down". Everything away from the centre -- the lamp, the keyboard, the four corner pads -- was
+   mirrored outright. "Everything does not match my location" is exactly that mixture.
+2. **The gate agreed with the code, not with the engine.** `pointer_conversion_hits_all_four_corners` asserted
+   *"screen top-left is canvas (0, 270)"* and hand-fed the conversion a top-down screen y. Both wrongs
+   cancelled inside the test. The engine never sends that value. A test that constructs its own input
+   convention cannot fail on a convention error -- the same shape as BUG-050 and BUG-161.
+
+**The fix.** One function, `GameInputRouter.ScreenToCanvas(screenPixels, w, h)`, fed `ReadValue()` unchanged:
+a multiplication by the canvas ratio, no flip. `ScreenToCanvasTopDown` is the one explicit place the two
+conventions in this game meet (the rules' rects -- `MenuLayout`, `HudObject`, the page art -- are y down from
+the top; collision maths and sprite anchors are y up). All five call sites now go through them; the file
+contains exactly **one** `ReferenceHeight - ` flip, and it is the intended one.
+
+**The gate that holds it.** `pointing_at_a_row_lights_that_same_row`: take each row's drawn pill centre from
+`MenuLayout`, convert it to the screen y a player would actually be pointing at **in the engine's origin**, run
+it through the router's own conversion, and demand `MenuLayout.RowAt` returns that same row. Nothing is
+hand-flipped anywhere in the test. `pointer_conversion_hits_all_four_corners` now asserts the engine's origin --
+`(0,0)` is the **bottom**-left.
+
+**Proof the gate can fail.** The old `1f - y / h` was put back temporarily and the suite went red in four
+places:
+
+```
+FAIL pointer_conversion_hits_all_four_corners: screen (0,0) is the BOTTOM-left, so it must be
+     canvas (0, 0); got (0, 270)
+FAIL pointing_at_a_row_lights_that_same_row: pointing at the drawn row 0 (canvas y down 99 ->
+     screen y up 684) lit row -1 instead; the pointer is mirrored about the canvas's centre line
+FAIL pointer_conversion_agrees_with_the_hit_test: the router and the hit test disagree at screen (0, 0)
+FAIL painted_pad_does_not_answer: help page HelpPage paints at 268,232 40x26 and a press at its centre
+     hits NOTHING at 1920x1080
+4 TEST(S) FAILED
+```
+
+Restored, `ALL TESTS PASSED`. Both compile passes `0 Error(s)`.

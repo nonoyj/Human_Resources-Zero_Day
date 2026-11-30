@@ -18,6 +18,7 @@
 //      the router already calls -- one conversion, not two.
 using System;
 using System.Collections.Generic;
+using HRZeroDay.Core.Rules;
 using HRZeroDay.Game.Interaction;
 
 namespace HRZeroDay.Tests
@@ -28,6 +29,7 @@ namespace HRZeroDay.Tests
         {
             yield return Check("pointer_conversion_needs_no_camera", PointerConversionNeedsNoCamera);
             yield return Check("pointer_conversion_hits_all_four_corners", PointerConversionHitsAllFourCorners);
+            yield return Check("pointing_at_a_row_lights_that_same_row", PointingAtARowLightsThatSameRow);
             yield return Check("pointer_conversion_agrees_with_the_hit_test", PointerConversionAgreesWithHitTest);
             yield return Check("a_centre_press_lands_in_the_middle_of_the_page", ACentrePressLandsInTheMiddle);
         }
@@ -61,20 +63,72 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// Screen y is DOWN from the top (the Input System's convention); canvas y here is UP from the
-        /// bottom (the layout's). Getting this backwards puts every hover on the mirrored control, which
-        /// looks like "the pads are in the wrong place" and is really one sign.
+        /// ---- BUG-165, AND WHY THIS TEST USED TO PASS WHILE THE GAME WAS MIRRORED -------------------
+        ///
+        /// This gate previously asserted "screen top-left is canvas (0, 270)". That assertion is true only
+        /// if you feed it a screen y measured DOWN from the top. `Mouse.current.position.ReadValue()` is y
+        /// UP from the BOTTOM -- Unity documents it as "screen pixels from the bottom left corner, like
+        /// Input.mousePosition", and Input.mousePosition as "the bottom-left of the screen or window is at
+        /// (0,0)". So the test was hand-feeding the conversion the opposite convention to the one the game
+        /// receives, the conversion flipped it a second time, and the two wrongs cancelled INSIDE THE TEST
+        /// while the live game stayed mirrored.
+        ///
+        /// The corners are therefore asserted from the ENGINE's origin now: (0,0) is the BOTTOM-left.
         /// </summary>
         private static void PointerConversionHitsAllFourCorners()
         {
             const int w = 1920, h = 1080;
-            var topLeft = GameInputRouter.ScreenPointToCanvasForTest(0f, 0f, w, h);
+            var bottomLeft = GameInputRouter.ScreenPointToCanvasForTest(0f, 0f, w, h);
+            True(Near(bottomLeft.X, 0f) && Near(bottomLeft.Y, 0f),
+                 "screen (0,0) is the BOTTOM-left, so it must be canvas (0, 0); got (" + bottomLeft.X +
+                 ", " + bottomLeft.Y + ")");
+            var topRight = GameInputRouter.ScreenPointToCanvasForTest(w, h, w, h);
+            True(Near(topRight.X, 480f) && Near(topRight.Y, 270f),
+                 "screen (w,h) is the TOP-right, so it must be canvas (480, 270); got (" + topRight.X +
+                 ", " + topRight.Y + ")");
+            // and the mirrored pair, because a flip is symmetric and a sign error is not
+            var topLeft = GameInputRouter.ScreenPointToCanvasForTest(0f, h, w, h);
             True(Near(topLeft.X, 0f) && Near(topLeft.Y, 270f),
-                 "screen top-left must be canvas (0, 270); got (" + topLeft.X + ", " + topLeft.Y + ")");
-            var bottomRight = GameInputRouter.ScreenPointToCanvasForTest(w, h, w, h);
+                 "screen (0,h) is the TOP-left, so it must be canvas (0, 270); got (" + topLeft.X + ", " +
+                 topLeft.Y + ")");
+            var bottomRight = GameInputRouter.ScreenPointToCanvasForTest(w, 0f, w, h);
             True(Near(bottomRight.X, 480f) && Near(bottomRight.Y, 0f),
-                 "screen bottom-right must be canvas (480, 0); got (" + bottomRight.X + ", " +
-                 bottomRight.Y + ")");
+                 "screen (w,0) is the BOTTOM-right, so it must be canvas (480, 0); got (" + bottomRight.X +
+                 ", " + bottomRight.Y + ")");
+        }
+
+        /// <summary>
+        /// ---- THE GATE THAT WOULD HAVE CAUGHT BUG-165 -----------------------------------------------
+        ///
+        /// Point at each row of the front door the way the ENGINE reports the pointer, and demand that the
+        /// row which lights up is the row that is DRAWN there. Nothing is hand-flipped: the drawn rect comes
+        /// from MenuLayout (y down from the top), the screen y comes from the same rect converted to the
+        /// engine's y-up origin, and the only code between them is the router's own conversion plus the
+        /// menu's own RowAt.
+        ///
+        /// Under the old double flip this fails on rows 0 and 3 outright: the top row is looked for 78 px
+        /// above the canvas centre and the pointer is mirrored 78 px below it, where there is no row at all.
+        /// </summary>
+        private static void PointingAtARowLightsThatSameRow()
+        {
+            const int w = 1920, h = 1080, rows = 4;
+            for (int row = 0; row < rows; row++)
+            {
+                // the middle of the row's pill, as drawn: MenuLayout's own arithmetic, y down from the top
+                int drawnY = MenuLayout.PillTop + row * MenuLayout.PillStep + MenuLayout.PillStep / 2;
+                int drawnX = MenuLayout.PillX + MenuLayout.PillW / 2;
+                // the screen point a player would be pointing at to be on that drawn pixel, in the
+                // engine's origin: y up from the bottom of the window
+                float screenX = drawnX * (float)w / 480f;
+                float screenY = (270f - drawnY) * (float)h / 270f;
+
+                var p = GameInputRouter.ScreenPointToCanvasForTest(screenX, screenY, w, h);
+                int got = MenuLayout.RowAt((int)Math.Round(p.X), (int)Math.Round(270f - p.Y), rows);
+                True(got == row,
+                     "pointing at the drawn row " + row + " (canvas y down " + drawnY + " -> screen y up " +
+                     (int)screenY + ") lit row " + got + " instead; the pointer is mirrored about the " +
+                     "canvas's centre line");
+            }
         }
 
         /// <summary>A proportion is a proportion: the game's own path and the shared hit test must agree
@@ -90,7 +144,7 @@ namespace HRZeroDay.Tests
                     float sx = w * ix / 8f, sy = h * iy / 8f;
                     var mine = GameInputRouter.ScreenPointToCanvasForTest(sx, sy, w, h);
                     var shared = HotspotHitTest.ScreenToCanvasNdc(
-                        new PixelPoint(sx / w, 1f - sy / h), canvas);
+                        new PixelPoint(sx / w, sy / h), canvas);   // y UP: the engine's origin
                     True(Near(mine.X, shared.X) && Near(mine.Y, shared.Y),
                          "the router and the hit test disagree at screen (" + sx + ", " + sy + "): (" +
                          mine.X + ", " + mine.Y + ") vs (" + shared.X + ", " + shared.Y + ")");

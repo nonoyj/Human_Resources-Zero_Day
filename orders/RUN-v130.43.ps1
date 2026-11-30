@@ -1,53 +1,63 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.42, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.43, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
 
-    YOU PASTED THE ERROR TEXT LAST ROUND. It took ten seconds and it ended a two-round guess:
+    BUG-165: THE POINTER WAS MIRRORED, AND MY GREEN GATES WERE HOLDING THE MIRROR IN PLACE.
 
-        Assets\Scripts\Editor\Diagnostics.cs(44,19): error CS0103: The name 'CompilationPipeline' does not
-        exist in the current context
+    Your report:
+        "It feels wierd hovering like everything does not match my mouse location."
+        "Hovering goes up as I go down or vice versa."
 
-    That file was last round's answer to "I cannot see your errors". It never compiled, so it could not report
-    its own failure -- and your menu screenshot proves it: Write Diagnostics File, Copy Errors to Clipboard and
-    Open Runtime Log are all ABSENT.
+    One sign, applied twice, in GameInputRouter.
 
-    BUG-161, and the second cause is the expensive one.
-        (a) CompilationPipeline lives in UnityEditor.Compilation, not UnityEditor. One missing using.
-        (b) The file was wrapped in `#if UNITY_EDITOR`, and THIS GATE NEVER DEFINED THAT SYMBOL. So the gate
-            compiled an empty file and reported "Game + Editor compile: 0 Error(s)" for a whole round. Your
-            editor defines it, compiled the real body, and found the error at once.
+        Mouse.current.position.ReadValue() returns screen pixels with (0,0) at the BOTTOM-left and y going UP.
+        Unity documents it as "screen pixels from the bottom left corner, like Input.mousePosition", and
+        Input.mousePosition as "the bottom-left of the screen or window is at (0,0)". My conversion treated it
+        as y DOWN from the top, flipped it once with 1f - y/h, then flipped the result a SECOND time with
+        ReferenceHeight - p.Y. Two flips of one number is a mirror about canvas y = 135.
 
-    What is different this time, and why it is mechanical now:
-        * CompileCheck.csproj DEFINES UNITY_EDITOR, so the gate compiles what your editor compiles.
-        * A SECOND compile pass, CompileCheckPlayer, compiles Unity's PLAYER target: no UNITY_EDITOR, no
-          Editor/ folder. Nothing had ever compiled that target. It found code in GameBoot.cs that no gate and
-          no test had ever read. BOTH passes must say 0 Error(s) before this round is done.
-        * check_asmdefs.py and CoreTests now REFUSE a preprocessor guard inside Assets/Scripts/Editor, and
-          refuse a guard on any symbol no pass defines. Six negative controls were run to prove the rules bite.
+    Why it felt strange rather than plainly upside down: the front door's four rows sit at canvas y 92..148 and
+    the centre is 135, so a mirror about 135 maps that band almost onto itself -- the rows hovered in a
+    scrambled order. The lamp, the keyboard and the corner pads, being away from the centre, mirrored outright.
 
-    BUG-162: "[HR//0D] art not imported at all" was a check that could never pass. It asked
-        AssetDatabase.LoadAssetAtPath<TextureImporter>(...)
-    and an importer is not an asset -- the answer was null whether the art existed or not, over a desk that was
-    visibly drawing seven layers. It now asks whether the strip loads as a Sprite and is imported Multiple.
+    Why the gates were green, which is my fault and not a mystery:
+        pointer_conversion_hits_all_four_corners asserted "screen top-left is canvas (0, 270)" and hand-fed the
+        conversion a TOP-DOWN screen y. Both wrongs cancelled inside the test. The engine never sends that
+        number, so the test agreed with my code instead of with Unity -- the same shape as BUG-050 and BUG-161.
 
-    BUG-163: SaveScene's return value was never read, so "built the desk scene" printed whether or not the
-    scene reached disk. BUG-164: six test files were compiled twice (your six CS2002 warnings).
+    What is different this time:
+        * ONE function, ScreenToCanvas, fed ReadValue() unchanged: a multiplication by the canvas ratio, no flip.
+          ScreenToCanvasTopDown is the single explicit place the game's two conventions meet (the rules' rects
+          are y-down; collision maths and sprite anchors are y-up). All five call sites use them.
+          The file now contains exactly ONE "ReferenceHeight -" flip, and it is the intended one.
+        * A NEW gate, pointing_at_a_row_lights_that_same_row: take each row's drawn pill centre, convert it to
+          the screen y a player really points at IN THE ENGINE'S ORIGIN, run it through the router's own
+          conversion, and demand that same row comes back. Nothing is hand-flipped anywhere in the test.
+        * The corner test now asserts the engine's origin: (0,0) is the BOTTOM-left.
+        * I put the old "1f - y/h" back to prove the gate can fail. It went red in FOUR places (the corner test,
+          the new row test, the hit-test agreement test, and painted_pad_does_not_answer). Restored: ALL PASS.
+
+    THE BAR THIS ROUND: hover and click land where you point. Not "no console errors".
 
     WHAT TO DO
-        1. this paste
+        1. this paste -- both compile sections must say 0 Error(s): CompileCheck and CompileCheck PLAYER pass
         2. HR//0D > Setup Project (one click)
-        3. press Play, hover, click
-        4. if the menu still has no "Write Diagnostics File", click the Console, type  error CS  in the search
-           box, and send me those lines
+        3. press Play and POINT AT THINGS, in this order:
+             - the front door: the row you point at lights up (top row first, no scrambling)
+             - the four corner pads: each answers under your pointer, not its mirror
+             - the lamp and the keyboard
+             - on the desk: APPROVE / REJECT and the HUD plates
+             - the applicants' parts (seam, mirror, ear, hands, badge) -- these were already right
+        4. then the two screenshots still owed: the LETTER (COVER LETTER, MIRA VOSS) and HELP (FINDING THINGS)
 
     CONTROLS (once Play works)
         click a hotspot | L letter | 1-5 flag/reason | A approve | S reject | SPACE continue | R restart
 
     PRODUCES (in Documents)
-        gate-v130.42.log
+        gate-v130.43.log
 
 .NOTES
     Nothing is deleted except the temporary staging folder. Your project is only ever moved forward.
@@ -87,9 +97,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.42.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.43.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.42'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.43'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -97,12 +107,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.42 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.43 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.42 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.43 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -113,12 +123,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.42.ps1') {
-    Die ("this zip is not the v130.42 bundle -- it has no HR-ZeroDay/orders/RUN-v130.42.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.43.ps1') {
+    Die ("this zip is not the v130.43 bundle -- it has no HR-ZeroDay/orders/RUN-v130.43.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.42 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.43 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -167,7 +177,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.42). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.43). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -225,7 +235,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.42.log'
+$log = Join-Path $repo 'gate-v130.43.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -275,28 +285,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.42, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.43, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.42: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.43: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.42, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.43, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.42, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.43, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.42: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.43: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 
