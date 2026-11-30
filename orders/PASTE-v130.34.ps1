@@ -1,60 +1,57 @@
-﻿<#
-    v130.34 -- ONE PASTE. Download the bundle first, then paste this whole block into PowerShell.
+﻿# ---- HR//0D v130.34: extract, apply, push, MERGE, capture the gate log, clean up, re-open Unity ----------
+# THIS ROUND: THE GATE THAT DIED, YOUR DISK, AND YOUR UNITY PROJECT.
+#   BUG-136  the art gate printed a Python TRACEBACK and then STOPPED -- no font, audio or intro gate after it.
+#            Two faults: the gate read a tool's crash as the tool's answer, and make_menu_composite.py built its
+#            lamp mask at IMPORT time, so it died before its own Pillow guard could print the SKIP v130.32 added.
+#            Every python call in the gate now goes through one helper that prints the tool's lines and turns a
+#            traceback into a counted SKIP; the mask is lazy; the intro check no longer needs Pillow at all.
+#   CLEAN-UP you asked for: scripts\Clean-OldFiles.ps1, whitelisted, -WhatIf first, prints bytes freed.
+#   UNITY    you deleted it from the Hub list: scripts\Reopen-UnityProject.ps1 puts it back and opens it.
+# Paste this whole block into a PowerShell window. It hands over to RUN-v130.34.ps1 in a window that stays
+# open, so the log cannot be lost. Nothing here needs editing.
+#
+# THE TWO-VARIANT RULE (BUG-049). This copy keeps $want EMPTY: any hash written here becomes a lie the
+# moment the zip is rebuilt. The zip is NOT byte-reproducible either, so the delivery message quotes its SIZE
+# and the commit it was built from, and this block PRINTS the sha256 of the bytes you actually have.
 
-    It downloads nothing and guesses nothing: it finds the bundle in Downloads, checks it is really the v130.34
-    one (by looking inside it, not at its name), extracts the handover script, and runs it. The handover does the
-    apply, the push, the merge and every gate, then the clean-up and the Unity re-setup, all into one log.
-
-    If the bundle is not in Downloads, the first line tells you the exact path it looked at.
-#>
+$want = ''
 
 $ErrorActionPreference = 'Stop'
-
+$ver  = '130.34'
 $base = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
-if (-not $base) { Write-Host '  [FAIL] cannot find your home folder ($env:USERPROFILE / $env:HOME empty)' -ForegroundColor Red; return }
+if (-not $base) { Write-Host '  [FAIL] cannot find your home folder' -ForegroundColor Red; return }
+$zip  = Join-Path (Join-Path $base 'Downloads') ("HR-ZeroDay-bundle-v$ver.zip")
+$repo = Join-Path $base 'HR-ZeroDay'
 
-$zip = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.34.zip'
+function Die ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; return }
+
 if (-not (Test-Path -LiteralPath $zip)) {
-    Write-Host ''
-    Write-Host "  [FAIL] I looked for: $zip" -ForegroundColor Red
-    Write-Host '         and it is not there. Download the v130.34 bundle into Downloads first,' -ForegroundColor Yellow
-    Write-Host '         then paste this block again. (If it saved as HR-ZeroDay-bundle-v130.34 (1).zip,' -ForegroundColor Yellow
-    Write-Host '         rename it to exactly HR-ZeroDay-bundle-v130.34.zip.)' -ForegroundColor Yellow
+    Die ("the v$ver bundle is not in Downloads.`n         expected: $zip`n         Download it from the Drive folder HR-ZeroDay, then paste this block again.")
     return
 }
-
-$size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) {
-    Write-Host ''
-    Write-Host "  [FAIL] that zip is only $([math]::Round($size/1MB,1)) MB -- a full bundle is about 20 MB." -ForegroundColor Red
-    Write-Host '         It is a partial download. Delete it, download again, paste this block again.' -ForegroundColor Yellow
-    return
-}
-$sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-Write-Host ''
-Write-Host "  found  $zip" -ForegroundColor Green
-Write-Host "  size   $size bytes" -ForegroundColor Green
-Write-Host "  sha256 $sha" -ForegroundColor Green
-Write-Host '  (the delivery message quotes the same sha256 -- if they differ, the download is corrupt)' -ForegroundColor DarkGray
-
-# the handover script rides inside the bundle; take it out to a temp folder and run it there.
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.34'
-if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
-New-Item -ItemType Directory -Path $stage -Force | Out-Null
-
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$z = [System.IO.Compression.ZipFile]::OpenRead($zip)
-try {
-    $entry = $z.Entries | Where-Object { $_.FullName -eq 'HR-ZeroDay/orders/RUN-v130.34.ps1' } | Select-Object -First 1
-    if (-not $entry) {
-        Write-Host '  [FAIL] this zip has no HR-ZeroDay/orders/RUN-v130.34.ps1 inside it.' -ForegroundColor Red
-        Write-Host '         It is an older bundle with the new name. Delete it and download v130.34 again.' -ForegroundColor Yellow
+$len = (Get-Item -LiteralPath $zip).Length
+$got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+Write-Host ("  bundle: {0:N0} bytes" -f $len) -ForegroundColor Cyan
+Write-Host ("  sha256: " + $got) -ForegroundColor Cyan
+if ($len -lt 19MB) { Die "the zip is only $([int]($len/1MB)) MB -- a full v130.34 bundle is about 20 MB. Delete it and download again."; return }
+if ($want) {
+    if ($got -ne $want) {
+        Die ("this is NOT the v130.34 bundle -- do not run it.`n         expected $want`n         got      $got  ($($len.ToString('N0')) bytes)`n         Delete it and download again.")
         return
     }
-    $out = Join-Path $stage 'RUN-v130.34.ps1'
-    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $out, $true)
-} finally { $z.Dispose() }
+}
 
-Write-Host '  handing over to RUN-v130.34.ps1 (it opens its own window and keeps it open)' -ForegroundColor Cyan
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("hrd-v$ver")
+if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+
+$run = Join-Path $stage 'HR-ZeroDay\orders\RUN-v130.34.ps1'
+if (-not (Test-Path -LiteralPath $run)) {
+    Die 'the zip has no HR-ZeroDay\orders\RUN-v130.34.ps1 -- it is not the v130.34 bundle.'
+    return
+}
+Write-Host '  handing over to RUN-v130.34.ps1 in a window that stays open ...' -ForegroundColor Cyan
+Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $run + '"'))
 Write-Host ''
-& $out
+Write-Host '  That is all for this window. Read the log in the window that just opened.' -ForegroundColor Cyan
+Write-Host '  Send me <repo>\gate-v130.34.log and two screenshots: the LETTER open, the HELP open.' -ForegroundColor Cyan
