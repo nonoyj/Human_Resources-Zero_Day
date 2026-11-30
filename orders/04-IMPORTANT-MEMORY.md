@@ -6,6 +6,41 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-30 (v130.49) -- "some missing features that I asked for you to do but seems to be unrecorded"
+
+- **"The buttons in the letter and help tabs now works properly."** -> BUG-175 is closed by HIS confirmation, not
+  by my gate. Record it in the ledger and the handover as DONE, with his words as the evidence, and stop
+  re-testing it. Six rounds ended with one `return` moved: the pointer block sat below the page's key guards.
+- **"I have noticed some missing features that I asked for you to do but seems to be unrecorded"** -- he then named
+  four, and every one of them had been asked for in an earlier round:
+  1. **the day's emails** -- different emails through the day; identify AI from human; what to click and what not to
+     click; suspicious links; what to approve and what not to approve;
+  2. **the after-shift walk through the building's floors, including a database room that stores all the company
+     data** -- the number of floors reflects how far the AIs have got; during the shift the job is to investigate
+     who is an AI from the emails they sent; AIs may ask for **permissions for rooms, file changes, etc.**, and the
+     player must decide;
+  3. **a choice between interviews** -- continue interviewing, or do side work (investigate);
+  4. **actual attacks with proper hinted puzzles** -- different kinds of mini puzzles, cybersecurity related, and I
+     am to be creative with them.
+- **THE RULE: a request has no memory except a row in `docs/95-THE-ASKED-FOR-LIST.md`.** His asks are that file's
+  only subject; a handover written from the code cannot hold a feature the code does not have. `tools/check_asks.py`
+  fails the build if a row is deleted, loses its state, or stops naming its evidence, and the four rows above
+  (A07-A10) may not read DONE until someone edits the gate's own list deliberately.
+- **Also this round, in his words:** *"The lighting feature I have asked which brings cinematic or lightsource to
+  our games look since its too dark."* -> the rig is built and measured; the BALANCE is wrong on the game room and
+  the menu is the approved look. Do not answer this with a new light system.
+- *"a standardization of all the texts designs since it looks bad now and hardly readable at times"* -> the game has
+  two unnamed type scales and no gate on line length, tracking, or the gutter between a label and its plate.
+- *"the HUD UI ... use that's not my neighbor in game HUD as an example"* -> the study exists (`docs/19`) and the
+  desk inherited the standard; the study's zone map is not enforced on the desk and it has not been extended to
+  other games.
+- *"The different animations for the app intro, for the game start intro, between day animation, the different
+  ending animation"* -> ONLY the intro exists (a text card). There is no app-intro, no between-day and no ending
+  animation.
+- *"the fixing of the overall art in order to make them consistent (if there are problems still after run through)"*
+  -> palette and proportions are gated; the same object drawn at two sizes, two outline weights or two light
+  directions is not.
+
 ## 2026-12-04 (v130.33) -- "only the import text moves", and the word that was two letters
 
 - **"Should I close unity engine loading as it is still loading up until now and does not move only the import

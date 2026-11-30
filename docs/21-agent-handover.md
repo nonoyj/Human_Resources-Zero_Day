@@ -1,7 +1,12 @@
-# 21 -- AGENT HANDOVER: HR//0D, state at v130.48
+# 21 -- AGENT HANDOVER: HR//0D, state at v130.49
 
-**Read this file first. It is written so a new agent, or a new model on the same repo, can pick the work up
-without repeating six rounds of mistakes.** It is deliberately blunt about what is broken, because the failures
+**Read this file first, then `docs/95-THE-ASKED-FOR-LIST.md`.** This file says what the CODE is; that file says
+what the PLAYER ASKED FOR, one row per request, with a state and an evidence path. On 2026-11-30 he read this
+file and found four of his own requests missing from it (BUG-177), because a handover written from the code
+cannot contain a feature the code does not have. **If the two files disagree, the list wins.**
+
+**It is written so a new agent, or a new model on the same repo, can pick the work up without repeating six
+rounds of mistakes.** It is deliberately blunt about what is broken, because the failures
 in this project have all been *confident wrong answers*, never silence.
 
 - Repo: `https://github.com/nonoyj/Human_Resources-Zero_Day` (player: nonoyj)
@@ -63,7 +68,7 @@ are so common here.
 | After-hours sweep | **DONE (gated)** | `SweepTests`, `SweepScriptTests` |
 | Save / resume | **DONE (gated)** | `SaveResumeTests`, 6 tests |
 | The corner plates open the pages | **DONE (seen)** | his dump: `asked for letter x2 help x2`, and his screenshots of both pages open |
-| **The pads INSIDE a page** | **FIXED, UNSEEN** | BUG-175 this round; gate + negative control |
+| **The pads INSIDE a page** | **DONE (seen by player, 2026-11-30)** | BUG-175; his words: *"The buttons in the letter and help tabs now works properly"* |
 | Hire limit per day (his rule change) | **BUILT, UNSEEN** | BUG-174; see section 5 -- the limit cannot fire |
 | Zero warnings on both compile passes | **DONE** | `0 Warning(s), 0 Error(s)` x2 |
 
@@ -76,7 +81,7 @@ numpy checks skip on his machine and on mine -- that is expected and is NOT a pa
 
 | # | Item | Severity | Where to start |
 |---|---|---|---|
-| 1 | **The pads inside a page have never been seen working.** Fixed this round; the player has not pressed them yet. | **BLOCKER** | nothing to code until he presses CLOSE / PREV / NEXT / a flag tab |
+| 1 | **Four features he asked for in earlier rounds were never recorded and are not built:** the day's emails (A07), the walk with floors and a database room (A08), the fork between interviews (A09), and attacks as hinted puzzles rather than three-way guesses (A10). Content for A07 exists (15 email templates, validated); nothing reads it. | **THE WORK** | `docs/95-THE-ASKED-FOR-LIST.md`, rows A07-A10, with the build order at the bottom of that file |
 | 2 | **The per-day hire limit cannot fire.** No day contains 3 synthetics (plans 1,1,2,2,2). `DefeatedPerfectEmployee` is unreachable by hiring. | high | `docs/92-THE-LEDGER.md` section 9; options A-D, D recommended. It is a content decision. |
 | 3 | **Printing legibility** -- long-standing: no `^` / `<-` in names, no `TIOO` for `T100`. He has not re-reported it since v130.46 and `image-12.png` shows `T00`/`T100` printing correctly, so this is **probably** closed but is NOT confirmed. | medium | check `MonitorScreen` truncation with a >21-char name, and the `~` marker |
 | 4 | The clipboard / ID inspection he described | feature | not scheduled; competes with the letter for screen space |
@@ -100,8 +105,12 @@ In his words, with the state of each:
    consequences. Not built; it is the design pass.
 5. *"What more can we do?"* -- three new proposals in section "What more we can do" of that file: the applicant
    watching you back, the three questions, and the signed shift report.
-6. *"I will do one last fix, the problem is that the Letter and the help button DOES open the tabs, but the
-   problem is the buttons IN them."* -- **that is BUG-175, this round's fix.**
+6. *"the Letter and the help button DOES open the tabs, but the problem is the buttons IN them"* -- **BUG-175,
+   fixed v130.48, and he confirmed it on 2026-11-30.**
+7. *"I have noticed some missing features that I asked for you to do but seems to be unrecorded"* -- BUG-177.
+   Answered by `docs/95-THE-ASKED-FOR-LIST.md`: 31 rows, his words, a state and an evidence path each, gated by
+   `tools/check_asks.py` so a deleted row fails the build. **That file is now the acceptance list; this one is
+   the map of the code.**
 
 ---
 
@@ -150,7 +159,8 @@ dotnet build tools/UnityStubs/CompileCheck.csproj -c Release -p:LangVersion=9   
 dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release -p:LangVersion=9  # 0 Warning 0 Error
 pwsh -NoProfile -File scripts/Test-ArtPipeline.ps1       # ART PIPELINE OK, PARTIAL is normal
 python3 tools/check_ascii.py                             # PowerShell 5.1 will not parse non-ASCII
-python3 tools/check_orders.py                            # 12 order files intact
+python3 tools/check_orders.py                            # 13 files, incl. docs/95
+python3 tools/check_asks.py                              # his asked-for list intact, every row has a state
 python3 tools/check_powershell_syntax.py                 # 24 files parsed
 python3 tools/check_scene_bindings.py
 python3 tools/check_asmdefs.py
@@ -181,6 +191,9 @@ pwsh -NoProfile -File scripts/Build-Bundle.ps1 -Version 130.XX    # refuses a DI
    other time the dump was right and I was wrong. Check `BuildVersion` -- which is exactly why it now exists.
 4. **"Let me just add this one feature while I'm in here."** He has said no to this. Twice.
 5. **"The gate is green, so it works."** A gate can assert the defect (BUG-173's `TapSeconds < LongPressSeconds`).
+6. **"He has not mentioned it lately, so it must be done."** Four of his requests were in that state on
+   2026-11-30 and none of them existed. Read `docs/95` before planning anything, and move a row's state the
+   day its evidence exists, not the day it is claimed.
 
 ---
 

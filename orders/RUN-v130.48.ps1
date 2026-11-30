@@ -309,6 +309,12 @@ function Try-Run ($label, $block) {
     if (Have python) { Try-Run 'check_orders' { python tools/check_orders.py } }
     else { '    python not on PATH -- skip (the art gate above already imports these files)' }
 
+    '=== the player''s asked-for list is intact (expect: PASS) ==='
+    # 2026-11-30: he found four requests missing from the handover that he had already asked for. docs/95 is
+    # now their home and this gate fails if a row is deleted, loses its state, or stops naming its evidence.
+    if (Have python) { Try-Run 'check_asks' { python tools/check_asks.py } }
+    else { '    python not on PATH -- skip' }
+
     '=== PowerShell parses (expect: PASS) ==='
     if (Have python) { Try-Run 'check_powershell_syntax' { python tools/check_powershell_syntax.py } }
     else { '    python not on PATH -- skip, the art gate above already parses the scripts it uses' }

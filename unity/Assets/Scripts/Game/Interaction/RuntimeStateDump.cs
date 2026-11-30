@@ -1,4 +1,4 @@
-// HR//0D -- WHAT THE RUNNING GAME ACTUALLY HAS (v130.48)
+// HR//0D -- WHAT THE RUNNING GAME ACTUALLY HAS (v130.49)
 // Assembly: HRZeroDay.Game
 //
 // WHY THIS FILE EXISTS. v130.44's report carried six faults and not one of them is visible from the repo:
@@ -22,11 +22,11 @@ namespace HRZeroDay.Game.Interaction
     public static class RuntimeStateDump
     {
         /// <summary>
-        /// THE ONE PLACE THIS ROUND'S VERSION IS WRITTEN DOWN (v130.48). Bumped with every bundle that changes
+        /// THE ONE PLACE THIS ROUND'S VERSION IS WRITTEN DOWN (v130.49). Bumped with every bundle that changes
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "130.48";
+        public const string BuildVersion = "130.49";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;

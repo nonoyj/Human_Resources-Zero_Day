@@ -12,6 +12,7 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `02-report-format.md` | the four headings, defined; the mandatory PowerShell block |
 | `03-unity-and-bundle.md` | source of truth, what each gate's pass looks like, the bundle |
 | `04-IMPORTANT-MEMORY.md` | the player's corrections, verbatim, newest first |
+| `../docs/95-THE-ASKED-FOR-LIST.md` | **EVERYTHING HE HAS ASKED FOR, with a state and an evidence path per row** -- gated by `tools/check_asks.py`; a deleted row fails the build |
 | `05-phases.md` | phase board, steps left in each, and every pending item |
 | `98-v130.44-what-I-need.md` | **this round's handover**: BUG-166 -- the camera letterboxes the canvas and the pointer was a pure proportion of the WINDOW, so aiming is exact in the middle and drifts both ways with opposite signs. Why the page gate could not see it, and the ONE thing needed back |
 | `../docs/92-THE-LEDGER.md` | **the player-facing ledger**: every finished thing with its proof, every open item, every phase, what is owed by him -- **update it at the end of EVERY round** |

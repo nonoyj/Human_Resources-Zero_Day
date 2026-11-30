@@ -4688,3 +4688,64 @@ public const string BuildVersion = "130.48";
 
 and the gate refuses a second one anywhere in the file, in code (comments excluded -- see BUG-175's first
 draft). `PASS  the state dump reads its own build number (130.48) from one constant`.
+
+## BUG-177 -- the handover was accurate about the code and blind about the work: four of his requests had no home
+
+**The player, 2026-11-30, after reading `docs/21-agent-handover.md`:**
+
+> *"I have read the agent hand over file, I have noticed some missing features that I asked for you to do but
+> seems to be unrecorded."*
+
+He then named four: **the day's emails** (judge AI from human, what to click), **the after-shift walk through
+floors including a database room** (floors as a measure of how far the AIs have got; permission and file-change
+requests as things to allow or refuse), **the fork between interviews** (continue interviewing or step out and
+investigate), and **real attacks with hinted puzzles**.
+
+**Every one of those had been asked for in an earlier round.** None of them was in the handover. That is the
+fault, and it is mine twice over:
+
+1. The handover was written from the **state of the code** (what compiles, what is gated, what is broken), and the
+   code contains none of those four things -- so a document organised by the code could not contain them either.
+2. The document that *did* hold them, `docs/86-whats-owed.md`, is dated **2026-11-27**, covers eleven old
+   questions, and says two of the four are "PLANNED". Its last line points at another plan (`docs/87`) as "now the
+   active plan", which then went quiet. A request written in a stale file, pointing at a superseded plan, is a
+   request that has been forgotten with paperwork.
+
+**The same failure had already happened twice and I did not recognise it as a class.** The player's own
+`orders/04-IMPORTANT-MEMORY.md` exists because instructions kept getting lost; `tools/check_orders.py` exists
+because that folder nearly vanished; `docs/92-THE-LEDGER.md` exists because findings kept going unrecorded. Each
+time the fix was a file. Each time the file was organised around **my** work rather than **his asks**, so each one
+could be complete and still lose a request.
+
+**The fix is an order of columns, not a new document type.** `docs/95-THE-ASKED-FOR-LIST.md`:
+
+- one row per request, in **his words**, with an ID (`A01`..`A31`);
+- a **state** from a fixed six-word set, so "not started" can never be written as "in progress"; and
+- an **evidence** path in every row -- a file, a gate name, or the literal word `unproven`.
+
+That last column is the one that matters. It makes a row impossible to write optimistically: `DONE` with no file
+behind it is a **fail**, and `A07`..`A10` (the four he named) may not read `DONE` at all until someone edits the
+gate's list deliberately.
+
+**Gates:** `tools/check_asks.py` -- the file exists and is not gutted; every row carries a state and evidence; the
+row count may rise and **never fall** (a finished request keeps its row and changes state); the four named
+requests must be present and open. Wired into `orders/RUN-v130.48.ps1`, `orders/CHECKLIST.md` sections A and C, the
+`orders/00-READ-FIRST.md` index, and `tools/check_orders.py` (13 files now, where the file is one of them).
+
+**Negative controls, all three run on purpose:**
+
+```
+the file deleted          -> FAIL: docs/95-THE-ASKED-FOR-LIST.md is gone ... Four of its rows were lost from
+                             the handover once already.
+one row removed           -> ASK 30 rows, under the 31 floor -- rows have been removed. A finished request keeps
+                             its row and changes state; it is never deleted.
+A07 quietly set to DONE   -> ASK line 47 (A07): reads DONE, but it is one of the four requests that went missing.
+                             If it really is finished, remove it from MUST_BE_OPEN in check_asks.py deliberately.
+```
+
+Restored, the gate prints `PASS: 31 asked-for rows intact, 25 of them still open, every row names a state and an
+evidence path`.
+
+**The rule this bug adds to the project:** a handover is written from **his list first and the code second**. If
+the two disagree, the list wins -- the code is what exists, the list is what was asked for, and the gap between
+them is the work.

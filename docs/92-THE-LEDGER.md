@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.48 -- 2026-11-25.
+**Last updated:** v130.49 -- 2026-11-30.
 
 ---
 
@@ -44,10 +44,23 @@ so the budget cannot be spent -- ledger section 9 has four options and I recomme
 **the interview clock does not start when the applicant sits down, it starts when you look at them.** All twelve
 of the earlier ideas are consequences of it, plus three new ones.
 
+**And the pages work.** Your words: *"The buttons in the letter and help tabs now works properly."* Six rounds, one
+`return`, and you were the one who said which half of the screen was broken. That is closed.
+
+**What you found next was mine, not the game's.** You read the handover and named four features that had no home
+in it -- **the day's emails, the walk with floors and a database room, the fork between interviews, and attacks as
+hinted puzzles.** You asked for all four in earlier rounds. The handover was written from the CODE, and the code
+does not contain them, so the document could not hold them. That is **BUG-177**: `docs/95-THE-ASKED-FOR-LIST.md`
+now holds every request you have made -- 31 rows, in your words, each with a state and an evidence path -- and
+`tools/check_asks.py` fails the build if a row is deleted, loses its state, or stops naming its evidence. **The
+build order for those four is at the bottom of that file, and it is not the order you listed them in.**
+
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 
 | What you said | What it actually was | State |
 |---|---|---|
+| *"The buttons in the letter and help tabs now works properly"* | **BUG-175 is closed on your machine.** Six reports, one `return`, and your own sentence named the right half of the screen. | **DONE** |
+| *"I have noticed some missing features that I asked for you to do but seems to be unrecorded"* -- the emails, the walk with floors and a database room, the between-interview fork, the hinted-puzzle attacks | **BUG-177, mine.** Facts first: the emails are **written** (15 templates, validated, 5 malicious each with a legit twin and its own tell) and **nothing reads them**; the walk exists and **reports, it does not investigate**; there is no database room and no floor that reads how far the AIs got; the fork does not exist; the six attacks are **pick-one-of-three cards**, not puzzles. They were in `docs/86` (dated 2026-11-27, pointing at a superseded plan) and in no handover. | **RECORDED + GATED** -- `docs/95`, rows A07-A10, `tools/check_asks.py` |
 | *"the Letter and the help button DOES open the tabs, but the problem is the buttons IN them"* | **BUG-175, and you diagnosed it.** The pages opened twice each (`asked for letter x2 help x2` in your dump) and were shut by the same press. In `GameInputRouter.Update()` the pointer block sat **below** the keyboard block, and the page guards (`if (game.HelpVisible) ... return;`) returned every frame **before the mouse was read**. So the pad that OPENS a page worked (it is above the guards) and no pad INSIDE the page ever received a press. Moved the pointer above the guards; new gate `PagePadTests` asserts the ordering itself, plus 19 page controls across 4 sheets. | **FIXED (waiting on your press)** |
 | *"Kindly remove unnecessary files in the workspace storage"* | Done: build output, scratch probes, the previous round's zip and the tool caches cleared. The repo is **14 MB** excluding the toolchain; the shipped bundle is a single 21 MB zip. | **DONE** |
 | the dump said `version 130.45` on a v130.47 build | **BUG-176, mine.** A hardcoded version string in the diagnostic that three rounds of evidence were read through. One `BuildVersion` constant now, and a gate refuses a second literal. | **FIXED** |
@@ -190,6 +203,8 @@ have never been looked at by a human.
 | **Click a flag tab on the letter** | The five tabs (MON / PRE / TEM / REF / SIG) are part of the same bug class -- they are inside the page. | With the letter open, click any tab. It should tick and print its state. |
 | **If any of those still fail, send the dump** | It now prints `version 130.48` at the top. If it prints anything else, the bundle did not apply and nothing else in the file is evidence. | `HR//0D > Write Runtime State File (while playing)` |
 | **Decide the day sizes (ledger 9, or `docs/94-pacing-plan.md` part 5)** | Three hires a day cannot fire because no day has three synthetics. Four longer days (7,7,8,8 with 1,2,3,3) makes the rule real and shortens the arc from five screens to four. | Answer A / B / C / D in ledger section 9, or say "do the pacing plan". |
+| **Say which of the four to build first** | I have an order (emails -> walk/floors -> puzzles -> the fork) and the reasons are in `docs/95`. If you want a different one, say so now: three of the four share the same evidence vocabulary, so building them out of order costs a rewrite. | "emails first" / "lighting first" / your order |
+| **Send one screenshot of the desk as it looks today** | You say the lighting is too dark (A11). The menu is the approved look; the game room has the same rig and still reads dark. I can raise it blind, but the gate would only prove the numbers moved, not that it looks right. | Print Screen on the desk, mid-interview |
 | **Say go on the pacing plan** | I have written the design and the order and the gates. It is not built, because it is four rounds and it lands on generation code, which is where a change can make a fair applicant unfair. | "Start step 1" and it begins at `docs/94-pacing-plan.md` step 1. |
 
 ## 8. MY RECOMMENDATIONS, IN ORDER (smallest first)

@@ -11,6 +11,9 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] `orders/10-interface-standard.md` re-read before touching ANY screen: one control row, the exit left-most on it,
       labels that fit their plates, every printed pair above the 3.0 contrast floor.
 - [ ] `orders/05-phases.md` -- know the phase, the phases left, and this phase's remaining steps.
+- [ ] **`docs/95-THE-ASKED-FOR-LIST.md` re-read, and every row touched this round has its state moved.**
+      It is the player's own list of what he asked for; four of its rows went missing from a handover once.
+      `python tools/check_asks.py` must print PASS before the reply.
 - [ ] The workspace is clean: no stale bundles, no scratch PNGs, no tool caches.
 - [ ] **THE HYGIENE ORDER HOLDS (2026-12-02):** at the end of THIS round, the round's deliverables are on the
       Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw` and every superseded zip / old read-me / old gate log /
@@ -36,6 +39,7 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] `twin_desk.py --verify`
 - [ ] `verify_fresh_clone.py` -> `PASS`
 - [ ] The measured number for any light/position change is quoted in the reply.
+- [ ] `python tools/check_asks.py` -> `PASS: ... asked-for rows intact`
 - [ ] Anything unverified is named as unverified.
 
 ## D. The reply itself
