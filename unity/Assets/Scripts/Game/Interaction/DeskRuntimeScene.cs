@@ -148,34 +148,27 @@ namespace HRZeroDay.Game.Interaction
             return anim;
         }
 
+        /// <summary>
+        /// THE LETTER IS NOT A SPRITE ANY MORE (v130.30, BUG-111's third attempt).
+        ///
+        /// This used to build three things: a full-screen cream plate, a child `Text` SpriteRenderer for the
+        /// composited page, and the `LetterView` that owned both. The player's two blank pages measured
+        /// identical (381,150 cream px, 0 ink) and the help page on the same screen -- painted into the HUD's
+        /// own texture -- was perfect, so the page is painted by the HUD now and the two renderers are dead
+        /// weight. They are removed rather than left assigned: a `textLayer` nothing draws through is a
+        /// renderer a future round would "fix" instead of deleting, and the audit flagged exactly that.
+        ///
+        /// What remains is the component the game asks for, on a plain GameObject: it holds the open page, the
+        /// session and the page index, and `GameHudObjects.Paint` draws it.
+        /// </summary>
         private static void BuildLetter(Transform root, DeskLayout layout)
         {
+            if (root == null) return;
             var go = new GameObject(LetterView.RootName);
             go.transform.SetParent(root, false);
-
-            var paper = go.AddComponent<SpriteRenderer>();
-            paper.sprite = SolidSprite();
-            paper.color = new Color32(0xf2, 0xe8, 0xd5, 0xff);
-            paper.sortingOrder = 190;
-            paper.transform.localScale = new Vector3(layout.canvas.width / layout.canvas.pixelsPerUnit,
-                                                     layout.canvas.height / layout.canvas.pixelsPerUnit, 1f);
-            paper.transform.localPosition = new Vector3(layout.canvas.width / (2f * layout.canvas.pixelsPerUnit),
-                                                        layout.canvas.height / (2f * layout.canvas.pixelsPerUnit), -0.5f);
-
-            var textGo = new GameObject("Text");
-            textGo.transform.SetParent(go.transform, false);
-            var text = textGo.AddComponent<SpriteRenderer>();
-            text.sortingOrder = 191;
-            var textRect = LetterLayout.TextRect();
-            textGo.transform.localPosition = new Vector3(
-                (textRect.x + textRect.w * 0.5f) / layout.canvas.pixelsPerUnit,
-                (textRect.y + textRect.h * 0.5f) / layout.canvas.pixelsPerUnit, -0.6f);
-
             var view = go.AddComponent<LetterView>();
             view.root = go;
-            view.paper = paper;
-            view.textLayer = text;
-            go.SetActive(false);
+            go.SetActive(false);      // nothing is open until the player presses LETTER
         }
 
         /// <summary>Art is published by the setup menu; a missing sprite must never stop Play mode.</summary>

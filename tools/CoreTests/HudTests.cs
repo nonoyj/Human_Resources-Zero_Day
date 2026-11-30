@@ -14,6 +14,7 @@
 //       * the score is a shape before it is a number (rule 2).
 using System;
 using System.Collections.Generic;
+using System.IO;
 using HRZeroDay.Core.Rules;
 
 namespace HRZeroDay.Tests
@@ -32,6 +33,8 @@ namespace HRZeroDay.Tests
             yield return Check("the hud never prints a key legend", NoKeyLegendInTheObjects);
             yield return Check("letter mode keeps the stamp pads reachable", StampWhileReading);
             yield return Check("the walk and the menu own their own screens", OverlaysSuppressTheDesk);
+            yield return Check("every model field that changes the screen is in the repaint signature",
+                               EveryModelFieldThatChangesTheScreenRepaints);
         }
 
         private static string Check(string name, Func<string> body)
@@ -53,7 +56,7 @@ namespace HRZeroDay.Tests
             list.Add(new HudModel { LetterAvailable = true, StampedToday = true });
             list.Add(new HudModel { AlertsOpen = true });
             list.Add(new HudModel { HelpVisible = true });
-            list.Add(new HudModel { ShowingDebrief = true, AutoAdvance = true });
+            list.Add(new HudModel { ShowingDebrief = true });
             list.Add(new HudModel { ShowingSummary = true });
             list.Add(new HudModel { ShowingEnding = true });
             list.Add(new HudModel { ShowingWalk = true });
@@ -165,6 +168,68 @@ namespace HRZeroDay.Tests
                 }
             }
             return "PASS  every clickable object has a key, and every key's object is clickable";
+        }
+
+        /// <summary>
+        /// THE SIGNATURE MUST CARRY EVERY FIELD THE PAINT READS (v130.29).
+        ///
+        /// Found the hard way once already (BUG-105: the hold repainted nothing) and caught again this round by
+        /// reading, not by the player: `LetterPageIndex` was added to the model and left out of `Signature`, so
+        /// tapping NEXT would have changed a number nothing drew -- a live pad wired to a picture that never
+        /// moves, which is worse than a dead pad because it looks like it worked.
+        ///
+        /// This is a REFLECTION gate: every public field of HudModel that is a bool, int, string or enum is
+        /// named in GameHudObjects.Signature. Graphics/delegates (SecurityPanel, LetterPage) are excluded --
+        /// they enter the signature through a marker the painter appends. Adding a field to the model without
+        /// adding it here fails, which is exactly the reminder a future round needs.
+        /// </summary>
+        private static string EveryModelFieldThatChangesTheScreenRepaints()
+        {
+            var src = File.ReadAllText(Path.Combine(RepoRoot(), "unity", "Assets", "Scripts", "Game",
+                                                    "Interaction", "GameHudObjects.cs"));
+            int sigStart = src.IndexOf("private static string Signature(");
+            if (sigStart < 0) return "FAIL  no_signature  GameHudObjects.Signature is gone; repaints are unguarded";
+            int sigEnd = src.IndexOf("\n        }", sigStart);
+            string sig = src.Substring(sigStart, sigEnd - sigStart);
+
+            var missing = new List<string>();
+            foreach (var f in typeof(HudModel).GetFields(System.Reflection.BindingFlags.Public |
+                                                         System.Reflection.BindingFlags.Instance))
+            {
+                if (!(f.FieldType == typeof(bool) || f.FieldType == typeof(int) ||
+                      f.FieldType == typeof(string) || f.FieldType.IsEnum)) continue;
+                // ONLY A FIELD THE PAINT READS CAN BE MISSING FROM THE SIGNATURE. A model field nothing paints is
+                // a different finding (a field nothing reads -- the audit's job, not this gate's), and demanding
+                // it here would turn this gate into a hand-kept list of names, which is what it exists to avoid.
+                bool painted = false;
+                foreach (var src2 in Directory.GetFiles(Path.Combine(RepoRoot(), "unity", "Assets", "Scripts"),
+                                                         "*.cs", SearchOption.AllDirectories))
+                {
+                    if (src2.EndsWith("HudRules.cs")) continue;          // the model's own declaration file
+                    string body;
+                    try { body = File.ReadAllText(src2); } catch { continue; }
+                    if (body.Contains("m." + f.Name) || body.Contains("model." + f.Name)) { painted = true; break; }
+                }
+                if (!painted) continue;
+                // a marker: the field's name itself, as it appears in "m.<Name>"
+                if (sig.Contains("m." + f.Name)) continue;
+                missing.Add(f.Name);
+            }
+            if (missing.Count > 0)
+                return $"FAIL  repaint_signature_gap  these HudModel fields change the screen and are not in the " +
+                       $"signature: {string.Join(", ", missing)}";
+            return "PASS  every model field that changes the screen is in the repaint signature (reflection, " +
+                   "not a hand-kept list)";
+        }
+
+        private static string RepoRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !(Directory.Exists(Path.Combine(dir.FullName, "art", "kit")) &&
+                                    Directory.Exists(Path.Combine(dir.FullName, "unity"))))
+                dir = dir.Parent;
+            if (dir == null) throw new DirectoryNotFoundException("repo root not found");
+            return dir.FullName;
         }
 
         private static string ActionFor(HudId id)

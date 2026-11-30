@@ -318,7 +318,15 @@ namespace HRZeroDay.Game
 
         // assigned by DeskSceneBuilder (or in the inspector)
         public ShiftController shift;
-        public GameObject monitorLayer;
+        // ---- `monitorLayer` USED TO BE HERE (deleted v130.30, BUG-117).
+        //
+        // `Initialise(controller, monitor, background)` stored its `monitor` argument in a public field and no
+        // line in the project ever read it again. The safety it looks like it provides -- "keep a handle on the
+        // layer so the screen cannot outlive its bezel" -- was never implemented; the one thing that actually
+        // positions the glass is `_sr.sortingOrder = monitorLayerData.sortingOrder + 1` from the shipped layout
+        // JSON, a few lines below. A field that is assigned once and read never is not a spare part, it is a
+        // promise the code does not keep, and it is the same shape as BUG-111 (a flag with no painter) one file
+        // over. If a future change needs the layer, it can take the argument it already receives.
 
         private Texture2D _tex;
         private SpriteRenderer _sr;
@@ -370,7 +378,9 @@ namespace HRZeroDay.Game
         public bool Initialise(ShiftController controller, GameObject monitor, Color32 background)
         {
             shift = controller;
-            monitorLayer = monitor;
+            // `monitor` is kept as an ARGUMENT, not a field: nothing here reads it, and the audit that deleted
+            // the field (v130.30, BUG-117) would otherwise fire again the moment it came back.
+            _ = monitor;
             _bg = background;
 
             // Two assets, two extensions: Resources.Load<Texture2D>("fonts/x") resolves fonts/x.png and

@@ -34,7 +34,7 @@ trace in the building that you meet again after hours. Five days, one verdict.
 |---|---|---|
 | The desk and the 9 hotspots | `Game/Interaction/HotspotHitTest.cs`, `desk_layout.json` | built, tested |
 | The CRT card (day, trust, name, role, ID, grad/exp, ref) | `Game/Desk/MonitorScreen*.cs` | built, 25x11 glass |
-| The letter, its five flags and the flag scoring | `Game/Desk/LetterView.cs`, `Core/.../LetterFlags` | built, not yet wired to input |
+| The letter, its five flags and the flag scoring | `Game/Desk/LetterView.cs`, `Core/.../LetterFlags` | built, wired since v130.5; painted by the HUD since v130.29, turned and closed by touch (BUG-114) |
 | Stamps + reasons + trust | `Core/Rules/ScoringService.cs` | built, tested |
 | The shift clock (180 s per applicant, reading at 1/4 speed) | `Core/Data/ShiftClock.cs` | built, tested |
 | The 5-day arc, 3 endings, save/resume | `Core/Data/ShiftController.cs`, `SaveSystem` | built, tested |

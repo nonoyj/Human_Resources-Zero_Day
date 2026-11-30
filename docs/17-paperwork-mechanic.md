@@ -1,6 +1,10 @@
 # 17 -- The paperwork mechanic (real vs fake), v1
 
-**Status:** designed 2026-11-26, built in C# (`Game/Desk/LetterView.cs`), **not yet wired to input**.
+**Status:** designed 2026-11-26, built in C# (`Game/Desk/LetterView.cs`), **wired to input since v130.5 and
+painted by the HUD since v130.29** -- `L` or the LETTER plate opens it, `X`/`ESC`/CLOSE FILE closes it, `1`-`5`
+toggle its flags, `A`/`S`/`C` stamp, and NEXT / PREV on the sheet turn it without a keyboard (BUG-114).
+(Prior to v130.30 this line still said "not yet wired to input", which had been false for fifteen versions;
+the audit found it, and docs that describe a state the code left behind are how a round gets spent twice.)
 **Owner:** Agent wrote the model; Dev A owns the presentation afterwards.
 **Why this doc exists:** the user said the letter *is* the mechanic -- "some emails are suspicious/fake,
 the player must judge real vs fake, and there has to be an action for when they spot something

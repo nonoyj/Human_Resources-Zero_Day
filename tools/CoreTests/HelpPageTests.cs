@@ -23,6 +23,7 @@ namespace HRZeroDay.Tests
             yield return EveryLineFitsThePaper();
             yield return EveryPagePrintsItsWayOut();
             yield return ThePageCoversTheDeskWhileItIsUp();
+            yield return EveryPrintedKeyHasAPadOnThePage();
             yield return EveryStateWithAPageHasAPaintedExit();
         }
 
@@ -110,18 +111,84 @@ namespace HRZeroDay.Tests
         private static string ThePageCoversTheDeskWhileItIsUp()
         {
             var m = new HudModel { Day = 1, Subject = 1, Trust = 80, Security = 70, HelpVisible = true };
+            // ---- THE DESK IS GONE, AND THAT IS THE PART THAT MATTERS (v130.30, BUG-116).
+            //
+            // This gate used to demand EXACTLY ONE object here, and it had a reason: while the page is up, no
+            // press may reach the applicant behind it. But the rule is "only the page's own controls" -- not "only
+            // one control" -- and the stricter phrasing is what let the page ship with its turn printed as
+            // "A PREV  D NEXT" and nothing to press. So the assertion is now the honest one: no desk id may
+            // appear, every object that does appear must be one of the page's own, pressable, and answered.
             var objects = HudRules.Objects(m);
-            if (objects.Count != 1)
-                return $"FAIL  help_page_leaves_the_desk_live  {objects.Count} objects on screen while HELP is up";
-            var only = objects[0];
-            if (only.Id != HudId.HelpPage)
-                return $"FAIL  help_page_has_no_close  the one object is {only.Id}";
-            if (!only.Clickable) return "FAIL  help_page_close_is_dead  CLOSE PAGE is drawn disabled";
-            if (only.X != HudRules.PlateX || only.Y != HudRules.PlateY)
+            var deskIds = new[] { HudId.Approve, HudId.Reject, HudId.Contain, HudId.Letter, HudId.Alerts, HudId.Help,
+                                  HudId.Flag1, HudId.Flag2, HudId.Flag3, HudId.Flag4, HudId.Flag5,
+                                  HudId.PrevPage, HudId.NextPage, HudId.Incident };
+            var mine = new[] { HudId.HelpPage, HudId.HelpPrev, HudId.HelpNext };
+            foreach (var o in objects)
+            {
+                if (deskIds.Contains(o.Id))
+                    return $"FAIL  help_page_leaves_the_desk_live  {o.Id} is on screen while HELP is up";
+                if (!mine.Contains(o.Id))
+                    return $"FAIL  help_page_leaves_the_desk_live  {o.Id} is on screen while HELP is up";
+            }
+            var close = objects.FirstOrDefault(o => o.Id == HudId.HelpPage);
+            if (close == null) return "FAIL  help_page_has_no_close  nothing on the page says CLOSE PAGE";
+            if (!close.Clickable) return "FAIL  help_page_close_is_dead  CLOSE PAGE is drawn disabled";
+            if (close.X != HudRules.PlateX || close.Y != HudRules.PlateY)
                 return "FAIL  help_close_moved  CLOSE PAGE is not where the LETTER plate was";
-            if (!HudRules.HasAction(HudId.HelpPage))
-                return "FAIL  help_close_has_no_action  the object is drawn but nothing answers it";
-            return "PASS  HELP owns the screen: one object, CLOSE PAGE, in the LETTER plate's own rect, with an action";
+            foreach (var o in objects)
+                if (!HudRules.HasAction(o.Id))
+                    return $"FAIL  help_page_control_has_no_action  the page draws {o.Id} and nothing answers it";
+            return $"PASS  HELP owns the screen: {objects.Count} page controls and no desk object, CLOSE PAGE in " +
+                   "the LETTER plate's own rect, every one of them answered";
+        }
+
+        /// <summary>
+        /// THE GATE FOR BUG-116, and for every printed key that will ever follow it.
+        ///
+        /// Standing order 42: "a key is a shortcut, never a control." The help page printed its turn as
+        /// "A PREV  D NEXT" and, until v130.30, A and D were the ONLY way to the second page -- on a game the
+        /// player plays on a phone. Nothing caught it, because every existing gate asked whether the page DRAWS
+        /// and whether it can be LEFT, and neither question is "can it be READ".
+        ///
+        /// So this gate asks it directly: for each of the game's full-screen pages, the pads that turn it must
+        /// be drawn on that page's own object list, must be pressable exactly where the turn is legal, and must
+        /// have an action behind them. A pad that is drawn dead at the end of a page is REQUIRED, not optional --
+        /// grey says "there is nothing this way", absent says "there was never anything".
+        /// </summary>
+        private static string EveryPrintedKeyHasAPadOnThePage()
+        {
+            var first = HudRules.Objects(new HudModel { Day = 1, Subject = 1, HelpVisible = true, HelpPageIndex = 0, HelpPageCount = HelpCopy.PageCount });
+            var last = HudRules.Objects(new HudModel { Day = 1, Subject = 1, HelpVisible = true,
+                                                      HelpPageIndex = HelpCopy.PageCount - 1, HelpPageCount = HelpCopy.PageCount });
+            var next = first.FirstOrDefault(o => o.Id == HudId.HelpNext);
+            var prev = first.FirstOrDefault(o => o.Id == HudId.HelpPrev);
+            if (next == null || !next.Clickable)
+                return "FAIL  help_turn_is_keyboard_only  page 1 prints D NEXT and draws no pressable NEXT pad";
+            if (prev == null)
+                return "FAIL  help_turn_is_keyboard_only  page 1 draws no PREV pad (it must be drawn dead, not absent)";
+            if (prev.Clickable)
+                return "FAIL  help_prev_live_on_first_page  PREV is pressable on page 1 of " + HelpCopy.PageCount;
+            var lastNext = last.FirstOrDefault(o => o.Id == HudId.HelpNext);
+            var lastPrev = last.FirstOrDefault(o => o.Id == HudId.HelpPrev);
+            if (lastNext == null)
+                return "FAIL  help_turn_is_keyboard_only  the last help page draws no NEXT pad";
+            if (lastNext.Clickable) return "FAIL  help_next_live_on_last_page  NEXT is pressable on the last help page";
+            if (lastPrev == null || !lastPrev.Clickable)
+                return "FAIL  help_turn_is_keyboard_only  the last help page cannot be turned back by touch";
+            foreach (var o in new[] { next, prev, lastNext, lastPrev })
+                if (!HudRules.HasAction(o.Id))
+                    return $"FAIL  help_pad_has_no_action  {o.Id} is drawn and nothing answers it";
+
+            // The letter's pads answer the same question (true since v130.29 -- it is in this gate so that one
+            // gate covers the whole class and the letter cannot quietly regress while the help page is fixed).
+            var letter = HudRules.Objects(new HudModel { Day = 1, Subject = 1, LetterOpen = true,
+                                                          LetterAvailable = false, LetterPageIndex = 0, LetterPageCount = 2 });
+            if (!letter.Any(o => o.Id == HudId.NextPage && o.Clickable))
+                return "FAIL  letter_turn_is_keyboard_only  the letter prints D NEXT and draws no pressable NEXT pad";
+            if (!letter.Any(o => o.Id == HudId.PrevPage))
+                return "FAIL  letter_turn_is_keyboard_only  the letter draws no PREV pad";
+            return $"PASS  every printed turn has a pad on the page that prints it: help ({HelpCopy.PageCount} pages, " +
+                   "each end dead and answered) and the letter (2 pages)";
         }
 
         /// <summary>
@@ -137,7 +204,9 @@ namespace HRZeroDay.Tests
                 new KeyValuePair<string, HudModel>("desk", new HudModel { Day = 1, Subject = 1, Trust = 80, Security = 70 }),
                 new KeyValuePair<string, HudModel>("letter", new HudModel { Day = 1, Subject = 1, LetterOpen = true, LetterAvailable = false }),
                 new KeyValuePair<string, HudModel>("alerts", new HudModel { Day = 1, Subject = 1, AlertsOpen = true }),
-                new KeyValuePair<string, HudModel>("help", new HudModel { Day = 1, Subject = 1, HelpVisible = true })
+                new KeyValuePair<string, HudModel>("help", new HudModel { Day = 1, Subject = 1, HelpVisible = true }),
+                new KeyValuePair<string, HudModel>("help (last page)", new HudModel { Day = 1, Subject = 1,
+                    HelpVisible = true, HelpPageIndex = 1, HelpPageCount = HelpCopy.PageCount })
             };
             foreach (var state in states)
             {

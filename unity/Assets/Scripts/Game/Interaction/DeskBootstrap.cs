@@ -6,6 +6,7 @@ using System;
 using UnityEngine;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game.Desk;
 
 namespace HRZeroDay.Game.Interaction
 {
@@ -113,12 +114,22 @@ namespace HRZeroDay.Game.Interaction
         public int HelpPageIndex { get { return _helpPage; } }
         private int _helpPage;
 
-        /// <summary>A and D while the help page is up: turn its page, clamped by the painter.</summary>
+        /// <summary>
+        /// The help page's turn (v130.28 keys, v130.30 pads). Clamped HERE against the real page count, because
+        /// "clamped by the painter" was an assumption this method used to make and then not keep: it clamped the
+        /// floor at 0 and let the ceiling run away. The painter happened not to paint page 3, so a NEXT past the
+        /// end drew page two forever while `HelpPageIndex` walked off -- a state the model reported and the
+        /// screen did not. The pads are drawn dead at the ends now (HudRules.IsLive), and the index is clamped
+        /// here as well, because a dead pad and an honest index should agree by construction, not by luck.
+        /// </summary>
         public void HelpPageTurn(int delta)
         {
             if (!_helpVisible) return;
+            int last = HelpCopy.PageCount - 1;
             _helpPage += delta;
             if (_helpPage < 0) _helpPage = 0;
+            if (_helpPage > last) _helpPage = last;
+            if (Hud != null) Hud.RefreshNow();
         }
         public float DebriefLeft { get { return _debriefLeft; } }
         /// <summary>The body part under the mouse, for the HUD's pointer line. Null when nothing is hovered.</summary>

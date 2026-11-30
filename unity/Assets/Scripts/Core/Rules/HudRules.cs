@@ -59,7 +59,10 @@ namespace HRZeroDay.Core.Rules
         HelpPage,
         // v130.29: the letter's own page-turn pads. On a phone there is no A/D key, and the page's printed
         // way out ("X DESK  A PREV  D NEXT") named keys only -- a promise with no control under it.
-        PrevPage, NextPage
+        PrevPage, NextPage,
+        // ---- THE HELP PAGE'S OWN TURN PADS (v130.30, BUG-116). Same rects as the letter's, same reason:
+        // the page prints "A PREV  D NEXT" and a phone has no A and no D.
+        HelpPrev, HelpNext
     }
 
     public enum HudState
@@ -164,16 +167,28 @@ namespace HRZeroDay.Core.Rules
         /// <summary>Which help page is up (v130.28, BUG-112). Two pages; A and D turn them.</summary>
         public int HelpPageIndex;
         /// <summary>
+        /// How many pages the help copy is (v130.30). It lives in the MODEL, not read from the copy, because Core
+        /// must not reference the Game assembly that holds the page -- and because the letter's own turn pads
+        /// already work this way (`LetterPageCount`). `GameHudObjects` fills it from `HelpCopy.PageCount`, so
+        /// there is still exactly one source of truth: the copy.
+        /// </summary>
+        public int HelpPageCount;
+        /// <summary>
         /// THE ALERTS PANEL'S OWN NUMBERS (v130.25). The panel is a model in Core/Rules/SecurityPanel and the
         /// HUD carries it, rather than the painter reaching into the run: the same rule the night's card obeys.
         /// Null when the panel is shut, so a closed panel cannot be drawn by accident.
         /// </summary>
         public SecurityPanelModel SecurityPanel;
         public bool ShowingDebrief, ShowingSummary, ShowingEnding, ShowingWalk;
-        public bool AutoAdvance;
+        // v130.30: `AutoAdvance` was here, assigned every frame from DeskBootstrap and read by NOTHING -- not the
+        // rules, not a painter, not a gate. A field that nothing reads is a promise the code does not keep; it is
+        // removed rather than left to look like a feature. (BUG-113's class, caught by the audit instead of by
+        // the player.) If auto-advance is ever wanted, it needs a reader first.
         public int FlagCount = 5;
         public bool[] Flagged = new bool[5];
-        public int FlagArmed = -1;          // the flag the pointer or the keyboard is on, 0-based
+        // v130.30: `FlagArmed` was here with the comment "the flag the pointer or the keyboard is on" and was
+        // never assigned anywhere in the tree. The flag a press would toggle is `Flagged[i]` plus `Hovered`, both
+        // of which are real; a third, empty one only made it look like the letter remembered an armed flag.
         public HudId? Hovered;              // which object the pointer is over, if any
         public HudId? KeyboardArmed;        // which object the keyboard would press
 
@@ -546,9 +561,19 @@ namespace HRZeroDay.Core.Rules
             // underneath it would mean a press meant for the page could stamp a person behind it. So the desk
             // goes away entirely and the page puts ONE object on the screen: its own CLOSE plate, in the same
             // place the LETTER plate lives, because that is where the player last pressed to get here.
+            // ---- AND IT TURNS WITH A THUMB TOO (v130.30, BUG-116).
+            //
+            // The gate that guards this branch asserts -- correctly -- that a page you cannot leave must never be
+            // the whole of the screen's interaction, so CLOSE PAGE was the ONE object here. But the page is TWO
+            // pages, and the way to the second one was printed as "A PREV  D NEXT": two letters, no control,
+            // on a game the player plays on a phone. The reading that fixes both: the way OUT is CLOSE PAGE, the
+            // way ON is the same two pads the letter carries, in the same rects. Nothing else comes back --
+            // the desk is still gone, so no press meant for the page can stamp the applicant behind it.
             if (m.HelpVisible)
             {
                 list.Add(Make(HudId.HelpPage, PlateX, PlateY, PlateW, PlateH, "CLOSE PAGE", m));
+                list.Add(Make(HudId.HelpNext, TurnNextX, TurnY, TurnW, TurnH, "NEXT", m));
+                list.Add(Make(HudId.HelpPrev, TurnPrevX, TurnY, TurnW, TurnH, "PREV", m));
                 return list;
             }
 
@@ -659,6 +684,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Alerts: case HudId.Help: case HudId.Continue:
                 case HudId.HelpPage:          // v130.28: the help page's own CLOSE
                 case HudId.PrevPage: case HudId.NextPage:   // v130.29: the letter's turn pads
+                case HudId.HelpPrev: case HudId.HelpNext:   // v130.30: the help page's own turn pads
                     return true;
                 default:
                     return false;
@@ -719,6 +745,10 @@ namespace HRZeroDay.Core.Rules
                     // v130.28: the help page's own CLOSE is pressable exactly while the page is up. Like the
                     // letter's CLOSE FILE: a page you cannot leave is the trap BUG-109 was reported for.
                     return m.HelpVisible;
+                case HudId.HelpPrev:
+                    return m.HelpVisible && m.HelpPageIndex > 0;
+                case HudId.HelpNext:
+                    return m.HelpVisible && m.HelpPageIndex + 1 < Math.Max(1, m.HelpPageCount);
                 default:
                     return false;
             }

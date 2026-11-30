@@ -6,6 +6,29 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-02 (v130.30 -- the full code check: "check for problems or contradictions or misalignment")
+
+- **"Run full codes check through out the program check for problems or contradictions or misalignment to what
+  we want then we proceed."** -> five classes found, three fixed, every fix gated. The check itself is now a tool
+  (`tools/audit/full_codes_check.py`), not a reading, so it can be run every round instead of trusted.
+- **BUG-116, and it is the standing order 42 fault committed by the round that wrote standing order 42.** The
+  help page is two pages; page 1 printed `A PREV  D NEXT` and A/D were the only way to page 2. The letter got
+  touch pads in v130.29. Its neighbour did not. **The reason no gate caught it is worth more than the fix: my
+  gate asserted HELP draws EXACTLY ONE object** (CLOSE PAGE), so that a press meant for the page could not reach
+  the applicant behind it. The rule is "only the page's own controls"; "only one control" is a different, wrong
+  rule that reads as stricter. **RULE: a gate must encode the rule we actually hold, not a stronger-sounding
+  approximation of it -- the approximation will one day forbid the fix.**
+- **BUG-117:** `MonitorScreenView.monitorLayer` was a public field assigned once and read never -- BUG-111's
+  shape one file over. Deleted.
+- **BUG-118:** eleven painted `HudModel` fields were absent from `GameHudObjects.Signature`, which decides
+  whether the HUD redraws at all. `LetterPageIndex` was added to the model and left out of the signature in the
+  same commit, so v130.29's own NEXT pad would have turned a page nothing repainted. **Third time for this class
+  (BUG-105 was the first), so the list is no longer maintained by hand:** a reflection gate now reads `HudModel`
+  and fails on any painted field the signature does not carry. Two fields came back with no reader at all
+  (`AutoAdvance`, `FlagArmed`) and were deleted instead.
+- **BUG-119:** the paperwork doc said the letter was "not yet wired to input" for fifteen versions. The code was
+  right and the doc was wrong. **RULE: when code and doc disagree, the doc is the defect until measured.**
+
 ## 2026-12-02 (v130.29 -- the button a phone does not have, and a page that was never painted)
 
 - **"We have no actual button to the letter? Don't forget this is a mobile game and implement mobile necessary

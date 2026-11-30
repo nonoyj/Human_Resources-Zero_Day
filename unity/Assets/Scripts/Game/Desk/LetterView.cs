@@ -72,11 +72,12 @@ namespace HRZeroDay.Game
         public const int BodyRows = 5;
         public const int TotalRows = 11;
 
-        /// <summary>The paper in canvas px (y up). The editor places the paper sprite on this rect.</summary>
+        /// <summary>The paper in canvas px (the frame the HUD paints the sheet on). Nothing places a sprite on
+        /// this rect any more -- it is the page's own geometry, and the gates measure against it.</summary>
         public static MonitorScreen.GlassRect PaperRect()
             => new MonitorScreen.GlassRect { x = 12, y = 12, w = 456, h = 246 };
 
-        /// <summary>The inset text area inside the paper: this is the raster the text composites onto.</summary>
+        /// <summary>The inset text area inside the paper: the region the HUD-painted page prints into.</summary>
         public static MonitorScreen.GlassRect TextRect()
             => new MonitorScreen.GlassRect
             {
@@ -255,8 +256,8 @@ namespace HRZeroDay.Game
 
     /// <summary>
     /// The MonoBehaviour. It deliberately knows nothing about layout beyond "fill this page".
-    /// Presentation (paper sprite, panel 9-slice) is assigned in the editor; the text is composited by
-    /// the same raster the CRT uses, so the whole game has exactly one font path.
+    /// It owns no renderer at all (v130.30): the HUD paints the page into its own plate through `Paint`, so the
+    /// whole game has exactly one font path AND one place a full-screen page can be drawn.
     /// </summary>
     public sealed class LetterView : MonoBehaviour
     {
@@ -295,10 +296,10 @@ namespace HRZeroDay.Game
         // Unity look for x.json.json and returns null -- caught in Play mode, not by syntax checks.
 
         public GameObject root;              // the panel that gets shown/hidden
-        // v130.29: the page owns NO renderer. The HUD's own plate paints it (see Paint below), because the
-        // only full-screen page that has ever been readable on the player's box is the one painted that way.
-        public SpriteRenderer paper;         // the page background -- kept for scenes that still assign it
-        public SpriteRenderer textLayer;     // unused since v130.29; assigned by old scenes, never read
+        // v130.30: the page owns NO renderer, and no scene hands it one. The HUD's own plate paints the page
+        // (see Paint), because that is the only path a full-screen page has ever rendered on the player's box.
+        // `paper` and `textLayer` are gone with the scene code that built them -- a field a scene assigns and
+        // nothing draws through is a renderer the next round would try to fix instead of delete.
 
         public LetterSession session { get; private set; }
         private IGlyphSource _glyphs;

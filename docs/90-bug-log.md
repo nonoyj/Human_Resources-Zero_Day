@@ -3045,3 +3045,64 @@ matches the code (`LineSpec( "> READ LETTER"`), so the comment is free to explai
 The lesson is not new (orders/09: a check that passes because it never ran is not a check) but the direction is:
 a check that FAILS because it read a comment is just as blind, and it costs the player trust in every other
 line of the log.
+
+## BUG-116 (v130.30) -- THE HELP PAGE PRINTS "A PREV  D NEXT" AND A PHONE HAS NEITHER KEY
+
+The help page is TWO pages. Page 1 ends `X DESK   A PREV  D NEXT  1/2`, and on the build the player holds the
+only way to reach page 2 is the `A` and `D` keys. Standing order 42 has said since v130.16 that *a key is a
+shortcut, never a control*, and this page was written after that order, by the same hand that added the letter's
+own turn pads in v130.29 for exactly this reason. The letter got pads; its neighbour did not.
+
+Why no gate caught it, which is the part worth keeping: `ThePageCoversTheDeskWhileItIsUp` asserted that HELP put
+**exactly one** object on the screen -- CLOSE PAGE -- and it asserted it for a good reason (a press meant for the
+page must never reach the applicant behind it). That assertion was true and it was the bug's cover: a page with
+one control cannot grow a second one without failing a gate, so nobody added the second one. **The rule was
+"only the page's own controls", and a gate that says "only one control" is a different, wrong rule that happens to
+look stricter.** The gate now forbids desk ids and requires every object present to be a page control that is
+pressable and answered -- which is what the standing order actually says.
+
+Fixed: `HudId.HelpPrev/HelpNext` are drawn in the letter's own turn-pad rects (`TurnY 240`, `TurnW/H 32x12`,
+`TurnPrevX 428`, `TurnNextX 392`), dead at each end and never absent; `GameHudObjects.Trigger` answers them with
+`HelpPageTurn`; `HudModel.HelpPageCount` carries `HelpCopy.PageCount` into Core, because Core must not reference
+the Game assembly (the compile caught the first draft trying to read `HelpCopy` from `HudRules`); and
+`DeskBootstrap.HelpPageTurn` now clamps the ceiling instead of only the floor, which it never did despite the
+summary above it claiming the painter would.
+
+Gates: `HelpPageTests.EveryPrintedKeyHasAPadOnThePage` -- page 1 must draw a pressable NEXT and a dead PREV, the
+last page the reverse, and every one of those pads must have an action; the letter's pads are asserted in the same
+gate so the class cannot regress one page at a time. It failed three times on the way in (drawn with no action,
+`HasAction` not knowing the new ids), which is the only proof that matters that it is not vacuous.
+
+## BUG-117 (v130.30) -- A FIELD THE SCENE BUILDS AND NOTHING DRAWS THROUGH
+
+`MonitorScreenView.monitorLayer` was a public `GameObject`, assigned once in `Initialise(controller, monitor, ...)`
+and read by no line in the project. The whole-tree audit (DEAD_UI) found it; `grep` confirmed two hits, the
+declaration and the assignment. It is BUG-111's shape exactly -- a thing carried around on the assumption that
+something downstream consumes it -- and the assumption was never true: the glass is positioned by
+`_sr.sortingOrder = monitorLayerData.sortingOrder + 1` from the shipped layout JSON. Deleted, with the argument
+kept and discarded explicitly (`_ = monitor;`) so the audit stays quiet and the reason is in the file.
+
+## BUG-118 (v130.30) -- SIX PAINTED NUMBERS THAT COULD NOT REPAINT, AND A SIGNATURE NOBODY CHECKED
+
+`GameHudObjects.Signature` decides whether the HUD redraws at all. Eleven model fields that reach the screen were
+not in it: `DayCount, SubjectCount, Hired, HireLimit, LetterAvailable, EvidenceOpen, IncidentSettled,
+IncidentReceipt, LetterPageIndex, LetterPageCount, FlagCount`. The worst is `LetterPageIndex` -- added by
+v130.29 and left out of the signature in the same commit, so the new NEXT pad would have changed a number no
+painter read, and the page would have stood still while the pad reported the press. That is BUG-105's class for
+the third time. It has now happened often enough that hand-maintaining the list is the fault, not the oversight.
+
+Gates: `HudTests.EveryModelFieldThatChangesTheScreenRepaints` reflects over `HudModel`, keeps the fields some
+non-`HudRules.cs` file actually reads, and requires each to appear as `m.<Name>` in `Signature`. First run: 11
+names. Verdict on those eleven -- eight are painted and were added; `AutoAdvance` was assigned every frame and
+read by nothing (deleted, with the write in `GameHudObjects`); `FlagArmed` was never assigned anywhere (deleted).
+Both deletions are commented in `HudRules` so they are not "helpfully" restored.
+
+## BUG-119 (v130.30) -- THE PAPERWORK DOC SAID "NOT YET WIRED TO INPUT" FOR FIFTEEN VERSIONS
+
+`docs/17-paperwork-mechanic.md` and `orders/07-THE-REPO.md` both described the letter as built but **not yet
+wired to input**. It has been wired since v130.5 (`L`, `X`, `1`-`5`, `A`/`S`/`C`) and touch-turned since v130.29.
+The code was right and the paperwork was wrong, which is the direction that costs the most: the next round reads
+the doc, believes the feature is unbuilt, and builds it again. Both corrected. The audit's DRIFT class exists to
+find this and did not, because it looks for identifier-level drift and this was prose -- recorded here as a
+limitation, not fixed by a gate (a doc claim cannot be machine-checked without rewriting the doc as data).
+

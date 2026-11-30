@@ -190,11 +190,12 @@ namespace HRZeroDay.Game.Interaction
             m.LetterPageIndex = _game.LetterPageIndex;
             m.LetterPageCount = _game.LetterPageCount;
             m.HelpPageIndex = _game.HelpPageIndex;
+            // the page count comes from the copy itself, so a third help page needs no edit here (v130.30)
+            m.HelpPageCount = HelpCopy.PageCount;
             m.ShowingDebrief = _game.ShowDebrief;
             m.ShowingSummary = _game.ShowDaySummary;
             m.ShowingEnding = _game.ShowEnding;
             m.ShowingWalk = _game.ShowingSweep || _game.ShowingMenu || _game.ShowingIntro;
-            m.AutoAdvance = _game.autoAdvance;
             m.Hovered = _hovered;
             m.KeyboardArmed = _armed;
             // v130.25: a hold is drawn as a hold. The seconds are measured HERE, from the moment the button went
@@ -242,11 +243,25 @@ namespace HRZeroDay.Game.Interaction
         private static string Signature(HudModel m, List<HudObject> list)
         {
             var sb = new System.Text.StringBuilder(64);
-            sb.Append(m.Day).Append(',').Append(m.Subject).Append(',').Append(m.Security).Append(',').Append(m.Trust)
+            sb.Append(m.Day).Append('/').Append(m.DayCount)
+              .Append(',').Append(m.Subject).Append('/').Append(m.SubjectCount)
+              .Append(',').Append(m.Security).Append(',').Append(m.Trust)
+              // v130.30: the day's PROGRESS and the hire count are painted (the readings line, the limit line)
+              // and neither was in the signature, so a subject that ran out, or a third hire, could leave the
+              // previous frame's numbers on the plate.
+              .Append(m.Hired).Append('/').Append(m.HireLimit)
+              .Append(m.LetterAvailable ? 'a' : '-').Append(m.EvidenceOpen ? 'e' : '-')
+              .Append(m.IncidentSettled ? 'r' : '-').Append(m.IncidentReceipt)
               .Append(',').Append(m.Name).Append(',').Append(m.Role)
               .Append(m.LetterOpen ? 'L' : '-').Append(m.StampedToday ? 'S' : '-')
               .Append(m.AlertsOpen ? 'A' : '-').Append(m.HelpVisible ? 'H' : '-')
-              .Append(m.LetterOpen ? 'P' : '-').Append(m.LetterPage != null ? 'p' : '-').Append(m.HelpPageIndex)
+              // THE LETTER'S SHEET INDEX MUST REPAINT (v130.29). It was added to the model and NOT to this
+              // signature, so tapping NEXT changed a number nothing drew: the page would have stood still while
+              // the pad reported a press. This is BUG-105's exact class (a state change nothing paints), found
+              // by reading the signature against the model instead of by waiting for the player to report it.
+              .Append(m.LetterOpen ? 'P' : '-').Append(m.LetterPage != null ? 'p' : '-')
+              .Append(m.LetterPageIndex).Append('/').Append(m.LetterPageCount)
+              .Append(m.HelpPageIndex).Append('/').Append(m.HelpPageCount)
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
               .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
               .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
@@ -266,6 +281,8 @@ namespace HRZeroDay.Game.Interaction
             sb.Append(m.Pressed.HasValue ? m.Pressed.Value.ToString() : ".");
             sb.Append(PointerRules.IsLongPress(true, m.Pressed.HasValue,
                                                m.Pressed.HasValue ? m.HeldSeconds : 0f) ? "H" : "-");
+            // how many flag tabs exist TODAY is painted (the letter's spine), so it repaints too
+            sb.Append(m.FlagCount);
             for (int i = 0; i < 5; i++) sb.Append(m.Flagged[i] ? '1' : '0');
             return sb.ToString();
         }
@@ -440,6 +457,10 @@ namespace HRZeroDay.Game.Interaction
                     break;
                 case HudId.Help: _game.ToggleHelp(); break;
                 case HudId.HelpPage: _game.ToggleHelp(); break;   // v130.28: the page's own CLOSE
+                // v130.30 (BUG-116): the help page's turn pads. The page printed "A PREV  D NEXT" and a phone
+                // has neither key; these are the printed line's teeth.
+                case HudId.HelpPrev: _game.HelpPageTurn(-1); break;
+                case HudId.HelpNext: _game.HelpPageTurn(+1); break;
                 case HudId.Continue: _game.Continue(); break;
                 // v130.29: the letter's own turn pads. On a phone there is no A or D, and the page prints
                 // "A PREV  D NEXT" -- words with no control under them. These give the printed line teeth.
