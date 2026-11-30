@@ -462,7 +462,10 @@ namespace HRZeroDay.Game.Desk
                         // never interpolates -- the same rule PageTransform uses for every other sprite
                         for (int sy = 0; sy < scale; sy++)
                             for (int sx = 0; sx < scale; sx++)
-                                if (Plot(buffer, w, h, x + (c * glyphs.CellW + gx) * scale + sx,
+                                // BUG-135: a card's words are LABEL words -- they are aligned against the plate
+                                // label drawn at HudRules.ControlRow.LabelPitch, so this painter steps at the
+                                // same pitch. The prose pages (letter, help) step at the font's own Pitch.
+                                if (Plot(buffer, w, h, x + (c * HudRules.ControlRow.LabelPitch + gx) * scale + sx,
                                                      top + (gy) * scale + sy, ink)) painted++;
                     }
                 }

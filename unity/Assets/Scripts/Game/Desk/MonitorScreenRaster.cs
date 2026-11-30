@@ -24,6 +24,18 @@ namespace HRZeroDay.Game
     {
         int CellW { get; }
         int CellH { get; }
+
+        /// <summary>
+        /// HOW FAR THE PEN MOVES between one glyph's left edge and the next (v130.33, BUG-135).
+        ///
+        /// `CellW` is the glyph's WIDTH. In an atlas it is also its CELL, but this game's atlas packs real
+        /// glyphs into a 5x7 grid with a 2 px gutter, and a page needs that gutter too: the help page advanced
+        /// by CellW alone, so at 2x every glyph touched the next one and `FINDING` printed as `FINDING` with
+        /// the IN welded into an M. A seam that is invisible in one word is a different letter in the next.
+        ///
+        /// The default is CellW, so a source that has no pitch (a test double) behaves exactly as before.
+        /// </summary>
+        int Pitch { get; }
         /// <summary>True when the glyph has ink at (gx, gy), glyph-local, y DOWN from the glyph top.</summary>
         bool InkAt(char ch, int gx, int gy);
         /// <summary>Palette colour for a colour key (see Palette in make_art_kit.py).</summary>

@@ -3265,3 +3265,90 @@ the sheet's bottom margin.
 The page is painted at the sheet's own size and composited at the sheet's rect. `PageTests.TheSheetIsASheetNotTheScreen`
 paints into a cleared buffer and asserts the painted extent IS the sheet's rect: one pixel outside and the desk is being
 covered.
+
+## BUG-132 -- the gate that could not run printed a Traceback, under a green tick
+
+The player's v130.32 log, `==> front door room: sprites + composite`:
+
+```
+  [ok]   room sprites palette clean
+SKIP: Pillow is not installed, so the sprites cannot be built here; ...
+    (could not run: Traceback (most recent call last):)
+```
+
+Three faults in one block, and every one of them is in the GATE, not the game:
+
+1. `make_menu_composite.py --check` is a pure-arithmetic geometry gate (`BUG-041` says so in its own header) and it
+   still died on `ImportError` when it touched a sprite file. It reported "could not run" for a check that needs no
+   pixels.
+2. `Test-ArtPipeline.ps1` had a `$py | Out-Host` for the FIRST python call only. Every other check let the tool's
+   stderr fall straight into the player's log, so one Python traceback printed as the last line of a passing section.
+3. `make_sprite_manifest.py --verify` had no `ImportError` path at all, and `W` -- the warning function the manifest
+   line calls -- **did not exist in the script**. Under `$ErrorActionPreference = 'Stop'`, that line is a terminating
+   error: the art gate would have DIED on the one machine that lacks Pillow, three lines after reporting PASS.
+
+**The rule: a gate has three outcomes, and all three must be printed in words.** PASS (green), FAIL (red, and the
+exit code says so), and COULD-NOT-RUN (a SKIP line, exit 3, and the script's summary must say the run was PARTIAL).
+A traceback is none of the three -- it is the gate leaking its own plumbing into the player's evidence. `exit 3` is
+the contract; `SKIP()` counts itself so `ART PIPELINE OK, PARTIAL -- n check(s) could not run here` cannot be
+mistaken for a full pass.
+
+**Found while fixing it:** `art_palette.py --check` ran TWICE in a row, the identical six lines, so every log printed
+the same PASS twice. That is the same class of fault from the other side -- a gate that reports more work than it did.
+
+## BUG-133 -- the doubled palette check, and a log where "PASS" appears twice
+
+`Test-ArtPipeline.ps1` ran the `one palette: the desk kit -> the front door materials` section twice, byte for byte,
+because the block was pasted twice at some point between v120 and now. Nobody saw it because a duplicate PASS reads
+like thoroughness. It is deleted; one section, one verdict.
+
+## BUG-134 -- the letterhead `M` is not an `M` (a 5 px `M` needs all five columns)
+
+Look at the letter's first word at 1x and the `M` of `MIRA VOSS` prints as a two-stroke `A`:
+
+```
+#...#     .....      the M in the atlas is correct (all 5 columns used, 2 rows in)
+##.##     ..#..      but at 5 px the two inboard strokes land on the SAME
+#.#.#     .#.#.      columns as the A's legs, and the eye resolves it as an A
+#...#     .###.
+```
+
+It is not a raster fault: `M` and `A` are drawn exactly as `tools/art/make_font.py` defines them, and
+`MonitorScreenRaster` composites them pixel-perfect. The defect is that **`M` and `A` share their middle rows.** A
+5-wide `M` has to differ from an `A` in the one place the eye looks -- the middle -- so the inboard strokes are moved
+into rows 0..1 only (a true `M` valley) and the `A` keeps its crossbar row. The gate that should exist: every pair of
+uppercase glyphs must differ in at least three of their seven rows, and no glyph may be one pixel from another
+(`make_font.py --check`, added this round). Consumers: the letter's letterhead, the help page's body, the CRT card,
+every object plate, the walk's pages -- the whole game prints with this one atlas.
+
+## BUG-135 -- every word on a plate was welded to the next: the pen had no gutter
+
+`CLOSE FILE` printed `CLQSE FILE`. `FINDING THINGS` printed `FINDLNG THINGS`. The cause was one number:
+every text painter in the game advanced by `glyphs.CellW` -- the glyph's WIDTH -- so at 2x each glyph touched the
+one after it, and the eye merged them:
+
+```
+CLOSE   at CellW (5)    CLOSQ      the S's lower arc and the E's spine share a column
+CLOSE   at Pitch (7)    CLOSE      a 2 px gutter, which is what the font was drawn for
+```
+
+**The rule: a font has a CELL (the glyph) and a PITCH (the pen's step), and they are different numbers.** The atlas
+declares `cellW: 5, pad: 2`; `MonitorScreen.LetterGap` is 2. `IGlyphSource` grew a `Pitch` (defaulting to `CellW`,
+so a test double behaves exactly as before), the atlas source returns `CellW + LetterGap`, and every painter steps
+by it: `HelpPage`, `AlertsPanel`, `IncidentCard`, `ObjectPlate`, `ScaledGlyphs`.
+
+**And a plate's label is not prose.** `HudRules.ControlRow.BandFor` sizes a band at 6 px per character (a 5 px glyph
+and a 1 px advance), which is where `CLOSE FILE`'s 70 px comes from. A label painted at the prose pitch is 69 px of
+type in a 70 px plate -- no air, its own frame touching the L. So there are TWO steps in this game and both are now
+named constants that the painter and the gate both read: `ControlRow.LabelPitch` (6) for anything printed on a plate,
+and `IGlyphSource.Pitch` (7) for prose on a page.
+
+**The gates that were measuring the wrong one.** `EveryControlLabelFitsItsBand` measured `label.Length * CellW` and
+passed a 69 px label inside a 70 px plate; it now measures at `LabelPitch`, which is what caught `ALERTS` at 35 px
+inside its 38 px plaque (now 46). `NightCardTests.every_answer_row_prints_its_words_exactly_once` measured the drawn
+box at 5 px a cell and then called the painter's own 216 px of ink "a second copy of the words"; it measures at the
+painter's pitch now.
+
+**Why this survived eleven versions:** every gate asked ABOUT the font (does every glyph exist, is the atlas
+palette-clean, do the metrics load) and none asked what two adjacent glyphs LOOK like. A word is not a list of
+glyphs; it is a list of glyphs with air between them, and the air is a number somebody has to own.

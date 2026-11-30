@@ -604,7 +604,16 @@ def check():
 
 
 def main():
-    problems = check()
+    # v130.32: the geometry is arithmetic and always runs; the two lines that need sprites on disk must not
+    # die on a machine without Pillow and print a Traceback at the player (exit 3 = "could not run here",
+    # the same contract make_sprite_manifest.py uses).
+    try:
+        problems = check()
+    except ImportError as exc:
+        if '--check' in sys.argv:
+            print('SKIP: %s -- the geometry gate could not run here (python -m pip install pillow)' % exc)
+            return 3
+        raise
     if problems:
         for p in problems:
             print('  ' + p)

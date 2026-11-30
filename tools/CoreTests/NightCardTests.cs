@@ -369,6 +369,8 @@ namespace HRZeroDay.Tests
             private readonly Dictionary<char, string[]> _map;
             public int CellW { get; private set; }
             public int CellH { get; private set; }
+            /// <summary>BUG-135: the pen's step; a double with no gutter steps by the cell.</summary>
+            public int Pitch { get { return CellW; } }
             public AtlasGlyphs(int cw, int ch, Dictionary<char, string[]> map)
             { CellW = cw; CellH = ch; _map = map; }
             public bool InkAt(char c, int gx, int gy)
@@ -424,7 +426,11 @@ namespace HRZeroDay.Tests
                     LabelScale = HudRules.AnswerLabelScale
                 };
                 int s = o.Scale;
-                int boxW = o.Label.Length * 5 * s, boxH = 7 * s;
+                // BUG-135: the painter steps a label at HudRules.ControlRow.LabelPitch (6 px a cell, 5 px glyph),
+                // so this box must be measured the same way. At 5 px a cell the gate measured 180 px of type
+                // where 216 px is drawn and called the painter's own ink a second copy.
+                int pitch = HudRules.ControlRow.LabelPitch;
+                int boxW = (o.Label.Length * pitch - (pitch - 5)) * s, boxH = 7 * s;
                 int bx = o.X + (o.W - boxW) / 2, by = o.Y + (o.H - boxH) / 2;
 
                 int minX = int.MaxValue, maxX = -1, minY = int.MaxValue, maxY = -1, count = 0;

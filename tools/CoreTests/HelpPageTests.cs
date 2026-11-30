@@ -370,7 +370,11 @@ namespace HRZeroDay.Tests
                 foreach (var o in HudRules.Objects(m))
                 {
                     if (string.IsNullOrEmpty(o.Label) || o.Flat) continue;
-                    int typeW = o.Label.Length * glyphs.CellW * o.Scale;
+                    // BUG-135: the painter steps at HudRules.ControlRow.LabelPitch, so the gate measures at the
+                    // SAME pitch. Measuring at the glyph's cell (5) let a 69 px 'CLOSE FILE' pass inside a 70 px
+                    // plate and then print through its own frame.
+                    int pitch = HudRules.ControlRow.LabelPitch;
+                    int typeW = (o.Label.Length * pitch - (pitch - glyphs.CellW)) * o.Scale;
                     if (typeW > o.W - 4)
                         return $"FAIL  label_wider_than_its_plate  {o.Id} prints '{o.Label}' at {typeW} px inside a " +
                                $"{o.W} px plate -- a label must clear the plate's frame by 2 px either side";
@@ -566,6 +570,8 @@ namespace HRZeroDay.Tests
             private readonly Dictionary<string, Color32> _pal;
             public int CellW { get; private set; }
             public int CellH { get; private set; }
+            /// <summary>BUG-135: the pen's step. The doubles step by the cell, as a font with no gutter would.</summary>
+            public int Pitch { get { return CellW; } }
             public Atlas(int cw, int ch, Dictionary<char, string[]> map, Dictionary<string, Color32> pal)
             { CellW = cw; CellH = ch; _map = map; _pal = pal; }
             public bool InkAt(char c, int gx, int gy)

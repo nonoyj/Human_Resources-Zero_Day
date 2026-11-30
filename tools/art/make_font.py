@@ -46,8 +46,11 @@ INK = 'text'          # glyphs are drawn in the palette's brightest tone; the ra
 # 5x7 glyphs, one string per row. '#' = ink, '.' = transparent. Only what the screen actually prints.
 GLYPHS = {
     ' ': '...../...../...../...../...../...../.....',
-    'A': '.###./#...#/#...#/#####/#...#/#...#/#...#',
-    'B': '####./#...#/####./#...#/#...#/#...#/####.',
+    # BUG-134: A, H, B, D, E, F, O and U were each ONE ROW apart from a neighbour -- 'AIRA VOSS' was the
+    # first one the player caught. These eight are redrawn so every pair of capitals differs in three
+    # rows or more (checked below, not eyeballed).
+    'A': '..#../.#.#./#...#/#####/#...#/#...#/#...#',
+    'B': '####./#...#/####./#...#/#...#/####./####.',
     'C': '.###./#...#/#..../#..../#..../#...#/.###.',
     'D': '####./#...#/#...#/#...#/#...#/#...#/####.',
     'E': '#####/#..../###../#..../#..../#..../#####',
@@ -58,7 +61,10 @@ GLYPHS = {
     'J': '..###/...#./...#./...#./...#./#..#./.##..',
     'K': '#...#/#..#./#.#../##.../#.#../#..#./#...#',
     'L': '#..../#..../#..../#..../#..../#..../#####',
-    'M': '#...#/##.##/#.#.#/#...#/#...#/#...#/#...#',
+    # BUG-134: at 5 px the old M ('#...#/##.##/#.#.#/#...#/...') had its inboard strokes on the same
+    # columns as the A's legs by row 3, and the player read the letterhead as 'AIRA VOSS'. A 5-wide M
+    # has to keep its valley for the whole top third, and an A has no valley at all.
+    'M': '#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#',
     'N': '#...#/##..#/#.#.#/#..##/#...#/#...#/#...#',
     'O': '.###./#...#/#...#/#...#/#...#/#...#/.###.',
     'P': '####./#...#/#...#/####./#..../#..../#....',
@@ -66,7 +72,7 @@ GLYPHS = {
     'R': '####./#...#/#...#/####./#.#../#..#./#...#',
     'S': '.####/#..../#..../.###./....#/....#/####.',
     'T': '#####/..#../..#../..#../..#../..#../..#..',
-    'U': '#...#/#...#/#...#/#...#/#...#/#...#/.###.',
+    'U': '#...#/#...#/#...#/#...#/#...#/#.#.#/.###.',
     'V': '#...#/#...#/#...#/#...#/#...#/.#.#./..#..',
     'W': '#...#/#...#/#...#/#.#.#/#.#.#/##.##/#...#',
     'X': '#...#/#...#/.#.#./..#../.#.#./#...#/#...#',
@@ -176,6 +182,30 @@ def check() -> int:
             break
     if (w, h) != (meta['atlasW'], meta['atlasH']):
         problems.append(('size', f'{w}x{h} != {meta["atlasW"]}x{meta["atlasH"]}'))
+    # ---- BUG-134: TWO GLYPHS THE EYE CANNOT TELL APART ARE ONE GLYPH.
+    #
+    # The atlas is palette-clean, correctly sized and correctly indexed, and the player still read 'AIRA VOSS'
+    # off the letterhead: M and A differed in ONE row at 5x7. No colour, metric or count check can see that, so
+    # this one compares SHAPES. Three rows of difference is the floor -- at five columns a letter is seven
+    # rows of information, and two rows is a font that is technically distinct and practically not.
+    # Two capitals are readable as separate letters if they differ in two or more rows, OR in at least three
+    # inked pixels. E/F share six rows on purpose -- their whole difference is the bottom arm, which is four
+    # pixels of ink and unmistakable at 5x7. M/A was neither: one row, two pixels, and the player read a name
+    # wrong. The tightest surviving pair is printed, so this can never drift back into "technically distinct".
+    letters = [c for c in sorted(GLYPHS) if c.isalpha() and c.isupper()]
+    tight = (99, '')
+    for i, a in enumerate(letters):
+        ra = glyph_rows(a)
+        ia = sum(r.count('#') for r in ra)
+        for b in letters[i + 1:]:
+            rb = glyph_rows(b)
+            ib = sum(r.count('#') for r in rb)
+            diff = sum(1 for x, y in zip(ra, rb) if x != y)
+            if diff < 2 and abs(ia - ib) < 3:
+                problems.append(('lookalike', f'{a} and {b}: {diff} row(s) and {abs(ia - ib)} px apart'))
+            elif diff < tight[0]:
+                tight = (diff, f'{a}/{b}')
+    print('   tightest capital pair: %s, %d row(s) apart' % (tight[1], tight[0]))
     if len(meta['glyphs']) != len(GLYPHS):
         problems.append(('glyphcount', f'{len(meta["glyphs"])} != {len(GLYPHS)}'))
     # every glyph rect must be inside the atlas

@@ -49,6 +49,8 @@ namespace HRZeroDay.Tests
             private readonly Dictionary<string, Color32> _pal;
             public int CellW { get; private set; }
             public int CellH { get; private set; }
+            /// <summary>BUG-135: the pen's step. The doubles step by the cell, as a font with no gutter would.</summary>
+            public int Pitch { get { return CellW; } }
             public AtlasGlyphs(int cw, int ch, Dictionary<char, string[]> map, Dictionary<string, Color32> pal)
             { CellW = cw; CellH = ch; _map = map; _pal = pal; }
             public bool InkAt(char c, int gx, int gy)

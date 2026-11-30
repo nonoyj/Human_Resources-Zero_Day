@@ -26,6 +26,8 @@ namespace HRZeroDay.Game.Desk
 
         public int CellW { get { return _inner.CellW; } }
         public int CellH { get { return _inner.CellH; } }
+        /// <summary>Passed through, so a 3x title keeps the font's gutter too (v130.33, BUG-135).</summary>
+        public int Pitch { get { return _inner.Pitch; } }
 
         public int Scale { get { return _scale; } }
         public int ScaledGlyphW { get { return _inner.CellW * _scale; } }

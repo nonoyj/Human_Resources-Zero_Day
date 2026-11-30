@@ -111,9 +111,18 @@ namespace HRZeroDay.Game.Desk
         {
             if (o == null || glyphs == null || string.IsNullOrEmpty(o.Label)) return 0;
             int s = o.Scale;
-            int cw = glyphs.CellW, ch = glyphs.CellH;
+            // BUG-135: the STEP (pitch) and the GLYPH (cell) are two numbers and this loop needs both. Using the
+            // pitch for the glyph's own width painted the gutter columns too -- a phantom stroke one pixel right
+            // of every letter.
+            //
+            // ---- AND A PLATE'S LABEL STEPS AT THE RULES' OWN 6 px, not at the prose pitch. `HudRules.ControlRow`
+            // sizes every band from `BandFor()`: 6 px per character plus 5 px each side, which is where CLOSE
+            // FILE's 70 px comes from. A painter that steps at 7 prints 69 px of type in a 70 px plate -- the L of
+            // FILE matches the L of CLOSE and the label has no air. 6 is the number the band was measured for.
+            int pitch = HudRules.ControlRow.LabelPitch, cellW = MonitorScreen.GlyphW, ch = glyphs.CellH;
             int cols = o.Label.Length;
-            int startX = centre ? o.X + (o.W - cols * cw * s) / 2 : o.X;
+            int span = cols * pitch - (pitch - cellW);
+            int startX = centre ? o.X + (o.W - span * s) / 2 : o.X;
             int startY = o.Y + (o.H - ch * s) / 2;
             int painted = 0;
             for (int c = 0; c < cols; c++)
@@ -121,14 +130,14 @@ namespace HRZeroDay.Game.Desk
                 char g = o.Label[c];
                 for (int gy = 0; gy < ch; gy++)
                 {
-                    for (int gx = 0; gx < cw; gx++)
+                    for (int gx = 0; gx < cellW; gx++)
                     {
                         if (!glyphs.InkAt(g, gx, gy)) continue;
                         // one glyph pixel becomes a scale x scale block: the 5x7 face never interpolates
                         for (int sy = 0; sy < s; sy++)
                             for (int sx = 0; sx < s; sx++)
                             {
-                                Plot(buffer, w, h, startX + (c * cw + gx) * s + sx, startY + gy * s + sy, ink);
+                                Plot(buffer, w, h, startX + (c * pitch + gx) * s + sx, startY + gy * s + sy, ink);
                                 painted++;
                             }
                     }
@@ -191,7 +200,10 @@ namespace HRZeroDay.Game.Desk
                 cellShadow = new Color32(0, 0, 0, 255);        // a caller that passed the ink twice still reads
             for (int c = 0; c < text.Length; c++)
             {
-                int cx0 = x + c * glyphs.CellW;
+                // BUG-135: the shadow tile is the font's PITCH wide, not the glyph's cell. A tile that is 5 px
+                // on a 7 px pen leaves the gutter between two glyphs unshadowed, so `CLOSE` reads `CLQSE`
+                // (the L's foot and the O merge into a Q) on every plate in the game.
+                int cx0 = x + c * glyphs.Pitch;
                 for (int gy = 0; gy < glyphs.CellH; gy++)
                 {
                     for (int gx = 0; gx < glyphs.CellW; gx++)
@@ -202,6 +214,9 @@ namespace HRZeroDay.Game.Desk
                         if (gx == 0) Plot(buffer, w, h, cx0 - 1, top + gy, cellShadow);
                         if (gy == 0) Plot(buffer, w, h, cx0 + gx, top - 1, cellShadow);
                         if (gx == 0 && gy == 0) Plot(buffer, w, h, cx0 - 1, top - 1, cellShadow);
+                        // the gutter belongs to the tile as well, or the dark tile has a 2 px hole in it
+                        for (int k = glyphs.CellW; k < glyphs.Pitch; k++)
+                            Plot(buffer, w, h, cx0 + k, top + gy, cellShadow);
                     }
                 }
             }
@@ -213,7 +228,7 @@ namespace HRZeroDay.Game.Desk
                     for (int gx = 0; gx < glyphs.CellW; gx++)
                     {
                         if (!glyphs.InkAt(text[c], gx, gy)) continue;
-                        int px = x + c * glyphs.CellW + gx;
+                        int px = x + c * glyphs.Pitch + gx;
                         int py = top + gy;
                         Plot(buffer, w, h, px, py, ink);
                         painted++;
@@ -384,7 +399,7 @@ namespace HRZeroDay.Game.Desk
             // through it.
             int cells = System.Math.Max(row1 == null ? 0 : row1.Length, row2 == null ? 0 : row2.Length);
             if (cells > HudRules.ReadCols) cells = HudRules.ReadCols;
-            int cw = glyphs == null ? 5 : glyphs.CellW;
+            int cw = glyphs == null ? 7 : glyphs.Pitch;   // the band hugs a PITCH-wide pen (BUG-135)
             int x0 = HudRules.ReadX - 2, x1 = x0 + cells * cw + 3;
             int y0 = HudRules.ReadY1 - 1, y1 = HudRules.ReadBottom - 2;      // ReadBottom is the plate's row
             int painted = 0;
@@ -422,7 +437,8 @@ namespace HRZeroDay.Game.Desk
         public static int CentredX(HudObject o, string text, IGlyphSource glyphs)
         {
             if (o == null || glyphs == null || string.IsNullOrEmpty(text)) return o == null ? 0 : o.X;
-            return o.X + (o.W - text.Length * glyphs.CellW) / 2;
+            int span = text.Length * glyphs.Pitch - (glyphs.Pitch - glyphs.CellW);
+            return o.X + (o.W - span) / 2;
         }
     }
 }

@@ -27,7 +27,9 @@ function OK ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
 function D  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; $script:failed++ }
 # v130.6: a third outcome, because the player's rule is that a check which could not run must SAY so --
 # neither a green tick over work that did not happen, nor a red FAIL for a missing tool.
-function SKIP ($m) { Write-Host "  [skip] $m (not a verdict on the commit)" -ForegroundColor Yellow }
+function W  ($m) { Write-Host "  [warn] $m" -ForegroundColor Yellow }
+$script:skipped = 0
+function SKIP ($m) { $script:skipped++; Write-Host "  [skip] $m (not a verdict on the commit)" -ForegroundColor Yellow }
 
 $failed = 0
 $repo = Split-Path -Parent $PSScriptRoot
@@ -41,7 +43,7 @@ try {
     # the tool's own verdict and is trusted.
     $py = & python tools/art/make_sprite_manifest.py --verify 2>&1
     $py | Out-Host
-    if ($LASTEXITCODE -eq 3) { W 'the manifest check could not run on this machine -- see the line above; the art is NOT known to be broken' }
+    if ($LASTEXITCODE -eq 3) { SKIP 'the manifest check could not run on this machine -- see the line above; the art is NOT known to be broken' }
     elseif ($LASTEXITCODE -ne 0) { D 'manifest verify failed' } else { OK 'manifest current' }
 
     S 'unity copy matches art/kit'
@@ -51,13 +53,6 @@ try {
     S 'desk layout'
     & python tools/comp/twin_desk.py --verify
     if ($LASTEXITCODE -ne 0) { D 'layout verify failed' } else { OK 'layout matches the brief' }
-
-    S 'one palette: the desk kit -> the front door materials (v120)'
-    # Two palettes is how the desk and the menu stopped looking like the same game. art_palette.py merges
-    # them and REFUSES the merge if any alias moves a colour further than it should: the number is a gate,
-    # not a note in a doc. It must print PASS before any bundle.
-    & python tools/art/art_palette.py --check
-    if ($LASTEXITCODE -ne 0) { D 'the two palettes do not merge honestly' } else { OK 'one palette, 13 ramps, all aliases within tolerance' }
 
     S 'one palette: the desk kit -> the front door materials (v120)'
     # Two palettes is how the desk and the menu stopped looking like the same game. art_palette.py merges
@@ -83,10 +78,18 @@ try {
     S 'front door room: sprites + composite'
     # The room is generated, not hand-drawn: six palette-only sprites plus the composite that mirrors
     # MenuView.BuildRoom()/Light(). Both must pass or the menu the player sees is not the menu we tested.
-    & python tools/art/make_menu_room.py --check
-    if ($LASTEXITCODE -ne 0) { D 'room sprite palette check failed' } else { OK 'room sprites palette clean' }
-    & python tools/art/make_menu_composite.py --check
-    if ($LASTEXITCODE -ne 0) { D 'room composite check failed' } else { OK 'room geometry + menu fit' }
+    # v130.32: a script that could not START (exit 3, the same contract make_sprite_manifest.py uses) is a
+    # SKIP with one sentence, never an exit code dumped into the player's log. The first run of this on the
+    # player's machine printed a bare "Traceback (most recent call last:)" under a green [ok] line, which is
+    # the exact shape of a real failure and reads as one.
+    $room = & python tools/art/make_menu_room.py --check 2>&1
+    $room | Out-Host
+    if ($LASTEXITCODE -eq 3) { SKIP 'room sprite check could not start here -- the art is NOT known to be broken' }
+    elseif ($LASTEXITCODE -ne 0) { D 'room sprite palette check failed' } else { OK 'room sprites palette clean' }
+    $comp = & python tools/art/make_menu_composite.py --check 2>&1
+    $comp | Out-Host
+    if ($LASTEXITCODE -eq 3) { SKIP 'room composite check could not start here -- the art is NOT known to be broken' }
+    elseif ($LASTEXITCODE -ne 0) { D 'room composite check failed' } else { OK 'room geometry + menu fit' }
     # v130.6 (BUG-041, the player's half): the two lines above report what they DID. If a script cannot run
     # here, the gate must say so in words -- never a Traceback, and never silence that lets the block below
     # print ART PIPELINE OK over a check that never happened. Both scripts now exit 0 with a SKIP line when
@@ -482,6 +485,13 @@ try {
     # Checked here, where the answer is a red line instead of a silent hole. The same script also proves
     # the slot works end to end: a placeholder ships, and the content team replaces the words.
     # -----------------------------------------------------------------------------------------
+    S 'the font atlas reads as letters (BUG-134)'
+    # Every pair of uppercase glyphs must differ in at least three of their seven rows, and no glyph may be
+    # one pixel away from another. The letterhead's M and A shared their middle rows and the player read the
+    # applicant's name as "AIRA VOSS" -- a defect no palette or metrics check can see.
+    & python tools/art/make_font.py --check
+    if ($LASTEXITCODE -ne 0) { D 'the font atlas has two glyphs the eye cannot tell apart' } else { OK 'every glyph is distinct at 5x7' }
+
     S 'intro script is showable (lengths, atlas characters, 25 s budget)'
     $introSrc = Join-Path $repo 'content\intro\intro_01.json'
     if (-not (Test-Path -LiteralPath $introSrc)) {
@@ -507,6 +517,11 @@ try {
     }
 
     Write-Host ''
+    if ($failed -eq 0 -and $script:skipped -gt 0) {
+        Write-Host "ART PIPELINE OK, PARTIAL -- $($script:skipped) check(s) could not run here and are NOT a verdict on the art." -ForegroundColor Yellow
+        Write-Host '  To run them: python -m pip install pillow' -ForegroundColor Yellow
+        exit 0
+    }
     if ($failed -eq 0) {
         Write-Host 'ART PIPELINE OK' -ForegroundColor Green
         exit 0

@@ -224,7 +224,14 @@ def main() -> int:
     ap.add_argument('--verify', action='store_true')
     args = ap.parse_args()
     if args.verify:
-        return verify()
+        # v130.32: "the tool could not start here" is exit 3, which scripts/Test-ArtPipeline.ps1 turns into a
+        # SKIP line. Before this, a missing Pillow surfaced as a Python traceback in the player's gate log,
+        # under a green tick.
+        try:
+            return verify()
+        except ImportError as exc:
+            print('SKIP: %s -- the manifest cannot be rebuilt here (python -m pip install pillow)' % exc)
+            return 3
 
     data = collect()
     with open(OUT, 'w', encoding='utf-8') as fh:

@@ -291,7 +291,10 @@ namespace HRZeroDay.Core.Rules
         // v130.31: ALERTS starts where the wider plaque needs it to, and HELP keeps its right edge on the frame's
         // 4 px margin -- 38 + 4 + 38 = 80, from x 396 to x 476, which clears the play band at x 380 and the
         // board above at x 372..474 by a row.
-        public const int AlertsX = 396, AlertsY = 40;
+        // ALERTS is the wider label (6 cells): 46 px at ControlRow.LabelPitch. HELP keeps its right edge on the
+        // frame's 4 px margin at 476, so it starts at 430; ALERTS sits a 2 px gutter to its left at 382. Both clear
+        // the play band at 380 and sit one row under the board at 372..474.
+        public const int AlertsX = 382, AlertsY = 40;
 
         // ---- THE ALERTS PANEL (v130.25). The panel's rect lives HERE, in the rules, for one reason: the CLOSE
         // plaque that shuts it is an OBJECT, and an object's rect is Core's business. The painter reads these
@@ -302,7 +305,7 @@ namespace HRZeroDay.Core.Rules
         /// <summary>Where CLOSE sits while the panel is open: its own bottom-right corner, inside the frame.</summary>
         public const int PanelCloseX = PanelX + PanelW - PlaqueW - 6,
                          PanelCloseY = PanelY + PanelH - PlaqueH - 6;
-        public const int HelpX = 438, HelpY = 40;
+        public const int HelpX = 430, HelpY = 40;
         /// <summary>
         /// THE PLAQUES ARE SIZED BY THEIR OWN WORDS (v130.31, BUG-121). At 32 px, "ALERTS" printed 30 px of type
         /// with a 1 px frame either side -- the label touching its own border, which is the same fault the letter's
@@ -310,7 +313,10 @@ namespace HRZeroDay.Core.Rules
         /// control row uses (`ControlRow.BandFor`). The plaques keep their y and their height; only the width moves,
         /// and ALERTS/HELP stay right-aligned against HelpX + 38 so the pair still lines up with the frame.
         /// </summary>
-        public const int PlaqueW = 38, PlaqueH = 12;
+        // v130.33 (BUG-135): 38 was enough only because the label gate measured a 5 px cell. The plaque prints at
+        // ControlRow.LabelPitch, so its width is DERIVED from the same function the control row uses -- ALERTS (6
+        // cells) = 46 px, which leaves the pair at x 388..476, still clear of the play band at 380.
+        public const int PlaqueW = 46, PlaqueH = 12;
 
         // ---- THE FLAG SPINE (v130.31, BUG-123). The player's own question, sent with the letter's screenshot:
         // "we have a 1 2 3 4 5 buttons on the left side which I'm wondering about".
@@ -424,12 +430,30 @@ namespace HRZeroDay.Core.Rules
             /// PREV/NEXT (4) = 34. Measured -- the first draft gave every pad 56 px and "CLOSE FILE" came out
             /// 60 px of type wider than its own plate.
             /// </summary>
+            /// <summary>
+            /// HOW FAR A PLATE'S LABEL STEPS, per character, before its scale: 6 px. `BandFor` is built from this
+            /// number (6 per character + 5 either side) and every painter that draws a label on a plate must step
+            /// by it, or the label and its band disagree and one of them overflows (v130.33, BUG-135).
+            /// </summary>
+            public const int LabelPitch = 6;
+
             public static int BandFor(string label)
             {
                 int cells = label == null ? 0 : label.Length;
                 return cells * 6 + 10;
             }
-            /// <summary>The widest band the row will ever need: CLOSE FILE, 70 px.</summary>
+            /// <summary>
+        /// One band for any label at LabelPitch: 6 px per character plus 5 px either side. `BandFor` and
+        /// `WidestBand` are both built from it, so a plaque can never be sized by one pitch and printed at another
+        /// (v130.33, BUG-135: ALERTS was measured at 5 px a cell and printed at 6).
+        /// </summary>
+        public static int BandAtLabelPitch(string label)
+        {
+            int cells = label == null ? 0 : label.Length;
+            return cells * LabelPitch + 10;
+        }
+
+        /// <summary>The widest band the row will ever need: CLOSE FILE, 70 px.</summary>
             public const int WidestBand = 70;
             /// <summary>Where the index-th control from the right of the row starts (0 = the right-most).</summary>
             public static int X(int indexFromRight, int width)

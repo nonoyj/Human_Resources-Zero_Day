@@ -236,7 +236,9 @@ namespace HRZeroDay.Game.Desk
                         if (!glyphs.InkAt(text[c], gx, gy)) continue;
                         for (int sy = 0; sy < scale; sy++)
                             for (int sx = 0; sx < scale; sx++)
-                                if (ObjectPlate.Plot(buffer, w, h, x + (c * glyphs.CellW + gx) * scale + sx,
+                                // BUG-135: the pen steps by the glyph PLUS the font's letter gap. Without it a
+                                // 2x page printed every letter against the next one, and the eye merged them.
+                                if (ObjectPlate.Plot(buffer, w, h, x + (c * glyphs.Pitch + gx) * scale + sx,
                                                      top + gy * scale + sy, ink)) painted++;
                     }
                 }

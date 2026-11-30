@@ -31,6 +31,9 @@ namespace HRZeroDay.Game
         public int CellW { get; private set; }
         public int CellH { get; private set; }
 
+        /// <summary>The pen's step: the glyph plus the font's own letter gap (v130.33, BUG-135).</summary>
+        public int Pitch { get { return CellW + MonitorScreen.LetterGap; } }
+
         public FontAtlasGlyphSource(FontMetrics metrics, Color32[] atlasPixels, int atlasW,
                                     Dictionary<string, Color32> palette)
             : this(metrics, atlasPixels, atlasW, palette, RowsFromMetrics(metrics))

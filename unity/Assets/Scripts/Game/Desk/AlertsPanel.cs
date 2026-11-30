@@ -145,7 +145,7 @@ namespace HRZeroDay.Game.Desk
                         if (!glyphs.InkAt(text[c], gx, gy)) continue;
                         for (int sy = 0; sy < scale; sy++)
                             for (int sx = 0; sx < scale; sx++)
-                                if (ObjectPlate.Plot(buffer, w, h, x + (c * glyphs.CellW + gx) * scale + sx,
+                                if (ObjectPlate.Plot(buffer, w, h, x + (c * glyphs.Pitch + gx) * scale + sx,
                                                      top + gy * scale + sy, ink)) painted++;
                     }
                 }
