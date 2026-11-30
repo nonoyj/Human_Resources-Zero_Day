@@ -19,23 +19,29 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.46 -- 2026-11-25.
+**Last updated:** v130.47 -- 2026-11-25.
 
 ---
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-Two of the six faults from v130.44 are **confirmed fixed by you**: the menu lamp answers where it is drawn, and
-its fixture switches. APPROVE now prints the verdict. Then v130.45 introduced one regression and exposed one
-much older bug. **The regression is mine**: the heal that gave the monitor its picture back rebuilt the tube's
-texture and painted *nothing* into it -- an unwritten `Texture2D` is **white** in Unity, which is your white
-screen. **The old bug is one word**: `Current` returned `PersonAt(Day)`, so the chair was indexed by the *day
-number* (1-based) instead of the person (0-based). On day 1 it held `today[1]`; the day's first applicant was
-never seen; and every stamp advanced a counter **nothing read**, so all four interviews of a day were one face.
-It only looked like "it changes with the day" because day 5 has five people and `today[4]` happens to exist.
-Both are fixed and gated. The honest headline of this round is that **330 green tests missed a one-word bug**,
-because the test was written against the correct reader while the game called the broken one -- the fifth time
-in three rounds that a gate asked a different question than the code answered.
+**The corner plates were never mis-aimed, and five rounds of looking for a geometry bug is what taught me
+that.** LETTER and HELP were reported dead five times. This round a probe measured the plate rect, the router's
+conversion and the drawing at your own window shape, and all three were **correct to the pixel**: the LETTER
+rect is drawn exactly where the rules put it (canvas y 26 lands on screen y 83; the drawn band measures 83), and
+every desk object round-trips through the conversion to itself. The bug was the **clock**. A press released
+between 0.30 s and 0.45 s did *nothing at all* -- no tap, no hold -- and the two plates that die there are the
+two shortest on the screen (74x16 and 46x12) against the pads that always worked (74x24, 74x20). A short plate
+is one you steady your hand before clicking. **And the gate demanded the gap**: `HoldNeverCommits` opened with
+`True(TapSeconds < LongPressSeconds, "a tap and a long press overlap")`. It was green because it was asking for
+the bug. Fixed in three places (the window, a 6 px hand-wobble tolerance, and three `return`s that were eating
+the release), and the new gate dies with your exact symptom if the old number comes back.
+
+**Your rule change is in**: the hire limit is **three per day**, not three per run, and the tube prints today's
+budget. Doing it surfaced a content number nobody had checked -- **no day in the generator contains three
+synthetics** (the plans are 1, 1, 2, 2, 2), so the per-day budget cannot be spent as things stand, and the
+"too many hired" ending is now unreachable by hiring. That is a content decision, listed as an open question
+below, not something I changed on my own.
 
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 
@@ -57,7 +63,7 @@ in three rounds that a gate asked a different question than the code answered.
 | *"the lamp is switching, but no renderer is bound to it ... Run HR//0D > Build Desk Scene"* | **BUG-169.** You ran it and nothing changed, because the scene was never the problem. `_sr` was a plain private field, so the scene was **saved with null in it**, and the only thing that ever set it (`DeskSceneBuilder.Bind`) runs while the scene is being BUILT. Plain `[SerializeField]` + a look-up on load, and the warning now names what is actually missing. | **FIXED (waiting on your Play)** |
 | *"the monitor is off"* | **BUG-169b**, the same null. The glass sprite, `_tex` and `_glass` are all created in `Initialise`, which only the builder calls -- so a loaded scene drew a lit bezel with no picture in it. `MonitorScreenView.EnsureGlass()` rebuilds the tube on the first `Bind` after load. | **FIXED (waiting on your eyes)** |
 | *"no text after APPROVE/REJECT"*, *"applicant hotspots dead"* | **BUG-169c**, the same null again. `DeskEvidenceOverlay.Repaint` begins `if (!_ready || _panel == null) return;` and `_panel` was set only by `Initialise`, from the builder. The click was **never** the problem: the verdict and the body-part callout both paint into that panel. `EnsureReady()` relinks it on the first paint. | **FIXED (needs your Play to confirm)** |
-| *"the pads inside LETTER / HELP do not respond"* | **NOT THE SAME CAUSE, and not yet proven.** The pads come from `HudRules.Objects` and are hit-tested against a list rebuilt every `Update`; `HudClick` does run while a page is open. The state dump now prints each pad's id, rect and state for the open page (and, for the applicant, each part's canvas centre with whether the router's own round-trip reaches it). **This one needs your dump, not another theory.** | **BROKEN (waiting on your state file)** |
+| *"the pads inside LETTER / HELP do not respond"* -- reported **five times** | **BUG-173, and it was the clock, not the geometry.** A press released between **0.30 s and 0.45 s** did nothing at all: too slow to be a tap, too quick to be a hold. The two plates that die there are the two shortest on the screen (LETTER 74x16, HELP 46x12); the pads that always worked are 74x24 and 74x20. A probe this round proved the rect, the conversion and the drawing were all correct first, so the window is the only thing left. Fixed: the tap window now equals the hold threshold (no duration where a press is dropped), a 6 px hand-wobble is still the same press, and three `return`s that were eating the release no longer do. | **FIXED (waiting on your L / ? press)** |
 | *"In game monitor is now white screen"* | **BUG-170, mine, and one line.** v130.45's heal rebuilt the tube texture and sprite, then called `Repaint`, which begins `if (_glyphs == null || _tex == null) return;`. `_glyphs` is built only by `Initialise`, which only `Build Desk Scene` calls -- so the heal made an empty texture and painted nothing into it. An unwritten `Texture2D` is **white**. My own BUG-169 gate could not see it (`_glyphs` is an interface, not a renderer). Order is now sprite -> glyphs -> paint, `_bg` is serialized (it was another plain-field null, so a loaded scene had a transparent tube), and every new texture is pre-filled so a refused repaint still cannot show a blank sheet. | **FIXED (waiting on your Play)** |
 | *"Applicant does not shuffle on every approve and reject unless its a new day"* | **BUG-171, one word, and the worst bug found so far.** `Current` returned `PersonAt(Day)`; `Day` is 1-based and the roster is 0-based, so day 1 held `today[1]` -- the second person -- and the day's first applicant was never seen. All four interviews of a day were one face. `ArcTests` had the comment *"PersonAt(CurrentIndex), not Current"*: the test used the correct reader while the game called the broken one, and nothing called `Current`. Now `PersonAt(CurrentIndex)`, the helper reads `Current`, and `TheChairMovesOnEveryStamp` walks a whole day for 25 seeds. | **FIXED (waiting on your CONTINUE)** |
 | `MonitorScreen MISSING`, `rules say 0`, `0 of 9 hotspots` **in the dump you sent** | **BUG-172 -- my dump was wrong in three of its own lines.** It looked for the glass under `DeskRoot` (it is a child of `L_monitor`), asked `HudRules` with no run behind the model (the dump fires 4 s in, at the front door), and measured hotspots in canvas px against a world-unit function, then "verified" them with the router's conversion against itself. Corrected -- and the hotspot measurement now uses the **drawn** rect. A diagnostic is code and gets gated like code. | **FIXED** |
@@ -65,7 +71,7 @@ in three rounds that a gate asked a different question than the code answered.
 
 ---
 
-## 3. THE BLOCKER CHAIN -- WHY THIS TOOK FOUR ROUNDS
+## 3. THE BLOCKER CHAIN -- WHY THIS TOOK FIVE ROUNDS
 
 Worth reading once, because it is the reason every round felt like it fixed nothing. Each item hid the next:
 
@@ -75,25 +81,36 @@ Worth reading once, because it is the reason every round felt like it fixed noth
 | 2 | All 28 `.meta` files said `Single` while the manifest said `Multiple` | BUG-151 / v130.39 | identical: black Game view, "sprite not found" |
 | 3 | The editor-side slice write used a removed API, so it was a no-op | BUG-153 / v130.40 | green compile, four warnings, still no slices |
 | 4 | **No `MainCamera` tag -- the pointer never mapped to the canvas** | **BUG-152 / v130.40** | **the room draws, and nothing responds** |
+| 5 | **A press released between 0.30 s and 0.45 s was dropped entirely -- too slow to be a tap, too quick to be a hold** | **BUG-173 / v130.47** | **two plates in the corner dead, every pad beside them working** |
+
+Items 4 and 5 are the same story twice: the room looked right, the pads looked right, and the fault was in the
+*input plumbing between the hand and the rule*. The difference is that item 5 had **a gate demanding it** -- so
+five rounds of green gates were five rounds of the same green gate.
 
 **The lesson, now in `orders/09-what-we-learned.md`:** *a screen that draws proves the renderer works and
 nothing else.* Every one of these four had a green gate at the time.
 
 ---
 
-## 4. FIXES IN THIS ROUND (v130.46), WITH THE PROOF
+## 4. FIXES IN THIS ROUND (v130.47), WITH THE PROOF
 
 | Fix | Files | Proof |
 |---|---|---|
-| **The applicant changes on every stamp** (BUG-171) | `Core/Data/ShiftController.cs`, `tools/CoreTests/ArcTests.cs` | `TheChairMovesOnEveryStamp`: a whole day, 25 seeds, every name distinct, the day's FIRST applicant first, nobody left in the chair. One word put back: `seed 1: the first interview was Divina Jarabejo# but the day's first applicant is Imelda Roxas#` |
-| **The monitor paints its card again** (BUG-170) | `Desk/MonitorScreenView.cs` | `EnsureGlass` is now `BindSprite()` -> `BuildGlyphs()` -> `Repaint()`, in that order. `_bg` serialized; a new texture is pre-filled with the dead-tube tone, so an unwritten texture can never reach the screen again |
-| **The dump stops lying** (BUG-172) | `Interaction/RuntimeStateDump.cs` | glass looked up from the scene, the rules asked with the live count printed beside them, hotspots measured by their DRAWN rect and canvas containment |
-| **A press is now countable** | `Interaction/DeskBootstrap.cs`, `RuntimeStateDump.cs` | `LetterToggleCount` / `HelpToggleCount` increment **before** any refusal, and the dump prints them with the six guards that can stop the letter -- so "never arrived" and "arrived and refused" stop looking identical |
-| **Zero warnings** | `tools/UnityStubs/UnityStubs.cs`, `IntroLoader.cs`, `MonitorScreenView.cs` | five `CS0108` and six `CS0649` a run, all stated (declared shadowing, JSON DTO fields). Both compile passes: **0 Warning(s), 0 Error(s)** |
+| **LETTER and HELP answer** (BUG-173) | `Core/Rules/PointerRules.cs` | `TapSeconds = LongPressSeconds`: there is no longer any duration at which a released press does nothing. `HoldNeverCommits` now sweeps the clock 0.00-1.00 s in 5 ms steps and forbids "neither". Put `0.30` back and the suite dies with the player's own symptom |
+| **A hand that wobbles is still a press** (BUG-173) | `PointerRules.StayedOnTarget`, `GameInputRouter` | 6 canvas px of slop, the same tolerance the hotspots use; a drag across the desk is still a drag (checked both ways) |
+| **Three `return`s stopped eating the release** (BUG-173) | `Game/Interaction/GameInputRouter.cs` | the full-screen page bail now offers the press to the page's own CLOSE FILE / CLOSE PAGE first; the debounce un-arms the plate instead of dropping the whole call; two dead early-returns removed |
+| **The corner plates, pressed like a hand** (new gate) | `tools/CoreTests/CornerPlateTests.cs` | 45 presses across 6 desk objects at 9 durations through the router's own conversion at your window shape (881x382); every one commits or arms. Both plates answer at all nine points of their own rect, not just the middle |
+| **The hire limit is per day** (BUG-174) | `Core/Data/ShiftController.cs`, `GameHudObjects.cs`, `HudRules.cs` | `HireLimitPerDay = 3` measured against `DaySyntheticHired`, which `EndDay` resets; the tube prints today's budget; `NEXT HIRE ENDS IT` -> `3 HIRES MAX PER DAY` (19 of 21 cells) |
+| **The old defeat test rewritten to the new rule** | `Tests/GeneratorInvariantTests.cs` | it asserted a run-wide loss at three hires, which is no longer true. It now reads the same counter the game reads, asserts it never exceeds the day, and asserts the day's budget is reset -- and records that content currently makes the limit unreachable |
+| **A pre-existing ASCII break fixed** | `orders/98-v130.46-what-I-need.md` | `check_ascii` flagged two `->` arrows from last round's hand-off doc; `--fix` applied, gate re-run PASS |
 
-**Round gates:** CoreTests **ALL TESTS PASSED** (331 PASS lines); CompileCheck **editor 0 Error(s) 0 Warning(s)**;
-CompileCheck **player 0 Error(s) 0 Warning(s)**; ArtPipeline **43 [ok], 0 FAIL**; `check_scene_bindings` PASS;
+**Round gates:** CoreTests **ALL TESTS PASSED**; CompileCheck **editor 0 Error(s) 0 Warning(s)**; CompileCheck
+**player 0 Error(s) 0 Warning(s)**; ArtPipeline **ART PIPELINE OK, PARTIAL** (the two Pillow/numpy checks skip
+here, as always); `check_scene_bindings` PASS; `check_asmdefs` PASS (4 assemblies, 84 files);
 `check_menu_lamp_target` PASS; Test-Scripts **All scripts healthy**; ASCII PASS; orders PASS 12; PowerShell PASS 24.
+
+**Negative control, run and recorded:** `TapSeconds = 0.30`, `PressSlopCanvasPx = 0` restored ->
+`Unhandled exception: Letter: a 0.30 s press commits nothing and is drawn as nothing -- this is BUG-173`.
 
 ---
 
@@ -161,10 +178,12 @@ have never been looked at by a human.
 
 | What | Why it needs you | What to do |
 |---|---|---|
-| **Look at the monitor** | BUG-170 was my regression. The source proves the order is right now; only your screen proves the card is back. | Press Play. The tube should show the day, the name and the trust bar -- not a pale sheet. |
+| **Press L, then H (or click LETTER, then HELP)** | This is the fifth round this has been reported and the first one with the right cause. It is proven by a gate that reproduces your exact symptom -- but only your hand proves it on your machine. | Press Play, then **L**. The letter should open. Then **X** to close, then **H** for help. |
+| **Send the counters if it is still dead** | If the plates stay dead, the dump now prints `asked for letter xN` / `asked for help xN`. **A number that moved with nothing opening is a different bug in a different file**, and I will not guess a sixth time. | Press the plate a few times, then `HR//0D > Write Runtime State File (while playing)`. |
 | **Press CONTINUE and watch the face** | BUG-171 is proven by a gate that walks a full day for 25 seeds, but the gate uses the same reader your desk uses -- your eyes are the independent witness. | Approve a real applicant, press CONTINUE, check the next face is a different person. |
-| **Press L once, then the state file** | The page pads are the one fault this round did **not** explain, and I refused to invent a fifth theory for it. | Press **L**, then `HR//0D > Write Runtime State File (while playing)`. Send the file: `asked for letter xN` + `LetterOpen` + the guard line settle it in one read. |
-| **A decision on the clipboard** | You described the ID/clipboard design. It is a feature, not a fix, and it needs your yes before it displaces a repair round. | Say "do the clipboard next" and it goes top of v130.47. |
+| **The hired counter now reads per day** | The tube prints **today's** hires against 3, and it resets when the day closes. You should see `HIRED 0/3` again on day 2 even after three hires on day 1. | Just look at row one on day 2. |
+| **A decision on the day size (see 9 below)** | Under the per-day rule, three hires a day is unreachable: no day contains three synthetics. Making the budget real means more applicants per day, which changes the shape of the shift -- that is your call, not mine. | Answer the question in section 9. |
+| **A decision on the clipboard** | You described the ID/clipboard design. It is a feature, not a fix. | Say "do the clipboard next" and it goes top of the following round. |
 
 ## 8. MY RECOMMENDATIONS, IN ORDER (smallest first)
 
@@ -215,3 +234,23 @@ At the end of every round I will, in this order:
 | v130.46 | **BUG-170** (mine: the white monitor -- a heal that built a texture and painted nothing into it). **BUG-171** the applicant never changed: `Current` indexed the roster by the 1-based DAY number. **BUG-172** my own state dump was wrong in three of its lines. Zero warnings on both compile passes. |
 | v130.45 | **BUG-168** the menu lamp's target measured off the PNG's ink instead of its bounding box. **BUG-169** a builder's binding is not saved with the scene -- one null, four of his six faults (lamp fixture, monitor picture, verdict text, callout text). Two new gates, both negative-controlled, both installed in `Test-ArtPipeline`. Three BOM-less scripts fixed; `Test-Scripts` is now clean. |
 | v130.41 | His two reports answered: **BUG-155** (370/370 metas now pin an uncompressed platform override), **BUG-157** (the package `using` that blocked Play mode is gone; the slicer is reflection-only), **BUG-156** (orphan metas), **BUG-158** (the diagnostics file). Three new gates, all negative-controlled. 325 CoreTests. |
+
+---
+
+## 9. THE OPEN QUESTION: the per-day budget currently cannot fire
+
+Your rule is three hires per day. The generator's day plans are **1, 1, 2, 2, 2** synthetics across day sizes of
+4, 4, 5, 5, 5 -- so **no day can ever reach three**, and the limit is decoration. Approving every synthetic you
+are shown is stopped by **trust**, not by the hire budget.
+
+**The options, smallest change first:**
+
+| Option | What changes | Effect |
+|---|---|---|
+| **A. Leave it** | nothing | The limit is a rule the player is told and never feels. The "too many hired" ending is unreachable. |
+| **B. Make the budget a hard wall** | one line | You *cannot* approve a third synthetic in one day; the APPROVE pad refuses and says why. The budget becomes a visible wall even if it is rarely hit. |
+| **C. Raise the late-day counts** | `RunGenerator` day plans | Day 4 and 5 carry three synthetics (day sizes 6 and 6). The budget becomes real and the arc gets harder in the shape you asked for. |
+| **D. B and C** | both | My recommendation. |
+
+I have **not** changed any of the content numbers, because day sizes and the number of synthetics are design
+decisions and the pacing question below is the same decision seen from a different side.

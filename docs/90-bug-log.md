@@ -4493,3 +4493,110 @@ refused" are different bugs with the same symptom; those lines separate them.
 **And the warnings are gone.** Every gate run used to print five `CS0108` from the stubs and six `CS0649` from
 JSON DTO fields Unity fills by reflection. Both compile passes now print **0 Warning(s), 0 Error(s)** -- not for
 tidiness, but because a wall of noise is how a real warning gets missed.
+
+## BUG-173 -- the corner plates were never mis-aimed: a press was thrown away between 0.30 s and 0.45 s
+
+**The player, five rounds running:** *"Letter and Help tab buttons still does not work."*
+
+**Five rounds of fixes went the wrong way, and this is why.** v130.25 fixed a real bug (`down` committed, so a
+press made to test a pad stamped the applicant) by introducing one rule: a press is a **down and an up on the
+same object inside `TapSeconds`**. The value was 0.30. The hold bar was 0.45. Nobody checked what happened
+between them, and what happened was **nothing at all**:
+
+```
+released  < 0.30 s   the tap        -> commits
+held     >= 0.45 s   the hold       -> the plate arms, nothing is committed
+released  0.30..0.45 NOTHING        -> no tap, no hold, a deny cue, and the player pressing again
+```
+
+150 ms of dead air, and it does not land evenly across the HUD. The plates that were reported dead are
+**74x16 (LETTER)** and **46x12 (HELP)**. The pads that always worked are **74x24 (APPROVE/REJECT)** and
+**74x20 (CONTAIN)**. A short plate is a plate you steady your hand before clicking, and steadying your hand
+is how you land in the dead band. The bug was in the clock, not in the geometry.
+
+**And the gates agreed with the bug.** `HoldNeverCommits` in `tools/CoreTests/DeskReadTests.cs` opened with:
+
+```csharp
+True(PointerRules.TapSeconds < PointerRules.LongPressSeconds, "a tap and a long press overlap");
+```
+
+It **demanded** a gap between the two thresholds. A gate that asks for a dead band will never find one. This
+is BUG-161's shape again -- a gate green because it was asserting the defect.
+
+**What the probe measured, before a line of the fix was written.** Headless, real `HudRules.Objects` at his own
+desk state (from `image-9.png`: day 1/5, subject 1/4, HIRED 0/3, letter unread), through the router's own two
+conversion functions at his own window (881x382, canvas drawn x 101.2..779.8):
+
+```
+Letter   6,26   74x16  clickable=True      hit at LETTER centre (43,34) -> Letter
+Alerts   382,40 46x12  clickable=True      hit at HELP   centre (453,46) -> Help
+Help     430,40 46x12  clickable=True      every desk object round trips to itself
+Approve  6,240  74x24  clickable=True
+Reject   86,240 74x24  clickable=True
+Contain  6,212  74x20  clickable=False     (correct: nothing inspected yet)
+```
+
+And the drawing matched too, measured off his screenshot: canvas y 26 (the LETTER rect) lands at screen y 83,
+and the drawn band measures 83; canvas y 240 (APPROVE) lands at 467, and the drawn band measures 467. **The
+rules, the conversion and the painter were all correct and all agreed with each other.** The only thing left
+was the duration.
+
+**The fix, in three parts.**
+
+| Part | Where | What it does |
+|---|---|---|
+| the dead band is gone | `PointerRules.TapSeconds = LongPressSeconds` | every release is now either a tap (commits) or a hold (arms). There is no duration in between, because the thresholds are the same number. |
+| a hand is not a pixel | `PointerRules.PressSlopCanvasPx = 6` + `StayedOnTarget` | down and up must still be on the same object, but may slide 6 canvas px -- the same tolerance the hotspots already use. A drag across the desk is still a drag. |
+| a swallowed press is un-swung | `GameInputRouter.DispatchPointer` | three bare `return`s dropped the release that carries the commit. The page bail (`HelpVisible || LetterOpen`) swallowed the release on the plates whose words are CLOSE FILE and CLOSE PAGE; the debounce dropped the whole call, including the un-arm. Both now do their job and still swallow what they were meant to swallow. |
+
+**The gate, and the negative control that proves it is not decoration.** `tools/CoreTests/CornerPlateTests.cs`
+presses every desk object at durations a hand actually produces (0.08 through 0.60 s) through the router's own
+conversion at his window shape, and sweeps the clock in `HoldNeverCommits` to forbid the band outright.
+Putting `TapSeconds = 0.30` back:
+
+```
+Unhandled exception: System.Exception: Letter: a 0.30 s press commits nothing and is drawn as nothing
+-- this is BUG-173, and it is why the corner plates were reported dead five times
+```
+
+```
+PASS  45 presses across 6 desk objects: every one either commits or arms, none is dropped
+      (no dead band between 0.30 s and 0.45 s)
+PASS  a hand that wobbles 5.4 px still presses the plate it started on; a real drag never does
+PASS  LETTER 74x16 and HELP 46x12 answer at every corner of their own rect, not just the middle
+PASS  every release is a tap (< 0.45 s) or a hold (>= 0.45 s), never neither
+```
+
+**THE LESSON, and it is the third time this project has paid for it:** when the same control is reported dead
+three times and the geometry keeps checking out, the fault is not in the geometry. The next thing to measure is
+the *clock*, and the second thing to read is the gate that blessed the behaviour.
+
+**What is still not proven:** this build has not been played. The plates answering on his machine is the only
+proof that counts, and his desktop state dump prints `asked for letter` / `asked for help` -- if those numbers
+move and nothing opens, the press arrived and was refused, which is a different bug in a different file.
+
+## BUG-174 -- the hire limit moved to three per day, and that exposed a content number nobody had checked
+
+**The player, his words:** *"Ill change the Hired into 3 per day not for the whole game."*
+
+The rule now lives in `ShiftController.HireLimitPerDay = 3` and is measured against `DaySyntheticHired`, which
+`EndDay` resets. `SyntheticsHired` still counts the run, because the ending and the save read it. The tube now
+prints **today's** budget (`GameHudObjects` reads `DaySyntheticHired`), and the warning line that said
+`NEXT HIRE ENDS IT` -- a promise the new rule does not keep -- now says `3 HIRES MAX PER DAY` (19 cells of a
+21-cell column).
+
+**What fell out of the change, measured rather than assumed.** A probe over six seeds of the real generator:
+
+```
+seed 1: day1 n=4 syn=1  day2 n=4 syn=1  day3 n=5 syn=2  day4 n=5 syn=2  day5 n=5 syn=2
+```
+
+**No day ever contains three synthetics.** The day plans are `(4,1) (4,1) (5,2) (5,2) (5,2)`. So under the
+new rule the per-day budget **can never be spent**, and the `DefeatedPerfectEmployee` ending is now
+unreachable by hiring -- a player who approves every synthetic they are ever shown is stopped by *trust*, not
+by the limit. That is not a bug in the code; it is the content and the rule disagreeing, and it is written into
+the gate as an assertion (`busiestDay < HireLimitPerDay`) so the next content change flips it and says so.
+
+**Not changed, because it is a content decision and not mine:** day sizes, the number of synthetics per day,
+the five-day arc, and the human bait. Raising a day to eight applicants with three synthetics would make the
+budget real. **This is the open question below**, and it is the natural companion to the pacing request.

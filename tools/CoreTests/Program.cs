@@ -14,6 +14,7 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
+
         if (args.Length > 0 && int.TryParse(args[0], out int seeds))
             return Soak(seeds);
 
@@ -42,6 +43,7 @@ internal static class Program
         lines.AddRange(PageTransformTests.RunAll());   // drawn where we think it is drawn
         lines.AddRange(TextLayoutTests.RunAll());      // ...and saying what we think it says
         lines.AddRange(HotspotReachTests.RunAll());    // can the player actually touch what they see?
+        lines.AddRange(CornerPlateTests.RunAll());     // v130.47: the corner plates, pressed like a hand
         lines.AddRange(SaveResumeTests.RunAll());      // save -> quit -> relaunch lands on the same desk
         lines.AddRange(ArcTests.RunAll());             // day 1 -> day 5 -> an ending, end to end
         lines.AddRange(ContainTests.RunAll());         // v130.16: the third verdict, and the pool it shrinks

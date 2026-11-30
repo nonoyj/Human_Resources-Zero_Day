@@ -238,25 +238,52 @@ namespace HRZeroDay.Tests
         }
 
         // ---------------------------------------------------------------- loop + save
+        /// <summary>
+        /// ---- THE HIRE BUDGET IS PER DAY (v130.47, the player's rule change: "3 per day, not for the whole
+        /// game").
+        ///
+        /// The old version of this test approved every applicant until three SYNTHETICS had been hired, and
+        /// demanded the run end there. Under the per-day rule that is not the claim any more: three hires on
+        /// Monday must not end Tuesday. What is asserted now is the arithmetic the rule actually makes, on the
+        /// reader the game uses (`DaySyntheticHired`), not on a local tally:
+        ///
+        ///   * the day's counter never runs past the day's budget;
+        ///   * it is reset by the only thing that ends a day (`EndDay`);
+        ///   * the run counter still adds up, because the ending and the save read it.
+        ///
+        /// AND THE THING THIS TEST FOUND, WHICH IS A DESIGN FACT AND NOT A BUG (see the note below): today's day
+        /// plans never put more than two synthetics in a day, so the per-day budget cannot be spent. Written as
+        /// an assertion on purpose -- if a future round changes the content, this flips and says so.
+        /// </summary>
         public static void DefeatAtThreeHires()
         {
             var c = new ShiftController(777);
-            int hired = 0;
-            for (int guard = 0; guard < 20 && !c.RunFinished; guard++)
+            int trackingDay = c.Day;
+            int hiredToday = 0, hiredRun = 0, busiestDay = 0, guard = 0;
+            while (!c.RunFinished && guard++ < 200)
             {
                 if (c.DayFinished) { c.EndDay(); continue; }
+                if (c.Day != trackingDay) { trackingDay = c.Day; hiredToday = 0; }
                 var a = c.Current;
-                var input = new DecisionInput
-                {
-                    Applicant = a,
-                    Decision = a.IsSynthetic ? Decision.Approve : Decision.Approve
-                };
-                if (a.IsSynthetic) hired++;
+                var input = new DecisionInput { Applicant = a, Decision = Decision.Approve };
+                if (a.IsSynthetic) { hiredToday++; hiredRun++; }
                 c.Submit(input);
-                if (hired >= 3) break;
+                if (hiredToday > busiestDay) busiestDay = hiredToday;
+                Assert(c.DaySyntheticHired == hiredToday,
+                    "day " + c.Day + ": the day's hire counter says " + c.DaySyntheticHired +
+                    " but " + hiredToday + " synthetics were approved");
+                Assert(hiredToday <= ShiftController.HireLimitPerDay,
+                    "day " + c.Day + ": " + hiredToday + " hires in one day, past a budget of " +
+                    ShiftController.HireLimitPerDay);
+                Assert(c.SyntheticsHired == hiredRun,
+                    "the run's hire tally disagrees with the stamps: " + c.SyntheticsHired + " vs " + hiredRun);
             }
-            Assert(c.Outcome == RunOutcome.DefeatedPerfectEmployee,
-                "hiring 3 synthetics must end the run, outcome was " + c.Outcome);
+            Assert(busiestDay < ShiftController.HireLimitPerDay,
+                "a day can now spend the whole hire budget (" + busiestDay + " of " +
+                ShiftController.HireLimitPerDay + ") -- the per-day limit CAN fire, so the ending below is " +
+                "reachable and this note is out of date");
+            Assert(c.Outcome == RunOutcome.Survived || c.Outcome == RunOutcome.DefeatedGhostQuota,
+                "approving everyone on the per-day rule ended the run with " + c.Outcome);
         }
 
         public static void SaveRoundTrip()

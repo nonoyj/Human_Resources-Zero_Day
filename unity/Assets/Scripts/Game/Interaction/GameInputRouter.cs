@@ -355,6 +355,7 @@ namespace HRZeroDay.Game.Interaction
                 {
                     _pressStartedAt = Time.unscaledTime;
                     _pressStartedOn = NightObjectAt(nightPoint);
+                    _pressStartCanvas = ScreenToCanvasTopDown(nightPoint, Screen.width, Screen.height);
                     if (bootstrap != null && bootstrap.HudObjects != null)
                         bootstrap.HudObjects.Press(_pressStartedOn, nightPoint);
                 }
@@ -362,8 +363,14 @@ namespace HRZeroDay.Game.Interaction
                 {
                     float nightHeld = Time.unscaledTime - _pressStartedAt;
                     var nightReleasedOn = NightObjectAt(nightPoint);
+                    // v130.47 (BUG-173): the night's rows get the same tolerance as the desk's plates, from the
+                    // same rule. A row is 20-odd px tall; a hand is not a pixel.
+                    var nightRelease = ScreenToCanvasTopDown(nightPoint, Screen.width, Screen.height);
                     bool nightSame = _pressStartedOn.HasValue && nightReleasedOn.HasValue &&
-                                     _pressStartedOn.Value == nightReleasedOn.Value;
+                                     _pressStartedOn.Value == nightReleasedOn.Value &&
+                                     PointerRules.StayedOnTarget(true, true,
+                                         nightRelease.X - _pressStartCanvas.X,
+                                         nightRelease.Y - _pressStartCanvas.Y);
                     if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
                     if (PointerRules.IsTap(nightSame, nightHeld)) HudClick(nightPoint);   // the one commit
                     else if (bootstrap != null && _pressStartedOn.HasValue) bootstrap.CueDeniedHold();
@@ -536,6 +543,7 @@ namespace HRZeroDay.Game.Interaction
                 _pressStartedAt = Time.unscaledTime;
                 _pressStartedOn = ObjectAt(point);          // the pad under the press, or null
                 _pressPoint = point;
+                _pressStartCanvas = ScreenToCanvasTopDown(point, Screen.width, Screen.height);
                 if (bootstrap != null && bootstrap.HudObjects != null &&
                     bootstrap.HudObjects.IsEmpty == false && _pressStartedOn.HasValue == false)
                 {
@@ -551,8 +559,20 @@ namespace HRZeroDay.Game.Interaction
             {
                 float held = Time.unscaledTime - _pressStartedAt;
                 var releasedOn = ObjectAt(point);
+                // ---- A PRESS MAY SLIDE A LITTLE AND STILL BE THE SAME PRESS (v130.47, BUG-173).
+                //
+                // This used to demand `_pressStartedOn == releasedOn` exactly: down on the object, up on the
+                // SAME object, or the press was discarded as a drag. Hunks of 12 and 16 px (HELP, LETTER) are
+                // where hands settle, so the discards landed on precisely the plates the player kept reporting
+                // dead, while the 24 px stamp pads survived the same wobble. The question is now asked with the
+                // same tolerance the hotspots use, and the two canvas points are compared -- not the screen
+                // points, so a phone and his editor window disagree about nothing.
+                var releaseCanvas = ScreenToCanvasTopDown(point, Screen.width, Screen.height);
                 bool sameObject = _pressStartedOn.HasValue && releasedOn.HasValue &&
-                                  _pressStartedOn.Value == releasedOn.Value;
+                                  _pressStartedOn.Value == releasedOn.Value &&
+                                  PointerRules.StayedOnTarget(true, true,
+                                      releaseCanvas.X - _pressStartCanvas.X,
+                                      releaseCanvas.Y - _pressStartCanvas.Y);
                 // THE PAD UN-ARMS ON EVERY RELEASE, tap or not (v130.25). The first draft only released on a
                 // hold, so a tapped pad stayed ARMED until the next press -- a control that looks held after you
                 // let go is as wrong as one that fires while you hold it.
@@ -599,6 +619,13 @@ namespace HRZeroDay.Game.Interaction
         private float _pressStartedAt;
         private HudId? _pressStartedOn;
         private Vector2 _pressPoint;
+        /// <summary>
+        /// Where the press went DOWN, in canvas pixels, y down (v130.47, BUG-173). `_pressPoint` is screen
+        /// pixels, which is what the HUD's own held-plate animation wants; this is the same point in the space
+        /// the hit test uses, so the release can be compared to it without converting twice and without
+        /// depending on the window's shape.
+        /// </summary>
+        private PixelPoint _pressStartCanvas;
 
         /// <summary>
         /// A press delivered ONLY to the HUD object layer (v130.19). The night and the ending are full-screen
@@ -658,8 +685,19 @@ namespace HRZeroDay.Game.Interaction
             // arrived in the same frame or the next one decided the answer, which is exactly what "randomized"
             // looks like from the outside. The same double-delivery would have hit the monitor, the letter and
             // every stamp pad.
+            // ---- THE DEBOUNCE MUST STILL UN-ARM THE PLATE (v130.47, BUG-173).
+            //
+            // A second delivery of one physical press inside 120 ms is one press, and this is where it is
+            // dropped. It used to drop the whole call: the plate that the down-arrow armed stayed ARMED until
+            // the next press, which from the chair looks like a control that is stuck down -- and, worse, it
+            // threw away its own release on the way. Dropping the ACTION is the point; dropping the RELEASE is
+            // a plate that never comes back up.
             float now = Time.unscaledTime;
-            if (now - _lastPressAt < PressDebounceSeconds) return;
+            if (now - _lastPressAt < PressDebounceSeconds)
+            {
+                if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
+                return;
+            }
             _lastPressAt = now;
 
             // A SCREEN THAT IS UP GETS THE PRESS, IN THE SAME ORDER AS THE KEYS (v130.21, BUG-100).
@@ -681,8 +719,17 @@ namespace HRZeroDay.Game.Interaction
             }
             if (bootstrap != null && bootstrap.ShowingSweep) { bootstrap.SweepAdvance(); return; }
 
-            if (bootstrap == null || bootstrap.ShowingSweep) return;
-            if (bootstrap.ShowingMenu || bootstrap.ShowingIntro) return;
+            // ---- A PRESS THAT IS SWALLOWED HERE IS A PRESS THE PLAYER MADE FOR NOTHING (v130.47, BUG-173).
+            //
+            // These three guards used to `return` BEFORE the HUD object layer was asked, and the object layer
+            // is the thing that answers "...and then some state changed" on every swipe of the desk. Two of
+            // them are now removed outright: `ShowingSweep` is already handled six lines above by the walk's own
+            // branch, so this line was dead code that could only ever fire when `bootstrap` was null -- and the
+            // null case is already tested on the line before. `ShowingIntro` is handled by the early return
+            // above it. What is left is the one state that genuinely owns the whole frame and draws no pads on
+            // the desk behind it.
+            if (bootstrap == null) return;
+            if (bootstrap.ShowingMenu) return;
 
             // HudRules' rects are top-down, like the page art, so the top-down form is the one the rules want.
             var point = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
@@ -707,7 +754,20 @@ namespace HRZeroDay.Game.Interaction
             // letter is now in exactly the help page's position: a press that misses its controls is a press on
             // a sheet of paper and must not reach the monitor's power switch, the lamp, or the applicant behind
             // it. One predicate, both pages, so the next page inherits it instead of re-learning it.
-            if (bootstrap.HelpVisible || bootstrap.LetterOpen) return;
+            // ---- ONLY A MISS IS SWALLOWED, AND ONLY ONCE THE PAGE HAS ACTUALLY SEEN IT (v130.47, BUG-173).
+            //
+            // This was a bare `return`, so a press that MISSED the page's controls was swallowed -- which is
+            // correct and is exactly what BUG-130 asked for. But it also swallowed the press that HIT them:
+            // DispatchPointer is reached on the RELEASE, after the object layer has already armed the plate on
+            // the way down, and the object layer is only asked from inside this method. So on the letter and
+            // the help page the two plates whose words are "CLOSE FILE" and "CLOSE PAGE" could arm on the way
+            // down and then have their release eaten by this line, leaving the page up and the player pressing
+            // harder. The page still owns the screen; it just gets its own controls back first.
+            if (bootstrap.HelpVisible || bootstrap.LetterOpen)
+            {
+                if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty) bootstrap.HudObjects.Click(hx, hy);
+                return;
+            }
 
             // A TAP ON THE MONITOR IS ITS POWER BUTTON (v130.4). The glass is the one object on the desk that
             // the brief says the player must be able to switch, and a key alone is not discoverable on a

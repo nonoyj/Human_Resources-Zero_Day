@@ -1,56 +1,63 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.46, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.47, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
 
-    THREE FIXES. One of them is a regression I introduced in v130.46 and you caught in one line.
+    ONE FIX, ONE RULE CHANGE, AND AN ANSWER TO THE QUESTION YOU ASKED.
 
-    BUG-171 -- THE APPLICANT NEVER CHANGED. This is the big one, and it is one word.
-        You: "Applicant does not shuffle on every approve and reject unless its a new day."
-            public ApplicantRecord Current { get { return PersonAt(Day); } }
-        Day is 1-BASED and CurrentIndex is 0-BASED. On day 1 the chair held today[1] -- the SECOND person --
-        so the day's first applicant was never seen, and every stamp advanced CurrentIndex while nothing
-        read it: all four interviews of a day were the same face. On day 5 there are five people, so
-        today[4] exists and the day "worked" -- which is why it looked like "it only changes with the day".
-            public ApplicantRecord Current { get { return PersonAt(CurrentIndex); } }
-        WHY 330 GREEN TESTS MISSED IT: ArcTests' own comment said "PersonAt(CurrentIndex), not Current" --
-        the test was written against the CORRECT reader while the game called the broken one, and nothing
-        in the suite ever called Current. That helper now reads Current, and a new gate drives the real
-        reader through a whole day for 25 seeds.
+    BUG-173 -- LETTER AND HELP, THE FIFTH REPORT, AND THE FIRST ONE WITH THE RIGHT CAUSE.
+        You: "Letter and Help tab buttons still does not work."
 
-    BUG-170 -- THE WHITE MONITOR IS MINE. v130.46 fixed "monitor off" and produced "monitor white".
-        My heal rebuilt the tube's texture and sprite, then called Repaint -- which starts
-        `if (_glyphs == null || _tex == null) return;`. _glyphs is built ONLY by Initialise, which only
-        Build Desk Scene calls, so the heal made an empty texture and painted nothing into it. A Texture2D
-        nobody has written to is WHITE in Unity, which is exactly the pale rectangle in your screenshot.
-        My own BUG-169 gate could not see it: _glyphs is an interface, not a SpriteRenderer. The order is
-        now BindSprite -> BuildGlyphs -> paint, _bg is serialized (it was another plain field, so a loaded
-        scene had alpha 0 = a transparent tube), and every new texture is pre-filled with the dead-tube tone
-        so no frame can ever show a blank sheet again.
+        FOR FIVE ROUNDS I LOOKED FOR A GEOMETRY BUG. This round I measured the geometry first, and it was
+        correct: the LETTER rect (canvas 6,26 74x16) is drawn exactly where the rules put it (screen y 83,
+        measured 83 on your screenshot), and every desk object converts out to your window and back to
+        itself. The rules were right, the conversion was right, the painter was right.
 
-    BUG-172 -- MY STATE DUMP WAS WRONG IN THREE OF ITS OWN LINES.
-        `MonitorScreen MISSING`   looked under DeskRoot; the glass is a child of L_monitor. Asks the scene now.
-        `rules say 0`             the dump fired 4 s in while the FRONT DOOR was up, so there was no run
-                                  behind the question. It says so now instead of printing a disagreement.
-        `0 of 9 hotspots`         measured canvas px against a function returning world units, and then
-                                  "verified" it with the router's conversion against itself -- true at every
-                                  point, including every wrong one. Some of that "0 of 9" may have been real,
-                                  some was arithmetic. It measures the DRAWN rect now.
-        A diagnostic is code. It gets gated like code, and a dump that prints a confident wrong answer is
-        worse than none, because it reads as evidence.
+        THE BUG WAS THE CLOCK. A press released between 0.30 s and 0.45 s did NOTHING AT ALL:
+            released < 0.30 s   a tap     -> commits
+            held    >= 0.45 s   a hold    -> the plate arms, commits nothing
+            released 0.30..0.45 NOTHING   -> 150 ms in which the game ignores you completely
+        And it does not hit the HUD evenly. The plates you reported are the two SHORTEST on the screen --
+        LETTER 74x16 and HELP 46x12 -- while the pads that always worked are 74x24 and 74x20. A short plate
+        is one you steady your hand before clicking, and steadying your hand is how you land in the gap.
 
-    ALSO: 0 WARNING(S). Every gate run used to print five CS0108 from the stubs and six CS0649 from JSON
-    fields Unity fills by reflection. Both compile passes are now clean, because a wall of noise is how a
-    real warning gets missed -- yours has been carrying ten of them a run.
+        AND MY OWN GATE DEMANDED THE GAP. tools/CoreTests/DeskReadTests.cs opened with
+            True(PointerRules.TapSeconds < PointerRules.LongPressSeconds, "a tap and a long press overlap");
+        It asserted that the dead band existed, so it could never find it. Five rounds of green gates were
+        five rounds of the same green gate.
 
-    THE TWO THINGS THIS BUNDLE IS FOR, AFTER IT APPLIES:
-        1. Is the monitor showing the CRT card again (not a white sheet)?
-        2. Does the applicant change when you press CONTINUE?
-    And the pad question now has teeth: ToggleHelp/ToggleLetter count every press BEFORE any refusal, and
-    the dump prints the count, the page state, and -- if the letter did not open -- the exact guard that
-    stopped it. Press LETTER, then HR//0D > Write Runtime State File (while playing), and send that.
+        Fixed in three places: the tap window now EQUALS the hold threshold (no duration where a press is
+        dropped); a press may slide 6 canvas px and still be the same press (a hand is not a pixel, a drag is
+        still a drag); and three `return`s that were eating the release -- including the one that swallowed
+        the press on the page's own CLOSE FILE -- no longer do.
+
+    BUG-174 -- THE HIRE LIMIT IS NOW THREE PER DAY, which is your rule, and it is in:
+        "Ill change the Hired into 3 per day not for the whole game."
+        The tube prints TODAY's hires (it resets when the day closes), and the line that said
+        "NEXT HIRE ENDS IT" now says "3 HIRES MAX PER DAY", because the first sentence is no longer true.
+
+        AND ONE THING YOU SHOULD KNOW, which I measured rather than assumed: no day in the generator
+        contains three synthetics. The day plans are 1, 1, 2, 2, 2 across days of 4, 4, 5, 5, 5. So the
+        per-day budget can never be spent as things stand, and the "too many hired" ending is now
+        unreachable by hiring. That is a CONTENT decision, not a code bug, so I did not change your day
+        sizes on my own. Section 9 of docs/92-THE-LEDGER.md has the four options; D is my recommendation.
+
+    THE PACING IDEAS YOU ASKED FOR are in docs/93-pacing-ideas.md. They are ideas, not code. The short
+    version: a speed-run is rational because looking pays in paperwork and not in the decision. The three
+    cheapest fixes are (1) the interview clock only starts when you LOOK at something, (2) APPROVE and
+    REJECT refuse until one thing has been inspected, exactly as CONTAIN already does, and (3) a cold guess
+    costs more than a reasoned mistake. All three are small. The big one is making evidence CONTRADICT the
+    letter, so inspection stops being optional.
+
+    AFTER IT APPLIES, THE THREE THINGS I NEED:
+        1. Press L. Does the letter open? Press X, then H. Does the help page open?
+        2. Press the LETTER and HELP plates with the MOUSE. Do they respond now?
+        3. If they are still dead, press each plate a few times, then
+           HR//0D > Write Runtime State File (while playing), and send the file. The dump prints
+           "asked for letter xN" / "asked for help xN". A number that MOVED with nothing opening is a
+           different bug in a different file, and I will not guess a sixth time.
 
     THE TWO-VARIANT RULE (BUG-049): the PASTE block keeps $want EMPTY, because a hash written into it
     becomes a lie the moment the zip is rebuilt.
@@ -90,9 +97,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.46.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.47.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.46'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.47'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -100,12 +107,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.46 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.47 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.46 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.47 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -116,12 +123,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.46.ps1') {
-    Die ("this zip is not the v130.46 bundle -- it has no HR-ZeroDay/orders/RUN-v130.46.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.47.ps1') {
+    Die ("this zip is not the v130.47 bundle -- it has no HR-ZeroDay/orders/RUN-v130.47.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.46 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.47 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -170,7 +177,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.46). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.47). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -228,7 +235,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.46.log'
+$log = Join-Path $repo 'gate-v130.47.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -245,17 +252,25 @@ function Try-Run ($label, $block) {
     git -C $repo status --short
 
     '=== the round is where I said it is (expect: each line below to print) ==='
+    $pr   = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\PointerRules.cs'
+    $rt   = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\GameInputRouter.cs'
+    $sh   = Join-Path $repo 'unity\Assets\Scripts\Core\Data\ShiftController.cs'
     $hud  = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs'
-    $op   = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\ObjectPlate.cs'
-    $font = Join-Path $repo 'tools\art\make_font.py'
+    $cp   = Join-Path $repo 'tools\CoreTests\CornerPlateTests.cs'
     $map  = Join-Path $repo 'docs\90-bug-log.md'
-    Select-String -Path $hud  -Pattern 'LabelPitch = 6' | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $hud  -Pattern 'PlaqueW = 46' | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $op   -Pattern 'ControlRow.LabelPitch' | Select-Object -First 1 | ForEach-Object { '    ' + $_.Line.Trim() }
-    Select-String -Path $font -Pattern "'M': '#...#/##.##/#.#.#/#.#.#" | ForEach-Object { '    ' + $_.Line.Trim() }
-    if (Select-String -Path $font -Pattern 'lookalike' -Quiet) { '    the font gate refuses two capitals the eye cannot tell apart' }
-    else { 'FAIL the font gate has no lookalike check (BUG-134 back)' }
-    foreach ($id in @('BUG-132','BUG-133','BUG-134','BUG-135','BUG-136','BUG-137')) {
+    # BUG-173: the two numbers that were 0.30/0.45 must now be ONE number, and the slop must exist.
+    Select-String -Path $pr  -Pattern 'TapSeconds = LongPressSeconds' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $pr  -Pattern 'PressSlopCanvasPx = ' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $pr  -Pattern 'StayedOnTarget' | Select-Object -First 1 | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $rt  -Pattern '_pressStartCanvas' | Select-Object -First 1 | ForEach-Object { '    ' + $_.Line.Trim() }
+    if (Select-String -Path $rt -Pattern 'HudObjects.Click\(hx, hy\)' -Quiet) { '    the page still gets its own CLOSE FILE press' }
+    else { 'FAIL the page bail is back -- the CLOSE FILE release is being swallowed again' }
+    # BUG-174: the limit is per day, and the sentence says so.
+    Select-String -Path $sh  -Pattern 'HireLimitPerDay' | Select-Object -First 1 | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $sh  -Pattern 'DaySyntheticHired >= HireLimitPerDay' | ForEach-Object { '    ' + $_.Line.Trim() }
+    Select-String -Path $hud -Pattern 'LimitLine = ' | ForEach-Object { '    ' + $_.Line.Trim() }
+    if (Test-Path $cp) { '    the corner-plate gate is in this bundle' } else { 'FAIL CornerPlateTests.cs is missing' }
+    foreach ($id in @('BUG-173','BUG-174')) {
         if (Test-Path $map) { if (Select-String -Path $map -Pattern $id -Quiet) { "    $id is in the bug log" } else { "FAIL $id is not in the bug log" } }
     }
 
@@ -278,28 +293,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.46, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.47, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.46: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.47: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.46, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.47, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.46, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.47, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.46: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.47: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 
@@ -400,13 +415,17 @@ if (-not (Test-Path -LiteralPath $unity)) {
 
 # ---------------------------------------------------------------- 6. the lines I actually need
 Write-Host "`n=== THE LINES I NEED ===" -ForegroundColor Cyan
-$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-132|BUG-133|BUG-134|BUG-135|BUG-136|BUG-137|Invoke-PyGate|did it open|Editor.log|CLEAN-UP|could not run here|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped|asmdef|noEngineReferences|compile error' |
+$bad = Select-String -Path $log -Pattern 'ALL TESTS PASSED|TEST\(S\) FAILED|error CS|Error\(s\)|ART PIPELINE OK|CHECK\(S\) FAILED|^\s*PASS:|^\s*FAIL|Exception|BUG-173|BUG-174|TapSeconds|PressSlop|HireLimitPerDay|commits nothing and is drawn as nothing|Invoke-PyGate|did it open|Editor.log|CLEAN-UP|could not run here|CLEANED:|could not remove|DRY RUN|Pillow|LabelPitch|PlaqueW|lookalike|tightest|PARTIAL|MISSING|main onto front-end|REFUSED|front-end fast-forwarded|push skipped|asmdef|noEngineReferences|compile error' |
        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
 $bad | ForEach-Object { Write-Host "  $_" }
 
 Write-Host "`nLog written: $log" -ForegroundColor Cyan
-Write-Host 'Send me that file AND two screenshots: the LETTER page open, and the HELP page open.' -ForegroundColor Cyan
-Write-Host 'I am reading the WORDS on them: COVER LETTER and MIRA VOSS on the letter, FINDING THINGS on the help page, no welded pairs.' -ForegroundColor Cyan
+Write-Host 'Send me that log, and ANSWER THE THREE QUESTIONS FROM THE TOP OF THIS FILE:' -ForegroundColor Cyan
+Write-Host '  1. Press L -- does the letter open? Press X, then H -- does the help page open?' -ForegroundColor Cyan
+Write-Host '  2. Click the LETTER and HELP plates with the mouse -- do they respond?' -ForegroundColor Cyan
+Write-Host '  3. If they are still dead: press each one a few times, then HR//0D > Write Runtime State File' -ForegroundColor Cyan
+Write-Host '     (while playing), and send it. asked for letter xN / asked for help xN settles it in one read.' -ForegroundColor Cyan
+Write-Host 'A screenshot of the letter page open would also close BUG-173 for good.' -ForegroundColor Cyan
 Write-Host 'And tell me the Unity line: did it open, and did the Hub list it again?' -ForegroundColor Cyan
 
 # ---- the window is HELD OPEN on purpose (BUG-049): the log is the deliverable --------------------

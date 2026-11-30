@@ -105,12 +105,39 @@ namespace HRZeroDay.Tests
         /// was alive already stamped the applicant. These are the three gestures, on a clock:
         ///   down, held 0.60 s, released on the pad   -> nothing
         ///   down, dragged off, released              -> nothing
-        ///   down, released on the pad inside 0.30 s  -> the one commit
+        ///   down, released on the pad inside the tap -> the one commit
+        ///
+        /// ---- AND THE INVARIANT THAT USED TO LIVE HERE WAS THE BUG (v130.47, BUG-173).
+        ///
+        /// This gate asserted `TapSeconds < LongPressSeconds` -- it DEMANDED a gap between the two thresholds.
+        /// A gap is a duration that neither commits nor arms: hold 0.35 s and release, and the game did nothing
+        /// at all. The player hit exactly that on the two shortest plates on the desk, five rounds running,
+        /// because a 12 px plate is a plate you steady your hand before clicking. The gate was green the whole
+        /// time, because the gate was asking for the gap.
+        ///
+        /// The invariant is the opposite now: there is no duration at which a released press does nothing. Every
+        /// release inside the window commits; every release at or after it is a hold and arms. Nothing in
+        /// between, because there is nothing between. That is checked by sweeping the clock rather than by
+        /// naming three numbers, so a future round cannot re-open the band without turning the sweep red.
         /// </summary>
         private static string HoldNeverCommits()
         {
-            True(PointerRules.TapSeconds < PointerRules.LongPressSeconds,
-                 "a tap and a long press overlap: " + PointerRules.TapSeconds + " vs " + PointerRules.LongPressSeconds);
+            True(PointerRules.TapSeconds <= PointerRules.LongPressSeconds,
+                 "the tap window runs PAST the hold threshold: " + PointerRules.TapSeconds + " vs " +
+                 PointerRules.LongPressSeconds);
+
+            // ---- NO DEAD BAND: sweep 0.00 to 1.00 s in 5 ms steps and require that every released press is
+            // either a commit or a drawn hold. "Neither" is the failure the player reported (BUG-173).
+            for (int step = 0; step <= 200; step++)
+            {
+                float at = step * 0.005f;
+                bool sweptTap = PointerRules.IsTap(true, at);
+                bool sweptHold = PointerRules.IsLongPress(true, true, at);
+                True(sweptTap || sweptHold, "a press released at " + at.ToString("0.000") +
+                                  " s does nothing at all -- this is the dead band of BUG-173");
+                True(!(sweptTap && sweptHold), "a press released at " + at.ToString("0.000") +
+                                     " s both commits and is drawn as a hold");
+            }
 
             // a HOLD: the plate arms, and no commit
             float held = 0.60f;
@@ -125,17 +152,36 @@ namespace HRZeroDay.Tests
             True(PointerRules.IsTap(true, tap), "a 0.12 s press on the pad does not commit");
             True(!PointerRules.IsTap(false, tap), "a press that ends OFF the pad commits -- a drag stamped a person");
 
-            // the boundary: exactly at the bar is not a tap, because the bar is what the player can see
+            // the boundary: exactly at the bar is a hold, because the bar is what the player can see
             True(!PointerRules.IsTap(true, PointerRules.TapSeconds),
                  "a press released exactly at the tap bar commits; the bar is the visible threshold, so it is a hold");
             True(PointerRules.IsLongPress(true, true, PointerRules.LongPressSeconds),
                  "a hold reaching the long-press bar is not drawn as one");
 
+            // ---- THE EXACT DURATION THE PLAYER'S DEAD PLATES WERE LOSING (v130.47, BUG-173). The old window
+            // stopped at 0.30 s and the hold did not begin until 0.45, so this is the press that was thrown away.
+            True(PointerRules.IsTap(true, 0.35f), "a 0.35 s press on a plate does not commit -- that is BUG-173, back");
+
+            // ---- AND A HAND THAT WOBBLES IS STILL ONE PRESS (v130.47, the other half of BUG-173). A 12 px
+            // plate with a six-pixel drift is the same press; a drag across the desk is not.
+            True(PointerRules.StayedOnTarget(true, true, 0f, 0f), "a press that did not move left its target");
+            True(PointerRules.StayedOnTarget(true, true, PointerRules.PressSlopCanvasPx, 0f),
+                 "a hand that slid within the slop left the plate");
+            True(PointerRules.StayedOnTarget(true, true, 0f, -PointerRules.PressSlopCanvasPx),
+                 "a hand that slid within the slop left the plate (vertical)");
+            True(!PointerRules.StayedOnTarget(true, true, PointerRules.PressSlopCanvasPx * 2f, 0f),
+                 "a drag twice the slop still counts as a press on the pad");
+            True(!PointerRules.StayedOnTarget(true, false, 0f, 0f),
+                 "a press that came up on the desk is a press on the pad");
+            True(!PointerRules.StayedOnTarget(false, true, 0f, 0f),
+                 "a press that went down on the desk is a press on the pad");
+
             // a hover is no button at all
             True(PointerRules.IsHover(true, false), "the pointer resting on a pad is not a hover");
             True(!PointerRules.IsHover(false, false), "the pointer on empty desk is drawn as a hover");
-            return "PASS  tap < " + PointerRules.TapSeconds + " s commits, hold >= " + PointerRules.LongPressSeconds +
-                   " s and any drag never do";
+            return "PASS  every release is a tap (< " + PointerRules.TapSeconds + " s) or a hold (>= " +
+                   PointerRules.LongPressSeconds + " s), never neither; a " + PointerRules.PressSlopCanvasPx +
+                   " px wobble is still the same press, a drag is not";
         }
 
         /// <summary>

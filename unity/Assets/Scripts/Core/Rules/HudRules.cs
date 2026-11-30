@@ -1224,7 +1224,14 @@ namespace HRZeroDay.Core.Rules
         /// warning. This is the sentence, on the row under the count, in the alarm's own colour -- and it is
         /// only on screen in the one state it describes.
         /// </summary>
-        public const string LimitLine = "NEXT HIRE ENDS IT";
+        // ---- "NEXT HIRE ENDS IT" IS NO LONGER TRUE, SO THE SENTENCE IS GONE (v130.47).
+        //
+        // It said the RUN ends at the next hire, which was the rule until the player changed it: three per DAY,
+        // not three per run. A sentence that threatens an ending the game no longer produces is worse than no
+        // sentence -- it teaches the player to hoard hires, which is the opposite of the choice the limit is
+        // there to create. The replacement says what the number above it now means, and it fits the same
+        // 21-cell column as `DayHireLine`: measured 20 cells, 100 px, against a 105 px column.
+        public const string LimitLine = "3 HIRES MAX PER DAY";
         /// <summary>
         /// Where that sentence goes (v130.25). NOT under the column: the row under `ReadY2` is the LETTER plate's
         /// own top edge at y 26, which is the exact collision this round exists to remove -- so the warning is

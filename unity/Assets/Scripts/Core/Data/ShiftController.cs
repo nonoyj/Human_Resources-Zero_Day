@@ -24,7 +24,26 @@ namespace HRZeroDay.Core.Data
     public sealed class ShiftController
     {
         public const int QuotaPerDay = 3;
-        public const int HireLimitForDefeat = 3;
+
+        /// <summary>
+        /// ---- THE HIRE LIMIT IS PER DAY, NOT PER RUN (v130.47, the player's own rule change).
+        ///
+        /// He said it plainly: "Ill change the Hired into 3 per day not for the whole game."
+        ///
+        /// It used to be a RUN total: `SyntheticsHired` counted hires for the whole five days, and the third
+        /// one ended the run wherever it landed. That made the middle of a run a countdown the player could not
+        /// see the end of -- two hires on day 1 and the remaining four days had one life between them, which is
+        /// not a shift, it is a sudden-death timer. Per day it is a stated budget, restated every morning on the
+        /// tube: three doors onto the archive floor per shift, and a new shift tomorrow.
+        ///
+        /// The two numbers are kept apart on purpose. `SyntheticsHired` still counts the RUN, because the ending
+        /// and the save read it. `DaySyntheticHired` is the one this limit is measured against, and it resets
+        /// when the day closes -- which is the only place a day ever ends.
+        /// </summary>
+        public const int HireLimitPerDay = 3;
+
+        /// <summary>The run-wide tally, kept for the ending and the save. It no longer decides defeat.</summary>
+        public const int HireLimitForDefeat = HireLimitPerDay;
 
         private readonly Dictionary<int, List<ApplicantRecord>> _days;
         private readonly RunGenerator _generator;
@@ -202,7 +221,11 @@ namespace HRZeroDay.Core.Data
 
         private void CheckDefeat()
         {
-            if (SyntheticsHired >= HireLimitForDefeat) { Outcome = RunOutcome.DefeatedPerfectEmployee; return; }
+            // ---- MEASURED AGAINST THE DAY, NOT THE RUN (v130.47). `CheckDefeat` is called after every stamp and
+            // after every night, and the counter it reads is the one `EndDay` resets. A player who hires three
+            // today is done today; tomorrow they get three more, and the run only ends when THIS day's budget
+            // is spent.
+            if (DaySyntheticHired >= HireLimitPerDay) { Outcome = RunOutcome.DefeatedPerfectEmployee; return; }
             if (Trust <= 0) { Outcome = RunOutcome.DefeatedGhostQuota; return; }
         }
 

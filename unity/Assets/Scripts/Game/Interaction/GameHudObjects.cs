@@ -167,8 +167,13 @@ namespace HRZeroDay.Game.Interaction
             if (v != null) { m.Name = v.FullName; m.Role = v.Role; }
             m.Trust = s.Trust;
             m.Security = _game.SecurityNow;
-            m.Hired = s.Shift.SyntheticsHired;
-            m.HireLimit = ShiftController.HireLimitForDefeat;
+            // ---- THE COUNTER ON THE TUBE IS TODAY'S BUDGET, NOT THE RUN'S TALLY (v130.47).
+            //
+            // The player's rule: "3 per day, not for the whole game." The rule changed in ShiftController; this
+            // is the half the player can SEE, and the two must not disagree -- a tube that said HIRED 0/3 on day
+            // three while the run total was 2 would be describing a limit the game no longer enforces.
+            m.Hired = s.Shift.DaySyntheticHired;
+            m.HireLimit = ShiftController.HireLimitPerDay;
             m.LetterOpen = _game.LetterOpen;
             m.LetterAvailable = s.Paperwork != null && s.Paperwork.CanOpen;
             m.StampedToday = _game.StampedToday;

@@ -105,8 +105,12 @@ namespace HRZeroDay.Tests
             True(HudRules.AtHireLimit(m), "at the limit the desk does not know it is at the limit");
             True(HudRules.LimitLine.Length <= HudRules.ReadCols,
                  "the limit warning is " + HudRules.LimitLine.Length + " cells, wider than the column");
-            True(HudRules.LimitLine.Contains("ENDS IT"),
-                 "the limit warning does not say the run ends: " + HudRules.LimitLine);
+            // v130.47: the limit is per DAY now, so the sentence must say so and must not promise an ending
+            // the game no longer produces ("NEXT HIRE ENDS IT" was the old, false-threat wording).
+            True(HudRules.LimitLine.Contains("PER DAY"),
+                 "the limit warning does not say the limit is per day: " + HudRules.LimitLine);
+            True(!HudRules.LimitLine.Contains("ENDS"),
+                 "the limit warning still threatens an ending the per-day rule does not produce: " + HudRules.LimitLine);
             m.Hired = 2;
             True(!HudRules.AtHireLimit(m), "one hire short of the limit the desk already says the run is ending");
             return "PASS  refusing every applicant ends the run on trust (" + ended + " of 20 seeds), and the desk prints the limit";
