@@ -42,12 +42,10 @@
     <Compile Include="IntroTests.cs" />
     <Compile Include="../../unity/Assets/Scripts/Core/**/*.cs" />
     <!-- The interaction layer is pure C#: the headless runner compiles the same files Unity uses. -->
-    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/EvidenceMap.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/EvidenceLedger.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/HotspotHitTest.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/CalloutPlacement.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/ToolBudget.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/DeskSession.cs" />
+    <!-- v130.42: these six were listed BOTH here and by the Interaction/*.cs glob twelve lines down, which is
+         the CS2002 "Source file specified multiple times" the player saw six times in his gate log. Harmless in
+         output, but it means the test project compiled those files twice and nobody noticed for a round: the
+         glob below is the single source now, and a duplicate include is a warning worth hearing. -->
     <Compile Include="../../unity/Assets/Scripts/Tests/GeneratorInvariantTests.cs" />
     <!-- MonitorScreen lives in the Game assembly (it needs Color32 + the json layout), so the test
          project compiles it directly. UnityStubs supplies the tiny Unity surface it uses. -->
@@ -85,6 +83,7 @@
     <!-- Package stubs live in their own file, included here and ONLY here: Unity never compiles
          anything under tools/, so the engine stubs stay package-free (ASSEMBLY-RULES.md). -->
     <Compile Include="../UnityStubs/InputSystemStubs.cs" />
+    <Compile Include="../UnityStubs/EditorAssemblyStubs.cs" />
     <Compile Include="GameDataTests.cs" />
     <Compile Include="MonitorScreenTests.cs" />
     <Compile Include="MonitorScreenRasterTests.cs" />

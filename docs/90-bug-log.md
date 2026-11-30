@@ -4059,3 +4059,69 @@ work at all. `unity/Assets/Scripts/Editor/Diagnostics.cs` adds three menu items:
 `Library/HRZeroDay-diagnostics.txt` by itself, with every console error line and every `.asmdef` in it.
 
 A screenshot of a console can be three lines. A file cannot.
+
+## BUG-161 -- the file I wrote to end the guessing was the one that broke his build
+
+His console, pasted as text for the first time:
+
+    Assets\Scripts\Editor\Diagnostics.cs(44,19): error CS0103: The name 'CompilationPipeline' does not exist
+    in the current context
+
+`Diagnostics.cs` was v130.41's answer to "I cannot see your 25 errors": a failed compile writes
+`Library/HRZeroDay-diagnostics.txt` by itself. It never ran, because it never compiled -- and his HR//0D menu
+shows the proof: **Write Diagnostics File, Copy Errors to Clipboard and Open Runtime Log are all absent** from
+the screenshot. A tool that cannot compile cannot report its own failure.
+
+**Two causes, and the second is the expensive one.**
+
+1. `using UnityEditor.Compilation;` was missing. `CompilationPipeline` is not in `UnityEditor` -- it is in its
+   own Unity assembly, `UnityEditor.Compilation`. One `using`, or the fully qualified name.
+2. **My gate could not see the file at all.** `Diagnostics.cs` was wrapped in `#if UNITY_EDITOR`, and
+   `CompileCheck.csproj` never defined that symbol. So `#if UNITY_EDITOR` was false, the entire body compiled
+   to nothing, and every "Game + Editor compile: 0 Error(s)" I reported in v130.41 was a true statement about
+   an **empty file**. His editor defines the symbol, compiled the real body, and found the error immediately.
+
+That is the same class of failure as BUG-157 (a gate green because it never read the code) committed one round
+after I wrote a gate about it. The lesson had to be made mechanical, twice over:
+
+- **`CompileCheck.csproj` now defines `UNITY_EDITOR`**, so the gate compiles what his editor compiles.
+- **`CompileCheckPlayer.csproj` is new**: the same sources with `UNITY_EDITOR` NOT defined and `Editor/`
+  excluded -- Unity's player build. Nobody had ever compiled that target. It found a whole file's worth of code
+  in `GameBoot.cs` (the non-editor branch) that no gate and no test had ever read. Both passes must be 0 errors.
+- **`check_asmdefs.py` and `RepoShapeTests` now refuse `#if UNITY_EDITOR` inside `Assets/Scripts/Editor`**, and
+  refuse any guard on a symbol neither pass defines. The asmdef already scopes the Editor folder; the guard
+  bought nothing and hid everything. Negative controls run for both, and for the legitimate case.
+
+**And it immediately found a second live error in the same file:** `Application.platform` did not exist in the
+stub universe. His editor would have reported that one as soon as the first was fixed -- so he would have pasted
+the same screenshot a second time. Both are fixed now.
+
+## BUG-162 -- "art not imported at all" was a check that could not pass
+
+His second console line, from the same self-check:
+
+    [HR//0D] art not imported at all
+
+over a Game view that was visibly drawing seven desk layers. The check was
+`AssetDatabase.LoadAssetAtPath<TextureImporter>(...)`. **A TextureImporter is not an asset.** It is the import
+settings object for one, reached with `AssetImporter.GetAtPath`, so `LoadAssetAtPath<TextureImporter>` returns
+null whether the PNG exists or not. The player was being told to re-run an import of art that was fine.
+
+It now asks what it meant: is the strip loadable as a `Sprite`, and is it imported as `Multiple`. Both questions
+can answer "no". Gate: `every asset-existence check asks for an asset, not for an importer`, with a negative
+control that puts the bad call back.
+
+## BUG-163 -- SaveScene's return value was never read
+
+`EditorSceneManager.SaveScene(scene, path)` returns a bool and the desk builder ignored it, so the only line the
+player ever saw said *"built Assets/Scenes/Desk.unity -- 7 layers, 9 hotspots. Added to Build Settings."*
+whether or not the scene reached disk. It now checks the return value **and** that the asset is really there
+(`LoadAssetAtPath<SceneAsset>`), and refuses to tell him to press Play on a scene that does not exist.
+
+## BUG-164 -- six files compiled twice in the test project
+
+His log carried six `CS2002: Source file specified multiple times` warnings: `CalloutPlacement`, `DeskSession`,
+`EvidenceLedger`, `EvidenceMap`, `HotspotHitTest`, `ToolBudget`. Each was listed individually in
+`CoreTests.csproj` **and** matched the `Interaction/*.cs` glob twelve lines below. Harmless in output, but it
+means the test project compiled those six files twice and the warning sat in the log unread for a round. One
+glob now, no duplicates, `0` occurrences of CS2002.

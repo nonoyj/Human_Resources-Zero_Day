@@ -542,12 +542,18 @@ namespace UnityEngine
             while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
         }
     }
+    /// <summary>Unity: the platform the player is running on. Diagnostics prints it; nothing branches on it.</summary>
+    public enum RuntimePlatform
+    {
+        WindowsEditor, OSXEditor, LinuxEditor, WindowsPlayer, OSXPlayer, LinuxPlayer, Android, IPhonePlayer
+    }
     // SaveSystem writes to Application.persistentDataPath. Unity provides it; the stub points at a
     // temp dir so the headless runner can exercise the save path if a test ever needs the real file.
     public static class Application
     {
         public static string dataPath { get { return "unity/Assets"; } }
         public static string unityVersion = "6000.3.29f1";   // Unity: the editor's own version string
+        public static RuntimePlatform platform = RuntimePlatform.WindowsEditor;
         public static string persistentDataPath = System.IO.Path.Combine(
             System.IO.Path.GetTempPath(), "hr0d-headless");
     }
@@ -642,6 +648,10 @@ namespace UnityEditor.SceneManagement
     public enum NewSceneSetup { EmptyScene, DefaultGameObjects }
     public enum NewSceneMode { Single, Additive }
     public enum OpenSceneMode { Single, Additive }
+    /// <summary>Unity: the asset type for a .unity file. Asking LoadAssetAtPath<SceneAsset> is the only way to
+    /// check a scene reached disk; there is no other asset type for one.</summary>
+    public class SceneAsset : Object { }
+
     public static class EditorSceneManager
     {
         public static UnityEngine.SceneManagement.Scene NewScene(NewSceneSetup s, NewSceneMode m) { return default(UnityEngine.SceneManagement.Scene); }
@@ -653,15 +663,4 @@ namespace UnityEditor.SceneManagement
 namespace UnityEngine.SceneManagement
 {
     public struct Scene { }
-}
-
-namespace UnityEditor.Compilation
-{
-    /// <summary>v130.41: compile-finished hook, used only to write a diagnostics file when a compile fails.</summary>
-    public static class CompilationPipeline
-    {
-        public delegate void CompilationFinishedDelegate(object context);
-        public static event CompilationFinishedDelegate compilationFinished;
-        public static void Raise(object context) { if (compilationFinished != null) compilationFinished(context); }
-    }
 }

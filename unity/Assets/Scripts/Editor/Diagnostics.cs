@@ -20,7 +20,14 @@
 // the same file AUTOMATICALLY the first time a compile fails in a session. Nothing here can itself fail to
 // compile: it uses EditorApplication.update, LogEntries-free APIs (Reflection for the internals) and is
 // wrapped so that any exception is swallowed and reported in one line.
-#if UNITY_EDITOR
+//
+// v130.42, BUG-161 -- NO `#if UNITY_EDITOR` WRAPPER, EVER, IN THIS FOLDER. v130.41 shipped this file wrapped
+// in one. The player's editor honours that symbol, so the file compiled for him and failed with
+//     Assets\Scripts\Editor\Diagnostics.cs(44,19): error CS0103: The name 'CompilationPipeline' does not exist
+// while THIS project's compile gate never saw the file at all, because the stub build does not define
+// UNITY_EDITOR: the entire body compiled to nothing and "Game + Editor compile: 0 Error(s)" was a true
+// statement about an empty file. Everything in Assets/Scripts/Editor is already Editor-only through
+// HRZeroDay.Editor.asmdef's includePlatforms, so the guard bought nothing and hid everything.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,6 +35,11 @@ using System.Reflection;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+// v130.42, BUG-161: CompilationPipeline lives in UnityEditor.Compilation, a separate UNITY assembly. It is
+// named in full below rather than `using`-ed, because a bare `using` of it is how the last version failed to
+// resolve on the player's box. The type is still resolved by the compiler, not by reflection: a compile error
+// at build time is the whole point.
+
 
 namespace HRZeroDay.EditorTools
 {
@@ -41,7 +53,7 @@ namespace HRZeroDay.EditorTools
             // CompilationPipeline.compilationFinished fires for BOTH success and failure, and it is the only
             // reliable hook: EditorApplication.update polled for compile errors burns a frame per poll and
             // still cannot tell a fresh failure from a stale one.
-            try { CompilationPipeline.compilationFinished += OnCompileFinished; }
+            try { UnityEditor.Compilation.CompilationPipeline.compilationFinished += OnCompileFinished; }
             catch (Exception) { /* an older/newer editor without the event: the menus above still work */ }
         }
 
@@ -206,4 +218,3 @@ namespace HRZeroDay.EditorTools
         }
     }
 }
-#endif

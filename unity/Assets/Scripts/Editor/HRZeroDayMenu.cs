@@ -129,9 +129,20 @@ namespace HRZeroDay.EditorTools
             DeskRuntimeScene.BuildGameplay(layout, null);
 
             Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory(), "Assets", "Scenes"));
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            // v130.42, BUG-163: SaveScene RETURNS A BOOL and this ignored it, so the only line the player ever
+            // saw said "built ... Added to Build Settings" whether or not the scene reached disk. Every unread
+            // return value in this folder is a place where the game can be broken and the console can be happy.
+            var saved = EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.Refresh();
+
+            if (!saved || AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
+            {
+                Debug.LogError("[HR//0D] the desk scene was NOT written to " + ScenePath + ". The window that " +
+                               "follows would tell you to press Play on a scene that does not exist -- so it " +
+                               "does not open. Send me this line and the Console's full text.");
+                return;
+            }
 
             Debug.Log("[HR//0D] built " + ScenePath + " -- " + layout.layers.Count + " layers, " +
                       layout.hotspots.Count + " hotspots. Added to Build Settings.");
@@ -392,9 +403,22 @@ namespace HRZeroDay.EditorTools
             if (AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/desk_layout.json") == null)
             { Debug.LogError("[HR//0D] missing Assets/Resources/desk_layout.json"); problems++; }
 
-            var applicant = AssetDatabase.LoadAssetAtPath<TextureImporter>(
+            // v130.42, BUG-162: THIS CHECK WAS ALWAYS WRONG AND IT LIED TO HIM. It asked
+            //     AssetDatabase.LoadAssetAtPath<TextureImporter>(...)
+            // and a TextureImporter is NOT an asset -- it is the import SETTINGS object for one, reached with
+            // AssetImporter.GetAtPath. So the answer was null whether or not the PNG was imported, and
+            // "art not imported at all" printed over a desk that was plainly drawing seven layers. A check that
+            // cannot tell pass from fail is worse than no check: it sends the player to re-run an import of art
+            // that was fine. It now asks the question it meant: is the sprite loadable, and is it a sliced sheet.
+            var applicantSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
                 "Assets/Art/Kit/applicants/app_human_solid_a_192x216.png");
-            if (applicant == null) { Debug.LogError("[HR//0D] art not imported at all"); problems++; }
+            var applicant = AssetImporter.GetAtPath(
+                "Assets/Art/Kit/applicants/app_human_solid_a_192x216.png") as TextureImporter;
+            if (applicantSprite == null && applicant == null)
+            { Debug.LogError("[HR//0D] art not imported at all: the applicant strip is not loadable. Run HR//0D > Import Art Kit"); problems++; }
+            else if (applicant != null && applicant.spriteImportMode != SpriteImportMode.Multiple)
+            { Debug.LogError("[HR//0D] the applicant strip is imported as " + applicant.spriteImportMode +
+                             ", not Multiple with four frames. Run HR//0D > Import Art Kit"); problems++; }
             else
             {
                 var manifest = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/unity_sprites.json");

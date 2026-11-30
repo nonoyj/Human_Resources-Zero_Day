@@ -47,6 +47,10 @@ PACKAGES = {
 }
 
 USING = re.compile(r'^\s*using\s+([A-Za-z_][\w.]*)\s*;', re.M)
+# A conditional-compilation guard on the WRONG SIDE of the gate: any #if at the top of a file, whose symbol the
+# local build does not define, makes the file invisible to it.
+# (negated, symbol) for every conditional-compilation guard in a file.
+GUARD = re.compile(r'^[ \t]*#[ \t]*if[ \t]+(!?)[ \t]*([A-Z_][A-Z0-9_]{2,})', re.M)
 
 
 # Namespaces that must never be `using`-ed from project code, whatever package the manifest declares.
@@ -114,12 +118,48 @@ def check(defs):
 
         for f in files:
             rel = os.path.relpath(f, ROOT).replace('\\', '/')
+            text = open(f, encoding='utf-8-sig').read()
             u = usings(f)
             if no_engine and any(x == 'UnityEngine' or x.startswith('UnityEngine.') or x == 'UnityEditor'
                                  or x.startswith('UnityEditor.') for x in u):
                 problems.append((rel, 'uses UnityEngine/UnityEditor but assembly "' + name +
                                  '" sets noEngineReferences: true -- every one of these is a compile error in '
                                  'the editor, and none of them is an error in the stub build'))
+            # BUG-161, the one that cost a round: a file wrapped in `#if UNITY_EDITOR` compiles to NOTHING in a
+            # gate that does not define that symbol, so "0 Error(s)" was a verdict about an empty file while the
+            # player's editor compiled the real body and failed. Editor/ is already scoped by its asmdef; the
+            # guard buys nothing and blinds the gate. The symbol IS defined in the gate now, and this rule makes
+            # sure no new guard can be introduced to route around the gate's knowledge of the codebase.
+            for negated, sym in GUARD.findall(text):
+                # THE RULE IS "WHO COMPILES IT", NOT "WHICH SYMBOL".
+                #   * inside an Editor-only assembly: no guard at all. The asmdef already scopes the folder, so a
+                #     guard is redundant -- and if it names a symbol the local gate does not define, the whole
+                #     file compiles to nothing here while the player's editor compiles the real body (BUG-161).
+                #   * outside one: `#if UNITY_EDITOR` is legitimate and both sides compile it identically (it is
+                #     how editor-only code stays out of a player build). `#if !UNITY_EDITOR`, or any symbol the
+                #     gate does not define, means one side compiles the body and the other does not -- which is
+                #     the same blindness pointed the other way, and it hides code from BOTH the gate and Unity.
+                # Both targets are compiled now: CompileCheck.csproj defines UNITY_EDITOR, CompileCheckPlayer
+                # does not and excludes Editor/ -- exactly like Unity. So an editor/player branch in a file that
+                # ships to BOTH is verified on both sides and is legitimate wherever it appears.
+                # What is still forbidden:
+                #   * a guard inside an Editor-only assembly (the asmdef already scopes it, and the guard is how
+                #     BUG-161 hid a whole file from the gate);
+                #   * a guard on a symbol that NEITHER pass defines -- that code compiles nowhere and is dead or
+                #     broken in a way no gate can see.
+                allowed = not editor_only and sym == 'UNITY_EDITOR'
+                if allowed:
+                    continue
+                if editor_only:
+                    problems.append((rel, 'carries `#if ' + negated + sym + '` inside an Editor-only assembly. '
+                                     'The guard hides the whole file from the local compile gate (that cost a '
+                                     'round: BUG-161) and buys nothing, because the asmdef already scopes the '
+                                     'folder. Remove the guard'))
+                else:
+                    problems.append((rel, 'is guarded by `#if ' + negated + sym + '`, and no compile pass in '
+                                     'this repo defines ' + sym + ' -- that code compiles nowhere, so a green '
+                                     'gate says nothing about it (BUG-161). Only UNITY_EDITOR branches are '
+                                     'verified, by the editor and player passes'))
             if 'UnityEditor' in u or any(x.startswith('UnityEditor.') for x in u):
                 if not editor_only:
                     problems.append((rel, 'uses UnityEditor but assembly "' + name + '" has includePlatforms ' +

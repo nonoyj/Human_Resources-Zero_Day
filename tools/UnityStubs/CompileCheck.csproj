@@ -5,6 +5,10 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>disable</Nullable>
     <LangVersion>9.0</LangVersion>
+    <!-- v130.42, BUG-161: the PLAYER'S editor defines UNITY_EDITOR and this gate did not, so a file wrapped
+         in `#if UNITY_EDITOR` compiled to nothing here and failed there. Defining it means "Game + Editor
+         compile" is a statement about the code Unity will compile, not about an empty file. -->
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR</DefineConstants>
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>HRZeroDay.CompileCheck</AssemblyName>
@@ -20,6 +24,7 @@
     <!-- Package stubs (Unity.InputSystem) are compiled HERE and only here. Unity never builds this
          project, so the engine stub file stays free of package namespaces (ASSEMBLY-RULES.md). -->
     <Compile Include="InputSystemStubs.cs" />
+    <Compile Include="EditorAssemblyStubs.cs" />
     <Compile Include="../../unity/Assets/Scripts/Core/**/*.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/**/*.cs" />
     <Compile Include="../../unity/Assets/Scripts/Editor/**/*.cs" />

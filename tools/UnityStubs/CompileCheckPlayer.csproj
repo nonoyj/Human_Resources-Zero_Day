@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    HR//0D: THE PLAYER-BUILD PASS (v130.42, BUG-161).
+
+    WHY THIS PROJECT EXISTS
+
+    Unity compiles this project TWO ways: once for the editor (UNITY_EDITOR defined, Editor/ included) and once
+    for a player build (UNITY_EDITOR NOT defined, Editor/ excluded). Until now the gate compiled exactly one of
+    those :: the editor one :: so every line of code inside `#if !UNITY_EDITOR` in Game/ was read by nobody:
+    not by the gate, and not by any test. GameBoot.cs has such a branch today.
+
+    A gate that compiles one of the two targets cannot answer "does this project build", and v130.41 proved the
+    cost: Diagnostics.cs was wrapped in `#if UNITY_EDITOR`, the gate silently compiled an empty file, said
+    "0 Error(s)", and the player's editor refused to enter Play mode.
+
+    So: same sources, same stubs, no UNITY_EDITOR, no Editor folder (Unity excludes it from a player build).
+    Both passes must be 0 errors before a round ships. This one is the one nobody was running.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>9.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>HRZeroDay.CompileCheckPlayer</AssemblyName>
+    <DefineConstants>$(DefineConstants);HR_PLAYER_BUILD</DefineConstants>
+    <!-- Same tolerance as the editor pass: these are stub-implementation warnings, in a file this gate owns. -->
+    <NoWarn>CS0168;CS0219;CS8632;CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UnityStubs.cs" />
+    <Compile Include="InputSystemStubs.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Core/**/*.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/**/*.cs" />
+    <!-- NOT Editor/**: Unity excludes an Editor-only assembly from a player build, and so does this pass. -->
+  </ItemGroup>
+</Project>

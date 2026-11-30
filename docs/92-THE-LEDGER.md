@@ -25,14 +25,15 @@ is:
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-The game has been **completely built on paper and never once played by a human**. 325 rule tests pass, the art
-is gated pixel by pixel, the 5-day arc and all three endings are proven headlessly -- and the only thing that
-has stood between you and a playable game for five rounds is the *Unity setup path*. **This round you reported
-two failures and both were mine.** One was a gate reading the tree I had repaired instead of the tree I had
-shipped (`361 of 370 metas`); the other was v130.40 adding a **package `using` to the Editor assembly**, which
-is a hard compile dependency on your machine and nothing here can prove it resolves there. Both are fixed at
-the source, both are now gated, and the guesswork is over: if your editor still refuses Play mode, it writes
-`Library/HRZeroDay-diagnostics.txt` by itself and you send me that file instead of a screenshot.
+The game is built and **has still never been played by a human** -- and the reason is now precise rather than
+mysterious. **v130.41 shipped a compile error in the very file I wrote to end the guessing.** You pasted it:
+`Diagnostics.cs(44,19): error CS0103: CompilationPipeline`, and your HR//0D menu screenshot confirms it -- my
+three new menu items are missing because that file never compiled. Underneath that error was a worse one: my
+compile gate never saw the file at all, because it was wrapped in `#if UNITY_EDITOR` and the gate never defined
+that symbol. So "Game + Editor compile: 0 Error(s)" was a true statement about an **empty file**, for a whole
+round. Both are fixed, and the gate now compiles **both** targets Unity compiles -- editor and player -- so this
+specific blindness cannot recur. Along the way the same pass found three more live faults, including a self-check
+that had been printing "art not imported at all" over a desk that was visibly drawing.
 
 ---
 
@@ -45,6 +46,9 @@ the source, both are now gated, and the guesswork is over: if your editor still 
 | *"There are no audio listeners in the scene"* | **BUG-154** (second half). The camera was created with `AddComponent<Camera>()` and no `AudioListener`. Added in `GameBoot.EnsureCamera()`; gated so any future camera must be tagged **and** heard. | **FIXED (waiting on you)** |
 | **`FAIL 361 of 370 sprite metas do not pin textureCompression: 0`** (your gate log) | **BUG-155.** `textureCompression: 0` at the top of a meta is the *default*, not the setting -- Unity 6 obeys a per-platform `platformSettings` list, and without one every sprite is block-compressed. Three early exits in `write_unity_metas.py` were also skipping 87 metas outright, so my `--check` reported PASS about files it had never read. Now **370 of 370** metas pin it, the gate asks for the platform list, and the two trees that were never walked are walked. | **FIXED** |
 | **`All compiler errors have to be fixed before you can enter playmode!` -- 25 errors** | **BUG-157.** I could not read your errors (the screenshot showed a successful setup), so I found the only compile-unit change in the round: v130.40 put `using UnityEditor.U2D.Sprites;` in the Editor assembly plus an asmdef reference to `Unity.2D.Sprite.Editor`. A package namespace in a `using` is a hard dependency on *your* editor. The slicer now reaches it **by reflection**; no `using`, no asmdef reference, and if the types are missing it logs one line instead of stopping your build. Two other hypotheses (a `noEngineReferences` mismatch, Unity's C# 9 vs the SDK's C# 12) were tested and **were not the cause** -- said plainly rather than quietly dropped. | **FIXED (unconfirmed without your error text -- `Write Diagnostics File` settles it)** |
+| **`Diagnostics.cs(44,19): error CS0103: CompilationPipeline does not exist`** (pasted as text) | **BUG-161.** Two faults, both mine. (a) `CompilationPipeline` lives in `UnityEditor.Compilation`, not `UnityEditor` -- one missing `using`. (b) The file was wrapped in `#if UNITY_EDITOR`, which my gate did not define, so **the gate compiled an empty file and passed it**. Fixed: fully qualified type, no guard, `UNITY_EDITOR` defined in the gate, a **new player-build compile pass**, and a rule that refuses a guard inside `Editor/`. | **FIXED** |
+| **`[HR//0D] art not imported at all`** (pasted as text) | **BUG-162.** The check asked `LoadAssetAtPath<TextureImporter>` -- an importer is NOT an asset, so it always returned null and told you to re-import art that was fine. It now asks whether the strip loads as a `Sprite` and is imported `Multiple`, which can answer both ways. | **FIXED** |
+| Six `CS2002: Source file ... specified multiple times` warnings | **BUG-164.** Six files listed individually *and* by a glob in the test project; each compiled twice. Harmless in output, unread for a round. | **FIXED** |
 | The `CS0618` warnings on `TextureImporter.spritesheet` | **BUG-153, and you caught a real one.** Unity 6 *removed* that property and keeps it only so old code compiles -- writing it does nothing. Last round's fix would have compiled, said "fixed", and sliced nothing. Now written through `ISpriteEditorDataProvider` in the new `SpriteSlicer.cs`, with a gate that refuses `.spritesheet =` anywhere. | **FIXED (waiting on you)** |
 | *"URP Global Settings Asset has been created for you"* | Benign. Unity 6 creates it on first open of any URP project. Nothing to fix; do not delete it. | **NOT A BUG** |
 
@@ -66,26 +70,21 @@ nothing else.* Every one of these four had a green gate at the time.
 
 ---
 
-## 4. FIXES IN THIS ROUND (v130.41), WITH THE PROOF
+## 4. FIXES IN THIS ROUND (v130.42), WITH THE PROOF
 
 | Fix | Files | Proof |
 |---|---|---|
-| **Every sprite meta pins an uncompressed per-platform override** -- the fix for your `361 of 370` | `tools/art/write_unity_metas.py` | **370/370** metas now carry `platformSettings` with `textureCompression: 0`; negative control: strip it from `monitor_M.png.meta` and CoreTests names that file and fails |
-| **No package `using` anywhere under `Assets`** -- the fix for the blocked Play mode | `SpriteSlicer.cs` (rewritten, reflection-only), `HRZeroDay.Editor.asmdef`, `AssetProviderStubs.cs` (deleted) | new gate `check_asmdefs.py`; negative control: put the `using` back and it fails naming the file and BUG-157 |
-| **`check_asmdefs.py`** -- reads the four files that decide whether Unity can compile at all | `tools/check_asmdefs.py` (new), `RUN-v130.40.ps1` | 4 assemblies, 83 files; bans `noEngineReferences: true` over engine code, UnityEditor outside an Editor-only assembly, package `using`s |
-| **117 missing `.meta` files** for scripts, asmdefs and JSON | `tools/write_asset_metas.py` (new), 117 new metas | new test `every .cs/.json/.asmdef under Assets has a committed .meta`; negative control: the test named `AlertsPanel.cs` before the metas existed |
-| **`Library/HRZeroDay-diagnostics.txt`** -- what a failed compile writes by itself | `Editor/Diagnostics.cs` (new) | menu `HR//0D > Write Diagnostics File`, `Copy Errors to Clipboard`, `Open Runtime Log` |
-| **`Library/HRZeroDay-runtime.txt`** -- what every Play writes | `Game/EnterPlayMode.cs` (new), `GameBoot.cs` | cameras with tags, `Camera.main`, `Mouse.current`, `Keyboard.current`, on every Play and on every boot failure |
-| **CompileCheck pins C# 9**, the language Unity 6 actually compiles | `CompileCheck.csproj`, `RUN-v130.40.ps1` | `0 Error(s)` at `LangVersion 9` with all warnings on; Game + Core verified alone at C# 9 as well |
-| Orphan metas (a `.meta` with no PNG) removed and gated | `write_unity_metas.py`, `ManifestBridgeTests.cs` | 3 removed; the test now walks both directions |
+| **`Diagnostics.cs` compiles.** The type is named in full (`UnityEditor.Compilation.CompilationPipeline`), the `#if UNITY_EDITOR` wrapper is gone, and `Application.platform` was added to the stub universe -- the error behind the error | `Editor/Diagnostics.cs`, `UnityStubs/UnityStubs.cs`, `UnityStubs/EditorAssemblyStubs.cs` (new) | CompileCheck **0 Error(s)** with `UNITY_EDITOR` defined; the file is now compiled on every run, not skipped |
+| **The gate compiles BOTH targets Unity compiles** -- editor and **player** | `CompileCheck.csproj` (defines `UNITY_EDITOR`), `CompileCheckPlayer.csproj` (**new**: no `UNITY_EDITOR`, no `Editor/`) | editor **0 Error(s)**, player **0 Error(s)**. The player pass had never existed; it is the only thing that ever reads `#if !UNITY_EDITOR` code in `GameBoot.cs` |
+| **No file may hide behind a guard the gate does not define** | `check_asmdefs.py`, `RepoShapeTests.cs` | three negative controls: guard in `Editor/` FAILS, guard on a symbol nothing defines FAILS, legitimate `#if UNITY_EDITOR` in `Game/` PASSES |
+| **The self-check asks questions it can answer** | `HRZeroDayMenu.cs` | `every asset-existence check asks for an asset, not for an importer`; negative control puts the bad call back and fails |
+| **A scene that did not save is now an error, not a cheerful line** | `HRZeroDayMenu.cs` | `SaveScene`'s bool and a real `SceneAsset` lookup; the success line cannot print over a missing scene |
+| **Six duplicate compiles** | `CoreTests.csproj` | `0` occurrences of `CS2002` (was 6 in your log) |
 
-**Round gates:** CoreTests **ALL TESTS PASSED (325 PASS lines)**; CompileCheck **0 Error(s)** at C# 9;
-`check_asmdefs` **PASS**; `write_asset_metas --check` **PASS 121**; `write_unity_metas --check` **PASS 195**;
-ArtPipeline **ART PIPELINE OK, PARTIAL** (2 skips need Pillow, absent on your box too); orders **PASS 12**;
-ASCII **PASS**; PowerShell **PASS 24**.
-
-**Three gates were made to fail on purpose before being trusted** -- the package `using`, the stripped platform
-list, and the orphan metas. A gate nobody has seen fail is a gate that has not been tested.
+**Round gates:** CoreTests **ALL TESTS PASSED** (327 PASS lines); CompileCheck **editor 0 Error(s)**; CompileCheck
+**player 0 Error(s)**; `check_asmdefs` **PASS**; `write_asset_metas` **PASS 121**; `write_unity_metas` **PASS 195**;
+ArtPipeline **ART PIPELINE OK, PARTIAL** (2 skips need Pillow, absent on your box too); orders **PASS 12**; ASCII
+**PASS**; PowerShell **PASS 24**.
 
 ---
 
@@ -209,4 +208,5 @@ At the end of every round I will, in this order:
 | Round | What changed here |
 |---|---|
 | v130.40 | Created. BUG-152/153/154 added; the blocker chain written out; 322 CoreTests; P1 step 10 closed. |
+| v130.42 | **BUG-161**: the diagnostics file he asked for was itself a compile error, and the gate had been blind to it (`#if UNITY_EDITOR`). Compiles both targets now, editor and player. **BUG-162** the self-check that could not pass. **BUG-163** unread `SaveScene` result. **BUG-164** six files compiled twice. |
 | v130.41 | His two reports answered: **BUG-155** (370/370 metas now pin an uncompressed platform override), **BUG-157** (the package `using` that blocked Play mode is gone; the slicer is reflection-only), **BUG-156** (orphan metas), **BUG-158** (the diagnostics file). Three new gates, all negative-controlled. 325 CoreTests. |

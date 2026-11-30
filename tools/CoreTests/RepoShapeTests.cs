@@ -29,6 +29,8 @@ namespace HRZeroDay.Tests
             yield return EveryAssemblyBracesForTheEngine();
             yield return EveryTestAssemblyIsEditorOnly();
             yield return EverySourceFileUnderAssetsHasAMeta();
+            yield return NoEditorFileIsHiddenByAGuard();
+            yield return AssetExistenceIsAskedTheWayUnityAnswersIt();
         }
 
         /// <summary>
@@ -100,6 +102,69 @@ namespace HRZeroDay.Tests
                 return "FAIL  test assembly not Editor-only: " + string.Join(", ", bad.ToArray()) +
                        ". A test folder compiled for the player is the editor crash, not a test failure.";
             return "PASS  every test assembly is Editor-only (" + tests.Length + ")";
+        }
+
+        /// <summary>
+        /// BUG-161: a file in an Editor-only assembly wrapped in `#if UNITY_EDITOR`. The player's editor honours
+        /// the symbol and compiles the body; a local gate that does not define it compiles NOTHING and reports
+        /// 0 errors about an empty file. That is exactly how v130.41 shipped `CompilationPipeline` broken while
+        /// its own CompileCheck said "Game + Editor compile: 0 Error(s)". The asmdef already scopes the folder,
+        /// so the guard buys nothing and blinds the gate.
+        /// </summary>
+        private static string NoEditorFileIsHiddenByAGuard()
+        {
+            var editor = Path.Combine(Assets, "Scripts", "Editor");
+            if (!Directory.Exists(editor)) return "PASS  no Editor assembly on disk";
+            var bad = new List<string>();
+            var guard = new Regex(@"^[ \t]*#[ \t]*if[ \t]+!?[ \t]*(UNITY_EDITOR|UNITY_STANDALONE|DEVELOPMENT_BUILD)",
+                                  RegexOptions.Multiline);
+            foreach (var f in Directory.GetFiles(editor, "*.cs", SearchOption.AllDirectories))
+            {
+                var text = File.ReadAllText(f);
+                // Only guards INSIDE the Editor assembly are the bug: the asmdef already scopes the folder, and
+                // a guard there is how v130.41 hid a whole file from this gate. `#if UNITY_EDITOR` in Game/ is
+                // legitimate -- it is compiled by BOTH passes now (CompileCheck and CompileCheckPlayer).
+                var m = guard.Match(text);
+                if (m.Success) bad.Add(Path.GetFileName(f) + " (#if " + m.Groups[1].Value + ")");
+            }
+            if (bad.Count > 0)
+            {
+                bad.Sort(StringComparer.Ordinal);
+                return "FAIL  " + bad.Count + " Editor file(s) are wrapped in a preprocessor guard the local gate " +
+                       "does not define: " + string.Join(", ", bad.ToArray()) + ". Your editor compiles the body " +
+                       "and mine compiles nothing, so a green gate is a statement about an empty file (BUG-161).";
+            }
+            return "PASS  no Editor file hides behind a preprocessor guard";
+        }
+
+        /// <summary>
+        /// BUG-162: `AssetDatabase.LoadAssetAtPath<TextureImporter>(path)` is ALWAYS null. A TextureImporter is
+        /// the import settings object for an asset, reached with AssetImporter.GetAtPath; it is never the asset
+        /// itself. The pipeline self-check asked exactly that and printed "art not imported at all" over a desk
+        /// that was visibly drawing, sending the player to re-import art that was fine. A check that cannot
+        /// distinguish pass from fail is worse than no check.
+        /// </summary>
+        private static string AssetExistenceIsAskedTheWayUnityAnswersIt()
+        {
+            if (!Directory.Exists(Assets)) return "FAIL  unity/Assets is missing";
+            var bad = new List<string>();
+            var wrong = new Regex(@"LoadAssetAtPath<[ \t]*(TextureImporter|AssetImporter|TextureImporterSettings|MonoImporter|TrueTypeFontImporter)[ \t]*>",
+                                  RegexOptions.Multiline);
+            foreach (var f in Directory.GetFiles(Assets, "*.cs", SearchOption.AllDirectories))
+            {
+                // COMMENTS DO NOT COUNT (learned in v130.41 when the asmdef check flagged five prose mentions):
+                // the file that documents this bug must not trip the check that guards against it.
+                var m = wrong.Match(StripComments(File.ReadAllText(f)));
+                if (m.Success) bad.Add(Path.GetFileName(f) + " (" + m.Value + ")");
+            }
+            if (bad.Count > 0)
+            {
+                bad.Sort(StringComparer.Ordinal);
+                return "FAIL  " + bad.Count + " file(s) ask LoadAssetAtPath for an IMPORTER, which is always " +
+                       "null: " + string.Join(", ", bad.ToArray()) + ". Use AssetImporter.GetAtPath, or ask " +
+                       "for the Sprite/Texture2D the game actually loads (BUG-162).";
+            }
+            return "PASS  every asset-existence check asks for an asset, not for an importer";
         }
 
         /// <summary>
