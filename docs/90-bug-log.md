@@ -3352,3 +3352,58 @@ painter's pitch now.
 **Why this survived eleven versions:** every gate asked ABOUT the font (does every glyph exist, is the atlas
 palette-clean, do the metrics load) and none asked what two adjacent glyphs LOOK like. A word is not a list of
 glyphs; it is a list of glyphs with air between them, and the air is a number somebody has to own.
+
+## BUG-136 -- the art gate died on a Pillow-less machine, and printed the traceback as its answer
+
+The player's v130.33 log, in full, for the art gate:
+
+```
+==> menu room (front door)
+    SKIP: Pillow is not installed, so the sprites cannot be built here; ...
+  [ok]   room sprites palette clean
+  (could not run: Traceback (most recent call last):)
+```
+
+and **nothing after it**. No font gate, no audio gate, no intro gate, no layout checks. One Art Pipeline run, one
+green tick, and the suite was over -- because the gate did two wrong things at once.
+
+**One: a tool was allowed to decide its own exit.** `scripts/Test-ArtPipeline.ps1` piped python's stderr straight
+into the log (`2>&1`) and then read `$LASTEXITCODE` as if the tool had answered. So a Python crash -- a stack trace,
+not a verdict -- was printed in the same grey as real output, and `check_python`'s "exit 3 = could not run here"
+convention (which every other tool in `tools/` already obeys) was never consulted. A traceback is not a result.
+
+**Two: `make_menu_composite.py` ran `LAMP_INK = lamp_ink()` at IMPORT time.** That call reads `art/kit/menu/lamp`, so
+without Pillow `Image` is `None` and it died with
+
+```
+AttributeError: 'NoneType' object has no attribute 'open'      tools/art/make_menu_composite.py:169
+```
+
+before `main()`'s own Pillow guard -- added in v130.32 for exactly this reason -- could ever print its counted SKIP.
+The guard was in the wrong place: it protected the function, not the model. `lamp_ink` is now built lazily
+(`lamp_ink_cached()`) from `light()`, the only caller, so `--check` is pure arithmetic and needs no pixels at all.
+
+**Three, found while proving two: `preview_intro.py --check` also required Pillow** and returned 2 with the words
+"Pillow required". The intro check is `IntroScriptRules` arithmetic -- beats, lengths, wrap, the 25 s budget -- and
+it was gated behind a library it does not use. It now loads the atlas JSON (which is what actually decides whether a
+character can be painted) and renders nothing unless asked for a sheet.
+
+**The fix in the gate:** `Invoke-PyGate($label, $pyArgs)` runs a tool with `2>&1`, prints every line of its output
+indented in grey under the section heading, and converts *traceback + exit 1* into a counted SKIP that returns 3
+(`check_python`'s contract, not a fourth outcome name). All 13 python call sites in the gate go through it, so there
+is no longer a place where a tool's stderr can print as if it were its verdict. Exit 3 is summed and the gate ends
+`ART PIPELINE OK, PARTIAL -- 1 check(s) could not run here and are NOT a verdict on the art`, which is a pass you
+can read, not a pass that hides a hole.
+
+**Proven, not asserted.** Under `PYTHONPATH=/tmp/nopil` (a `PIL.py` that raises `ImportError`):
+
+| | before v130.34 | after |
+|---|---|---|
+| `make_menu_composite.py --check` | `Traceback ... AttributeError` exit 1 | `PASS: title, tagline, five rows, footer and six props fit ...` exit 0 |
+| `preview_intro.py --check` | `Pillow required` exit 2 | `PASS: the intro script is showable: 5 beats, 15.5s, all rows fit the card` exit 0 |
+| whole gate, no Pillow | died at the composite line, 1 traceback, 0 further gates | 40 `[ok]`, 0 FAIL, 1 counted SKIP, ends `ART PIPELINE OK, PARTIAL` |
+| whole gate, with Pillow | `ART PIPELINE OK` | `ART PIPELINE OK` |
+
+**The rule this round adds:** *the gate never reports a tool's crash as the tool's answer.* A tool that cannot run
+says so in words and returns 3; the gate counts it, names it, and keeps going, because a check that cannot run is not
+a FAIL -- and it is not a reason to stop checking everything else.

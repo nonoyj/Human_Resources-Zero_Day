@@ -68,3 +68,30 @@ The rule, so this is never guessed at again:
 
 The apply itself never needs Unity closed: `Apply-Bundle.ps1` copies over an open project and retries the `.git`
 swap. The one thing that must never happen is committing `Library/`.
+
+## THE HUB PROJECT LIST -- he deleted it, 2026-11-25 (v130.34)
+
+> *"I deleted the project in the Unity Hub project list because I can't open it anymore, help me set it up again."*
+
+**Nothing was lost.** The Hub's project list is a shortcut file, `%APPDATA%\UnityHub\projects-v1.json`, and it is
+not the project. The project is `<repo>\unity` (`Assets`, `Packages`, `ProjectSettings`), it is in git, and Unity
+opens it whether or not the Hub remembers it.
+
+The sequence, and the script that runs it: `scripts\Reopen-UnityProject.ps1` (`-NoLaunch` to only report).
+
+1. **It checks the project on disk** and reads the version it asks for out of `ProjectSettings\ProjectVersion.txt`
+   (`6000.3.29f1`). If `ProjectSettings` is not there, the answer is "apply the bundle first", not "reinstall Unity".
+2. **It checks that editor is installed**, in the Hub's `secondaryInstallPath.json` and then in
+   `%ProgramFiles%\Unity\Hub\Editor\<version>\Editor\Unity.exe`. If it is not, the fix is
+   `.\scripts\Setup-DevEnvironment.ps1` (repo's own installer, `-Verify` to only report). Never a manual download:
+   the wrong editor version rewrites `ProjectVersion.txt` and silently downgrades the project.
+3. **It backs up the Hub list before touching it** (`projects-v1.json.bak-<stamp>`) and says whether the project
+   is in it. It does not write the list itself -- the Hub owns that file and rewrites it on launch.
+4. **It reports whether `unity\Library` exists.** Missing = the next open imports ~390 sprites, minutes, and that
+   is normal (see the table above). It never deletes `Library` on its own.
+5. **It opens the project through the Hub** (`Unity Hub.exe -- --projectPath "<path>"`), which re-registers it in
+   My Projects; if the Hub is absent it launches `Unity.exe -projectPath` directly. Hand-add, if all else fails:
+   Hub > Projects > **Add** > **Add project from disk** > `C:\Users\User\HR-ZeroDay\unity`.
+
+**The scene is empty and that is correct.** `EditorBuildSettings.asset` has `m_Scenes: []`; the game builds its desk
+from code at runtime. Press Play from the empty scene. An empty Hierarchy in Edit mode is not a fault.

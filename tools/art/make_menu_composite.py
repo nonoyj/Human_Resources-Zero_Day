@@ -166,7 +166,17 @@ def lamp_ink():
     return mask
 
 
-LAMP_INK = lamp_ink()
+# ---- BUG-136 (v130.34): this line used to run at IMPORT time, so `--check` -- which is pure arithmetic and
+# needs no pixels -- died with AttributeError the moment Pillow was absent, and the art gate printed a Python
+# traceback at the player. The mask is only needed by light(), so it is built on first use and never here.
+_LAMP_INK = None
+
+
+def lamp_ink_cached():
+    global _LAMP_INK
+    if _LAMP_INK is None:
+        _LAMP_INK = lamp_ink()
+    return _LAMP_INK
 
 
 def light(img):
@@ -189,7 +199,7 @@ def light(img):
                 continue                      # the tube's GLASS is a source; its case and the desk in front
                                               # of it are surfaces (v130.10: this used the 260x186 case rect,
                                               # which also excluded 20 rows of desk and the keyboard)
-            if LAMP_INK[y * W + x]:
+            if lamp_ink_cached()[y * W + x]:
                 continue                      # ...and so is the lamp: a fixture is where light LEAVES from.
                                               # The INK, not the box -- the box also contains the paper
                                               # stack, and skipping it starved 34% of the papers (BUG-089).

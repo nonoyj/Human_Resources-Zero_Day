@@ -47,14 +47,25 @@ def paintable(s: str) -> bool:
     return all(('A' <= c <= 'Z') or c in PUNCT for c in s)
 
 
+def unpaintable(s: str, rects=None):
+    """Characters with no route to a glyph: not in the atlas, and no lower-case form in it either."""
+    if rects is None:
+        return sorted({c for c in s if not paintable(c)}) if not paintable(s) else []
+    return sorted({c for c in s if c not in rects and c.upper() not in rects})
+
+
+def load_metrics():
+    """The atlas's JSON only -- no Pillow, so `--check` can prove every beat is paintable on any machine."""
+    with open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.json'), encoding='utf-8') as fh:
+        metrics = json.load(fh)
+    return {g['ch']: (g['x'], g['y']) for g in metrics['glyphs']}
+
+
 def load_font():
     import make_art_kit
     pal = {k: (v[0], v[1], v[2], 255) for k, v in make_art_kit.PALETTE.items()}
     atlas = Image.open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.png')).convert('RGBA')
-    with open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.json'), encoding='utf-8') as fh:
-        metrics = json.load(fh)
-    rects = {g['ch']: (g['x'], g['y']) for g in metrics['glyphs']}
-    return pal, atlas, rects
+    return pal, atlas, load_metrics()
 
 
 def draw_text(img, rects, atlas, pal, x0, y0, text, colour_key):
@@ -91,7 +102,7 @@ def load_beats():
     return data.get('beats', [])
 
 
-def check(beats):
+def check(beats, rects=None):
     problems = []
     if not beats:
         problems.append('the intro has no beats (the desk will start immediately)')
@@ -109,10 +120,13 @@ def check(beats):
         if len(text) > TEXT_CHARS:
             problems.append('beat %d is %d chars (max %d) -- the game will drop it'
                             % (i, len(text), TEXT_CHARS))
-        if not paintable(text):
-            bad = sorted({c for c in text if not (('A' <= c <= 'Z') or c in PUNCT)})
+        # BUG-136 (v130.34): "paintable" used to mean "A-Z or in PUNCT", but PUNCT is a guess and the atlas is
+        # the truth -- the old rule passes a character with no glyph, and the game paints a hole. When the
+        # atlas map is available (always, it is JSON) every character is checked against it.
+        bad = unpaintable(text, rects)
+        if bad:
             problems.append('beat %d has characters the atlas cannot draw: %r' % (i, bad))
-        if speaker and not paintable(speaker):
+        if speaker and unpaintable(speaker, rects):
             problems.append('beat %d speaker has characters the atlas cannot draw' % i)
         if hold < 0.5 or hold > 8:
             problems.append('beat %d holds %.1fs -- clamped to 0.5..8' % (i, hold))
@@ -158,11 +172,11 @@ def main():
     ap.add_argument('--out', default=None)
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
-    if not HAVE_PIL:
-        print('Pillow required'); return 2
+    if not HAVE_PIL and not a.check:
+        print('Pillow required to render the sheet'); return 2
 
     beats = load_beats()
-    problems, total = check(beats)
+    problems, total = check(beats, load_metrics())
 
     if a.check:
         if problems:
