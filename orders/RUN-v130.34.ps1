@@ -46,7 +46,7 @@
 
     UNITY     YOU DELETED THE PROJECT FROM THE HUB LIST. Nothing was lost: that list is one JSON file of
              shortcuts (%APPDATA%\UnityHub\projects-v1.json); the project is <repo>\unity and it is in git.
-             scripts\Reopen-UnityProject.ps1 reads the version the project asks for (6000.3.29f1), checks that
+             scripts\Setup-UnityProject.ps1 reads the version the project asks for (6000.3.29f1), checks that
              editor is installed, backs up the Hub list, says whether unity\Library exists (missing = a
              reimport of ~390 sprites, minutes, normal), then opens the project so the Hub re-registers it.
              The scene will be EMPTY -- that is correct, this game builds its desk from code. Press Play.
@@ -257,7 +257,7 @@ function Try-Run ($label, $block) {
     Select-String -Path $font -Pattern "'M': '#...#/##.##/#.#.#/#.#.#" | ForEach-Object { '    ' + $_.Line.Trim() }
     if (Select-String -Path $font -Pattern 'lookalike' -Quiet) { '    the font gate refuses two capitals the eye cannot tell apart' }
     else { 'FAIL the font gate has no lookalike check (BUG-134 back)' }
-    foreach ($id in @('BUG-132','BUG-133','BUG-134','BUG-135','BUG-136')) {
+    foreach ($id in @('BUG-132','BUG-133','BUG-134','BUG-135','BUG-136','BUG-137')) {
         if (Test-Path $map) { if (Select-String -Path $map -Pattern $id -Quiet) { "    $id is in the bug log" } else { "FAIL $id is not in the bug log" } }
     }
 
@@ -353,18 +353,20 @@ if (Test-Path -LiteralPath $clean) {
     Write-Host '   your saves and your screenshots are excluded by name)' -ForegroundColor DarkGray
 }
 
-Step 'Unity: the project back in the Hub'
-$unity = Join-Path $repo 'scripts\Reopen-UnityProject.ps1'
+Step 'Unity: set the project up again and open it'
+$unity = Join-Path $repo 'scripts\Setup-UnityProject.ps1'
 if (Test-Path -LiteralPath $unity) {
-    # report first (fast, changes nothing), then open it. The report lands in your console AND in the log.
+    # This REPAIRS the project (it writes back any generated setting that is missing or empty, re-adds the
+    # project to the Hub list with a backup of that list taken first), checks the exact editor version, then
+    # starts the editor with -logFile so a bad import leaves a file instead of a description of a bar.
     & $unity -NoLaunch 2>&1 | ForEach-Object { Write-Host "  $_" }
     Write-Host ''
     & $unity 2>&1 | ForEach-Object { Write-Host "  $_" }
     Write-Host ''
-    Write-Host '  If the Hub still does not list it: Hub > Projects > Add > Add project from disk >' -ForegroundColor Yellow
-    Write-Host ("  " + (Join-Path $repo 'unity')) -ForegroundColor Yellow
+    Write-Host '  If Unity does not open, send me:' -ForegroundColor Yellow
+    Write-Host ("  " + (Join-Path $repo 'unity-import.log')) -ForegroundColor Yellow
 } else {
-    Write-Host '  [skip] this bundle has no scripts\Reopen-UnityProject.ps1' -ForegroundColor Yellow
+    Write-Host '  [skip] this bundle has no scripts\Setup-UnityProject.ps1' -ForegroundColor Yellow
 }
 
 # ---------------------------------------------------------------- 6. the lines I actually need

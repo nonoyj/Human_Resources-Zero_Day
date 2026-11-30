@@ -95,3 +95,35 @@ The sequence, and the script that runs it: `scripts\Reopen-UnityProject.ps1` (`-
 
 **The scene is empty and that is correct.** `EditorBuildSettings.asset` has `m_Scenes: []`; the game builds its desk
 from code at runtime. Press Play from the empty scene. An empty Hierarchy in Edit mode is not a fault.
+
+### v130.34b -- he was on the Hub's NEW PROJECT page, and the answer is not a project
+
+His screenshot: Hub > **New project**, editor `6000.3.29f1 LTS`, template **Universal 2D**, name
+`HR-ZeroDay`, location `C:\Users\User\Projects\HRZeroDayTemp`, a blue **Create project** button. He wrote
+*"I said, help me set up unity again"* -- the previous script only CHECKED and told him about the Hub's
+Add-project-from-disk, which is not the same as doing it.
+
+**What that page would have produced: a second, empty project.** `HRZeroDayTemp` is the throwaway that
+`docs/19` uses to have Unity *write* a `ProjectSettings\` set to copy from -- it is not the game. Clicking
+Create builds an empty Universal 2D project somewhere outside the repo, while the real project sits at
+`C:\Users\User\HR-ZeroDay\unity` with 370 sprites, 79 scripts, four asmdefs and `ProjectVersion.txt`
+pinned to `6000.3.29f1`. So: **do not click Create.**
+
+Two scripts now do the actual work, and they are the only two he has to know:
+
+| script | what it does | when |
+|---|---|---|
+| `scripts\Install-UnityEditor.ps1` | reads the pinned version out of the project, says whether that editor is installed, installs exactly that version through the Hub CLI if not (`-Verify` to only report) | the editor is missing, or he has several versions |
+| `scripts\Setup-UnityProject.ps1` | **repairs** the project (writes back any generated setting that is missing or empty, creates `Assets\Scenes`/`Resources`, re-adds the project to the Hub list with a backup taken first), checks the editor version, then opens the project with `-logFile` so a bad import leaves a file to send | every time he wants to open the game |
+
+`Setup-UnityProject.ps1 -NoLaunch` is the report; without the switch it opens the game. `-Force` rewrites the
+generated settings anyway, for after a bad copy.
+
+**The Hub list is written in the Hub's own shape** (`{"schema_version":1,"data":{"<path>":{...}}}`), backed up
+first as `projects-v1.json.bak-<stamp>`, and only ever gains one entry. It is a shortcut file: losing it costs
+nothing, and `Setup-UnityProject.ps1` puts the project back into it.
+
+**What "set up" still requires a click, and why:** `HR//0D > Setup Project (one click)` inside the editor
+publishes `Assets/Art/Kit` into `Resources`, applies the sprite import settings (Point, PPU 16, no
+compression) and builds the desk scene. That is an editor menu item; python cannot open his editor, and the
+Hub cannot run a menu item. Everything before it, and everything after it (press Play), is scripted.

@@ -3407,3 +3407,44 @@ can read, not a pass that hides a hole.
 **The rule this round adds:** *the gate never reports a tool's crash as the tool's answer.* A tool that cannot run
 says so in words and returns 3; the gate counts it, names it, and keeps going, because a check that cannot run is not
 a FAIL -- and it is not a reason to stop checking everything else.
+
+## BUG-137 -- "help me set up unity again" answered with a check, and a screenshot of the wrong page
+
+The player's screenshot: Unity Hub > **New project**, editor `6000.3.29f1 LTS`, template **Universal 2D**,
+name `HR-ZeroDay`, location `C:\Users\User\Projects\HRZeroDayTemp`, and a blue **Create project** button. His
+words: *"I said, help me set up unity again"*.
+
+Two faults, one mine and one about to become his:
+
+1. **`Reopen-UnityProject.ps1` only CHECKED.** It read the version, looked for the editor, backed up the Hub
+   list and reported -- and then told him to use Hub > Add > Add project from disk. That is a report, not a
+   setup: it left the only step he asked for (get the project open again) in his hands, and it did it after a
+   round in which the same sentence had already not worked once.
+2. **The Hub page he was on would have produced a second, empty project.** `HRZeroDayTemp` is the throwaway
+   `docs/19` uses so Unity writes a `ProjectSettings\` set to copy from. Clicking **Create project** builds an
+   empty Universal 2D project outside the repo while the real one sits at `HR-ZeroDay\unity` with 370 sprites,
+   79 scripts and four asmdefs. Nothing on that page says so.
+
+**The fix:** one script that repairs and opens, and one that installs the pinned editor.
+`Setup-UnityProject.ps1` writes back any generated setting that is missing or empty
+(`ProjectVersion.txt`, `EditorBuildSettings.asset`, `ProjectSettings.asset`, `EditorSettings.asset`,
+`Packages\manifest.json`), creates `Assets\Scenes`/`Assets\Resources`/`Assets\Art`, adds the project to
+`%APPDATA%\UnityHub\projects-v1.json` **in the Hub's own shape** with a timestamped backup of that file taken
+first, refuses to open anything if the pinned editor version is absent, and starts the editor with
+`-logFile <repo>\unity-import.log` so a bad import leaves a file instead of a description of a progress bar.
+`Install-UnityEditor.ps1` reads the version out of the project and installs exactly that one through the Hub
+CLI (`--headless install --version ... --childModules`), never "the latest" -- a different editor rewrites
+`ProjectVersion.txt` and silently moves the whole project.
+
+`Reopen-UnityProject.ps1` was deleted in the same commit: two scripts that both claim to open Unity is how
+one of them goes stale.
+
+**Proven in the sandbox** against a gutted copy (settings deleted, `manifest.json` removed, a fake Hub list
+with one other project): it created the two missing settings, created the missing folders, reported
+`1 project(s) in the list` then `added it to the Hub list`, and on the second run reported `this project IS
+in the list` instead of adding a duplicate. It stops at `[FAIL] 6000.3.29f1 is NOT installed` on a machine
+without the editor, which is the correct answer and names the installer.
+
+**The rule:** when he says "help me set it up", the deliverable is the thing running, not a description of
+where to click. Only what genuinely cannot be scripted (an in-editor menu item) stays a click -- and that one
+is named, in order, with what it does.
