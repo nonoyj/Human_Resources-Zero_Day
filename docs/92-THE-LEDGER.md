@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.54 -- 2026-12-01.
+**Last updated:** v130.55 -- 2026-12-01.
 
 ---
 
@@ -239,7 +239,8 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.54 (rev 9: the mail painted in four inks, 7 new gates)** | **6,385,668** | `c8e8568dd96d9dac282b34f0af53ac1f0167128536694c3c34b588033597559b` | `1Cpx5rpOh9RvSSiL8FTBTM2P5vwJaLD6i` |
+| **v130.55 (rev 10: the plate's own copy of the count, killed and gated)** | **6,442,890** | `ed927a84c75723c9013e1c87bcb38bb924e4c679966f0aadf9d633b320f6709f` | `1loYrmYL5EMou82RU-94IAW61qN-C7Qnk` |
+| v130.54 (rev 9: the mail painted in four inks, 7 new gates) | 6,385,668 | `c8e8568dd96d9dac282b34f0af53ac1f0167128536694c3c34b588033597559b` | `1Cpx5rpOh9RvSSiL8FTBTM2P5vwJaLD6i` |
 | v130.53 (rev 8: the apply fixed, and the fix now reaches the copy that ships) | 6,371,077 | `c7b8104e252739d8321c360d297956361798f279a950c898e9ff0a29f1dbdf6e` | `1quxoa7O3GNQIQoDWorcIXyZOehoOvYPU` |
 | v130.52 (rev 7: the five failing gates fixed) | 6,363,171 | `9ae53bda...8beb7e3` | superseded -- the apply script crashed before printing its result (BUG-192) |
 | v130.51 (rev 6: COMPILES on his machine, 0 Errors) | 30,495,253 | `745914f28c5f1fdc7f531bcf1eae5724c7f01ffdaf2de5d14cc8cf3880f5b360` | `1RMqUG9-Rv8s1MVXYHq8seeIuo-NcGS3s` |
@@ -248,6 +249,10 @@ decisions and the pacing question below is the same decision seen from a differe
 | v130.51 (after BUG-180) | 29,142,517 | `7a7c6a68...8fdbf6` | superseded -- `function Git` recursed (BUG-181) |
 | v130.51 (after BUG-179) | 28,951,245 | `d9ae88ae...f7eb9` | superseded -- `git push` killed the block on stderr |
 | v130.51 (first upload) | 28,741,919 | `d0d48f13...0260f1` | superseded -- the scripts assumed Downloads |
+
+**THE PLATE IS CONFIRMED IN THE RIGHT PLACE** -- his screenshot of 2026-12-01 shows INBOX under ALERTS/HELP,
+top right, clear of the applicant. BUG-189 is closed by his eye, not by my arithmetic. The same screenshot
+showed `INBOX 0/2` on a day with two emails, which is BUG-197: the plate kept its own copy of the count.
 
 **A BUNDLE CANNOT CONTAIN ITS OWN HASH (BUG-191).** Until v130.52 the zip carried a copy of this repo's `.git`,
 so the artifact's hash changed with every commit -- including the commit that recorded the hash. Two rounds were
