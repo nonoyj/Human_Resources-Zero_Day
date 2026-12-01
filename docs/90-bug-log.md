@@ -5979,3 +5979,48 @@ has not verified is a worse check than none.
   prints one line per artifact and no keys.
 - **Prevention rule:** a screen name is a promise. Before reusing a name for a second screen, check whether the
   first screen is what the name says.
+
+---
+
+## BUG-218 -- the bundler could not build a bundle, and only a real PowerShell run said so
+
+- **Found:** 2026-12-01, when v130.60 was being packaged. **Severity: P0 for the delivery, invisible otherwise.**
+- **Symptom:**
+  ```
+  ==> writing the file manifest
+  Build-Bundle.ps1: Cannot convert argument "trimChars", with value: "\\", for "TrimStart" to type
+  "System.Char": "String must be exactly one character long."
+  ```
+  The bundle stops AFTER the 16 MB history bundle is written and BEFORE the zip exists.
+- **Root cause:** `scripts/Build-Bundle.ps1` line 181 was written in v130.56 as
+  `.TrimStart('\\', '/')` inside a single-quoted PowerShell string. Single quotes take backslashes literally,
+  so PowerShell 7 hands `\` to a `params char[]` overload and refuses it. Line 194 has the same call with ONE
+  backslash and is fine -- **the same file disagreed with itself four hundred lines apart.**
+- **Why no gate caught it:** the bundler is not a game gate. `check_powershell_syntax` had never RUN it and, in
+  this sandbox, had no `pwsh` to parse it with either; `check_publish` needs a bundle that this script makes.
+  The class is "a tool that only fails on the operator's machine, at the end of the round".
+- **Fixed:** both calls are `TrimStart([char[]]@('\', '/'))` -- explicit char array, no quoting ambiguity.
+- **Regression test:** the bundler now actually runs in the round (this one), and `check_powershell_syntax`
+  PARSES all 22 files with real pwsh 7.4.6 (installed under `~/.local/pwsh`, snapshot-excluded), proven by
+  planting an unterminated here-string and watching it fail.
+- **Prevention rule:** **the packaging script is a gate.** Any script a round depends on gets *executed* in that
+  round at least once, not just parsed -- and never on faith because it worked two rounds ago.
+
+## BUG-219 -- the version claim, and the truth about v130.58/v130.59
+
+- **Found:** 2026-12-01. **Severity: P2, a bookkeeping fault with a real consequence.**
+- **Symptom:** `docs/92` said v130.59's "game code **v130.57** (unchanged this round)". It was not unchanged:
+  the same ledger entry says v130.59 *fixed the address cut* and that `TextWrap.WrapAddress` "now breaks at
+  `@ . - _`". Both statements are in one section, and they cannot both be true.
+- **Root cause:** `BuildVersion` (the number the running game prints) is bumped only when someone remembers,
+  while the LEDGER names every tree that ships. So the tree moved twice and the constant did not, and the
+  round's own description was written from memory of the tree rather than from the constant.
+- **Why it matters:** the player's dump is the only provenance we have. If the constant is stale, "which code
+  did he run" becomes unanswerable -- the exact fault BUG-198 cost five rounds on.
+- **Fixed:** bumped to **130.60** for this round, which really does change the game (the help copy). The
+  ledger's v130.59 paragraph now says what is true: the constant was stale, the tree was two rounds ahead of
+  it.
+- **Regression test:** `check_build_version.py` compares the constant with the ledger's "Last updated" line,
+  and the suite prints the constant in its own line (`the state dump reads its own build number (130.60)`).
+- **Prevention rule:** the constant is bumped in the SAME commit as any change to `unity/Assets`, and the
+  ledger never describes a bundle's contents from memory.

@@ -178,7 +178,7 @@ S "writing the file manifest"
 $manifestPath = Join-Path $root 'bundle-manifest.sha256'
 $manifestLines = New-Object System.Collections.Generic.List[string]
 foreach ($f in $files) {
-    $rel = $f.FullName.Substring($root.Length).TrimStart('\\', '/') -replace '\\', '/'
+    $rel = $f.FullName.Substring($root.Length).TrimStart([char[]]@('\', '/')) -replace '\\', '/'
     if ($rel -eq 'bundle-manifest.sha256') { continue }   # a manifest cannot list itself -- it changes as it is written
     $h = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
     $manifestLines.Add("$h  $rel")
@@ -191,7 +191,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
 try {
     foreach ($f in $files) {
-        $rel = $f.FullName.Substring($root.Length).TrimStart('\', '/')
+        $rel = $f.FullName.Substring($root.Length).TrimStart([char[]]@('\', '/'))
         $entry = "HR-ZeroDay/" + ($rel -replace '\\', '/')
         [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $archive, $f.FullName, $entry, [System.IO.Compression.CompressionLevel]::Optimal)

@@ -61,7 +61,7 @@ Two gates that mattered, from the same run:
 | bundle | `HR-ZeroDay-bundle-v130.59.zip` -- 1,492 files |
 | sha256 | `d38bccf760226eff7685077bc75454b4eabf04571ffd69882efce874decebfd1` |
 | Drive | `1JPy4f2npu0j3b-_YITRsjqjJlSFawUki` -- the ONLY bundle on the drive, confirmed by listing |
-| game code | **v130.57** (unchanged this round; only the tree moved) |
+| game code | **v130.57 on the tube, and that was WRONG -- the tree had moved twice since 130.57 (the address wrap and the ~MORE cap). Corrected in v130.60: BUG-219 in `docs/90`. The bundle was sound; the number printed inside it was two rounds stale |
 | receipt | fetched anonymously `http=200, 22,476,786 B`, hash match; **the downloaded file was then run through `check_publish.py` against the tree: `PASS -- 1,492 files, none behind, none stale`**, extracted, and its gates run: `Build succeeded`, 0 warnings, `ALL TESTS PASSED` |
 
 v130.58 was published and was already correct, but `check_publish.py` was edited *after* the upload, so the
