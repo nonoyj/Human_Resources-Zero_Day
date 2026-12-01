@@ -49,10 +49,58 @@
 # Nothing below needs your hands until the gate log is in front of you.
 
 $ErrorActionPreference = 'Stop'
-$base   = (Get-Location).Path
-$zip    = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.51.zip'
+# ---- WHERE THINGS ARE, FOUND RATHER THAN ASSUMED (BUG-179) ----------------------------------------------
+# The first paste of this round died with "put HR-ZeroDay-bundle-v130.51.zip in Downloads first" -- and the
+# zip was not in Downloads. Browsers put downloads in Home\Downloads, in OneDrive\Downloads (Windows
+# redirects Downloads there when Known Folder Move is on), in the Desktop when dragged, and in a Temp folder
+# for their own session; and a console started "as administrator" has a DIFFERENT user profile than the one
+# that did the downloading. So the folders are SEARCHED, the newest match is used, and what was found is
+# printed. $repo is found the same way, because it is not always under the current directory either.
+$home_dirs = @()
+foreach ($b in @($env:USERPROFILE, $env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial)) {
+    if ($b) { foreach ($l in @('Downloads','Desktop','Documents')) { $home_dirs += (Join-Path $b $l) } }
+}
+$home_dirs += (Get-Location).Path
+$home_dirs += ([IO.Path]::GetTempPath())
+$root = if ($env:USERPROFILE) { Split-Path -Parent $env:USERPROFILE } else { $null }
+if ($root -and (Test-Path -LiteralPath $root)) {
+    Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $home_dirs += (Join-Path $_.FullName 'Downloads')
+        $home_dirs += (Join-Path $_.FullName 'Desktop')
+    }
+}
+$home_dirs = $home_dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique
+
+$zip = $null
+foreach ($d in $home_dirs) {
+    $hit = Get-ChildItem -LiteralPath $d -Filter 'HR-ZeroDay-bundle-v130.5*.zip' -File -ErrorAction SilentlyContinue |
+           Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($hit -and (-not $zip -or $hit.FullName -ne $zip)) {
+        if (-not $zip -or (Get-Item -LiteralPath $hit.FullName).LastWriteTime -gt (Get-Item -LiteralPath $zip).LastWriteTime) { $zip = $hit.FullName }
+    }
+}
+if (-not $zip) {
+    Write-Host '=== 0. the bundle ===' -ForegroundColor Cyan
+    Write-Host '  [FAIL] no HR-ZeroDay-bundle-v130.5*.zip found in:' -ForegroundColor Red
+    $home_dirs | ForEach-Object { Write-Host "         $_" }
+    Write-Host ''
+    Write-Host '  Download HR-ZeroDay-bundle-v130.51.zip from Drive, then run this block again.' -ForegroundColor Yellow
+    Write-Host '  If it is already on disk somewhere else, paste this instead, with your own path:' -ForegroundColor Yellow
+    Write-Host '      $zip = "C:\the\path\to\HR-ZeroDay-bundle-v130.51.zip"' -ForegroundColor Yellow
+    throw 'the bundle was not found -- see the folders listed above'
+}
+Write-Host "  bundle: $zip" -ForegroundColor Green
+Write-Host "  $([int]((Get-Item -LiteralPath $zip).Length/1MB)) MB, sha256 $((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash)" -ForegroundColor DarkGray
+if ((Get-Item -LiteralPath $zip).Length -lt 20MB) { throw "that zip is too small to be this round -- delete it and download again" }
+
+$repo = $null
+foreach ($cand in @((Get-Location).Path, (Split-Path -Parent (Get-Location).Path), $env:USERPROFILE)) {
+    if ($cand -and (Test-Path -LiteralPath (Join-Path $cand 'HR-ZeroDay\.git'))) { $repo = Join-Path $cand 'HR-ZeroDay'; break }
+    if ($cand -and (Test-Path -LiteralPath (Join-Path $cand '.git')) -and (Test-Path -LiteralPath (Join-Path $cand 'unity'))) { $repo = $cand; break }
+}
+if (-not $repo) { throw 'could not find your HR-ZeroDay clone (no HR-ZeroDay\.git and no .git+unity beside the current folder). cd to the folder that holds the clone and run this again.' }
+Write-Host "  repo:   $repo" -ForegroundColor Green
 $stage  = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.51'
-$repo   = Join-Path $base 'HR-ZeroDay'
 $log    = Join-Path $repo 'gate-v130.51.log'
 
 Write-Host ''
@@ -111,8 +159,7 @@ git -c user.name="HR" -c user.email="hr@local" commit -m "v130.51: A07 -- the ma
   robocopy only copies: a leftover sheet would not fail a gate, it would fail the EDITOR.
 - Gates: InboxGlassTests (11) replaces InboxPageTests (15); two of the eleven assert the sheet's absence
   and the switch's five call sites. InboxRulesTests now reads GlassLines.
-- RuntimeStateDump names which card the glass is printing, and reads version 130.51.
-2>&1 | Tee-Object -FilePath $log -Append
+- RuntimeStateDump names which card the glass is printing, and reads version 130.51." 2>&1 | Tee-Object -FilePath $log -Append
 git push origin front-end 2>&1 | Tee-Object -FilePath $log -Append
 git checkout main 2>&1 | Tee-Object -FilePath $log -Append
 git merge --ff-only front-end 2>&1 | Tee-Object -FilePath $log -Append

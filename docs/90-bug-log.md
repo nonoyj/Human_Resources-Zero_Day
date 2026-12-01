@@ -4805,3 +4805,50 @@ against the real file before the gate shipped.
 **Rules for the project, from this bug:** a surface is a design decision, not a rendering detail, and it is the
 player's to make -- I built an inbox page because pages were what I had. When he names a surface, the old one is
 **deleted**, not hidden, and a gate is added that fails if it comes back.
+
+---
+
+## BUG-179 -- "put the zip in Downloads first": an instruction that can only be got wrong
+
+**Reported 2026-12-01, first paste of v130.51.** The console stopped at line 3:
+
+```
+put [HR-ZeroDay-bundle-v130.51.zip](http://HR-ZeroDay-bundle-v130.51.zip) in Downloads first
+    + CategoryInfo : OperationStopped ... RuntimeException
+```
+
+**Two faults in one screenshot, and only one of them was his.** The `[name](http://name)` is a chat client
+linkifying a filename when the player pasted my message back -- it reached PowerShell only as text inside my own
+`throw` message, and it says nothing about the machine. Underneath it, `OperationStopped` is real: `Test-Path`
+did not find the file.
+
+**Why it was not in `Downloads`.** My block assumed `Downloads\HR-ZeroDay-bundle-v130.51.zip`:
+
+* Windows 11 with OneDrive **Known Folder Move** redirects `Downloads` to `OneDrive\Downloads`;
+* a browser set to ask puts the file where it was clicked, often the Desktop;
+* a session-temp download stays in `%TEMP%`;
+* and a console started **"Run as administrator"** has a different `$env:USERPROFILE` than the account that did
+  the downloading -- `Test-Path` searches the admin's folders, the file sits in yours. That failure is identical,
+  in a log, to a wrong-folder failure.
+
+**The fix is to delete the instruction, not to repeat it more loudly.** Both scripts now **search**: every
+download folder under `$env:USERPROFILE`, `$env:OneDrive`, `$env:OneDriveConsumer`, `$env:OneDriveCommercial`,
+`$env:PUBLIC`, `%TEMP%`, the current directory, and every other user's `Downloads`/`Desktop` under `C:\Users`.
+`HR-ZeroDay-bundle-v130.5*.zip` is matched, the **newest** wins, and the chosen path plus its sha256 are printed
+before anything is touched. `$repo` is found the same way (a `HR-ZeroDay` folder with a `.git` inside, or a
+`.git`+`unity` beside the current folder) and printed. If nothing is found, the failure **lists the folders it
+searched**, so the next message is about the disk rather than about the instruction. `RUN-v130.51.ps1` also takes
+`-Bundle <path>`, carried across the `-NoExit` re-launch through `$env:HRD_BUNDLE`, because a re-launched console
+is a new process and would otherwise ignore the path given to the first one.
+
+**Two latent defects found while fixing it, neither reported by him:**
+
+1. The short block's commit message had lost its closing `"` on an earlier edit -- `git commit -m` would have
+   swallowed the rest of the file as message text and the push would never have run.
+2. `Test-Path (Join-Path $cand 'HR-ZeroDay\\.git')` contains a **literal** double backslash, because inside
+   single quotes PowerShell does not unescape. It would never have matched. Now
+   `Join-Path (Join-Path $cand 'HR-ZeroDay') '.git'`.
+
+**The rule this adds:** a handover may not depend on a folder the player has to populate. Every path it needs is
+either **found** or **printed**, and a failure names what it looked for and where. "Put the file here first" is
+not a step; it is a chance to fail with no information.

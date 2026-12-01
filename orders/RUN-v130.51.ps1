@@ -65,6 +65,14 @@
 
 
 
+# ---- BUG-179: an explicit path, so the search below never has to be argued with twice. -------------------
+#     The param block must be the first executable statement, which is why it sits here and not at the top
+#     of the file; the help comment above it is not executable.
+param(
+    [string] $Bundle = ''
+)
+if ($Bundle) { $env:HRD_BUNDLE = $Bundle } else { $Bundle = $env:HRD_BUNDLE }
+
 $ErrorActionPreference = 'Stop'
 
 # ---- BUG-049 (carried since v130.8): THE WINDOW THAT CLOSES HAS NO REPORT -------------------------------------
@@ -75,6 +83,9 @@ $ErrorActionPreference = 'Stop'
 if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)) {
     try {
         $env:HRD_IN_WINDOW = '1'
+        # the -NoExit window is a NEW process: an explicit -Bundle has to be handed to it as an env var, or the
+        # second window would ignore the path you gave the first one and search again.
+        if ($Bundle) { $env:HRD_BUNDLE = $Bundle }
         Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit', '-NoProfile', '-ExecutionPolicy',
             'Bypass', '-File', ('"' + $PSCommandPath + '"'))
         Write-Host ''
@@ -92,7 +103,6 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.51.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
 $stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.51'
 
@@ -100,9 +110,69 @@ function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
 function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
-# ---------------------------------------------------------------- 0. the bundle is the one I built
-Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.51 zip in Downloads, or edit `$zip)" }
+# ---------------------------------------------------------------- 0. FIND THE BUNDLE, wherever it landed
+#
+# BUG-179: the first paste of this round died with
+#
+#     put HR-ZeroDay-bundle-v130.51.zip in Downloads first
+#
+# and the zip was NOT in Downloads. A person who downloads a file from a browser gets it wherever that browser
+# puts downloads -- Home\Downloads, OneDrive\Downloads (Windows silently redirects the Downloads folder to
+# OneDrive when Known Folder Move is on), a Temp folder for the browser's own session, or the Desktop where
+# they dragged it. Telling them to move it is a step that can be got wrong and gives no information when it is.
+# So: look in every place a download actually lands, take the NEWEST match, and print which one was used --
+# including, when nothing is found, the folders that were searched, so the message is about the machine rather
+# than about the instruction.
+Step "looking for the bundle"
+if ($Bundle) {
+    if (Test-Path -LiteralPath $Bundle) { $zip = (Get-Item -LiteralPath $Bundle).FullName; Ok "using the path you gave: $zip" }
+    else { Write-Host "  [warn] -Bundle points at something that is not there: $Bundle -- searching instead" -ForegroundColor Yellow }
+}
+$names   = @('HR-ZeroDay-bundle-v130.51.zip', 'HR-ZeroDay-bundle-v130.5*.zip', 'HR-ZeroDay-bundle-v130.zip')
+$bases   = @($base)
+if ($env:OneDrive)          { $bases += $env:OneDrive }
+if ($env:OneDriveConsumer)  { $bases += $env:OneDriveConsumer }
+if ($env:OneDriveCommercial) { $bases += $env:OneDriveCommercial }
+if ($env:PUBLIC)             { $bases += $env:PUBLIC }
+$leafs   = @('Downloads', 'Desktop', 'Documents', 'OneDrive\Desktop', 'OneDrive\Downloads')
+$dirs    = @()
+foreach ($b in $bases) { foreach ($l in $leafs) { $dirs += (Join-Path $b $l) } }
+$dirs += (Join-Path ([IO.Path]::GetTempPath()) '')
+$dirs += $base
+$dirs += (Get-Location).Path
+# ---- AND THE OTHER USERS' FOLDERS, because of the one case the list above cannot guess: a console started
+# with "Run as administrator" has a DIFFERENT $env:USERPROFILE than the account that downloaded the file. The
+# download is in yours; the search is running in the administrator's. That is a wrong-profile bug that looks
+# exactly like a wrong-folder bug, and it is worth four lines to never see it again.
+$root = Split-Path -Parent $base
+if (Test-Path -LiteralPath $root) {
+    Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $dirs += (Join-Path $_.FullName 'Downloads')
+        $dirs += (Join-Path $_.FullName 'Desktop')
+    }
+}
+$dirs  = $dirs | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique
+
+foreach ($d in $dirs) {
+    if (-not (Test-Path -LiteralPath $d)) { continue }
+    foreach ($n in $names) {
+        $hit = Get-ChildItem -LiteralPath $d -Filter $n -File -ErrorAction SilentlyContinue |
+               Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($hit -and (-not $zip -or $hit.LastWriteTime -gt (Get-Item -LiteralPath $zip).LastWriteTime)) { $zip = $hit.FullName }
+    }
+}
+if (-not $zip) {
+    Write-Host '  [FAIL] no HR-ZeroDay-bundle-v130.5*.zip in any of these folders:' -ForegroundColor Red
+    $dirs | ForEach-Object { Write-Host "         $_" }
+    Write-Host ''
+    Write-Host '  Two ways forward, both one line:' -ForegroundColor Yellow
+    Write-Host '    a) if the download is somewhere else, run this script again with the path:'
+    Write-Host '         & "<path to this script>" -Bundle "C:\where\ever\HR-ZeroDay-bundle-v130.51.zip"'
+    Write-Host '    b) or just download it again -- the browser will put it in the folder it lists above.'
+    exit 1
+}
+Ok "found $zip"
+Write-Host "  ($([int]((Get-Item -LiteralPath $zip).Length/1MB)) MB, written $((Get-Item -LiteralPath $zip).LastWriteTime))" -ForegroundColor DarkGray
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
