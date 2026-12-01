@@ -33,6 +33,7 @@ internal static class Program
         lines.AddRange(LetterViewTests.RunAll());      // paperwork: wrap, paginate, flag scoring
         lines.AddRange(HelpPageTests.Run());           // v130.28: the help page draws, fits, and has a way out
         lines.AddRange(InboxGlassTests.Run());        // v130.51, A07: the day's mail on the CRT, and the switch
+        lines.AddRange(MailScreenTests.Run());         // v130.54, A32: the mail reads as a mail client
         lines.AddRange(InboxRuleGates.Run());          // v130.50, A07: selection, fairness, and the prices
         lines.AddRange(InboxLoaderTests.Run());        // v130.50, A07: the fifteen files, and the mirror
         lines.AddRange(PageTests.Run());               // v130.32: the WHOLE FRAME, and the router's own press path

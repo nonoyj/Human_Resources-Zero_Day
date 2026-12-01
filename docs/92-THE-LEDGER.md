@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.52 -- 2026-12-01.
+**Last updated:** v130.54 -- 2026-12-01.
 
 ---
 
@@ -239,7 +239,8 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.53 (rev 8: the apply fixed, and the fix now reaches the copy that ships)** | **6,371,077** | `c7b8104e252739d8321c360d297956361798f279a950c898e9ff0a29f1dbdf6e` | `1quxoa7O3GNQIQoDWorcIXyZOehoOvYPU` |
+| **v130.54 (rev 9: the mail painted in four inks, 7 new gates)** | **6,385,668** | `c8e8568dd96d9dac282b34f0af53ac1f0167128536694c3c34b588033597559b` | upload pending |
+| v130.53 (rev 8: the apply fixed, and the fix now reaches the copy that ships) | 6,371,077 | `c7b8104e252739d8321c360d297956361798f279a950c898e9ff0a29f1dbdf6e` | `1quxoa7O3GNQIQoDWorcIXyZOehoOvYPU` |
 | v130.52 (rev 7: the five failing gates fixed) | 6,363,171 | `9ae53bda...8beb7e3` | superseded -- the apply script crashed before printing its result (BUG-192) |
 | v130.51 (rev 6: COMPILES on his machine, 0 Errors) | 30,495,253 | `745914f28c5f1fdc7f531bcf1eae5724c7f01ffdaf2de5d14cc8cf3880f5b360` | `1RMqUG9-Rv8s1MVXYHq8seeIuo-NcGS3s` |
 | v130.51 (rev 4) | 29,954,675 | `394dafad...99045f` | superseded -- six compile errors, found by the player's first build |

@@ -5160,9 +5160,9 @@ and read the compiler** -- no static check in this repo replaces `dotnet build`.
 
 ---
 
-## BUG-186 -- the reading line counted the wrong half of its fraction
+## the reading line counted the wrong half of its fraction
 
-**CLOSED 2026-12-01 (fixed; awaiting his re-run).**
+**CLOSED 2026-12-01 -- VERIFIED ON HIS MACHINE (`ALL TESTS PASSED`).**
 
 `InboxRules.ReadingLine` returned `Count - Unanswered`, which is the number of emails *already answered*. A fresh
 day's desk therefore read **`INBOX 0/1`** -- "nothing to do" -- and the number counted *up* as the player worked
@@ -5180,9 +5180,9 @@ gate says. Fixed in the rule, gate untouched.
 
 ---
 
-## BUG-187 -- a measurement that trusted the test double instead of the font
+## a measurement that trusted the test double instead of the font
 
-**CLOSED 2026-12-01 (fixed; awaiting his re-run).**
+**CLOSED 2026-12-01 -- VERIFIED ON HIS MACHINE (`ALL TESTS PASSED`).**
 
 `InboxGlass.Columns` measured the glass by `glyphs.Pitch`. The shipped font does not report a pitch; the *test
 double* `HelpPageTests.Atlas` reports `Pitch == CellW` **on purpose**, so that BUG-135 (type welded together, no
@@ -5200,9 +5200,9 @@ shipped artefact* read a number off one.
 
 ---
 
-## BUG-188 -- `System.Text.Json` silently ignored every field on `InboxItem`
+## `System.Text.Json` silently ignored every field on `InboxItem`
 
-**CLOSED 2026-12-01 (fixed; awaiting his re-run).**
+**CLOSED 2026-12-01 -- VERIFIED ON HIS MACHINE (`ALL TESTS PASSED`).**
 
 His run: `FAIL inbox_template_no_id  email_credential_request.json`. The file was correct -- `id`, `kind`, `from`,
 `subject`, `body` all present and valid. The shipped loader accepted it. The game read it fine.
@@ -5226,9 +5226,9 @@ read a field out of it. `Deserialize` returning non-null is not evidence of anyt
 
 ---
 
-## BUG-189 -- the INBOX plate was drawn across the applicant's face
+## the INBOX plate was drawn across the applicant's face
 
-**CLOSED 2026-12-01 (fixed; awaiting his re-run).** From the frame gate: `Inbox intrudes on the play band (the
+**CLOSED 2026-12-01 -- VERIFIED ON HIS MACHINE (`ALL TESTS PASSED`).** From the frame gate: `Inbox intrudes on the play band (the
 applicant's face)`. From the player, first: *"inbox button is in the middle"*.
 
 The plate was placed at `x 120, y 54` in v130.50 with the reasoning "a desk object may not cross x 120". True, and
@@ -5350,3 +5350,77 @@ one byte to either file fails it). Root was the newer copy; it was copied over `
 
 **Rule:** when one file is packaged from two paths, the paths are one artifact and must be gated as one. A
 divergence is not untidiness, it is a fix that cannot reach the player.
+
+---
+
+## BUG-186..189 CLOSED BY HIS RUN, 2026-12-01
+
+```
+dotnet run -c Release --project tools\CoreTests
+Build succeeded in 11.4s
+...
+ALL TESTS PASSED
+```
+
+The five lines that had failed are now in his output as:
+
+```
+PASS  the glass is 175x116: 25 columns, 11 rows, read from the shipped layout   (was: 35 columns)
+PASS  a hostile email always appears beside the safe mail it imitates            (was: seed 2 day 4 orphan)
+PASS  the reading line counts the mail still to answer                          (was: 'INBOX  0/2')
+PASS  all 15 shipped templates load and are fair (8 real, 7 hostile)            (was: no_id)
+PASS  every object sits on the frame's edge and none enters the play band       (was: Inbox in the band)
+```
+
+**What the five had in common, and it is the thing worth keeping:** not one of them was a bug in the feature. They
+were, in order: a measurement that trusted its own test stand-in; a rule that picked a second hostile email
+without checking it could be taught from; a number that counted the opposite of what it claimed; a gate whose JSON
+reader could not see fields; and a rectangle checked on one edge instead of all four. Every one is the same shape --
+*the thing that was supposed to be checking was the thing that was wrong* -- which is why they all survived a round
+of green gates and why his `dotnet run` found them in ninety seconds.
+
+---
+
+## BUG-194 -- a test file nothing compiled would have been invisible
+
+**CLOSED 2026-12-01 (v130.54), caught before it shipped.** `CoreTests.csproj` sets
+`<EnableDefaultCompileItems>false</EnableDefaultCompileItems>` and then lists all ~40 test files by hand. A new
+`MailScreenTests.cs` that is written but not added to that list is **never built, never run, and absent from the
+runner's output** -- the round looks covered and is not.
+
+This is BUG-185 wearing a different hat: that one was "the gates never compiled the code they run"; this one is
+"the new gate was never compiled at all". The difference is that BUG-185 needed his compiler to find, and this
+one was found by asking "what has to be true for this file to run?"
+
+**Gate:** `check_project_files.py` now reports `TestFileNotCompiled` for any `.cs` in `tools/CoreTests` that
+defines `Run()`/`RunAll()` and is not in a `<Compile Include>` (globs are skipped). Proven by deleting the line
+and watching it fail, then restoring it.
+
+---
+
+## BUG-195 -- the screened email grew a row the moment it was answered
+
+**CLOSED 2026-12-01 (v130.54), found by porting the new layout.** `PaintedAnswerLines` filters blank rows, so the
+unanswered answer block printed ONE row (`PRESS REFUSE` + the dropped blank) and the answered block printed TWO.
+The screen was therefore 10 rows before a verdict and 11 after: **the mail jumped up a row the instant the player
+judged it**, on the same sheet, under the same eye.
+
+The block's own doc comment has said since v130.50 that it is "padded to two rows so the mail does not shift under
+the player's eye when he answers". Nothing enforced it, and the painter called the filtering variant.
+
+Fixed by using `AnswerLines` and padding to `AnswerRowsReserved`, so both states are 11 rows. Verified across all
+15 shipped emails, every sheet, both states: **0 violations**.
+
+**Rule:** a comment that promises a layout invariant is a gate that has not been written yet.
+
+---
+
+## BUG-196 -- two functions computed the mail's row budget
+
+**CLOSED 2026-12-01 (v130.54).** `SheetCount` paginated with `GlassContentRows`; the painter laid out with its own
+copy of the same sum written separately inside `MailLines`. Both produced 7 on the shipped glass, by luck -- they
+were the same arithmetic typed twice. `GlassContentRows` now delegates to `MailContentRows`, so paging and painting
+ask the same function, and a change to one cannot leave the other behind.
+
+Same shape as BUG-187 (a measurement and a constant drifting apart) and BUG-193 (two copies of one artifact). It
+is the most common defect in this project by a wide margin: **one number, one owner.**

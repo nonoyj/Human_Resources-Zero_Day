@@ -52,23 +52,38 @@ namespace HRZeroDay.Game.Desk
             int cols = Columns(w, glyphs);
             int rows = Rows(h, glyphs);
             int firstRow = InboxRules.GlassFirstRow;
-            var lines = InboxRules.GlassLines(day, cols, firstRow, rows);
+            var lines = InboxRules.MailLines(day, cols, rows);
 
             int painted = 0;
             for (int r = 0; r < lines.Count; r++)
             {
                 int row = firstRow + r;
                 if (row >= rows) break;
-                string text = lines[r] ?? string.Empty;
-                // the heading is the tube's dim ink, the answer block is its loud ink, the mail is its text ink:
-                // three ranks, the same three the card uses, so one screen does not invent a fourth hierarchy
-                Color32 c = ink;
-                if (r == 0) c = dim;
-                else if (text.StartsWith("PRESS ") || text.StartsWith("ANSWER ")) c = loud;
-                else if (text.StartsWith("ADDR")) c = loud;      // the address is where the tell lives
-                painted += Row(buffer, w, h, row, text, cols, glyphs, c);
+                string text = lines[r].Text ?? string.Empty;
+                // THE RANK PICKS THE INK. The ladder lives in InboxRules (RankHeading..RankAnswer) so the painter
+                // and the layout cannot disagree about which line is which -- the old version decided by matching
+                // the START of the string ("PRESS ", "ADDR"), which meant a one-word edit to a label silently
+                // demoted the row to body ink. Ranks are assigned where the row is built, and there is no
+                // string matching left in this file.
+                painted += Row(buffer, w, h, row, text, cols, glyphs, InkFor(lines[r].Rank, ink, dim, loud));
             }
             return painted;
+        }
+
+        /// <summary>
+        /// ONE LADDER, THREE INKS. The tube has exactly three ranks of type -- its dim, its text, its signal -- the
+        /// same three the applicant's card uses, so this screen invents no fourth. Higher rank = louder, and the
+        /// two ends are fixed: a heading is the quietest thing on the glass and the answer block is the loudest,
+        /// because the answer block is the only row the player must ACT on.
+        /// </summary>
+        public static Color32 InkFor(int rank, Color32 ink, Color32 dim, Color32 loud)
+        {
+            if (rank <= InboxRules.RankHeading) return dim;      // the heading
+            if (rank == InboxRules.RankRule) return dim;         // the rules: structure, not copy
+            if (rank == InboxRules.RankLabel) return dim;        // FROM / ADDR / SUBJ
+            if (rank == InboxRules.RankAnswer) return loud;      // PRESS ... / ANSWER ...
+            if (rank == InboxRules.RankAddress) return loud;     // the address is where the tell lives
+            return ink;                                          // names, subjects, the body
         }
 
         /// <summary>

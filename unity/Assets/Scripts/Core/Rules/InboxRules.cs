@@ -501,8 +501,10 @@ namespace HRZeroDay.Core.Rules
         /// <summary>The rows of mail a glass page holds, once its heading and answer block are taken off.</summary>
         public static int GlassContentRows(int firstRow, int rows)
         {
-            int room = rows - firstRow - 1 - AnswerRowsReserved;     // the heading row, then the answer block
-            return room < 1 ? 1 : room;
+            // ONE BUDGET. This used to compute its own copy of the sum, and `SheetCount` paginated with THIS one
+            // while the painter laid out with that one -- two formulas that happened to agree at 7. Now the
+            // screen owns the number and paging asks it, so a future change to either cannot split them.
+            return MailContentRows(rows);
         }
 
         /// <summary>
@@ -569,46 +571,178 @@ namespace HRZeroDay.Core.Rules
         /// -- because the SHEETS ARE THE MAIL'S, not the surface's: turning the glass must walk exactly the pages
         /// the letter would have, or the player learns two different shapes for one email.
         /// </summary>
-        public static List<string> GlassLines(InboxDay day, int cols, int firstRow, int rows)
+        // ------------------------------------------------------------------ THE MAIL SURFACE (v130.54, A32)
+        //
+        // The player: "make it like a real email screen but above all it works." The second half was the
+        // instruction; this block is an honest attempt at the first half, and it records what the glass cannot do.
+        //
+        // WHAT WAS WRONG, and it is not a guess: the mail was ONE STREAM of rows -- sender, address, subject, a
+        // blank, the body -- wrapped to 25 columns and painted in a SINGLE INK. His screenshot shows the result: a
+        // wall of pale text with nothing saying where the sender stops and the mail begins, because nothing
+        // distinguished the rows. Three ranks of ink existed on the tube and the mail used one of them.
+        //
+        // WHAT WAS TRIED AND REFUSED, MEASURED. The obvious mail-client layout -- a fixed header block with a
+        // label gutter, two rules, then the body:
+        //
+        //     0 INBOX 1/1 1/6       1 --------------
+        //     2 FROM Operations Desk
+        //     3 ADDR ops.desk@company-hr.
+        //     4 SUBJ ACTION REQUIRED: quo
+        //     5 --------------
+        //     6 ..body..             7 ..body..            8 --------------
+        //     9 PRESS REFUSE        10
+        //
+        // Ported faithfully and run against the shipped content before any C# changed. It is WORSE, twice over:
+        //
+        //   * a 5-column gutter plus three fixed rows leaves TWO body rows, so a 12-line email pages in SIX
+        //     sheets instead of three. Six pages of two lines is not a mail client, it is a stutter.
+        //   * the address prints as `ops.desk@company-hr.` -- the domain TAIL is cut off, and the tail is exactly
+        //     where the tell lives (`company-hr.examp1e`, one character swapped). The layout would have hidden
+        //     the single thing the player is reading the header FOR.
+        //
+        // The second failure is fatal on its own, and no amount of restyling fixes it: 25 columns cannot hold a
+        // 5-column gutter and a 35-character address at the same time. So the header stays in the CONTINUOUS
+        // WRAP it already had -- which is what lets an address wrap across two rows and stay whole -- and what
+        // this block adds is the two things the glass CAN afford:
+        //
+        //   1. A RULE under the heading, so the screen has a top edge the way a mail pane does, and the body is
+        //      visibly the mail rather than more of the preamble.
+        //   2. A RANK ON EVERY ROW, so the sender's name, the address, the subject and the body are painted in
+        //      DIFFERENT INKS instead of one. Rank is assigned where the row is BUILT; the painter maps it to a
+        //      palette colour. The old painter decided ink by matching the start of the string ("PRESS ", "ADDR"),
+        //      which meant editing a label silently demoted its row.
+        //
+        // WHAT IS DELIBERATELY STILL NOT BUILT: a LIST of the day's mail. Three emails, a three-item list, on a
+        // glass that would give two rows to the body. A/D and PREV/NEXT already turn through the day. If the day
+        // grows past three, this comment is where to notice that the arithmetic has changed.
+
+        /// <summary>
+        /// THE INK LADDER. Higher rank = louder. One place, so the painter and the layout cannot disagree about
+        /// which row is which -- see InboxGlass.InkFor for the mapping to the tube's three inks.
+        /// </summary>
+        public const int RankHeading = 0, RankRule = 1, RankLabel = 2, RankName = 3, RankAddress = 4,
+                         RankSubject = 5, RankBody = 6, RankAnswer = 7;
+
+        /// <summary>One row of the mail surface: the words, and how loud they are.</summary>
+        public sealed class MailRow
         {
-            var lines = new List<string>();
+            public string Text;
+            /// <summary>One of the Rank* constants. The painter owns the palette; this owns the ordering.</summary>
+            public int Rank;
+            public MailRow(string text, int rank) { Text = text; Rank = rank; }
+        }
+
+        /// <summary>The rule a mail pane puts under its title bar. Drawn, not typed from a glyph.</summary>
+        public const char RuleChar = '-';
+
+        /// <summary>The rule's own row, directly under the heading: row 1 of the glass.</summary>
+        public const int MailRuleRow = 1;
+
+        /// <summary>The heading, the rule, then the content, then the answer block. No other fixed rows.</summary>
+        public static int MailContentRows(int rows)
+        {
+            int room = rows - 1 - 1 - AnswerRowsReserved;     // heading, rule, answer block
+            return room < 1 ? 1 : room;
+        }
+
+        /// <summary>The row the answer block starts on, derived so it cannot drift from MailContentRows.</summary>
+        public static int AnswerRowFor(int rows) { return rows - AnswerRowsReserved; }
+
+        /// <summary>
+        /// THE SCREEN. One sheet of one email, as rows carrying their own ink rank. `cols` and `rows` are the
+        /// glass measured from the shipped font by the caller (InboxGlass.Columns / Rows).
+        /// </summary>
+        public static List<MailRow> MailLines(InboxDay day, int cols, int rows)
+        {
+            var lines = new List<MailRow>();
             if (day == null || day.Count == 0 || day.Current == null)
             {
-                lines.Add(Fit(PageTitle, cols));
-                lines.Add(Fit("NO MAIL TODAY.", cols));
+                lines.Add(new MailRow(Fit(PageTitle, cols), RankHeading));
+                lines.Add(new MailRow(Fit(new string(RuleChar, cols), cols), RankRule));
+                lines.Add(new MailRow(Fit("NO MAIL TODAY.", cols), RankBody));
                 return lines;
             }
+
             var item = day.Current;
-            var answer = PaintedAnswerLines(day);
             int sheets = SheetCount(day);
             int sheet = day.Sheet < 0 ? 0 : (day.Sheet >= sheets ? sheets - 1 : day.Sheet);
 
             string heading = PageTitle + " " + (day.Index + 1).ToString() + "/" + day.Count.ToString();
             if (sheets > 1) heading += " " + (sheet + 1).ToString() + "/" + sheets.ToString();
-            if (sheet > 0) heading += " >>";
-            lines.Add(Fit(heading, cols));
+            lines.Add(new MailRow(Fit(heading, cols), RankHeading));
+            lines.Add(new MailRow(Fit(new string(RuleChar, cols), cols), RankRule));
 
-            // the content, wrapped to the GLASS's width -- this is the one place the surface changes the wrap,
-            // and it is why the lines are computed here and not by the glass
-            var content = GlassContent(item, cols);
-
+            // THE CONTENT, ranked per row. Same wrap as before -- an address still wraps whole across two rows,
+            // which is why the tell survives. HeaderLines() emits FROM/ADDR/SUBJ; each is given its own rank here.
+            int room = MailContentRows(rows);
             int start = 0;
-            for (int i = 0; i < sheet; i++) start += GlassContentRows(firstRow, rows);
-            int room = GlassContentRows(firstRow, rows);
+            for (int i = 0; i < sheet; i++) start += room;
+            var content = RankedContent(item, cols);
             int printed = 0;
             for (int i = start; i < content.Count && printed < room; i++, printed++)
-                lines.Add(Fit(content[i], cols));
-            if (start + printed < content.Count && lines.Count > 0)
-            {
-                int last = lines.Count - 1;
-                const string tail = " ~MORE";
-                int keep = cols - tail.Length;
-                string cut = lines[last] ?? string.Empty;
-                if (cut.Length > keep) cut = cut.Substring(0, keep).TrimEnd();
-                lines[last] = Fit(cut + tail, cols);
-            }
-            foreach (var a in answer) lines.Add(Fit(a, cols));
+                lines.Add(content[i]);
+            // a sheet is always the same height: the body pads rather than the block moving up
+            if (printed == 0) { lines.Add(new MailRow(string.Empty, RankBody)); printed = 1; }
+            while (printed < room) { lines.Add(new MailRow(string.Empty, RankBody)); printed++; }
+
+            // THE ANSWER BLOCK, ALWAYS TWO ROWS, ALWAYS LAST. `AnswerLines` (not PaintedAnswerLines) is used on
+            // purpose: the unanswered block is ["PRESS REFUSE", ""] and the answered one is ["ANSWER ...", the
+            // receipt's first line]. Filtering the blank -- which is what the painter used to do -- made the
+            // screen TEN rows when unanswered and ELEVEN when answered, so every email grew a row the instant the
+            // player judged it. Measured while porting this layout; the block's own doc comment has warned about
+            // the shift since v130.50 and nothing enforced it.
+            var answer = AnswerLines(day);
+            for (int i = 0; i < AnswerRowsReserved; i++)
+                lines.Add(new MailRow(Fit(i < answer.Count ? answer[i] : string.Empty, cols), RankAnswer));
             return lines;
+        }
+
+        /// <summary>
+        /// The content stream with a rank per row: the three header rows carry their own ranks, the blank spacer
+        /// and every body row carry RankBody. Wrapping stays the ORIGINAL single stream, so the row budget and
+        /// the pagination are byte-for-byte what they were -- only the ink changes.
+        /// </summary>
+        public static List<MailRow> RankedContent(InboxItem item, int cols)
+        {
+            var rows = new List<MailRow>();
+            if (item == null) return rows;
+            var heads = HeaderLines(item);
+            var ranks = new[] { RankName, RankAddress, RankSubject };
+            for (int i = 0; i < heads.Count; i++)
+                foreach (var w in TextWrap.Wrap(heads[i], cols))
+                    rows.Add(new MailRow(Fit(w, cols), i < ranks.Length ? ranks[i] : RankBody));
+            rows.Add(new MailRow(string.Empty, RankBody));
+            foreach (var b in BodyLines(item))
+                rows.Add(new MailRow(Fit(b, cols), RankBody));
+            return rows;
+        }
+
+        /// <summary>
+        /// DOES THE ADDRESS SURVIVE THE SCREEN? Not "does it fit one row" -- it does not, and it does not need to:
+        /// the wrap puts it on two rows and keeps every character. This asks the question that actually matters:
+        /// is the LAST LABEL of the domain printed somewhere the player can read it? The tell for a lookalike is
+        /// one character at the end of the domain, so a screen that truncates it is an unfair screen.
+        /// </summary>
+        public static bool AddrIsWhole(InboxItem item, int cols)
+        {
+            if (item == null) return true;
+            string addr = (item.fromAddress ?? string.Empty).Trim();
+            if (addr.Length == 0) return true;
+            string printed = string.Empty;
+            foreach (var w in TextWrap.Wrap(addr, cols)) printed += w;
+            return printed.IndexOf(addr, System.StringComparison.Ordinal) >= 0;
+        }
+        /// <summary>
+        /// THE SAME SCREEN AS PLAIN STRINGS. Kept because a page of mail is still READ as text by the gates that
+        /// check the words fit, the answer block is present, and nothing is silently dropped -- those questions are
+        /// about the copy, not about the ink. The painter uses MailLines (it needs the ranks); everything that only
+        /// needs to know what the screen SAYS uses this. One screen, two views, no second layout to keep in step.
+        /// </summary>
+        public static List<string> GlassLines(InboxDay day, int cols, int firstRow, int rows)
+        {
+            var text = new List<string>();
+            foreach (var row in MailLines(day, cols, rows)) text.Add(row.Text ?? string.Empty);
+            return text;
         }
 
         /// <summary>

@@ -104,6 +104,7 @@
          refuses a file is here. -->
     <Compile Include="InboxLoaderTests.cs" />
     <Compile Include="InboxGlassTests.cs" />
+    <Compile Include="MailScreenTests.cs" />
     <!-- v130.32: the page gates. They paint the whole frame through GameHudObjects.PaintPage and drive the
          router's own press path, because v130.31's gates asked the rules and the player's screenshots proved
          the rules were not the question. -->

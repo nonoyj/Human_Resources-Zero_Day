@@ -89,6 +89,50 @@ def included_paths(path, text):
     return rows
 
 
+
+# ----------------------------------------------------------------------------------------------
+# THE UNCOMPILED TEST RULE (v130.54, BUG-194).
+#
+# `CoreTests.csproj` sets <EnableDefaultCompileItems>false</EnableDefaultCompileItems> and then lists every
+# test file by hand. So a test file that exists on disk and is NOT in that list is never compiled: it cannot
+# fail, it cannot pass, and it will not appear in the runner's output. Writing `MailScreenTests.cs` in v130.54
+# and remembering to add it is exactly the kind of remembering that BUG-185 already proved this project
+# cannot do.
+#
+# A gate nobody runs is worse than no gate: it makes the round FEEL covered.
+def uncompiled_test_rows(path, text):
+    import re
+    if not path.endswith("CoreTests.csproj"):
+        return []
+    base = os.path.dirname(path)
+    try:
+        tree = ET.fromstring(text)
+    except ET.ParseError:
+        return []
+    listed = set()
+    for node in tree.iter():
+        if node.tag.endswith("Compile") and node.get("Include"):
+            inc = node.get("Include").replace("\\", "/")
+            if any(ch in inc for ch in "*?"):
+                continue                     # a glob: covered, nothing to compare
+            listed.add(os.path.normpath(os.path.join(base, inc)))
+    rows = []
+    for name in sorted(os.listdir(base)):
+        if not name.endswith(".cs"):
+            continue
+        full = os.path.normpath(os.path.join(base, name))
+        if full in listed:
+            continue
+        # only test-shaped files matter; a helper compiled via the Core glob is legitimately absent
+        with open(full, encoding="utf-8-sig") as fh:
+            body = fh.read(4000)
+        if "static IEnumerable<string> Run" not in body and "static IEnumerable<string> RunAll" not in body:
+            continue
+        rows.append((path, 1, 0, "TestFileNotCompiled",
+                     "%s defines a Run()/RunAll() gate suite but is NOT in this project's <Compile> list, so it "
+                     "is never built and never run. Add <Compile Include=\"%s\" />." % (name, name)))
+    return rows
+
 def main(argv):
     files = [os.path.abspath(a) for a in argv] if argv else project_files()
     if not files:
@@ -117,6 +161,7 @@ def main(argv):
             continue
         rows.extend(comment_rows(path, text))
         rows.extend(included_paths(path, text))
+        rows.extend(uncompiled_test_rows(path, text))
 
     for path, line, col, err_id, msg in rows:
         where = "%s:%d" % (os.path.relpath(path, REPO), line)
