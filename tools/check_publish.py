@@ -40,7 +40,10 @@ NOT_SHIPPED = {".gitignore", "bundle-manifest.sha256"}
 # They are therefore allowed to be BEHIND the tree, but only on one strict condition: every line the bundle carries
 # must still exist, in the same order, in the tree. That proves nothing was lost or rewritten, only added to.
 # Any other file that differs is still a hard FAIL.
-JOURNALS = {"docs/90-bug-log.md", "docs/92-THE-LEDGER.md", "docs/95-THE-ASKED-FOR-LIST.md"}
+JOURNALS = {"docs/90-bug-log.md", "docs/92-THE-LEDGER.md", "docs/95-THE-ASKED-FOR-LIST.md",
+            # v130.60: the board and the bug count move with the journey too -- a phase bar and a "next free
+            # number" are written after the round is packaged, for the same reason the ledger row is.
+            "orders/05-phases.md", "docs/98-THE-RUN-THROUGH.md"}
 
 
 def tracked_files():
