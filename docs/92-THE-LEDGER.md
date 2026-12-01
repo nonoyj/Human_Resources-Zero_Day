@@ -102,6 +102,40 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
 
+### v130.60 -- CONFIRMED ON HIS MACHINE, 2026-12-01 (the last run of the day)
+
+His output, verbatim, in order:
+
+```
+[ok]   it is a zip
+sha256 6c21d36f36dce54cb780dd99cc67ab5d12ff260f1dcf9b663f87ebcc7ed081b9
+[ok]   this bundle is v130.60
+[ok]   1503 file(s) match the bundle's manifest exactly -- the apply is complete
+[ok]   history adopted: main at a370577
+[ok]   HEAD a370577 (461 commits)
+[ok]   working tree clean -- files match HEAD exactly
+[ok]   the code on disk calls itself 130.60
+Build succeeded.  0 Warning(s)  0 Error(s)
+ALL TESTS PASSED
+[ok]   ALL TESTS PASSED, on v130.60, which was proven present above.
+```
+
+The hash he hashed matches the one on Drive to the character. **388 PASS, 0 FAIL**, and two of the round's fixes
+are visible in his own log:
+
+```
+PASS  no help line denies a feature that exists, and the page names the mail by the plate's own word ('INBOX')
+PASS  every_surface_that_prints_shares_one_wrap
+```
+
+**BUG-215 is closed on his machine** -- the help page no longer denies the mail -- and the reflection-based wrap
+gate (BUG-216) is live there too.
+
+**What his log does NOT contain, and why that is correct rather than a failure:** the four document gates. The
+launcher that ran was the copy on his **disk**, which was v130.57's (HEAD `2ccd25b`); the copy in the bundle has
+them, so his disk now has the new one (`orders/HANDOVER.ps1`, 12,732 B, carries them). **The launcher that applies
+a round cannot test that round** -- the next run will. That is now BUG-220.
+
 ### v130.59 -- PUBLISHED, AND CHECKED AGAINST THE TREE AFTER UPLOAD
 
 | | |

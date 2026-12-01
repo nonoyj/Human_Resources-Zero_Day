@@ -59,6 +59,28 @@ function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 Write-Host ""
 Write-Host "  HR//0D handover -- this file is: $PSCommandPath" -ForegroundColor DarkGray
 
+# ================================================================ WHAT THIS WILL CHECK
+#
+# BUG-220 (v130.60): a launcher is a file ON THE PLAYER'S DISK, so the launcher that installs a round is the copy
+# from the round BEFORE it. His v130.60 run therefore never ran the four document gates added in v130.60 -- and a
+# green log that simply omits a step reads as "nothing to check". So the plan is printed FIRST, and every step
+# that runs below is on it. Silence is not a pass; a short list is visible.
+Step "what this run will check"
+$PLAN = @(
+    "the zip is a zip (header, not just a name)",
+    "the sha256 of the file on disk matches the one the reply names",
+    "the bundle's BuildVersion, read from the bundle itself",
+    "history.bundle, history.branch, Apply-Bundle.ps1, bundle-manifest.sha256",
+    "which build is on disk now, before anything is changed",
+    "the apply, verified against the bundle's own manifest",
+    "the code on disk calls itself the bundle's version (before any verdict)",
+    "dotnet build exits 0 (before any test runs)",
+    "the C# suite: every gate it prints",
+    "the document gates (python): check_asks, check_asks_evidence, check_phase_board, check_orders"
+)
+foreach ($line in $PLAN) { Write-Host "  -  $line" -ForegroundColor DarkGray }
+Write-Host "  ($($PLAN.Count) steps; if a step you expect is not on this list, this launcher is older than the round)" -ForegroundColor DarkGray
+
 function OK  ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
 function Bad ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red }
 function Warn($m) { Write-Host "  [warn] $m" -ForegroundColor Yellow }

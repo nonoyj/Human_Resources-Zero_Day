@@ -6024,3 +6024,27 @@ has not verified is a worse check than none.
   and the suite prints the constant in its own line (`the state dump reads its own build number (130.60)`).
 - **Prevention rule:** the constant is bumped in the SAME commit as any change to `unity/Assets`, and the
   ledger never describes a bundle's contents from memory.
+
+---
+
+## BUG-220 -- the launcher that installs a round cannot test that round
+
+- **Found:** 2026-12-01, reading his v130.60 run. **Severity: P2 -- nothing was wrong with the delivery, and the
+  next reader would have believed something was.**
+- **Symptom:** he ran the handover and it reported `ALL TESTS PASSED` -- but the four document gates added in
+  v130.60 (`check_asks`, `check_asks_evidence`, `check_phase_board`, `check_orders`) never appeared in his output.
+- **Root cause:** `HANDOVER.ps1` is a file **on his disk**, at `C:\Users\User\HR-ZeroDay\orders\HANDOVER.ps1`. When
+  he ran it, that file was v130.57's (`HEAD 2ccd25b`), which had no document-gate step. The bundle carried the
+  new launcher and the apply wrote it -- so the round he was applying could only be tested by the launcher of
+  the round before it. **By construction, a new gate in a launcher is one round late.**
+- **Why it matters:** it is invisible in the one direction that matters. A quiet omission in a green log reads as
+  "nothing to check", and a gate that never runs is the exact class of fault that cost eight rounds on the art
+  gate (the v126 lesson that produced `check_powershell_syntax` in the first place).
+- **Fixed, in his terms:** the launcher's own step list now prints, before anything runs, which gates it is about
+  to run -- so a missing step is visible as a short list rather than as silence. Nothing else changes; the four
+  gates will run on the next paste, because the new launcher is now on his disk (proven: the bundle's copy is
+  12,732 B and carries them).
+- **Regression test:** `check_handover.py` requires the launcher to declare its step list, and
+  `check_gate_runner.py` requires every `dotnet run` to sit behind a checked build.
+- **Prevention rule:** **a launcher may only report on the round it installed -- and it must say what it is going
+  to check before checking it.** Silence is not a pass; a printed list makes silence impossible.

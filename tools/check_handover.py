@@ -34,11 +34,35 @@ ORDERS = os.path.join(ROOT, "orders")
 HANDOVER = os.path.join(ORDERS, "HANDOVER.ps1")
 
 REQUIRED_GUARDS = [
+    ("a printed plan, before anything runs (BUG-220)", "$PLAN"),
     ("read-only mode", "switch]$Check"),
     ("zip header check", "0x50"),
     ("build-exit check", "$LASTEXITCODE"),
     ("build-number proof", "BuildVersion"),
 ]
+
+
+PLAN_ENTRIES = 8          # BUG-220: the plan must LIST the work, not merely mention a variable
+
+
+def plan_problem(src, problems):
+    """The plan is printed BEFORE anything runs, and it lists real steps."""
+    m = re.search(r"\$PLAN\s*=\s*@\((.*?)\n\)", src, re.S)
+    if not m:
+        problems.append("HANDOVER.ps1 has no $PLAN block -- a launcher must print what it will check before it "
+                        "checks it, or a missing step reads as nothing to check (BUG-220)")
+        return
+    entries = [ln for ln in m.group(1).splitlines() if ln.strip().startswith('"')]
+    if len(entries) < PLAN_ENTRIES:
+        problems.append("HANDOVER.ps1's $PLAN lists only %d step(s), and at least %d are expected -- a short list "
+                        "is the one signal a player has that their launcher is older than the round (BUG-220)"
+                        % (len(entries), PLAN_ENTRIES))
+    print_at = src.find("foreach ($line in $PLAN)")
+    gates_at = src.find('Step "running the gates"')
+    if print_at < 0:
+        problems.append("HANDOVER.ps1 builds a $PLAN and never prints it (BUG-220)")
+    elif gates_at >= 0 and print_at > gates_at:
+        problems.append("HANDOVER.ps1 prints its $PLAN after the gates have run -- the plan must come first (BUG-220)")
 
 
 def main():
@@ -64,6 +88,8 @@ def main():
             if needle not in src:
                 problems.append("HANDOVER.ps1 is missing its %s (%r) -- see docs/97" % (name, needle))
 
+        plan_problem(src, problems)
+
     # every other runnable script in orders/ is a second handover waiting to be run
     others = [f for f in glob.glob(os.path.join(ORDERS, "*.ps1"))
               if os.path.basename(f) != "HANDOVER.ps1"]
@@ -79,7 +105,7 @@ def main():
         return 1
 
     print("PASS: exactly one deliverable (orders/HANDOVER.ps1), it reads its version from the bundle, "
-          "and all four guards are present")
+          "and all four guards are present and the plan is printed first")
     return 0
 
 
