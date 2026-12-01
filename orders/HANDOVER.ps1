@@ -41,6 +41,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
+
+# ================================================================ WHERE AM I
+#
+# THE ERROR THIS PREVENTS (2026-12-01): `The argument '.\HANDOVER.ps1' to the -File parameter does not exist.`
+# The script was written to the agent's workspace and attached to the reply, but the reply told him to run it
+# from Downloads -- where it had never been put. A handover the player cannot find is not a handover.
+#
+# So the script says where it is when it cannot help, and the reply now prints the file's full path instead of
+# a bare filename.
+Write-Host ""
+Write-Host "  HR//0D handover -- this file is: $PSCommandPath" -ForegroundColor DarkGray
+
 function OK  ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
 function Bad ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red }
 function Warn($m) { Write-Host "  [warn] $m" -ForegroundColor Yellow }

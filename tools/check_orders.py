@@ -38,6 +38,10 @@ REQUIRED = {
     # v130.31: the interface standard, asked for by name ("make it a rule")
     '10-interface-standard.md': (2500, 'the control band'),
     'CHECKLIST.md': (1000, 'What I did'),
+    # v130.57, the player: "write something on our must not delete files ... its been bug fixing and
+    # recovering nowadays rather than making progress". A do-not-delete list that is not gated is a sentence.
+    '11-DO-NOT-DELETE.md': (4000, 'NOTHING ELSE GETS TO DECIDE'),
+    'HANDOVER.ps1': (4000, 'THE HANDOVER'),
     # 2026-11-30: the player found requests missing from the handover. This is their home, and
     # check_asks.py is the stricter gate over it; this line makes its absence fail the orders gate too.
     '../docs/95-THE-ASKED-FOR-LIST.md': (6000, 'database room'),

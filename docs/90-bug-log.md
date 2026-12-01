@@ -5739,3 +5739,49 @@ all three v130.57 commits intact.
 
 **Rule:** a build tool goes in a snapshot-excluded path. A compiler is a tool for running the gates, never part of
 the deliverable.
+
+---
+
+## BUG-209 -- the workspace budget, twice, and neither cause was the one I named the first time
+
+**CLOSED 2026-12-01.** His screenshots: `1049.0 MB across 8,371 files ... 4,984 files were not saved`, then
+`289.8 MB across 4,273 files ... 934 files were not saved`.
+
+**First cause, correctly named:** I installed the .NET SDK into `/home/user/.dn` -- 772 MB, ~8,000 files.
+
+**Second cause, which I got wrong.** I reported the workspace fixed at "36 MB / 1,519 files" and it went over again.
+The accountant was me, and my accounting excluded `.git` because the platform does. But **`git gc` does not exclude
+it:**
+
+```
+.git/objects/a8   203 MB
+```
+
+203 MB of **unreachable blobs** -- the SDK binaries from the commit I added and then reverted. `git status` was
+clean, `git ls-files` was clean, and the workspace was still carrying a third of a gigabyte of a build tool I had
+deleted. `git reflog expire --expire=now --all && git gc --prune=now` took `.git` from **267 MB to 17 MB**.
+
+**Then the honest total:** even clean, `.git` plus the repo was 54 MB, and `uploads/` had screenshots at 1.3 MB. The
+workspace is now **9.1 MB across 1,496 files** as the platform counts it -- the bundle had been the largest item,
+and it lives on Drive.
+
+**Gated:** `tools/check_workspace.py` measures exactly what the platform measures, warns at 60 MB, and fails at 128.
+A second class of fault is now impossible to ship quietly: **the number I report and the number the platform reads
+are produced by the same rule.**
+
+---
+
+## BUG-210 -- a handover the player could not find
+
+**CLOSED 2026-12-01.** His run:
+
+```
+The argument '.\HANDOVER.ps1' to the -File parameter does not exist.
+```
+
+He was in `Downloads`. The file existed in my workspace and was written to be attached to the reply, but the
+instruction said "run `.\HANDOVER.ps1`" as if it were already there. **A handover the player cannot find is not a
+handover** -- the same class as BUG-182 (the fix in the workspace, not in the paste).
+
+**Fixed:** the script prints its own full path when it runs (`$PSCommandPath`), and the reply now prints the whole
+path rather than a bare filename, plus a one-line `Set-Location` that makes the working directory explicit.
