@@ -4989,3 +4989,56 @@ consumes rounds at the same rate as a game defect, and produces none of the prog
    three in a row on wrapper code means the next reply is a smaller script, not a better one.
 5. **A round is finished when the log says so, not when the code is committed.** Committed + unverified is a
    state this project has now sat in for four attempts; the ledger must say "waiting on a log", not "done".
+
+---
+
+## BUG-183 -- the error was real, and it was not from the script I gave him
+
+**Reported 2026-12-01.** He ran the read-only verifier and got:
+
+```
+=== E. git, without any wrapper ===
+The script failed due to call depth overflow.
+At line:5 char:5
++     $out = & git @GitArgs 2>&1 | ForEach-Object { $_.ToString() }
+```
+
+**The verifier cannot produce that error, and this is provable, not arguable:**
+
+* It defines **no functions at all** -- `grep function orders/VERIFY-v130.51.ps1` returns nothing.
+* It contains **no `&`** -- `& git` cannot be written by a script that never writes `&`.
+* Its **line 5** is `'unity\Assets\Scripts\Game\Desk\InboxGlass.cs',` -- the second element of an array.
+* The stack trace names **line 5 char 5** and **`0:Int32`**: a function body five lines long whose parameter is
+  `$GitArgs`, i.e. `function Invoke-Git { param([string] $What, [string[]] $GitArgs)` with the `param` line
+  squashed. That is a helper pasted **into an interactive console**, not a file.
+
+**So the console still had a function named `Invoke-Git` from a previous paste.** A function persists in the
+session until it is cleared. When a *new* block that also defines `Invoke-Git` is pasted into that session, the
+new definition replaces it -- but if the old body is what is running (a pipeline still queued, a partial paste,
+or the error being reported from the earlier run), the recursion error is old text in a new log.
+
+**Two things are true at once, and both are mine:**
+
+1. **The session is not clean and nothing told the player that.** A handover script must either run in its own
+   process (`powershell -NoProfile -File ...`), or clear its own names before defining them (`Remove-Item
+   Function:\* -ErrorAction SilentlyContinue`). Neither was done. The long `RUN` script re-launches itself in a
+   fresh `-NoExit` window for exactly this reason; the short blocks never did.
+2. **A third copy of the old wrapper was still in the repo.** `scripts/Apply-Bundle.ps1` (605 lines, shipped in
+   the bundle, distinct from the root `Apply-Bundle.ps1`) still read `function Git {`. Renamed to `Invoke-Git`,
+   32 call sites. After that rename, **no script in the repo defines a git wrapper called `Git`.**
+
+**And the diagnosis problem was solved with a gate, not a promise.** The new rule is mechanical:
+**a first-contact script -- any file named `VERIFY-*`, `CHECK-*`, `REPORT-*` -- may not define a function and may
+not invoke anything with `&`.** `tools/check_powershell_syntax.py` enforces it, so the next time an error appears
+above such a script's output, the script is provably innocent. Verified both ways: a planted
+`VERIFY-bad.ps1` with `function Invoke-Git { & git }` exits 1 with `ReadOnlyDefinesFunction`; the clean one prints
+nothing.
+
+**The rules this adds:**
+
+1. **A function survives a paste.** Every handover either runs in a clean process or clears its own names first;
+   "paste this into the console you already have open" is now a defect, not a convenience.
+2. **The reporting script is provably innocent.** Read-only and wrapper-free, gated by name prefix, so an error
+   above its output cannot be blamed on it -- and the reply stops guessing on the player's behalf.
+3. **`--NoProfile -File` is how a script is run.** Not typed, not pasted: run. A paste is a transcript of a
+   script, and a transcript can be interrupted.

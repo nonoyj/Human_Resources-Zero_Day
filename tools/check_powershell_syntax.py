@@ -282,6 +282,31 @@ def name_collisions(path):
     return rows
 
 
+# ----------------------------------------------------------------------------------------------
+# THE FIRST-CONTACT RULE (BUG-182, v130.51). The script a player runs to REPORT STATE must be
+# read-only and wrapper-free, so that an error in its output cannot be attributed to it. Three
+# rounds were lost to errors in wrappers the player had been told to run.
+READONLY_PREFIXES = ("VERIFY-", "CHECK-", "REPORT-")
+
+
+def readonly_violations(path):
+    name = os.path.basename(path)
+    if not name.upper().startswith(READONLY_PREFIXES):
+        return []
+    with open(path, encoding="utf-8-sig") as fh:
+        code = strip_code(fh.read())
+    rows = []
+    for m in re.finditer(r"\bfunction\s+([A-Za-z_][\w-]*)", code, re.I):
+        rows.append((path, code[:m.start()].count("\n") + 1, "ReadOnlyDefinesFunction",
+                     "a first-contact script defines function '%s' -- if it fails, nobody can tell whether the "
+                     "fault is the machine or the wrapper. Read-only scripts call programs directly." % m.group(1)))
+    for m in re.finditer(r"(?m)^\s*&\s*(\S+)", code):
+        rows.append((path, code[:m.start()].count("\n") + 1, "ReadOnlyInvokesWithAmpersand",
+                     "a first-contact script invokes '& %s' -- use the bare command so the error text names the "
+                     "program, not a wrapper." % m.group(1)))
+    return rows
+
+
 def main(argv):
     if argv:
         files = [os.path.abspath(a) for a in argv]
@@ -310,6 +335,7 @@ def main(argv):
         # scan runs on BOTH paths.
         for f in files:
             rows += name_collisions(f)
+            rows += readonly_violations(f)
         bad = [r for r in rows if r[2] != "OK"]
         for path, line, err_id, msg in bad:
             print("%s:%d  %s  %s" % (os.path.relpath(path, REPO), line, err_id, msg))
@@ -325,6 +351,7 @@ def main(argv):
     for f in files:
         bad += fallback_check(f)
         bad += name_collisions(f)
+        bad += readonly_violations(f)
     for path, line, err_id, msg in bad:
         print("%s:%d  %s  %s" % (os.path.relpath(path, REPO), line, err_id, msg))
     if bad:
