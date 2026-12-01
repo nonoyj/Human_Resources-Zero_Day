@@ -25,6 +25,7 @@ namespace HRZeroDay.CoreTests
             yield return The_paging_budget_did_not_shrink();
             yield return The_body_is_reachable_by_turning();
             yield return No_emails_address_loses_its_domain_tail();
+            yield return A_mail_cut_by_the_sheet_cap_says_so();
         }
 
         private static InboxDay DayOf(string body)
@@ -180,6 +181,36 @@ namespace HRZeroDay.CoreTests
                      + $"wrap: {string.Join(", ", bad.ToArray())}. The tell for a lookalike domain is at the END of "
                      + "the address, so a cut address hides the only thing the player is looking for.";
             return $"PASS  all {n} shipped addresses print whole, so no domain tail is lost to a layout";
+        }
+
+        // ------------------------------------------------------------------ 8. a cut says so
+
+        private static string A_mail_cut_by_the_sheet_cap_says_so()
+        {
+            // SheetCount caps at MaxSheetsPerEmail (3). A body longer than three sheets therefore CANNOT be turned
+            // to the end of, and in v130.54 that copy vanished without a word -- the redesign dropped the "~MORE"
+            // mark the old renderer printed. No SHIPPED email is that long, so the existing lost-copy gate passed
+            // and the regression sat behind green. This gate makes the case on purpose.
+            string longBody = string.Join(" ", System.Linq.Enumerable.Repeat("padding", 400));
+            var day = DayOf(longBody);
+            int sheets = InboxRules.SheetCount(day);
+            if (sheets < InboxRules.MaxSheetsPerEmail)
+                return $"FAIL  mail_cut_untestable  a 400-word body made only {sheets} sheet(s); the cap is "
+                     + $"{InboxRules.MaxSheetsPerEmail} and this gate needs it hit";
+            day.Sheet = sheets - 1;
+            bool marked = false;
+            foreach (var r in InboxRules.MailLines(day, InboxRules.GlassCols, InboxRules.GlassRows))
+                if ((r.Text ?? string.Empty).EndsWith("MORE")) marked = true;
+            if (!marked)
+                return $"FAIL  mail_cut_silently  the last of {sheets} sheets (the cap) shows no ~MORE mark, so the "
+                     + "rest of the email is dropped without telling the player. That is the one thing this "
+                     + "surface promised never to do.";
+            // and the mark must be inside the glass, not past it
+            foreach (var r in InboxRules.MailLines(day, InboxRules.GlassCols, InboxRules.GlassRows))
+                if ((r.Text ?? string.Empty).Length > InboxRules.GlassCols)
+                    return $"FAIL  mail_more_overflows  a marked row is {(r.Text ?? "").Length} columns";
+            return $"PASS  mail longer than the {InboxRules.MaxSheetsPerEmail}-sheet cap ends its last sheet with "
+                 + "~MORE instead of dropping the rest in silence";
         }
 
         private static List<InboxItem> Shipped()

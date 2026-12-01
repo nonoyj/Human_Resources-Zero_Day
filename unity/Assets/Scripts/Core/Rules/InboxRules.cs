@@ -681,6 +681,23 @@ namespace HRZeroDay.Core.Rules
             int printed = 0;
             for (int i = start; i < content.Count && printed < room; i++, printed++)
                 lines.Add(content[i]);
+            // A CUT MUST SAY SO (v130.55). `SheetCount` caps at MaxSheetsPerEmail = 3, so mail longer than three
+            // sheets is NOT reachable by turning -- and in v130.54 that copy simply vanished. The old renderer
+            // ended a truncated page with "~MORE"; the redesign dropped that mark while writing the mail surface,
+            // and the gate that refuses lost copy (`The_mail_is_never_silently_dropped`) still passed because no
+            // SHIPPED email is long enough to hit the cap. A latent regression behind a green gate, found by
+            // reading the paging cap instead of trusting the suite.
+            bool cut = start + room < content.Count;
+            if (cut && printed > 0)
+            {
+                // the last printed row carries the mark, so the page admits it is not the end
+                var last = lines[lines.Count - 1];
+                const string tail = " ~MORE";
+                int keep = cols - tail.Length;
+                string words = last.Text ?? string.Empty;
+                if (words.Length > keep) words = words.Substring(0, keep).TrimEnd();
+                lines[lines.Count - 1] = new MailRow(Fit(words + tail, cols), last.Rank);
+            }
             // a sheet is always the same height: the body pads rather than the block moving up
             if (printed == 0) { lines.Add(new MailRow(string.Empty, RankBody)); printed = 1; }
             while (printed < room) { lines.Add(new MailRow(string.Empty, RankBody)); printed++; }

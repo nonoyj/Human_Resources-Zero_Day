@@ -5463,3 +5463,71 @@ did not finish. Recorded rather than explained away -- the next handover prints 
   restoring the old line, watching it fail, and removing it again.
 - `tools/CoreTests/MailScreenTests.cs` gained nothing here on purpose: the lesson is that a Rules-layer gate was
   never going to catch this, so the new gate reads the GAME layer.
+
+---
+
+## BUG-198 -- the version that lied, and the five rounds it lied across
+
+**CLOSED 2026-12-01 (v130.56).** `RuntimeStateDump.BuildVersion` read **"130.51"** from v130.51 through v130.55.
+Its own comment says it is "bumped with every bundle that changes behaviour, because the dump is evidence and
+evidence that misstates its own provenance is worse than no evidence."
+
+**How it was found: by his test output.** His run of 2026-12-01 contained
+
+```
+PASS  the state dump reads its own build number (130.51)
+```
+
+while the round was v130.55. That single line is the only in-game reading of provenance, and it was answering a
+question about a build five rounds old. The same fault had already cost a round once ("THIS LINE SAID 130.45 IN A
+v130.47 BUILD", written directly above the constant).
+
+**Gate:** `tools/check_build_version.py` requires the constant to equal the version `docs/92` calls current, and
+names both when they differ. Proven by bumping one and not the other.
+
+---
+
+## BUG-199 -- the redesign silently dropped the end of a long email
+
+**CLOSED 2026-12-01 (v130.56), found by reading the paging cap instead of the suite.**
+
+`SheetCount` caps at `MaxSheetsPerEmail = 3`. The v130.51 renderer marked a truncated page with `~MORE`, so the
+player was told there was more. The v130.54 mail surface deleted the marker: mail longer than three sheets simply
+**stopped**, with nothing on the page saying so.
+
+**The suite was green, and correctly so.** `InboxGlassTests` reports "0 say ~MORE rather than pretending that was
+all of it" -- because none of the 15 SHIPPED emails is long enough to hit the cap. The gate was written to check the
+shipped content and the regression is only reachable with content the game does not ship yet. A gate can be
+perfectly honest and still be unable to see a bug: it was asked about the shipping set, and the bug lives outside it.
+
+Restored, and gated with a case built on purpose: a 400-word body, forced to the cap, must end its last sheet with
+`~MORE` and must not overflow the glass.
+
+**Rule:** when a rewrite removes a renderer's behaviour, the question is not "do the gates still pass" but "what
+did the old code do that no gate was asking about".
+
+---
+
+## BUG-200 -- the download was corrupt, and his tests ran on the old code
+
+**RECORDED 2026-12-01.** His `Get-FileHash` returned `558E6596...7E333B8D` where the artifact's hash is
+`ed927a84...20F6709F`, then:
+
+```
+New-Object : Exception calling ".ctor" with "3" argument(s):
+             "End of Central Directory record could not be found."
+```
+
+That is a truncated zip: the central directory is at the END of the archive, so a short download loses it first.
+`Expand-Archive` failed, `Apply-Bundle.ps1` was never extracted, and the error after it (`& : The term ...
+Apply-Bundle.ps1 is not recognized`) is the consequence, not a second fault.
+
+**Then the test run said `ALL TESTS PASSED`, and it was true -- of the code already on his disk.** His apply never
+ran, so the suite tested his previous checkout. The `(130.51)` build number in that same output is the proof: the
+round was v130.55, and the only file that could have printed `130.55` was never copied in.
+
+**What this changes about delivery.** `Invoke-WebRequest` on a Drive link is a single unverified transfer. The
+handover now:
+1. downloads with `-MaximumRedirection` and a resumable retry, and
+2. **compares the hash itself and refuses to continue on a mismatch**, before anything is extracted.
+A hash printed for the player to compare by eye was a step that could be skipped, and it was.
