@@ -5139,6 +5139,19 @@ compiler COMPILE it". That is the fifth time this project has shipped a gate tha
   zero were real (English words like "of" and "is" matched member names). Deleting a lying scanner was the correct
   outcome -- the alternative was another gate that cries wolf.
 
+**CLOSED 2026-12-01 -- on his machine, by the compiler:**
+
+```
+patched CS0103 InboxRuleGates / CS0103 InboxGlass / CS0128 glassView (declaration, use 1, use 2)
+patched CS7036 Make() height / CS1061 Keyboard.iKey
+replacements applied: 7 of 6
+Build succeeded.  0 Error(s)
+```
+
+Seven replacements for six errors, because `iKey` closes two of them. This is the first time in v130.51 that
+anything compiled, and it took the player running `dotnet build` himself -- four handover failures, one XML comment,
+and six static-check blind spots to get a single compiler verdict. Recorded as the price, not as a win.
+
 **The rule this adds, and it is the important one:** *a gate must be able to FAIL on the bug it claims to catch.*
 Every gate added this round was run against a planted copy of its own bug before it was shipped, and the scanner
 that could not be made honest was deleted rather than kept. The absence of such a control is how six compile
