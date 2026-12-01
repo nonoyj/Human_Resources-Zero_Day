@@ -88,6 +88,86 @@ namespace HRZeroDay.Core.Rules
             return word.Substring(0, columns - 1) + CutMark;
         }
 
+        /// <summary>
+        /// WRAP AN ADDRESS WITHOUT LOSING ITS TAIL (v130.56, BUG-204).
+        ///
+        /// THE PLAYER'S SCREENSHOT: `ADDR RECRUITMENT COMPAN~`. `Wrap` above splits on SPACES only, and an email
+        /// address has none -- so a 35-character address is one unbreakable "word", hits case 3, and is chopped
+        /// at the column with a `~`. The chopped part is the DOMAIN, and on a lookalike mail the domain is the
+        /// only evidence there is. The screen was destroying the tell it exists to show.
+        ///
+        /// This breaks an address at its own punctuation, in the order a reader scans it: `@` first (so the
+        /// local part and the domain separate cleanly), then `.`, then `-` and `_`. It never cuts a character:
+        /// every piece is a whole run of the original. If one RUN is still too long for the glass even after
+        /// that -- a 26-letter domain with no dots in it -- the address cannot be shown honestly at this width,
+        /// and saying so is better than showing a tail that is not the tail.
+        /// </summary>
+        public static List<string> WrapAddress(string address, int columns)
+        {
+            var lines = new List<string>();
+            if (string.IsNullOrEmpty(address)) return lines;
+            if (columns < 2) columns = 2;
+            if (address.Length <= columns) { lines.Add(address); return lines; }
+
+            foreach (var piece in Pieces(address, columns))
+            {
+                if (lines.Count == 0) { lines.Add(piece); continue; }
+                string last = lines[lines.Count - 1];
+                if (last.Length + piece.Length <= columns) lines[lines.Count - 1] = last + piece;
+                else lines.Add(piece);
+            }
+            return lines;
+        }
+
+        /// <summary>
+        /// The address broken into the smallest runs that still read as one thing: after each `@`, and after each
+        /// `.`, `-`, `_`. A `@` stays with the end of the local part, which is where a reader expects it.
+        /// </summary>
+        private static List<string> Pieces(string address, int columns)
+        {
+            var pieces = new List<string>();
+            string run = string.Empty;
+            for (int i = 0; i < address.Length; i++)
+            {
+                char c = address[i];
+                run += c;
+                bool boundary = (c == '@' || c == '.' || c == '-' || c == '_');
+                if (!boundary) continue;
+                // a boundary char ends the run, EXCEPT `@`, which belongs to the part before it and is kept
+                if (c == '@') { pieces.Add(run); run = string.Empty; }
+                else if (i + 1 < address.Length) { pieces.Add(run); run = string.Empty; }
+            }
+            if (run.Length > 0) pieces.Add(run);
+            if (pieces.Count == 0) pieces.Add(address);
+
+            // any run longer than the glass is split at the column -- but this is the case the caller must be
+            // told about, because a split run means the address cannot be shown whole at this width
+            var split = new List<string>();
+            foreach (var piece in pieces)
+            {
+                if (piece.Length <= columns) { split.Add(piece); continue; }
+                for (int i = 0; i < piece.Length; i += columns)
+                {
+                    int len = System.Math.Min(columns, piece.Length - i);
+                    split.Add(piece.Substring(i, len));
+                }
+            }
+            return split;
+        }
+
+        /// <summary>
+        /// TRUE WHEN THIS ADDRESS CAN BE SHOWN WHOLE at this width -- every run fits, so nothing is cut. The
+        /// gates and the layout both ask this one question, so "does it fit" has a single answer.
+        /// </summary>
+        public static bool AddressFitsWhole(string address, int columns)
+        {
+            if (string.IsNullOrEmpty(address)) return true;
+            if (columns < 2) columns = 2;
+            foreach (var piece in Pieces(address, columns)) if (piece.Length > columns) return false;
+            // and the pieces must reassemble to exactly the original, or "whole" means nothing
+            return string.Concat(WrapAddress(address, columns)) == address;
+        }
+
         /// <summary>True when wrapping this text at this width would have to cut a word.</summary>
         public static bool WouldCut(string text, int columns)
         {

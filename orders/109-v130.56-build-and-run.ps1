@@ -79,6 +79,11 @@ try {
 
     # ------------------------------------------------------------ 2. run
     Step "running the gates"
+    # THE RUN CANNOT START UNLESS THE BUILD EXITED ZERO (BUG-203). `dotnet run --no-build` executes
+    # whatever is in bin/ -- which, after a failed build, is the PREVIOUS round's binary. On 2026-12-01
+    # exactly that happened: "Build failed with 5 error(s)" and then "ALL TESTS PASSED" underneath it.
+    # The second line was true and described the wrong code.
+    if ($LASTEXITCODE -ne 0) { Bad "build failed -- refusing to run a stale binary"; Pop-Location; exit 2 }
     & dotnet run -c Release --no-build --project tools\CoreTests
     $code = $LASTEXITCODE
 } finally { Pop-Location }

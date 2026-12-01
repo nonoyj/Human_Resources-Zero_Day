@@ -168,3 +168,8 @@ devsdk/
 .nuget/
 .local/
 .dotnet/
+
+# the sandbox compiler used to RUN the gates -- never shipped
+.dn/
+**/bin/
+**/obj/

@@ -5614,3 +5614,78 @@ question.
 - **`orders/109-v130.56-build-and-run.ps1`** now exists, because for this round the apply is unnecessary: his
   files are already right. It checks the build number, the plate fix and `~MORE` **before** running a single gate,
   and refuses to report gate results about the wrong code.
+
+---
+
+## BUG-203 -- "Build failed" and "ALL TESTS PASSED" on the same screen
+
+**CLOSED 2026-12-01 (v130.56).** His run printed, in this order:
+
+```
+Build failed with 5 error(s) and 1 warning(s) in 9.5s
+[FAIL] build failed -- paste the FIRST line containing 'error CS'
+...
+ALL TESTS PASSED
+```
+
+Both statements are true. `dotnet run --no-build` does not care that the build failed: it runs whatever binary
+is in `bin/`, which was the PREVIOUS round's. So the suite passed -- about code that had never been compiled.
+
+**Third time in one session that a green result described the wrong code** (BUG-197's plate gate, BUG-198's build
+number, this). The pattern is identical every time: a pass that is not attached to the artifact it claims to be
+about.
+
+**Fixed:** `tools/check_gate_runner.py` refuses any handover script whose `dotnet run` is not behind a checked
+`dotnet build`. It found a second offender immediately (`orders/run-local.ps1`, unguarded since it was written).
+The gate itself was written wrong twice before it was right -- first it matched `dotnet run` inside a `#` comment,
+then inside a `<# #>` block. A checker must parse the surface it checks.
+
+---
+
+## BUG-204 -- the address was cut, and the cut took the evidence with it
+
+**CLOSED 2026-12-01 (v130.57). THE FAULT HE COULD SEE IN HIS SCREENSHOT.**
+
+`ADDR RECRUITMENT COMPAN~`. `TextWrap.Wrap` splits on SPACES, and an email address has none -- so
+`hr-it@company-hr-support.example` was a single unbreakable "word", hit case 3, and was chopped at the column.
+The chopped part is the DOMAIN, and on a lookalike mail the domain is the only evidence there is: `-support` is
+the entire tell. The screen was destroying the thing it exists to show.
+
+**Fixed with `TextWrap.WrapAddress`:** break at `@`, then `.`, `-`, `_`, never inside a run, then greedily pack
+the runs into rows. On the glass:
+
+```
+|ADDR hr-it@company-hr-   |
+|support.example          |
+```
+
+Whole. Verified on all 15 shipped addresses before compiling, then by dumping the real screen.
+
+**And the gate stopped agreeing with the screen.** `AddrIsWhole` asked `TextWrap.Wrap` while the layout had started
+using `WrapAddress`, so the invariant and the paint were answering different questions. Both now call
+`AddressFitsWhole`.
+
+---
+
+## BUG-205 -- the ~MORE marker ate a word, and said nothing the heading had not
+
+**CLOSED 2026-12-01 (v130.57), found by printing the actual screen.**
+
+The v130.56 fix restored `~MORE` to the last printed row of any truncated sheet. Dumping the real glass showed
+what that did:
+
+```
+|SUBJ APPLICATION CLOSURE |
+|NOTICE FOR THE OPEN ~MORE|      <- the word POSITION was eaten to fit the mark
+| ~MORE                   |      <- and a row holding nothing but the mark
+```
+
+Two faults: the mark REPLACED body words, and it appeared on pages whose heading already read `1/2` -- telling the
+player something they had been told, in the place where content should be.
+
+**The mark is owed in exactly one case:** the mail continues but `MaxSheetsPerEmail = 3` stops the player turning to
+it. Then the heading reads `3/3` and would be a lie. It now appears there, on its own padded row, never over a
+printed word.
+
+**How it was found:** `proof/dumpmail` prints the real `MailLines` output as an ASCII glass. Every gate was green
+when this was broken. Gates ask questions someone thought to ask; the dump shows what is on the screen.

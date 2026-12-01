@@ -172,11 +172,16 @@ namespace HRZeroDay.Tests
                 {
                     day.Sheet = s;
                     var lines = InboxRules.GlassLines(day, cols, firstRow, rows);
-                    var answer = InboxRules.PaintedAnswerLines(day);
+                    // THE ANSWER BLOCK IS ALWAYS TWO ROWS, PADDED WHEN EMPTY (v130.56, BUG-195). The screen
+                    // reserves `AnswerRowsReserved` so the block never moves as the player answers; the
+                    // unanswered block's second row is a blank PAD, by design. `PaintedAnswerLines` filters that
+                    // blank out, so this gate used to compare a 2-row block against the screen's last 1 row and
+                    // call the pad "buried". Ask for the reserved block, not the painted one.
+                    var answer = InboxRules.AnswerLines(day);
                     if (answer.Count == 0) return $"FAIL  inbox_glass_no_answer  {day.Items[i].id}";
-                    int at = lines.Count - answer.Count;
+                    int at = lines.Count - InboxRules.AnswerRowsReserved;
                     if (at < 0) return $"FAIL  inbox_glass_answer_missing  {day.Items[i].id} sheet {s + 1}";
-                    for (int k = 0; k < answer.Count; k++)
+                    for (int k = 0; k < answer.Count && at + k < lines.Count; k++)
                         if (lines[at + k] != answer[k])
                             return $"FAIL  inbox_glass_answer_buried  {day.Items[i].id} sheet {s + 1} prints "
                                  + $"'{lines[at + k]}' where '{answer[k]}' belongs";

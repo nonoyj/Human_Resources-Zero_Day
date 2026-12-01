@@ -12,7 +12,7 @@ using HRZeroDay.Core.Rules;      // InboxRules, InboxItem, InboxDay, InboxVerdic
 using HRZeroDay.Game.Desk;       // InboxGlass.InkFor
 using HRZeroDay.Tests;           // HelpPageTests.RepoRoot: one definition of where the repo is
 
-namespace HRZeroDay.CoreTests
+namespace HRZeroDay.Tests
 {
     internal static class MailScreenTests
     {
@@ -68,12 +68,18 @@ namespace HRZeroDay.CoreTests
                 if (r.Rank < InboxRules.RankHeading || r.Rank > InboxRules.RankAnswer)
                     return $"FAIL  mail_bad_rank  a row carries rank {r.Rank}, outside the ladder";
             }
-            // the ladder itself must be ordered, or "loudest" means nothing
-            if (!(InboxRules.RankAnswer > InboxRules.RankBody &&
-                  InboxRules.RankBody > InboxRules.RankAddress &&
-                  InboxRules.RankAddress > InboxRules.RankRule &&
-                  InboxRules.RankRule > InboxRules.RankHeading))
-                return "FAIL  mail_rank_order  heading < rule < address < body < answer must hold";
+            // THE LADDER MUST BE ORDERED, or "loudest" means nothing. This was first written as a chain of
+            // comparisons between the const values -- which the compiler folds at compile time, so the FAIL
+            // branch was dead and CS0162 said so ("Unreachable code detected", his build, 2026-12-01). A gate
+            // whose failure branch cannot execute is not a gate; it is a comment with an if in front of it.
+            // Reading the constants through an ARRAY keeps the question a runtime one.
+            var ladder = new[] { InboxRules.RankHeading, InboxRules.RankRule, InboxRules.RankName,
+                                 InboxRules.RankAddress, InboxRules.RankSubject, InboxRules.RankBody,
+                                 InboxRules.RankAnswer };
+            for (int i = 1; i < ladder.Length; i++)
+                if (ladder[i] <= ladder[i - 1])
+                    return $"FAIL  mail_rank_order  rank {i} ({ladder[i]}) is not above rank {i - 1} "
+                         + $"({ladder[i - 1]}), so the ladder does not order anything";
             return "PASS  every row carries a rank from the ladder, and the ladder is strictly ordered";
         }
 
@@ -98,14 +104,14 @@ namespace HRZeroDay.CoreTests
             if (seen.Count < 3)
                 return $"FAIL  mail_one_ink  the ladder maps to {seen.Count} distinct ink(s); the whole point is "
                      + "that the sender, the address and the body do not look the same";
-            if (InboxGlass.InkFor(InboxRules.RankAnswer, ink, dim, loud) != loud)
+            if (!UnityEngine.Color32Util.Same(InboxGlass.InkFor(InboxRules.RankAnswer, ink, dim, loud), loud))
                 return "FAIL  mail_answer_not_loud  the answer block is not the tube's signal ink";
-            if (InboxGlass.InkFor(InboxRules.RankBody, ink, dim, loud) != ink)
+            if (!UnityEngine.Color32Util.Same(InboxGlass.InkFor(InboxRules.RankBody, ink, dim, loud), ink))
                 return "FAIL  mail_body_ink  the body is not the tube's text ink";
-            if (InboxGlass.InkFor(InboxRules.RankRule, ink, dim, loud) != dim)
+            if (!UnityEngine.Color32Util.Same(InboxGlass.InkFor(InboxRules.RankRule, ink, dim, loud), dim))
                 return "FAIL  mail_rule_ink  a rule is not the tube's dim ink";
-            if (InboxGlass.InkFor(InboxRules.RankAddress, ink, dim, loud) ==
-                InboxGlass.InkFor(InboxRules.RankBody, ink, dim, loud))
+            if (UnityEngine.Color32Util.Same(InboxGlass.InkFor(InboxRules.RankAddress, ink, dim, loud),
+                                             InboxGlass.InkFor(InboxRules.RankBody, ink, dim, loud)))
                 return "FAIL  mail_address_not_distinct  the address reads exactly like the body, so the tell is "
                      + "no easier to find than it was";
             return $"PASS  the ladder maps to {seen.Count} distinct inks: the answer is loud, the body is text, "
@@ -117,8 +123,14 @@ namespace HRZeroDay.CoreTests
         private static string The_screen_fills_the_glass_exactly()
         {
             var rows = Screen(DayOf("a short body"));
-            if (rows.Count != InboxRules.GlassRows)
-                return $"FAIL  mail_screen_overflows  {rows.Count} row(s) for an {InboxRules.GlassRows}-row glass";
+            // The glass paints from GlassFirstRow down, so the usable height is rows minus that first row.
+            // This gate asked for GlassRows (11) and the screen correctly produced 10 -- the gate was double
+            // counting the row InboxGlassTests simultaneously reserves with `lines.Count + firstRow > rows`.
+            // Two gates about one budget, one of them wrong: exactly the split this round is about.
+            int usable = InboxRules.GlassRows - InboxRules.GlassFirstRow;
+            if (rows.Count != usable)
+                return $"FAIL  mail_screen_overflows  {rows.Count} row(s) for {usable} usable rows "
+                     + $"(glass {InboxRules.GlassRows}, first row {InboxRules.GlassFirstRow})";
             if (InboxRules.AnswerRowFor(InboxRules.GlassRows) !=
                 InboxRules.GlassRows - InboxRules.AnswerRowsReserved)
                 return "FAIL  mail_answer_row_drift  AnswerRowFor and AnswerRowsReserved disagree";

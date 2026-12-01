@@ -397,7 +397,13 @@ namespace HRZeroDay.Core.Rules
 
         private static void AddHeader(List<string> lines, string label, string value, int maxRows, int cols)
         {
-            var wrapped = TextWrap.Wrap((value ?? string.Empty).Trim(), cols - label.Length);
+            var wrapped = label.TrimEnd() == "ADDR"
+                // AN ADDRESS IS NOT PROSE (v130.56, BUG-204). `TextWrap.Wrap` breaks on spaces, and an address has
+                // none: the whole thing was one unbreakable word, so `recruitment@company-hr.example` hit case 3
+                // and was chopped to `recruitment@company-hr.examp~`. On a lookalike mail the domain tail IS the
+                // tell -- his screenshot shows this exact cut. Break at `@ . - _` instead; see TextWrap.WrapAddress.
+                ? TextWrap.WrapAddress((value ?? string.Empty).Trim(), cols - label.Length)
+                : TextWrap.Wrap((value ?? string.Empty).Trim(), cols - label.Length);
             if (wrapped.Count == 0) { lines.Add(label.TrimEnd()); return; }
             lines.Add(label + wrapped[0]);
             for (int i = 1; i < wrapped.Count && i < maxRows; i++)
@@ -504,7 +510,8 @@ namespace HRZeroDay.Core.Rules
             // ONE BUDGET. This used to compute its own copy of the sum, and `SheetCount` paginated with THIS one
             // while the painter laid out with that one -- two formulas that happened to agree at 7. Now the
             // screen owns the number and paging asks it, so a future change to either cannot split them.
-            return MailContentRows(rows);
+            // v130.56: it must also HONOUR the first row, or the glass pays for the heading twice.
+            return MailContentRowsFrom(firstRow, rows);
         }
 
         /// <summary>
@@ -632,17 +639,45 @@ namespace HRZeroDay.Core.Rules
             public MailRow(string text, int rank) { Text = text; Rank = rank; }
         }
 
+        /// <summary>The mark a page shows when the sheet cap stops the player turning to the rest of the mail.</summary>
+        public const string MoreMark = "~MORE";
+
         /// <summary>The rule a mail pane puts under its title bar. Drawn, not typed from a glyph.</summary>
         public const char RuleChar = '-';
 
         /// <summary>The rule's own row, directly under the heading: row 1 of the glass.</summary>
         public const int MailRuleRow = 1;
 
-        /// <summary>The heading, the rule, then the content, then the answer block. No other fixed rows.</summary>
+        /// <summary>
+        /// HOW MANY ROWS OF MAIL ONE GLASS PAGE HOLDS. Every fixed row is taken off here and nowhere else.
+        ///
+        /// THE OFF-BY-ONE THAT SHIPPED (v130.56, found by my own gates the first time this repo could compile
+        /// them). This said `rows - 1 - 1 - AnswerRowsReserved` -- heading, rule, answer block -- which is 7 on
+        /// an 11-row glass. But `MailLines` prints heading, rule, then `room` content rows and THEN the answer
+        /// block: that is 2 + room + 2 = 11 only when room is 7, and the gate counts from the first row BELOW
+        /// the rule (`GlassFirstRow = 1`), so it saw 7 content rows + 2 answer rows = 9 rows under a row-1
+        /// start, i.e. row 10 of an 11-row glass occupied after the answer block had already claimed 9 and 10.
+        /// The extra row was the rule. The comment above even said "No other fixed rows", while the code
+        /// subtracted a rule that the heading arithmetic had already counted.
+        ///
+        /// The budget is now `rows` minus three names, written once: heading, rule, and the answer block. The
+        /// old `firstRow` argument was a second way to say the same thing by hand, and it is why two formulas
+        /// drifted apart in the first place.
+        /// </summary>
         public static int MailContentRows(int rows)
         {
-            int room = rows - 1 - 1 - AnswerRowsReserved;     // heading, rule, answer block
+            int room = rows - 1 - 1 - AnswerRowsReserved;     // heading + rule + answer block
             return room < 1 ? 1 : room;
+        }
+
+        /// <summary>
+        /// THE ROWS THAT FIT BELOW `firstRow`. The glass, the crate and the tube paint from a first row down, so
+        /// the budget they share is the same arithmetic asked a different question -- one implementation, so a
+        /// caller cannot get a different answer than the screen.
+        /// </summary>
+        public static int MailContentRowsFrom(int firstRow, int rows)
+        {
+            return MailContentRows(rows - firstRow);
         }
 
         /// <summary>The row the answer block starts on, derived so it cannot drift from MailContentRows.</summary>
@@ -674,7 +709,7 @@ namespace HRZeroDay.Core.Rules
 
             // THE CONTENT, ranked per row. Same wrap as before -- an address still wraps whole across two rows,
             // which is why the tell survives. HeaderLines() emits FROM/ADDR/SUBJ; each is given its own rank here.
-            int room = MailContentRows(rows);
+            int room = MailContentRowsFrom(GlassFirstRow, rows);
             int start = 0;
             for (int i = 0; i < sheet; i++) start += room;
             var content = RankedContent(item, cols);
@@ -687,20 +722,38 @@ namespace HRZeroDay.Core.Rules
             // and the gate that refuses lost copy (`The_mail_is_never_silently_dropped`) still passed because no
             // SHIPPED email is long enough to hit the cap. A latent regression behind a green gate, found by
             // reading the paging cap instead of trusting the suite.
-            bool cut = start + room < content.Count;
-            if (cut && printed > 0)
-            {
-                // the last printed row carries the mark, so the page admits it is not the end
-                var last = lines[lines.Count - 1];
-                const string tail = " ~MORE";
-                int keep = cols - tail.Length;
-                string words = last.Text ?? string.Empty;
-                if (words.Length > keep) words = words.Substring(0, keep).TrimEnd();
-                lines[lines.Count - 1] = new MailRow(Fit(words + tail, cols), last.Rank);
-            }
-            // a sheet is always the same height: the body pads rather than the block moving up
+            // The mark REPLACES a printed row -- it never adds one. The first cut of this block appended it
+            // after the padding loop, which pushed the sheet to 12 rows on an 11-row glass and buried the
+            // answer block ("prints '' where 'PRESS ALLOW' belongs"). Four of my own gates refused it the
+            // moment I could finally compile: inbox_glass_overflows, inbox_glass_answer_buried,
+            // inbox_glass_template_overflows. The rule the file already states in capitals is that the body
+            // pads rather than the block moving up; a mark that adds a row breaks exactly that.
             if (printed == 0) { lines.Add(new MailRow(string.Empty, RankBody)); printed = 1; }
             while (printed < room) { lines.Add(new MailRow(string.Empty, RankBody)); printed++; }
+
+            // WHEN THE PAGE MUST SAY "THERE IS MORE", AND WHEN IT MUST NOT (v130.56, BUG-205).
+            //
+            // Dumping the real screen (proof/dumpmail) showed what stamping every cut page did:
+            //
+            //     |SUBJ APPLICATION CLOSURE |
+            //     |NOTICE FOR THE OPEN ~MORE|     <- the word POSITION was eaten to fit the mark
+            //     | ~MORE                   |     <- a row holding nothing but the mark
+            //
+            // Two faults in one: the mark REPLACED body words, and it appeared on pages that had already told
+            // the player the same thing in the heading (`INBOX 1/1 1/2`). A page that says 1/2 needs no
+            // marker; it needs the next sheet.
+            //
+            // The mark is owed in exactly one situation: the content continues but the SHEET CAP means the
+            // player cannot turn to it. Then the heading still reads `3/3` and would be lying. So it goes on
+            // its own row, in the padding, and never over a printed word.
+            bool continuesBeyondCap = (sheet + 1) >= sheets
+                                   && sheets >= MaxSheetsPerEmail
+                                   && content.Count > sheets * room;
+            if (continuesBeyondCap)
+            {
+                // the last padded row, which is blank by construction
+                lines[lines.Count - 1] = new MailRow(Fit(MoreMark, cols), RankBody);
+            }
 
             // THE ANSWER BLOCK, ALWAYS TWO ROWS, ALWAYS LAST. `AnswerLines` (not PaintedAnswerLines) is used on
             // purpose: the unanswered block is ["PRESS REFUSE", ""] and the answered one is ["ANSWER ...", the
@@ -745,9 +798,10 @@ namespace HRZeroDay.Core.Rules
             if (item == null) return true;
             string addr = (item.fromAddress ?? string.Empty).Trim();
             if (addr.Length == 0) return true;
-            string printed = string.Empty;
-            foreach (var w in TextWrap.Wrap(addr, cols)) printed += w;
-            return printed.IndexOf(addr, System.StringComparison.Ordinal) >= 0;
+            // The layout and this question must use the SAME wrapper or they cannot agree (v130.56, BUG-204):
+            // the screen wraps an address with WrapAddress and this used to ask Wrap, so the gate was checking
+            // a layout the screen had stopped using.
+            return TextWrap.AddressFitsWhole(addr, cols);
         }
         /// <summary>
         /// THE SAME SCREEN AS PLAIN STRINGS. Kept because a page of mail is still READ as text by the gates that

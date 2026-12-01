@@ -83,7 +83,19 @@ function Try-Run ($label, $block) {
     git -C $repo status --short
 
     '=== CoreTests (expect: ALL TESTS PASSED) ==='
-    if (Have dotnet) { Try-Run 'dotnet run tools\CoreTests' { dotnet run --project tools/CoreTests -c Release } }
+    # BUILD FIRST, AND STOP IF IT FAILS (v130.56, BUG-203). `dotnet run` without --no-build WILL build,
+    # but when the build fails it still executes the binary already sitting in bin/ -- so a run can print
+    # ALL TESTS PASSED immediately under "Build failed with 5 error(s)". That happened to the player on
+    # 2026-12-01 and cost a round. The two steps are now separate and the second cannot start if the
+    # first failed.
+    if (Have dotnet) {
+        Try-Run 'dotnet build tools\CoreTests' { dotnet build tools\CoreTests\CoreTests.csproj -c Release }
+        if ($LASTEXITCODE -ne 0) {
+            '    build failed -- NOT running the suite; a old binary would report PASS about code that never compiled'
+        } else {
+            Try-Run 'dotnet run tools\CoreTests' { dotnet run --no-build --project tools\CoreTests -c Release }
+        }
+    }
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s)) ==='
