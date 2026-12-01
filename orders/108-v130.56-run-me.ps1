@@ -22,8 +22,8 @@
 [CmdletBinding()]
 param(
     [string]$WorkingCopy = "$env:USERPROFILE\HR-ZeroDay",
-    [string]$DriveId     = 'DRIVE_ID_HERE',
-    [string]$ExpectedSha = 'SHA256_HERE',
+    [string]$DriveId     = '1PSSWVR864zHvyjQ_V7bnYa6bXxm-ZMcQ',
+    [string]$ExpectedSha = '791d284360119d42f7138f5c43910096e7c14bced5f6adc2a0dd01bbddd4604b',
     [switch]$Download,
     [switch]$SkipTests
 )
@@ -100,7 +100,7 @@ OK "extracted; bootstrap found at $apply"
 
 # ---------------------------------------------------------------- 4. apply
 Step "applying to $WorkingCopy"
-& $apply -BundlePath $zip -WorkingCopy $WorkingCopy -Reinstall
+& $apply -BundlePath $zip -WorkingCopy $WorkingCopy -Reinstall -NoGit
 if ($LASTEXITCODE -ne 0) {
     Bad "Apply-Bundle returned $LASTEXITCODE -- it applied but the tree does not match HEAD"
     Write-Host "  The block above says which files differ. Send it; do not re-run blindly."

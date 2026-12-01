@@ -23,6 +23,41 @@ is:
 
 ---
 
+## v130.56 -- 2026-12-01
+
+**Not a feature round. The round that found out why v130.55 never arrived, and what two of its gates could not see.**
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.56.zip` -- 6,617,883 B |
+| sha256 | `791d284360119d42f7138f5c43910096e7c14bced5f6adc2a0dd01bbddd4604b` (`unzip -t`: No errors detected) |
+| Drive | `1PSSWVR864zHvyjQ_V7bnYa6bXxm-ZMcQ` -- a second listing confirmed it is the ONLY bundle |
+| handover | `orders/108-v130.56-run-me.ps1` -- a file, and it checks its own hash before extracting |
+
+**What v130.55 actually was, from his machine:** `Get-FileHash` returned `558E6596...7E333B8D` where the artifact
+was `ed927a84...20F6709F`; `Expand-Archive` said `End of Central Directory record could not be found`;
+`Apply-Bundle.ps1` was not found at the extracted path. A truncated download. **Nothing from v130.55 was ever
+applied**, so his `ALL TESTS PASSED` was true of his previous checkout -- proven by the `(130.51)` build number in
+that same output (BUG-200).
+
+**Fixed this round -- none of it was visible from the repo or from a green suite:**
+
+- **BUG-198** -- `BuildVersion` read `130.51` for five rounds. Now `130.56`, and `tools/check_build_version.py`
+  ties it to the version the ledger calls current. This is the only in-game claim of provenance, and it lied.
+- **BUG-199** -- the v130.54 mail surface deleted the `~MORE` marker, so mail longer than the 3-sheet cap simply
+  stopped. The gate against lost copy was green because it only asks about the 15 SHIPPED emails. Restored, and
+  gated with a 400-word body forced to the cap.
+- **BUG-200** -- recorded; the handover now verifies its own hash, because a hash printed for comparison by eye
+  is a step that can be skipped, and on 2026-12-01 it was.
+
+**Carried forward, unchanged:** the address is still cut at 25 columns on the glass (`ADDR RECRUITMENT COMPAN~` in
+his screenshot). The tell lives in the domain tail, so that is a correctness fault. The fix is a wider glass, which
+moves the monitor rect -- its own round, and it is the next one.
+
+
+
+---
+
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
 **The mail is on the monitor now, because you looked at it and said where it belonged.** Two sentences did it:
