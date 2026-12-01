@@ -35,6 +35,13 @@ MANIFEST = "HR-ZeroDay/bundle-manifest.sha256"
 # files that legitimately are not in the bundle: transport, generated, excluded by the builder
 NOT_SHIPPED = {".gitignore", "bundle-manifest.sha256"}
 
+# THE JOURNALS. These files record what happened, which means the entry for a round is written AFTER that round's
+# bundle is built and uploaded -- the ledger row contains the hash, so it cannot precede the thing it hashes.
+# They are therefore allowed to be BEHIND the tree, but only on one strict condition: every line the bundle carries
+# must still exist, in the same order, in the tree. That proves nothing was lost or rewritten, only added to.
+# Any other file that differs is still a hard FAIL.
+JOURNALS = {"docs/90-bug-log.md", "docs/92-THE-LEDGER.md", "docs/95-THE-ASKED-FOR-LIST.md"}
+
 
 def tracked_files():
     out = subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, text=True, check=True)
@@ -82,18 +89,42 @@ def main(argv):
 
     tree = tracked_files()
 
+    def still_a_superset(bundle_text, tree_text):
+        """True when every line of the bundle's copy survives, in order, in the tree's copy."""
+        it = iter(tree_text)
+        return all(any(line == t for t in it) for line in bundle_text)
+
     behind = [f for f in tree if f not in want]
     stale = []
+    journals_ahead = []
     for rel, h in want.items():
         full = os.path.join(ROOT, rel)
         if not os.path.isfile(full):
             stale.append(rel + " (in the bundle, gone from the tree)")
             continue
         with open(full, "rb") as fh:
-            if hashlib.sha256(fh.read()).hexdigest() != h:
-                stale.append(rel + " (differs)")
+            tree_bytes = fh.read()
+        if hashlib.sha256(tree_bytes).hexdigest() == h:
+            continue
+        if rel in JOURNALS:
+            with zipfile.ZipFile(path) as z:
+                bundle_text = z.read("HR-ZeroDay/" + rel).decode("utf-8", "replace").splitlines()
+            tree_text = tree_bytes.decode("utf-8", "replace").splitlines()
+            if still_a_superset(bundle_text, tree_text):
+                journals_ahead.append("%s (bundled %d lines, tree %d -- additions only)"
+                                      % (rel, len(bundle_text), len(tree_text)))
+                continue
+            stale.append(rel + " (a journal, and it was REWRITTEN, not appended to)")
+            continue
+        stale.append(rel + " (differs)")
 
     print("bundle: %d file(s)   tree: %d file(s)" % (len(want), len(tree)))
+
+    if journals_ahead:
+        print("\nNOTE: %d journal(s) are written after the bundle (their entry describes it):" % len(journals_ahead))
+        for j in journals_ahead:
+            print("   " + j)
+        print("   Nothing was lost -- every bundled line is still present. This is expected, not a fault.")
 
     if behind:
         print("\nTHE BUNDLE IS BEHIND THE REPO -- it is missing %d file(s):" % len(behind))
