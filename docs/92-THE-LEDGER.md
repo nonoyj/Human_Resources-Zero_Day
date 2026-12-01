@@ -33,6 +33,27 @@ code was mostly right. These replace the habit that caused it:
 | **Publish, then claim.** Never the reverse. | `HANDOVER.ps1` reads the version from the zip, so a stale bundle cannot be described as current |
 | **Print the screen.** Any round changing a surface ships `proof/dumpmail` output. | it found BUG-205 with every gate green |
 
+### THE DELIVERY WORKS -- confirmed on his machine, 2026-12-01
+
+His run of v130.59, verbatim, in order:
+
+```
+[ok]   1492 file(s) match the bundle's manifest exactly -- the apply is complete
+[ok]   history adopted: main at 2ccd25b
+[ok]   HEAD 2ccd25b (453 commits)
+[ok]   the code on disk calls itself 130.57
+[ok]   build succeeded
+[ok]   ALL TESTS PASSED, on v130.57, which was proven present above.
+```
+
+**Seven rounds of delivery repair are closed by that.** Every guard fired correctly and in order: the zip was a zip,
+the manifest matched, the history was adopted, the build number was proven before any gate ran, and the verdict is
+attached to the artifact it describes.
+
+Two gates that mattered, from the same run:
+- `PASS  all 15 shipped addresses print whole, so no domain tail is lost to a layout`
+- `PASS  exactly 11 rows, no row over 25 columns, and the answer block starts where the reserve says it does`
+
 ### v130.59 -- PUBLISHED, AND CHECKED AGAINST THE TREE AFTER UPLOAD
 
 | | |

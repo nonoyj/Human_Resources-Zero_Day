@@ -33,10 +33,16 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Zip,
-    [string]$WorkingCopy = "$env:USERPROFILE\HR-ZeroDay",
-    [switch]$Check,
-    [switch]$SkipApply
+    # ValueFromRemainingArguments DOES NOT EXIST in Windows PowerShell 5.1, so stray text after -File is
+    # bound to the first positional string -- which is $Zip. That is exactly what happened on 2026-12-01:
+    # the player pasted the launcher and the script's own "Next:" lines in one go, the leftover words were
+    # swallowed as the bundle path, and the script reported `no bundle found` about a bundle sitting in the
+    # same folder. The parameter is no longer positional (Position = 0 removed by explicit ordering below),
+    # so junk after -File cannot become the path.
+    [Parameter(Position = 1)][string]$Zip,
+    [Parameter(Position = 2)][string]$WorkingCopy = "$env:USERPROFILE\HR-ZeroDay",
+    [Parameter(Position = 3)][switch]$Check,
+    [Parameter(Position = 4)][switch]$SkipApply
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,12 +65,35 @@ function Warn($m) { Write-Host "  [warn] $m" -ForegroundColor Yellow }
 
 # ================================================================ 0. THE ZIP
 Step "the bundle"
+if ($Zip -and -not (Test-Path -LiteralPath $Zip)) {
+    # A JUNK ARGUMENT MUST NOT LOOK LIKE A MISSING FILE. If the value is not a .zip path, say so -- that is a
+    # launcher problem, not a download problem, and the two have very different fixes.
+    if ($Zip -notmatch '\.zip$') {
+        Bad "the arguments after -File were not understood."
+        Write-Host "  I received: $Zip"
+        Write-Host "  That is not a path to a .zip, so it is text pasted along with the command. Nothing is wrong"
+        Write-Host "  with your download. Run ONLY this, with no other lines in the same paste:"
+        Write-Host ""
+        Write-Host "      powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -ForegroundColor Cyan
+        exit 1
+    }
+    Bad "no bundle at $Zip"
+    exit 1
+}
 if (-not $Zip) {
-    $Zip = Get-ChildItem -Path "$env:USERPROFILE\Downloads" -Filter 'HR-ZeroDay-bundle-v*.zip' -ErrorAction SilentlyContinue |
-           Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+    $dl = "$env:USERPROFILE\Downloads"
+    Write-Host "  looking for HR-ZeroDay-bundle-v*.zip in $dl" -ForegroundColor DarkGray
+    $found = @(Get-ChildItem -Path $dl -Filter 'HR-ZeroDay-bundle-v*.zip' -ErrorAction SilentlyContinue)
+    if ($found.Count -gt 0) {
+        Write-Host "  found $($found.Count):" -ForegroundColor DarkGray
+        foreach ($f in $found) { Write-Host "    $($f.Name)  $($f.Length) bytes" -ForegroundColor DarkGray }
+    } else {
+        Write-Host "  found none" -ForegroundColor DarkGray
+    }
+    $Zip = $found | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $Zip -or -not (Test-Path -LiteralPath $Zip)) {
-    Bad "no bundle found. Put HR-ZeroDay-bundle-vNNN.zip in Downloads, or pass -Zip <path>."
+    Bad "no bundle in Downloads. Download it, or pass its full path with -Zip."
     exit 1
 }
 $bytes = (Get-Item -LiteralPath $Zip).Length

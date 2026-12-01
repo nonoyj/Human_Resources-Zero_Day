@@ -5876,3 +5876,28 @@ typo.
 **The undetected half:** the same class applies to names and ids. One earlier command block also carried a
 transposed Drive id (`...efce874...` instead of `...ec874...`), which would have failed differently. `check_hash_literals`
 does not cover ids; the mitigation is the same one -- paste from the artifact, never from recall.
+
+---
+
+## BUG-214 -- the launcher swallowed the paste and blamed the download
+
+**CLOSED 2026-12-01.** After a fully green run he pasted the next command and the script's own `Next:` lines got
+carried into the same paste. Result:
+
+```
+[FAIL] no bundle found. Put HR-ZeroDay-bundle-vNNN.zip in Downloads, or pass -Zip <path>.
+.\scripts\Test-Scripts.ps1 : The term ... is not recognized
+```
+
+**Nothing was wrong with his download.** Windows PowerShell 5.1 has no `ValueFromRemainingArguments`, so the stray
+text after `-File ...HANDOVER.ps1` was bound to the first positional string -- **`$Zip`** -- and the script then
+looked for a file named `cd C:\Users\User\HR-ZeroDay ...`.
+
+**Fixed:** no parameter is positional in a way that can take stray text; and if `$Zip` is supplied but is not a
+`*.zip` path, the script says "the arguments after `-File` were not understood -- nothing is wrong with your
+download" and prints the one line to run. When no `-Zip` is given it now **lists what it found** in Downloads with
+sizes, so "no bundle found" is a claim with evidence attached rather than an assertion.
+
+**The general fault, third time in two days:** a delivery step that fails *silently or misleadingly* costs more than
+one that fails loudly. `orders/11-DO-NOT-DELETE.md` #5 now applies to launchers too: a check that reports a cause it
+has not verified is a worse check than none.
