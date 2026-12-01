@@ -431,6 +431,13 @@ function Try-Run ($label, $block) {
     if (Have python) { Try-Run 'check_orders' { python tools/check_orders.py } }
     else { '    python not on PATH -- skip (the art gate above already imports these files)' }
 
+    '=== the project files LOAD (expect: PASS) ==='
+    # v130.51, BUG-184: an XML comment in CoreTests.csproj contained a two-hyphen dash pair, MSBuild refused
+    # to load the project, and the whole test runner was unreachable while every other gate printed green.
+    # This gate opens the files the tests are listed in, before anything tries to run them.
+    if (Have python) { Try-Run 'check_project_files' { python tools/check_project_files.py } }
+    else { '    python not on PATH -- skip' }
+
     '=== the player''s asked-for list is intact (expect: PASS) ==='
     # 2026-11-30: he found four requests missing from the handover that he had already asked for. docs/95 is
     # now their home and this gate fails if a row is deleted, loses its state, or stops naming its evidence.

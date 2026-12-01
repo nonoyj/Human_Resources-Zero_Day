@@ -5042,3 +5042,54 @@ nothing.
    above its output cannot be blamed on it -- and the reply stops guessing on the player's behalf.
 3. **`--NoProfile -File` is how a script is run.** Not typed, not pasted: run. A paste is a transcript of a
    script, and a transcript can be interrupted.
+
+---
+
+## BUG-184 -- a comment in the .csproj made the entire gate suite unreachable
+
+**Reported 2026-12-01, first console that actually ran `dotnet`:**
+
+```
+tools\CoreTests\CoreTests.csproj(95,104): error MSB4025: The project file could not be loaded.
+An XML comment cannot contain '--', and '-' cannot be the last character.
+The build failed. Fix the build errors and run again.
+```
+
+**The cause was one dash pair, four rounds old.** In v130.50 I wrote a comment explaining a duplicate-`<Compile>`
+bug:
+
+```xml
+<!-- v130.50, docs/95 row A07: the inbox. The RULE file is already compiled by the Core glob above --
+     listing it again is CS2002, ... -->
+```
+
+An XML comment may not contain `--`. MSBuild therefore refused to parse the file **at all**, so `dotnet run`
+could not build the test project, so **no test in this repo could execute**. Meanwhile `check_ascii`,
+`check_asks`, `check_asmdefs`, `check_orders`, `check_scene_bindings`, `check_powershell_syntax` and
+`verify_fresh_clone` all printed PASS -- every one of them reads files, and **not one of them ever tried to LOAD
+the file that lists the tests**. The suite was green and unreachable for four rounds, and the only reason it
+surfaced is that the player finally ran the command I had been asking him for.
+
+**This is the project's oldest bug class, one layer out.** Every previous instance was "the check was about the
+content and never about whether the thing could be opened":
+BUG-111 (the page painted into its own sprite), BUG-129 (the ink went to the frame and never to the words),
+BUG-115 (a gate searched for a string its own comment quoted), BUG-181 (a function shadowed the program it
+called). Now it is a *comment* in a *project file*: a thing no compiler reads, in a file no test opens.
+
+**Fixed and gated.** `tools/check_project_files.py` (new) opens every `.csproj`, `.props`, `.targets` as XML and
+every `.asmdef` as JSON, refuses the two MSB4025 shapes (a `--` inside a comment, a comment ending in `-`), and
+checks that every `<Compile>` / `<None>` / `<Content>` path listed inside the repo exists on disk. Its negative
+control reproduces MSBuild's own coordinates: put the dash pair back on a copy and it prints
+`CoreTests.csproj:95:105 NotWellFormedXml`, against MSBuild's `(95,104)` -- one column apart, both pointing at the
+same character.
+
+**The rules this adds:**
+
+1. **A gate that can be skipped is not a gate.** `dotnet run` is the only thing that executes the tests, and
+   nothing verified that it *starts*. The gate list now begins with "do the project files load", not with "did the
+   tests pass".
+2. **A comment is not code, and it can still stop the build.** Anything inside `<!-- -->` in a project file is
+   read by a parser that is stricter than the compiler, and by no test at all.
+3. **When every gate is green and the tool will not run, the gates are the suspect.** The player said "what's
+   wrong, read all logs" three times; the honest first move was to run the command myself, in any shell, before
+   blaming his console for the stale function.

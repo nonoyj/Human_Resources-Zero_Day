@@ -92,9 +92,12 @@
     <Compile Include="MonitorScreenRasterTests.cs" />
     <Compile Include="LetterViewTests.cs" />
     <Compile Include="HelpPageTests.cs" />
-    <!-- v130.50, docs/95 row A07: the inbox. The RULE file is already compiled by the Core glob above --
+    <!-- v130.50, docs/95 row A07: the inbox. The RULE file is already compiled by the Core glob above, so
          listing it again is CS2002, the duplicate include the player saw six of in v130.42. Only the gates are
-         added here, and the painter is listed with the other painters. -->
+         added here, and the painter is listed with the other painters.
+         [v130.51] A dash pair inside this comment stopped MSBuild from loading the project at all: an XML
+         comment may not contain two hyphens in a row (MSB4025, line 95, position 104), and the
+         test runner could not start at all. Em dashes and comma-joined clauses from here on. -->
     <Compile Include="InboxRulesTests.cs" />
     <!-- v130.50: the loader's DECISION half (InboxLoader.Reject) and the content -> Resources mirror. The
          Resources.LoadAll line is the model's one untestable call and it is a folder name; everything that
