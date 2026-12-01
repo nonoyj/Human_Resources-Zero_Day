@@ -54,6 +54,54 @@ Two gates that mattered, from the same run:
 - `PASS  all 15 shipped addresses print whole, so no domain tail is lost to a layout`
 - `PASS  exactly 11 rows, no row over 25 columns, and the answer block starts where the reserve says it does`
 
+### v130.60 -- THE RUN-THROUGH: A11 measured, and three defects nothing was asking about
+
+**Not a feature round, and it found one thing that matters more than any feature.**
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.60.zip` -- **22,658,150 B**, 1,503 files |
+| sha256 | `0cf7e6ee9b68ffad2d14dfbb646d54a019fbd12daf4f97befdee3274b1d94cb3` |
+| Drive | `17Q59aAKS4iIhgmNwTTsT2YtHUpjzz32G` -- the ONLY bundle in the folder, confirmed by listing |
+| receipt | fetched ANONYMOUSLY: `http=200 bytes=22658150`, header `504b`, hash match. Extracted, and **the downloaded copy's own gates run there**: `Build succeeded`, 0 warnings, **388 PASS / 0 FAIL**, `ALL TESTS PASSED`, `the state dump reads its own build number (130.60)`, and the four document gates PASS |
+| game code | **130.60** -- the help page changed, so a constant that does not move would be the BUG-219 fault again |
+
+**What the run-through executed** (not asserted): all 20 python gates + `verify_fresh_clone` + the art
+generators' own checks + the 388-check suite + the offline light twin + a composite of the game's seven desk
+layers. Outputs are quoted in `docs/98`.
+
+**The finding the player will see: BUG-215.** The help page -- the one screen that exists to explain the desk --
+has said **"THERE IS NO EMAIL HERE. THE INBOX IS THE BOARD IN THE WALL BEHIND YOU."** since v130.28, and pointed
+at `TAB`, which opens ALERTS. The mail shipped in v130.51. Nine rounds of every gate green, because every gate
+asked whether the lines FIT, not whether they were TRUE. Fixed, and `help_copy_never_denies_a_feature_that_exists`
+now reads the page's claims; proven by planting a denial back in.
+
+**A11, measured at last.** `docs/95` said the lighting needed a screenshot. It did not -- the offline twin
+renders the game's own rule:
+
+| | mean | p25 | median | p75 | p90 |
+|---|---|---|---|---|---|
+| the desk, tube + lamp on | **10.9%** | 1.9% | 6.4% | 15.4% | 25.7% |
+| the menu (the approved look) | 9.9% | 3.2% | 6.4% | 11.2% | 20.7% |
+
+**The desk is brighter than the approved menu on average, and harsher: its bottom quartile is 1.9% against 3.2%,
+its floor band is 5.1%, and the light pass moves the props by +1/+1/+2/+2 steps.** So "raise the key" would have
+made it wrong. `proof/A11-two-rooms.png` is the two rooms side by side.
+
+**Three defects found by reading, not by a gate:** BUG-216 (a fourth hand-rolled word-wrap on the ending screen
+while the "one wrap" rule claimed to be single), BUG-217 (two different screens are both called FIELD MANUAL and
+neither teaches the tells), and BUG-218 (the bundler could not build a bundle -- a quoting bug from v130.56 that
+only a real PowerShell run could see).
+
+**Two new gates, both of which found real faults on their first run:** `tools/check_phase_board.py` (the board had
+five defects and four phases with no step list at all -- P2, P3, P4, P5 now have one) and
+`tools/check_asks_evidence.py` (a "DONE" row must cite a file that exists and a gate the suite really prints --
+it caught A08 citing a `SweepRules.cs` that has never existed).
+
+**And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
+`check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
+unterminated here-string.
+
 ### v130.59 -- PUBLISHED, AND CHECKED AGAINST THE TREE AFTER UPLOAD
 
 | | |
