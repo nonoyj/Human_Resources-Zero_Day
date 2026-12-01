@@ -67,7 +67,30 @@ robocopy $src $repo /E /NFL /NDL /NJH /NJS /XD .git /XF *.log | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed with $LASTEXITCODE" }
 $global:LASTEXITCODE = 0
 
-Write-Host '=== 3. commit and push, then merge front-end that fast-forwards main ===' -ForegroundColor Cyan
+# ---- THE DELETIONS HAVE TO BE DONE BY HAND, AND THIS IS THE ROUND WHERE THAT MATTERS ----------------
+# robocopy /E copies and overwrites; it never deletes. v130.51 deletes the sheet, so a plain copy would leave
+# InboxPage.cs sitting in your clone next to a rules file that no longer has PageLines in it -- and the real
+# failure of that is a COMPILE ERROR in the editor, not a missing feature. So the three retired paths go now.
+Write-Host '=== 3. delete the retired sheet (v130.51), then commit and push ===' -ForegroundColor Cyan
+$retired = @(
+    'unity\Assets\Scripts\Game\Desk\InboxPage.cs',
+    'unity\Assets\Scripts\Game\Desk\InboxPage.cs.meta',
+    'tools\CoreTests\InboxPageTests.cs',
+    'orders\PASTE-v130.50.ps1',
+    'orders\RUN-v130.50.ps1',
+    'orders\98-v130.50-what-I-need.md'
+)
+foreach ($rel in $retired) {
+    $p = Join-Path $repo $rel
+    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force; Write-Host "  removed $rel" -ForegroundColor Yellow }
+    else { Write-Host "  already gone: $rel" }
+}
+# A stale Unity meta for a deleted script is worse than the script: the editor reports a missing script on
+# every prefab that pointed at it. If anything still references the old class, say so instead of guessing.
+$stale = Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\*\*\*.cs') -Pattern 'InboxPage\.' -ErrorAction SilentlyContinue
+if ($stale) { Write-Host "  [warn] something still mentions InboxPage.:" -ForegroundColor Yellow; $stale | ForEach-Object { '    ' + $_.Filename + ':' + $_.LineNumber } }
+
+Write-Host '=== 4. commit and push, then merge front-end that fast-forwards main ===' -ForegroundColor Cyan
 Push-Location $repo
 git add -A
 git -c user.name="HR" -c user.email="hr@local" commit -m "v130.51: A07 -- the mail is printed on the CRT, and the sheet is deleted
@@ -84,7 +107,8 @@ git -c user.name="HR" -c user.email="hr@local" commit -m "v130.51: A07 -- the ma
   SheetCount is computed from the glass and still frozen once answered, so a receipt cannot invent a page.
 - HudRules: three verdicts left (ALLOW 20, REFUSE 64, REPORT 114, ending 160), screen controls right
   (CLOSE 268, PREV 312, NEXT 390, ending 464) -- a 108 px gap where v130.50 had pads touching.
-- InboxPage.cs and its meta: DELETED, on the player's instruction.
+- InboxPage.cs and its meta: DELETED, on the player's instruction. PASTE deletes them by hand because
+  robocopy only copies: a leftover sheet would not fail a gate, it would fail the EDITOR.
 - Gates: InboxGlassTests (11) replaces InboxPageTests (15); two of the eleven assert the sheet's absence
   and the switch's five call sites. InboxRulesTests now reads GlassLines.
 - RuntimeStateDump names which card the glass is printing, and reads version 130.51.
@@ -95,7 +119,7 @@ git merge --ff-only front-end 2>&1 | Tee-Object -FilePath $log -Append
 git push origin main 2>&1 | Tee-Object -FilePath $log -Append
 Pop-Location
 
-Write-Host '=== 4. the gates, into gate-v130.51.log ===' -ForegroundColor Cyan
+Write-Host '=== 5. the gates, into gate-v130.51.log ===' -ForegroundColor Cyan
 Push-Location (Join-Path $repo 'tools\CoreTests')
 dotnet run -c Release 2>&1 | Tee-Object -FilePath $log -Append
 Pop-Location

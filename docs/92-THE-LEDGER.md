@@ -114,7 +114,12 @@ nothing else.* Every one of these four had a green gate at the time.
 | **The pacing plan** | `docs/94-pacing-plan.md` | all twelve ideas integrated into one mechanic plus three new ones; each step has the gate that would prove it |
 | **The handover for whoever is next** | `docs/21-agent-handover.md` | rewritten: what is done, what is broken, every open request in your words, the architecture, the loop, and the eight mistakes a new agent will be tempted to make |
 
-**Round gates:** CoreTests **338 PASS / ALL TESTS PASSED**; CompileCheck **editor 0 Warning(s) 0 Error(s)**;
+**Round gates (v130.51, to be confirmed by your log):** CoreTests about **376 PASS** (338 at v130.49, +44 for
+v130.50's inbox, -15 for the deleted sheet, +11 for the glass); CompileCheck editor and player **0 / 0**;
+`check_asmdefs` 4/87, `check_asks` 31 rows / 24 open, `check_orders` 13, `check_ascii`, `check_scene_bindings`,
+**FreshClone PASS on 20f124d**. `check_powershell_syntax` is a FALLBACK balance check, never quoted as green.
+
+**Still from v130.49, unchanged:** CoreTests **338 PASS / ALL TESTS PASSED**; CompileCheck **editor 0 Warning(s) 0 Error(s)**;
 CompileCheck **player 0 Warning(s) 0 Error(s)**; ArtPipeline **OK, PARTIAL** (Pillow/numpy skip, as always);
 `check_asmdefs`, `check_scene_bindings`, `check_orders` (12), `check_ascii`, `check_powershell_syntax` all PASS.
 
