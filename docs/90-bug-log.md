@@ -5424,3 +5424,42 @@ ask the same function, and a change to one cannot leave the other behind.
 
 Same shape as BUG-187 (a measurement and a constant drifting apart) and BUG-193 (two copies of one artifact). It
 is the most common defect in this project by a wide margin: **one number, one owner.**
+
+---
+
+## BUG-197 -- the gate proved the helper correct while the SCREEN printed the old number
+
+**CLOSED 2026-12-01 (v130.55).** His screenshot of v130.52, top right: **`INBOX 0/2`** -- two emails waiting, and the
+desk plate telling him there was nothing to do. The exact bug BUG-186 was closed for one round earlier.
+
+**What happened.** BUG-186 fixed `InboxRules.ReadingLine`, and the gate that covers it
+(`the reading line counts the mail still to answer`) passed on his own machine:
+
+```
+PASS  the reading line counts the mail still to answer
+```
+
+And the plate still read `0/2`, because **the plate never called `ReadingLine`**. `DeskBootstrap.InboxPlateLabel`
+kept its own copy of the arithmetic:
+
+```csharp
+return "INBOX " + (d.Count - d.Unanswered).ToString() + "/" + d.Count.ToString();
+```
+
+Two homes for one number, written in the same round (v130.50), and the fix reached one of them.
+
+**Why the gate could not see it.** The gate tested the RULES function and the plate is in the GAME layer. A gate
+that proves a helper correct proves nothing about the surface, unless the surface is known to call the helper. This
+is BUG-185's shape again ("the suite never compiled the code it runs"), and BUG-193's ("the fix was in the copy that
+does not ship") -- the third time this project has paid for the same mistake in a different costume.
+
+**The verdict returned but he did not see it.** His apply stopped printing at `normalising line endings` in the
+previous round, and this round it again ended without the `==> result` block. The script's result block and its
+`exit 0` are intact and audited; what the log shows is that the output was not visible to him, not that the script
+did not finish. Recorded rather than explained away -- the next handover prints the verdict FIRST, then the detail.
+
+**Gates added:**
+- `tools/check_one_source.py` -- fails when a game-side file recomputes a rule the Rules layer owns. Proven by
+  restoring the old line, watching it fail, and removing it again.
+- `tools/CoreTests/MailScreenTests.cs` gained nothing here on purpose: the lesson is that a Rules-layer gate was
+  never going to catch this, so the new gate reads the GAME layer.

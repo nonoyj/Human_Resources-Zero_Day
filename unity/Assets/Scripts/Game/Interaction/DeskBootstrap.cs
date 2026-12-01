@@ -329,15 +329,25 @@ namespace HRZeroDay.Game.Interaction
         public bool InboxOpen { get { return _inboxOpen; } }
         public bool InboxAvailable { get { var d = InboxToday; return d != null && d.Count > 0; } }
 
-        /// <summary>What the desk's plate prints: "INBOX" alone once every email is answered, else "INBOX 2/3".</summary>
+        /// <summary>
+        /// What the desk's plate prints: the same string the page's heading prints, from the same function.
+        ///
+        /// IT USED TO COMPUTE ITS OWN. `"INBOX " + (Count - Unanswered)` is the number of emails ALREADY ANSWERED,
+        /// so a fresh day's plate read "INBOX 0/2" -- the player's screenshot of v130.52, with two emails waiting
+        /// and the plate telling him there was nothing to do. `InboxRules.ReadingLine` was fixed for exactly this
+        /// in v130.52 (BUG-186) and this line was missed, because the plate kept a second copy of the arithmetic
+        /// and no gate compared the two. It now calls the one function, so the plate and the page cannot disagree.
+        ///
+        /// The "done" branch is kept because the plate must not change SHAPE when the mail is finished, but it is
+        /// built from ReadingLine too rather than printing a constant.
+        /// </summary>
         public string InboxPlateLabel
         {
             get
             {
                 var d = InboxToday;
                 if (d == null || d.Count == 0) return "INBOX";
-                if (d.AllAnswered) return "INBOX 3/3";   // the plate does not change shape when the mail is done
-                return "INBOX " + (d.Count - d.Unanswered).ToString() + "/" + d.Count.ToString();
+                return HRZeroDay.Core.Rules.InboxRules.ReadingLine(d);
             }
         }
 
