@@ -5844,3 +5844,35 @@ stale relative to the thing it checked.**
 **v130.59 is verified in the only way that counts:** uploaded, fetched anonymously, and the *downloaded* file run
 through `check_publish.py` against the tree -- `PASS, 1,492 files, none behind, none stale` -- then extracted and
 gated: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`.
+
+---
+
+## BUG-213 -- I typed a 62-character sha256 and told him his correct download was corrupt
+
+**CLOSED 2026-12-01.** He ran the block I put in the reply and got:
+
+```
+HASH MISMATCH -- got d38bccf760226eff7685077bc75454b4eabf04571ffd69882efce874decebfd1
+```
+
+**That is the correct hash of the correct file.** He fetched v130.59 perfectly, verified it, and my check rejected
+it, because the expected literal I typed was **62 hex characters instead of 64** -- I had dropped a `c` around
+position 52. A sha256 is exactly 64 characters; 62 is not a near miss, it is a different kind of string. The check
+did its job on a check that was itself broken.
+
+**Why this is the worst delivery fault in the project:** it is *indistinguishable from a real corruption*, and it
+teaches the player to distrust the verification that has repeatedly saved the round. He has now spent a round
+chasing a hash I mistyped. Every previous corruption we found together was real; this one wasted his time on my
+typo.
+
+**Fixed two ways:**
+1. **`tools/check_hash_literals.py`** -- any hex run of 33..63 characters in `orders/`, `docs/` or `tools/` is a
+   mistyped sha256 and fails. Proven by planting the exact broken literal, watching it fail, and removing it.
+   (`PASS: no mistyped hex literals in 16 hash(es)`.)
+2. **The rule that removes the whole class:** in a handover, the hash is **printed from the file** --
+   `sha256sum` / `Get-FileHash` output pasted verbatim -- never typed from memory, and the comparison script
+   computes the expected value from the artifact or takes it as a file. A number I retype is a number I can break.
+
+**The undetected half:** the same class applies to names and ids. One earlier command block also carried a
+transposed Drive id (`...efce874...` instead of `...ec874...`), which would have failed differently. `check_hash_literals`
+does not cover ids; the mitigation is the same one -- paste from the artifact, never from recall.
