@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.60 -- 2026-12-01.
+**Last updated:** v130.61 -- 2026-12-01.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
