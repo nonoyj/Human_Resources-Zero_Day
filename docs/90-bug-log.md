@@ -5258,3 +5258,24 @@ All 46 were deleted; a re-listing returns `Found 1 files` (`HR-ZeroDay-bundle-v1
 **Rule, and it is the same rule as BUG-188 and BUG-187 in different clothes:** a claim about the world has to be
 read back from the world. "I deleted the old one" is a claim about an action; "the folder holds one file" is a
 claim about a state, and only a listing settles it. The round now ends with `list_files` and the count written down.
+
+---
+
+## BUG-191 -- the bundle carried a git folder, so its own hash could never settle
+
+**CLOSED 2026-12-01.** Every bundle shipped a copy of the repo's `.git` -- 30 MB of the 32 MB was history. So the
+zip's hash changed whenever the repo's HEAD moved, and HEAD moves in the commit that records the hash. The result
+was a loop that looked like a delivery bug and was a packaging bug: build, hash, write hash, commit, rebuild
+(the hash is now different), upload, notice the mismatch.
+
+It was also pointless. `Apply-Bundle.ps1` skips `.git` when it copies project files, and it can only adopt history
+from a `history.bundle` file at the zip root -- which no bundle has ever contained, so history adoption has never
+once run and always printed `older bundle -- history left untouched`. The 30 MB bought nothing.
+
+The zip now excludes `.git`: **6,363,171 B**, down from 31,819,852, and identical bytes on a rebuild (only the zip's
+own timestamp fields differ). The remaining honest limitation is recorded in `docs/92` section 8: a file cannot
+contain its own hash, so the copy of the ledger *inside* the zip names the previous build.
+
+**Unfixed, and now written down rather than assumed:** `history.bundle` is never generated, so `-NoGit` is
+effectively always the behaviour. The project's history reaches the working copy by `git pull`, not by bundle.
+Generating `history.bundle` is a separate decision (it would add ~20 MB back) and is NOT scheduled.

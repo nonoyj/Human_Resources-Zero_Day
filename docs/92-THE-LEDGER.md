@@ -239,13 +239,20 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.52 (rev 7: the five failing gates fixed)** | **31,819,852** | `8751ecb0d69502631edfff8a18124096e8d499991aed8695b1ced696bc9c76bc` | `1MELEGM5XFHLjkoScG4R_dJ9HoEExejf2` |
+| **v130.52 (rev 7: the five failing gates fixed)** | **6,363,171** | `9ae53bda3e62c56a83cca1fc199af9524b51c599509c47e584b4e9e8a8beb7e3` | uploading |
 | v130.51 (rev 6: COMPILES on his machine, 0 Errors) | 30,495,253 | `745914f28c5f1fdc7f531bcf1eae5724c7f01ffdaf2de5d14cc8cf3880f5b360` | `1RMqUG9-Rv8s1MVXYHq8seeIuo-NcGS3s` |
 | v130.51 (rev 4) | 29,954,675 | `394dafad...99045f` | superseded -- six compile errors, found by the player's first build |
 | v130.51 (rev 3) | 29,361,037 | `f14ce036...fe98f7` | superseded -- **the .csproj did not load**, so no test could run |
 | v130.51 (after BUG-180) | 29,142,517 | `7a7c6a68...8fdbf6` | superseded -- `function Git` recursed (BUG-181) |
 | v130.51 (after BUG-179) | 28,951,245 | `d9ae88ae...f7eb9` | superseded -- `git push` killed the block on stderr |
 | v130.51 (first upload) | 28,741,919 | `d0d48f13...0260f1` | superseded -- the scripts assumed Downloads |
+
+**A BUNDLE CANNOT CONTAIN ITS OWN HASH (BUG-191).** Until v130.52 the zip carried a copy of this repo's `.git`,
+so the artifact's hash changed with every commit -- including the commit that recorded the hash. Two rounds were
+spent re-uploading to chase it. The zip no longer carries `.git` (6.4 MB instead of 32 MB, and the apply script
+already skipped `.git` when copying), so the hash now depends only on the project files. This row is still written
+AFTER the artifact is built, so the copy of this file INSIDE the zip names the previous build's hash. The row you
+are reading is the authority; the hash is in the round's message and in the row below once the file is uploaded.
 
 **CORRECTED 2026-12-01 (v130.52).** The note below was the intention, not the record. A count of the folder found
 **46 bundles**, back to v130.8: only the immediately-superseded file had been deleted each round, so every round
