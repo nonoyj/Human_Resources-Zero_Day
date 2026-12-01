@@ -4939,3 +4939,53 @@ code. "Usually" is how a gate run reports `[ok]` for a failing test. Both wrappe
 earlier `| A07` and the comment-scanning gate: a check whose pass/fail is decided by something other than the
 thing being checked. And the second rule, which this round earned three times: **read the line above the red one.**
 `To https://` above a "failure" meant success; `& git @GitArgs` above a crash meant recursion.
+
+---
+
+## BUG-182 -- the loop was in the handovers, not in the repo. NINE of my last ten replies were plumbing.
+
+**Reported 2026-12-01, third attempt at finishing v130.51.** He sent the identical `CallDepthOverflow`, on the
+identical line, and then the sentence that matters more than the error: **"Check everything we are in a loop
+again."**
+
+He was right, and not about the stack.
+
+**The round has been correct since `01c96b4`.** It is committed on `front-end`, pushed, and fresh-clone verified
+twice. Not one line of game code has been wrong at any point. What failed, three times, was **the wrapper around
+`git` in a script I wrote for him to paste** -- and each failure was in a different file:
+
+| attempt | script | what died | why |
+|---|---|---|---|
+| 1 | `PASTE` | `put the zip in Downloads first` | assumed the download folder (BUG-179) |
+| 2 | `PASTE` | `git : To https://...` then dead | native stderr treated as terminating (BUG-180) |
+| 3 | `PASTE` | `CallDepthOverflow` | `function Git` calling `git` (BUG-181) |
+| 4 | `FINISH` | **`CallDepthOverflow`, same line** | **my fix was never in his file** |
+
+The fourth is the one that names the real defect: **the fix was in the workspace and not in the thing he pastes.**
+The block I told him to run was printed in a chat message, and the corrected file (`orders/FINISH-v130.51.ps1.md`)
+was written as a *document* -- so the thing on disk and the thing in the message could disagree, and did. A
+handover that exists in two places with no gate between them is not a handover; it is two handovers, and the
+player runs whichever one he copied.
+
+**And the same class was still inside the repo:** `orders/RUN-v130.51.ps1` defined `function Git-In` -- a
+`git` wrapper under a different name, i.e. the exact shape that bit the short block, sitting in the long script,
+unnoticed by any gate because it happened not to collide. Renamed to `Invoke-Git` in both, 21 call sites, and
+`tools/check_powershell_syntax.py` now fails on any function that invokes its own name.
+
+**What was actually built while the plumbing failed:** nothing. Nine of the last ten replies produced no game
+code. That is the cost of this bug, and it is worth writing down as plainly as the crash: *a handover defect
+consumes rounds at the same rate as a game defect, and produces none of the progress.*
+
+**The rules this adds, and they are the ones that break the loop:**
+
+1. **The thing the player runs is a FILE, and the file is the deliverable.** A paste block printed in a message
+   is a preview of that file, never a substitute, and both are generated from one source or the file is quoted
+   verbatim. No more re-typing a script into chat.
+2. **The first paste of a round must be read-only.** Verify, do not mutate, on the first contact: a read-only
+   script cannot destroy a round, and its output says what is on disk before anything moves.
+3. **Never name a wrapper after the program it calls**, and never give the short block and the long block
+   different names for the same helper. The helper name is part of the interface.
+4. **When he says "we are in a loop", stop shipping and audit.** The count of failed paste attempts is data:
+   three in a row on wrapper code means the next reply is a smaller script, not a better one.
+5. **A round is finished when the log says so, not when the code is committed.** Committed + unverified is a
+   state this project has now sat in for four attempts; the ledger must say "waiting on a log", not "done".

@@ -31,6 +31,21 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] Every control the pointer can land on LIFTS on hover and again when chosen (`DeskReadTests.HoverLifts`) --
       a control whose hover is its own idle is a control nobody believes in.
 
+## B2. THE HANDOVER ITSELF (added v130.51, after BUG-179/180/181/182 -- four attempts lost to wrapper code)
+- [ ] **What the player pastes is a FILE in this repo, quoted verbatim from that file.** Not a block retyped into
+      chat. If the file and the message can differ, they will.
+- [ ] **The first script of a round is READ-ONLY.** It reports what is on disk and touches nothing. Mutation is
+      a second, separate step, run only after the report has been read.
+- [ ] **No function is named after the program it calls** (`function Git` calling `git` recurses).
+      `python tools/check_powershell_syntax.py` fails the build on this -- run it before shipping a script.
+- [ ] **The short block and the long block use the SAME helper names.** A helper name is part of the interface.
+- [ ] **`$LASTEXITCODE` is read immediately after the native call**, before any pipe. Never after `ForEach-Object`.
+- [ ] **No path is assumed.** The bundle and the repo are SEARCHED for and printed, or the failure lists where it
+      looked. "Put the file here first" is not a step.
+- [ ] **stderr is not failure.** A native program's exit code decides, never the colour PowerShell prints.
+- [ ] If a paste attempt fails, **the next reply is a smaller script, not a better one** -- and it does not
+      re-ship game code until the previous round's log has been read.
+
 ## C. Before saying it works
 - [ ] `CoreTests` -> `ALL TESTS PASSED`
 - [ ] `CompileCheck` -> `0 Error(s)`

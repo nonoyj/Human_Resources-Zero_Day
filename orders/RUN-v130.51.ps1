@@ -228,7 +228,14 @@ Set-Location $repo
 # ("Already on 'front-end'") to STDERR, and under $ErrorActionPreference='Stop' PowerShell 5.1 turns native
 # stderr into a terminating error. The player's run died on that line once. Every git call below is given an
 # exit code to check, never an error to throw.
-function Git-In ($work, $gitArgs) {
+# ---- BUG-182 (v130.51): THIS HELPER WAS THE LANDMINE. ------------------------------------------------
+# It is named `Git-In`, so IT was never the recursion. But it defined a function whose body called `git`,
+# and `RUN` also defines `Die`, `Ok`, `Step`, `Try-Run`. When the *short* paste block (written later, copied
+# by hand from this file) defined `function Git`, the two scripts disagreed about the wrapper's name --
+# and the short one recursed (BUG-181). A helper name is part of the interface between the two handovers.
+# Renamed to Invoke-Git for that reason, and every call site moves with it. The `test` subcommand is not
+# touched: it is passed to git.exe, not resolved by PowerShell.
+function Invoke-Git ($work, $gitArgs) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'git'; $psi.WorkingDirectory = $work
     $psi.Arguments = (($gitArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ')
@@ -239,7 +246,7 @@ function Git-In ($work, $gitArgs) {
     $pr.WaitForExit()
     return @{ Code = $pr.ExitCode; Text = $out.Trim() }
 }
-$b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
+$b = Invoke-Git $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
 # ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.51). -------------
@@ -251,21 +258,21 @@ Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 # carries commits the bundle does not have, it is NOT moved: the script says so and skips the push instead of
 # quietly losing them.
 $skipPush = $false
-$curSha = (Git-In $repo @('rev-parse', 'HEAD')).Text.Trim()
-$curBr  = (Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')).Text.Trim()
+$curSha = (Invoke-Git $repo @('rev-parse', 'HEAD')).Text.Trim()
+$curBr  = (Invoke-Git $repo @('rev-parse', '--abbrev-ref', 'HEAD')).Text.Trim()
 if ($curSha.Length -ge 7) { Write-Host ("  installed commit: " + $curSha.Substring(0, 7) + " on " + $curBr) -ForegroundColor Cyan }
-$feEx = Git-In $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
+$feEx = Invoke-Git $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
 if ($feEx.Code -ne 0) {
-    Git-In $repo @('branch', 'front-end', 'HEAD') | Out-Null
+    Invoke-Git $repo @('branch', 'front-end', 'HEAD') | Out-Null
     Write-Host '  front-end did not exist here; created at the installed commit' -ForegroundColor Cyan
 }
 elseif ($curBr -eq 'front-end') {
     Write-Host '  already on front-end at the installed commit' -ForegroundColor Cyan
 }
 else {
-    $isAnc = Git-In $repo @('merge-base', '--is-ancestor', 'front-end', 'HEAD')
+    $isAnc = Invoke-Git $repo @('merge-base', '--is-ancestor', 'front-end', 'HEAD')
     if ($isAnc.Code -eq 0) {
-        $mv = Git-In $repo @('branch', '-f', 'front-end', 'HEAD')
+        $mv = Invoke-Git $repo @('branch', '-f', 'front-end', 'HEAD')
         if ($mv.Code -eq 0) {
             Write-Host ("  front-end fast-forwarded onto " + $curSha.Substring(0, 7) + " (a branch move, nothing checked out yet)") -ForegroundColor Cyan
         } else {
@@ -278,7 +285,7 @@ else {
         $skipPush = $true
     }
 }
-$sw = Git-In $repo @('checkout', 'front-end')
+$sw = Invoke-Git $repo @('checkout', 'front-end')
 if ($sw.Code -ne 0) { Write-Host ("  [warn] could not switch to front-end: " + $sw.Text) -ForegroundColor Yellow }
 else { Write-Host '  switched to front-end' -ForegroundColor Cyan }
 if (-not $skipPush) {
@@ -441,40 +448,40 @@ function Try-Run ($label, $block) {
 # ---------------------------------------------------------------- 5. MERGE TO main (BUG-108)
 # This used to be a sentence asking the player to run another script. The player asked to merge, the merge
 # never ran, and the reason was a git call whose stderr killed the block (BUG-108). It runs HERE, through
-# Git-In, which reads the exit code instead of believing PowerShell about stderr.
+# Invoke-Git, which reads the exit code instead of believing PowerShell about stderr.
 Step "merging front-end into main (fast-forward only, never a force)"
-$fe = Git-In $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
+$fe = Invoke-Git $repo @('rev-parse', '--verify', '--quiet', 'refs/heads/front-end')
 if ($fe.Code -ne 0) {
     Write-Host '  [warn] there is no local front-end branch -- nothing to merge' -ForegroundColor Yellow
 } else {
-    $dirty = Git-In $repo @('status', '--porcelain')
+    $dirty = Invoke-Git $repo @('status', '--porcelain')
     $dirtyLines = @($dirty.Text -split "`n" | Where-Object { $_ -and $_.Trim() })
     if ($dirtyLines.Count -gt 0) {
         Write-Host ("  [note] " + $dirtyLines.Count + " local change(s) in the tree; they are the bundle apply's own, and a fast-forward does not touch them") -ForegroundColor Yellow
     }
-    $co = Git-In $repo @('checkout', 'main')
+    $co = Invoke-Git $repo @('checkout', 'main')
     if ($co.Code -ne 0) {
-        $mk = Git-In $repo @('checkout', '-b', 'main', 'origin/main')
+        $mk = Invoke-Git $repo @('checkout', '-b', 'main', 'origin/main')
         if ($mk.Code -ne 0) { Write-Host ("  [warn] could not check out main: " + $mk.Text) -ForegroundColor Yellow }
     }
-    $aheadOfMain = Git-In $repo @('rev-list', '--count', 'main..front-end')
+    $aheadOfMain = Invoke-Git $repo @('rev-list', '--count', 'main..front-end')
     Write-Host ("  front-end carries " + $aheadOfMain.Text + " commit(s) main does not have") -ForegroundColor Cyan
-    $behind = Git-In $repo @('rev-list', '--count', 'main..front-end')
+    $behind = Invoke-Git $repo @('rev-list', '--count', 'main..front-end')
     Write-Host ("  main is " + $behind.Text + " commit(s) behind front-end") -ForegroundColor Cyan
-    $ahead = Git-In $repo @('rev-list', '--count', 'front-end..main')
+    $ahead = Invoke-Git $repo @('rev-list', '--count', 'front-end..main')
     if ([int]$ahead.Text -gt 0) {
         Write-Host ("  [REFUSED] main has " + $ahead.Text + " commit(s) front-end does not. That is not a fast-forward, and this script does not force.") -ForegroundColor Red
         Write-Host '            Send me the log; the fix is a real merge, decided by you, not by a switch.' -ForegroundColor Red
     } else {
-        $mg = Git-In $repo @('merge', '--ff-only', 'front-end')
+        $mg = Invoke-Git $repo @('merge', '--ff-only', 'front-end')
         if ($mg.Code -eq 0) {
             Ok ("main onto front-end: " + (($mg.Text -split "`n")[0]))
-            $p1 = Git-In $repo @('push', 'origin', 'main')
+            $p1 = Invoke-Git $repo @('push', 'origin', 'main')
             if ($p1.Code -eq 0) { Ok 'pushed main' } else { Write-Host ("  [warn] push main: " + $p1.Text) -ForegroundColor Yellow }
-            $p2 = Git-In $repo @('push', 'origin', 'front-end')
+            $p2 = Invoke-Git $repo @('push', 'origin', 'front-end')
             if ($p2.Code -eq 0) { Ok 'pushed front-end' } else { Write-Host ("  [warn] push front-end: " + $p2.Text) -ForegroundColor Yellow }
-            $h1 = Git-In $repo @('log', '--oneline', '-1', 'main')
-            $h2 = Git-In $repo @('log', '--oneline', '-1', 'front-end')
+            $h1 = Invoke-Git $repo @('log', '--oneline', '-1', 'main')
+            $h2 = Invoke-Git $repo @('log', '--oneline', '-1', 'front-end')
             Write-Host ("  main      " + $h1.Text) -ForegroundColor Cyan
             Write-Host ("  front-end " + $h2.Text) -ForegroundColor Cyan
             Write-Host '  undo, if you ever want it:  git push origin b468bd6:main --force' -ForegroundColor Yellow
@@ -482,7 +489,7 @@ if ($fe.Code -ne 0) {
             Write-Host ("  [REFUSED] fast-forward failed: " + $mg.Text) -ForegroundColor Red
         }
     }
-    $back = Git-In $repo @('checkout', 'front-end')
+    $back = Invoke-Git $repo @('checkout', 'front-end')
     if ($back.Code -ne 0) { Write-Host '  [note] left you on main; switch back with: git checkout front-end' -ForegroundColor Yellow }
 }
 
