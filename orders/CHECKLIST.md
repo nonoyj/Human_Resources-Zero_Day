@@ -61,6 +61,8 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] `verify_fresh_clone.py` -> `PASS`
 - [ ] The measured number for any light/position change is quoted in the reply.
 - [ ] `python tools/check_asks.py` -> `PASS: ... asked-for rows intact`
+- [ ] `python tools/check_asks_evidence.py` -> `PASS: ... every file and every gate they cite exists` (v130.60)
+- [ ] `python tools/check_phase_board.py` -> `PASS: eight phases, every bar is ten cells` (v130.60)
 - [ ] Anything unverified is named as unverified.
 
 ## D. The reply itself

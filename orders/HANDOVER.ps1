@@ -224,6 +224,30 @@ try {
     Step "running the gates"
     & dotnet run -c Release --no-build --project tools\CoreTests
     $code = $LASTEXITCODE
+
+    # ---- THE DOCUMENT GATES (v130.60, docs/98 Part 4.3) ------------------------------------------------
+    # These four ask whether the DOCUMENTS that steer the project still agree with the code: the class that has
+    # cost this project the most rounds and that no C# test can see. They run after the suite, so the build is
+    # already proven. They are python -- the game needs no python -- so a missing interpreter is reported as
+    # SKIPPED, never as a pass.
+    Step "the document gates"
+    $py = $null
+    foreach ($cand in @("python", "python3", "py")) {
+        if (Get-Command $cand -ErrorAction SilentlyContinue) { $py = $cand; break }
+    }
+    if (-not $py) {
+        Warn "no python found -- the four document gates were SKIPPED, not passed."
+    } else {
+        foreach ($g in @("check_asks", "check_asks_evidence", "check_phase_board", "check_orders")) {
+            & $py ("tools\" + $g + ".py")
+            if ($LASTEXITCODE -ne 0) {
+                Bad ($g + " FAILED -- a document and the tree disagree; the line above names which.")
+                $code = 9
+            } else {
+                OK ($g + ": the document agrees with the tree")
+            }
+        }
+    }
 } finally { Pop-Location }
 
 # ================================================================ 6. VERDICT

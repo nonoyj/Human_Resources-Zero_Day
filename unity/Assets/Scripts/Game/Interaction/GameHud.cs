@@ -182,19 +182,22 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
+        /// <summary>
+        /// BUG-216 (v130.60) -- THIS WAS THE FOURTH WRAP.
+        ///
+        /// v130.18 deleted the project's fifth word-splitter and wrote the rule: one implementation, in
+        /// `Core/Rules/TextWrap.cs`, kept by the gate `every_surface_that_prints_shares_one_wrap`. The gate names
+        /// its witnesses by hand (SweepScript, IntroScriptRules, IncidentCard) and this method -- written before
+        /// the rule, called on the ending screen -- was never added to the list. So the test's title was wider
+        /// than the test, and the splitter that produced the player's "CONTAIN / ED" was still in the game one
+        /// screen further in.
+        ///
+        /// It now calls the rule. The signature stays because the caller wants one string with newlines, which
+        /// is what a `TextBlock` takes; the wrapping is not decided here any more.
+        /// </summary>
         private static string Wrap(string text, int width)
         {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-            if (text.Length <= width) return text;
-            var sb = new StringBuilder();
-            int line = 0;
-            foreach (var word in text.Split(' '))
-            {
-                if (line == 0) { sb.Append(word); line = word.Length; continue; }
-                if (line + 1 + word.Length <= width) { sb.Append(' ').Append(word); line += 1 + word.Length; }
-                else { sb.Append('\n').Append(word); line = word.Length; }
-            }
-            return sb.ToString();
+            return string.Join("\n", TextWrap.Wrap(text, width).ToArray());
         }
 
     }

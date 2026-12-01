@@ -12,10 +12,13 @@
 //     arrived and the screen did not change, which from the chair is indistinguishable from a dead control.
 //     (Same shape as BUG-111, one screen over: a state with no painter.)
 //
-//     And he asked for the right thing without knowing the fault: he asked how to check emails, and believed
-//     the feature was unbuilt. There is no email in this game, and there never will be -- the inbox is a BOARD in the wall behind
-//     the desk (HudId.Alerts -> the alerts panel). What he actually needed is the thing every one of these
-//     rounds has ended up needing: ONE PAGE THAT SAYS WHAT THE KEYS DO AND WHERE THE THINGS ARE.
+//     And he asked for the right thing without knowing the fault: he asked how to check emails and believed the
+//     feature was unbuilt. In v130.28 that was TRUE -- there was no mail, and the page said so ("THERE IS NO
+//     EMAIL HERE"). v130.51 SHIPPED the inbox (`Core/Rules/InboxRules.cs`, the mail printed on the CRT by
+//     `InboxGlass`, opened by the INBOX plate at the top right) and nothing re-read this page, so for nine
+//     rounds it went on denying a feature the player was using (BUG-215, found by the v130.60 run-through). A
+//     line that says a feature does not exist is only true until the feature lands, and nothing in the suite
+//     re-checks a claim. It does now: `help_copy_never_denies_a_feature_that_exists`.
 //
 // WHY IT IS BUILT FROM THE ROUTER'S OWN DATA
 //     A help page that is a second copy of the controls is a help page that goes wrong the first time a key
@@ -57,9 +60,9 @@ namespace HRZeroDay.Game.Desk
                     "L OR THE LETTER PLATE OPENS THE",
                     "COVER LETTER, READ FLAG STAMP.",
                     "",
-                    "TAB: THE ALERTS BOARD. THERE IS",
-                    "NO EMAIL HERE. THE INBOX IS THE",
-                    "BOARD IN THE WALL BEHIND YOU.",
+                    "INBOX, TOP RIGHT: THE DAY'S",
+                    "MAIL. ALLOW, REFUSE OR REPORT.",
+                    "TAB: THE ALERTS BOARD.",
                     "H OR THE PLATE: THIS PAGE"
                 },
                 new List<string>

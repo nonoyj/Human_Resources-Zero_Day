@@ -10,14 +10,14 @@ rows (which I did on 2026-12-02) is a defect, and the player caught it.
 
 | # | Phase | Bar | State |
 |---|---|---|---|
-| P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[#########.]` 9/10 | playable end to end; the letter is legible at 2x (v130.27), is **painted by the HUD** (v130.29, BUG-111) and **turns and closes by touch** (v130.29, BUG-114) |
+| P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[######....]` 6/10 | playable end to end; the letter is legible at 2x (v130.27), is **painted by the HUD** (v130.29, BUG-111) and **turns and closes by touch** (v130.29, BUG-114) |
 | P2 | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[#########.]` 9/10 | arc + 3 endings tested (v101); reason list still short |
 | P3 | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | **done v97** |
 | P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; spoken intro waits on BE2 |
-| P5 | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **COMPLETE v119.7** |
-| P6 | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | started v119.6 |
+| P5 | **Replenish** -- art sweep, look, animation feel | `[########..]` 8/10 | **COMPLETE v119.7** (8 of its 8; the two cells are the two steps it never had -- see the step list below, which did not exist until v130.60) |
+| P6 | **Ship** -- Android build, QA matrix, store assets | `[##........]` 2/8 | started v119.6 |
 | P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20`; **the desk it lives on was blocked by BUG-107 until v130.26** |
-| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/10 | **readable + answerable v130.23** (BUG-102), `docs/22` |
+| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/11 | **readable + answerable v130.23** (BUG-102), `docs/22` |
 
 `~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
 
@@ -70,6 +70,67 @@ lost again:
 8. [ ] audio hooks
 9. [ ] Android build
 10. [ ] **the room is the menu's room** <- v129, this round
+
+## P5 -- steps, written down for the first time (v130.60)
+
+The board has claimed `8/8` since v119.7 with nothing behind it -- the audit in `docs/98` found two of the eight
+phases had no step list at all, and P5 is the one that is closed. The eight are reconstructed from v119's own
+round (art sweep, look, animation feel), so the claim can be counted from now on:
+
+1. [x] the room repainted in the menu's idiom (`office_M0`)
+2. [x] the desk, the props and the applicant rebuilt from the menu's own functions
+3. [x] the palette locked to one set of ramps (`make_applicants --check`, `make_menu_room --check`)
+4. [x] the applicant's 56 frames and both mirrors (`variety_frames_are_not_copies`)
+5. [x] the lamp and the monitor as lights, measured in ramp steps
+6. [x] the walk's pages composed and painted (`SweepScriptTests`, 7 pages)
+7. [x] the HUD standard: one control row, one exit, labels that fit (`orders/10`)
+8. [x] the look approved by the player, v119.7
+
+## P3 -- steps, written down for the first time (v130.60)
+
+Closed in v97 and never countable since. Ten, from that round:
+
+1. [x] the walk as its own band under the desk, not a screen swap
+2. [x] one page per floor that has something on it, in walking order
+3. [x] desk -> corridor -> lift, ending where the damage is
+4. [x] one trace per synthetic hired, escalating in severity
+5. [x] the trace names the person the player actually passed
+6. [x] a clean day is one quiet page, never an empty one
+7. [x] every trace printed on a page, every page within 21 rows of 64 columns
+8. [x] the key strip pages forward and clocks out at the lift
+9. [x] the caption band, the prompt and the key strip stack without overlapping
+10. [x] the day summary gets a receipt only when there is something to account for
+
+## P4 -- steps, written down for the first time (v130.60)
+
+`8/10` with nothing behind it until now. The eight built, the two open:
+
+1. [x] save and resume the run at any day boundary
+2. [x] a checksum that detects tampering
+3. [x] the three endings reachable and costed
+4. [x] the room's day -> dusk -> night tint (`Daylight`, `RoomLighting`)
+5. [x] seven audio cues, each >= 6 dB over the bed, mute exactly 0.0
+6. [x] the five-beat intro card, 15.5 s, skippable
+7. [x] resume lands on the same applicant with the same counters
+8. [x] a save refuses a newer version
+9. [ ] the **spoken** intro (waits on BE2)
+10. [ ] audio hooks on the letter, the stamp and the walk (P1 step 8 -- the same item, counted twice on purpose: it is the oldest untouched thing in the project)
+
+## P2 -- steps, written down for the first time (v130.60)
+
+`9/10` has been claimed since v101 with no list under it. The nine are the loop the round shipped and the tenth
+is the open one:
+
+1. [x] a five-day arc with a day summary
+2. [x] scoring with reasons (`ScoringService`)
+3. [x] trust, security and corruption as three separate numbers
+4. [x] three endings, each reachable and each tested
+5. [x] the hire limit (per day, 3) -- **inert by design**, `DefeatAtThreeHires` asserts it cannot fire (A03)
+6. [x] save and resume the run, with a checksum
+7. [x] seeded generation: same seed, same run, 200 seeds
+8. [x] the ledger (`RunLedger`) counting the run the player actually played
+9. [x] the day summary's four ordered beats
+10. [ ] **the reason list teaches** -- a right call for the wrong reason is not explained (A23)
 
 ## P6 -- steps left (the player asks about these too)
 

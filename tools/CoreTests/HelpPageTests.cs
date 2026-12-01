@@ -29,6 +29,7 @@ namespace HRZeroDay.Tests
             yield return EveryControlLabelFitsItsBand();
             yield return PagesNameTheirPadsNotTheirKeys();
             yield return EveryStateWithAPageHasAPaintedExit();
+            yield return CopyNeverDeniesAFeatureThatExists();
         }
 
         /// <summary>
@@ -590,5 +591,55 @@ namespace HRZeroDay.Tests
                 return _pal.TryGetValue("paper", out c) ? c : new Color32(255, 255, 255, 255);
             }
         }
-    }
+    
+        /// <summary>
+        /// BUG-215 (v130.60): the page told the player "THERE IS NO EMAIL HERE" for nine rounds AFTER the mail
+        /// shipped, and pointed at a key that opens a different board. Every gate above was green, because they
+        /// all ask about geometry and fit -- "does this line fit 31 columns", "does every printed key resolve to
+        /// a control". `TAB` IS a real key. The page was still wrong.
+        ///
+        /// So this gate reads the page's CLAIMS. Two rules, both mechanical:
+        ///   1. no line may contain " NO " together with "HERE" (a denial), because a denial is the sentence
+        ///      that rots the moment a feature lands;
+        ///   2. a page that names a control must name the control that opens the MAIL by the word the plate on
+        ///      the desk prints -- `HudRules.InboxPlateLabel`, which is his own "INBOX" from the screenshot --
+        ///      so the page cannot point at the wrong place while the plate says another.
+        /// </summary>
+        private static string CopyNeverDeniesAFeatureThatExists()
+        {
+            foreach (var page in HelpCopy.Pages())
+                foreach (var line in page)
+                {
+                    if (line == null) continue;
+                    string up = line.ToUpperInvariant();
+                    if (up.Contains(" NO ") && up.Contains("HERE"))
+                        return "FAIL  a help line denies a feature exists: '" + line + "' -- a denial is only true " +
+                               "until the feature lands, and nothing re-checks it (BUG-215)";
+                }
+
+            // The mail is in the game (docs/95 A07, shipped v130.51). The page must say where it is, by the
+            // name the desk prints on its own plate.
+            var hud = new HudModel();
+            string plate = string.IsNullOrEmpty(hud.InboxPlateLabel) ? "INBOX" : hud.InboxPlateLabel;
+            bool names = false;
+            foreach (var line in HelpCopy.AllLines())
+                if (line != null && line.ToUpperInvariant().Contains(plate.ToUpperInvariant())) names = true;
+            if (!names)
+                return "FAIL  the help page never names the mail plate ('" + plate + "'), although the day has " +
+                       "mail on the CRT -- the player's original question was 'how do I check emails'";
+
+            // ...and whatever key it gives for the mail must not be the ALERTS board's own key.
+            foreach (var line in HelpCopy.AllLines())
+            {
+                if (line == null) continue;
+                string up = line.ToUpperInvariant();
+                if (up.Contains(plate.ToUpperInvariant()) && up.Contains("TAB"))
+                    return "FAIL  the help page points at TAB for the mail, and TAB opens the ALERTS board: '" +
+                           line + "'";
+            }
+            return "PASS  no help line denies a feature that exists, and the page names the mail by the plate's own word ('" +
+                   plate + "')";
+        }
+
+}
 }

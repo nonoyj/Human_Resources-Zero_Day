@@ -55,7 +55,10 @@ foreach ($p in $args) {
 
 
 def find_pwsh():
-    for cand in (os.environ.get("PWSH"), "pwsh", "powershell", "/tmp/pwsh/pwsh"):
+    # v130.60: the sandbox's own copy lives under the snapshot-excluded toolchain dir, the same place dotnet
+    # lives, so a round no longer has an excuse to quote the brace check as a green.
+    for cand in (os.environ.get("PWSH"), "pwsh", "powershell", "/tmp/pwsh/pwsh",
+                 os.path.join(os.path.expanduser("~"), ".local", "pwsh", "pwsh")):
         if not cand:
             continue
         path = shutil.which(cand) or (cand if os.path.isfile(cand) else None)

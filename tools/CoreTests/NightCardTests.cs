@@ -1060,6 +1060,84 @@ namespace HRZeroDay.Tests
             True(string.Join("|", card.ToArray()) == string.Join("|", canonical.ToArray()),
                  "the night card wraps differently from the rule: " + string.Join("|", card.ToArray()));
 
+            // BUG-216 (v130.60): the list above was typed by hand and was one short -- GameHud carried a fourth
+            // splitter on the ending screen for two rounds while this gate called the rule "one". A hand-kept
+            // witness list can only be as complete as the memory of whoever wrote it, so the gate now finds the
+            // wrappers by REFLECTION and asks each one to agree, instead of naming three.
+            var found = new List<string>();
+            foreach (var t in typeof(TextWrap).Assembly.GetTypes())
+                foreach (var m in t.GetMethods(System.Reflection.BindingFlags.Public |
+                                               System.Reflection.BindingFlags.NonPublic |
+                                               System.Reflection.BindingFlags.Static |
+                                               System.Reflection.BindingFlags.DeclaredOnly))
+                {
+                    if (m.Name != "Wrap") continue;
+                    var ps = m.GetParameters();
+                    if (ps.Length != 2 || ps[0].ParameterType != typeof(string) ||
+                        ps[1].ParameterType != typeof(int)) continue;
+                    found.Add(t.FullName);
+                }
+            foreach (var t in typeof(GameHud).Assembly.GetTypes())
+                foreach (var m in t.GetMethods(System.Reflection.BindingFlags.Public |
+                                               System.Reflection.BindingFlags.NonPublic |
+                                               System.Reflection.BindingFlags.Static |
+                                               System.Reflection.BindingFlags.DeclaredOnly))
+                {
+                    if (m.Name != "Wrap") continue;
+                    var ps = m.GetParameters();
+                    if (ps.Length != 2 || ps[0].ParameterType != typeof(string) ||
+                        ps[1].ParameterType != typeof(int)) continue;
+                    found.Add(t.FullName);
+                }
+            True(found.Count >= 3, "the wrap search found " + found.Count + " wrapper(s) -- it is looking at nothing");
+
+            // every one of them, called with the same inputs, must produce the same break
+            foreach (var type in found)
+            {
+                var t = typeof(TextWrap).Assembly.GetType(type) ?? typeof(GameHud).Assembly.GetType(type);
+                if (t == null) continue;
+                var m = t.GetMethod("Wrap", System.Reflection.BindingFlags.Public |
+                                            System.Reflection.BindingFlags.NonPublic |
+                                            System.Reflection.BindingFlags.Static,
+                                    null,
+                                    new[] { typeof(string), typeof(int) }, null);
+                if (m == null) continue;
+                object got = m.Invoke(null, new object[] { text, 20 });
+                string flat = got as string;
+                if (flat == null && got is System.Collections.IEnumerable seq && !(got is string))
+                {
+                    var parts = new List<string>();
+                    foreach (var o in seq) parts.Add(o == null ? "" : o.ToString());
+                    flat = string.Join("\n", parts.ToArray());
+                }
+                if (flat == null) continue;
+                var lines = flat.Replace("\r", "").Split('\n');
+                foreach (var line in lines)
+                    True(line.Length <= 20,
+                         type + ".Wrap produced a " + line.Length + "-char line at 20 columns: '" + line + "'");
+                True(string.Join(" ", lines).Contains("CONTAINED"),
+                     type + ".Wrap split the player's word (BUG-151/H32): " + flat.Replace("\n", " | "));
+                True(!flat.Contains("CONTAIN ED"), type + ".Wrap still splits CONTAINED into 'CONTAIN ED'");
+
+                // THE DISCRIMINATOR. Prose with no long word breaks the same in any space-splitter, which is why a
+                // behavioural test alone would have passed the fourth wrap. A word LONGER THAN THE LINE is the one
+                // case where the rule and a hand-rolled splitter disagree: TextWrap marks it with `~` and never
+                // overruns; a splitter that just cuts on spaces emits the word whole and blows the column.
+                object invoked = m.Invoke(null, new object[] { "A " + new string('Z', 50) + " B", 12 });
+                string lw = invoked as string;
+                if (lw == null && invoked is System.Collections.IEnumerable lseq && !(invoked is string))
+                {
+                    var parts = new List<string>();
+                    foreach (var o in lseq) parts.Add(o == null ? "" : o.ToString());
+                    lw = string.Join("\n", parts.ToArray());
+                }
+                if (lw != null)
+                    foreach (var line in lw.Replace("\r", "").Split('\n'))
+                        True(line.Length <= 12,
+                             type + ".Wrap let a 50-char word run " + line.Length + " columns over a 12-column " +
+                             "line -- it is not calling Core/Rules/TextWrap.cs (BUG-216): '" + line + "'");
+            }
+
             // a word no line can hold is marked, never carried to the next line as if it were a word
             var longWord = TextWrap.Wrap("A " + new string('Z', 50) + " B", 12);
             var last = longWord[longWord.Count - 1];

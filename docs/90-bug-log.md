@@ -5901,3 +5901,81 @@ sizes, so "no bundle found" is a claim with evidence attached rather than an ass
 **The general fault, third time in two days:** a delivery step that fails *silently or misleadingly* costs more than
 one that fails loudly. `orders/11-DO-NOT-DELETE.md` #5 now applies to launchers too: a check that reports a cause it
 has not verified is a worse check than none.
+
+---
+
+## BUG-215 -- the help page tells the player the game has no email, and points at the wrong key
+
+- **Found:** 2026-12-01, by the v130.60 run-through (`docs/98`, finding R1). **Severity: P1** -- it does not
+  crash anything, it makes the game lie about its own newest feature on the one screen that exists to explain it.
+- **Symptom (what he would read on screen):** open HELP, page 1, and the page prints
+
+  ```
+  TAB: THE ALERTS BOARD. THERE IS
+  NO EMAIL HERE. THE INBOX IS THE
+  BOARD IN THE WALL BEHIND YOU.
+  ```
+
+  There **is** mail in the game as of v130.51, it is on the monitor, and it is opened by a plate labelled
+  **INBOX** (top right, under HELP -- his own 2026-12-01 screenshot, `docs/95` A32). The line is also wrong
+  about the key: `Tab` opens the ALERTS board, not the mail.
+- **Repro:** press **H**; read page 1, rows 6-8. Compare with `Content/emails/` (15 templates, 8 real / 7
+  hostile) and with the `INBOX` plate his screenshot shows.
+- **Root cause:** the copy was written in v130.28, when the statement was true -- there was no mail and the
+  feature was believed unbuilt. v130.51 shipped the inbox and changed the HUD, the rules, the glass and the
+  tests; **nothing re-read the help page.** Two documents also still repeat the stale belief (`HelpPage.cs`'s
+  own header comment says *"there is no email in this game, and there never will be"*).
+- **Why no gate caught it:** every help-page gate asks about *geometry and fit* -- does each line fit 31
+  columns, is each page within 10 rows, does every printed key resolve to a real control. `TAB` **is** a real
+  key. The gates are all true and the page is still wrong, because no gate compared the page's **claims** with
+  the game's **state**.
+- **Fix (this round, with the A11 lighting round):** the three lines become the truth --
+  `INBOX (TOP RIGHT): THE DAY'S MAIL.` / `TAB: THE ALERTS BOARD.` / `H: THIS PAGE` -- and the header comment
+  is corrected so a future agent does not "restore" the old sentence.
+- **Regression test:** `help_copy_never_denies_a_feature_that_exists` -- for every noun the help page prints
+  in capitals, either a `HudId` object or a named texture backs it, and a line containing "NO ... HERE" must
+  name a thing that genuinely has no object. Plus the existing fit gates, unchanged.
+- **Prevention rule:** **a page that explains the game is game code.** When a feature ships, every sentence in
+  the project that says the feature does not exist is a defect in the same commit -- grep the word, not just
+  the code.
+
+---
+
+## BUG-216 -- the one-wrap rule is gated on three surfaces and there are four
+
+- **Found:** 2026-12-01, by the v130.60 run-through (`docs/98`, finding R2). **Severity: P2.**
+- **Symptom:** none visible today. `GameHud.Wrap` (`Game/Interaction/GameHud.cs:185-199`) is a hand-rolled
+  word splitter, called at line 135 on `ledger.Verdict()` at 58 columns -- the ending screen.
+- **Root cause:** v130.18 deleted the project's fifth wrap and swore one rule (`Core/Rules/TextWrap.cs`), and
+  the gate that enforces it (`NightCardTests.OneWrapForEverySurface`) names its witnesses by hand: `SweepScript`,
+  `IntroScriptRules`, `IncidentCard`. `GameHud` was written before the rule and never added to the list. The
+  test's own title -- *every surface that prints shares one wrap* -- is therefore wider than the test.
+- **Why no gate caught it:** a hand-written witness list can only be as complete as the memory of the person who
+  wrote it. This is the same fault as BUG-172 (a diagnostic listing what it happened to look for).
+- **Fix:** `GameHud.Wrap` returns `TextWrap.Wrap` joined, and the gate stops naming surfaces -- it reflects over
+  every `.cs` for a method named `Wrap` and fails any that does not reach `TextWrap`, so a sixth cannot appear.
+- **Regression test:** the reflected version of `every_surface_that_prints_shares_one_wrap`.
+- **Prevention rule:** **when a rule becomes "one implementation", the gate must enumerate the implementations
+  by reflection, not by a list someone typed.** Otherwise the rule is a list.
+
+---
+
+## BUG-217 -- two different screens are both called FIELD MANUAL, and neither teaches the tells
+
+- **Found:** 2026-12-01, by the v130.60 run-through (`docs/98`, finding R3). **Severity: P2.**
+- **Symptom:** the front door's `FIELD MANUAL` row opens a screen whose tagline is
+  `L INSPECT  A APPROVE  S REJECT` -- a controls list. During a night incident, `Tab` opens a copy of the same
+  screen and charges **8 s of the incident's 75 s clock** (`IncidentCard.cs:158`, `HudRules.cs:719`).
+  `docs/95` A20 asks for a manual that teaches the nine artifacts; it still does not exist.
+- **Root cause:** the menu row was built in v127 as "the controls, on the same screen as everything else"
+  (`MenuRules.cs:29`), and the name was reused for the night card's hint page in v130.18. A20's manual is a
+  different document and was never written, so the name stayed on the placeholder.
+- **Why no gate caught it:** nothing asserts what a *named* screen contains. The fit gates pass because the
+  content is short.
+- **Fix:** three names, one each -- `CONTROLS` (the key list, both places), `MANUAL` (A20's nine tells, new
+  file `Core/Rules/FieldManual.cs` + a page), and the night card's `Tab` points at `CONTROLS` and keeps its
+  8 s price, because the price is the mechanic.
+- **Regression test:** `a_named_screen_prints_what_its_name_promises` -- `CONTROLS` prints only keys, `MANUAL`
+  prints one line per artifact and no keys.
+- **Prevention rule:** a screen name is a promise. Before reusing a name for a second screen, check whether the
+  first screen is what the name says.
