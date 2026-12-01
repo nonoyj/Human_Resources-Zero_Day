@@ -239,7 +239,8 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.51 (rebuilt, BUG-179 + BUG-180)** | **29,142,517** | `7a7c6a689c3da1f7f2bc6894ee75df226c9d49b426ccb656b9a27a43df8fdbf6` | `1wy3WUAikzAzdyh_6goy_Bx6AN1bOPBD_` |
+| **v130.51 (rev 3: BUG-179 + 180 + 181)** | **29,361,037** | `f14ce0361be3664d98f7cbd891e6be22a84da5bd50cec48be412d7c988fe98f7` | `13-gi1eY-TONapR9ZrjmYJaiTZ2lEaP4a` |
+| v130.51 (after BUG-180) | 29,142,517 | `7a7c6a68...8fdbf6` | superseded -- `function Git` recursed (BUG-181) |
 | v130.51 (after BUG-179) | 28,951,245 | `d9ae88ae...f7eb9` | superseded -- `git push` killed the block on stderr |
 | v130.51 (first upload) | 28,741,919 | `d0d48f13...0260f1` | superseded -- the scripts assumed Downloads |
 
