@@ -218,6 +218,7 @@ Push-Location (Join-Path $repo 'tools\CoreTests')
 Invoke-Gate 'CoreTests' { dotnet run -c Release }
 Pop-Location
 Push-Location $repo
+Invoke-Gate 'check_csharp_locals'  { python tools\check_csharp_locals.py }
 Invoke-Gate 'check_project_files'  { python tools\check_project_files.py }
 Invoke-Gate 'check_ascii'          { python tools\check_ascii.py }
 Invoke-Gate 'check_asks'           { python tools\check_asks.py }

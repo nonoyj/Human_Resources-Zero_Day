@@ -47,6 +47,9 @@ Tick each line. If one cannot be ticked, the reply is not ready.
       re-ship game code until the previous round's log has been read.
 
 ## C. Before saying it works
+- [ ] `python tools/check_csharp_locals.py` -> `0 duplicate local(s)`
+      (v130.51, BUG-185: six compile errors reached the player because no gate compiles anything. This is the
+      one class that can be checked without a compiler, and it is checked against a planted copy of its own bug.)
 - [ ] `python tools/check_project_files.py` -> `PASS: ... project file(s) load ...`
       (v130.51, BUG-184: an XML comment containing a two-hyphen dash pair made MSBuild refuse to load
       CoreTests.csproj, so the entire gate suite was unreachable and every other gate was green.)

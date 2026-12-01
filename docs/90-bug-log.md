@@ -5093,3 +5093,54 @@ same character.
 3. **When every gate is green and the tool will not run, the gates are the suspect.** The player said "what's
    wrong, read all logs" three times; the honest first move was to run the command myself, in any shell, before
    blaming his console for the stale function.
+
+---
+
+## BUG-185 -- six compile errors, and the gate that was supposed to catch them was opening the wrong thing
+
+**Reported 2026-12-01, first successful build attempt after BUG-184:**
+
+```
+Program.cs(35,24)          CS0103  The name 'InboxRuleGates' does not exist
+MonitorScreenView.cs(616)  CS0103  The name 'InboxGlass' does not exist
+RuntimeStateDump.cs(198)   CS0128  A local named 'glassView' is already defined
+HudRules.cs(946)           CS7036  no argument for the required parameter 'm' of HudRules.Make
+GameInputRouter.cs(561)    CS1061  'Keyboard' has no 'iKey'
+GameInputRouter.cs(619)    CS1061  'Keyboard' has no 'iKey'
+```
+
+Six errors, six different classes, every one of them invisible to all 25 gates in this repo:
+
+| error | cause | fix |
+|---|---|---|
+| CS0103 `InboxRuleGates` | the gates live in `HRZeroDay.Core.Tests`; every other gate in the runner is `HRZeroDay.Tests`, and `Program.cs` imported only the second | `using HRZeroDay.Core.Tests;` |
+| CS0103 `InboxGlass` | `MonitorScreenView` is in `HRZeroDay.Game`, the painter in `HRZeroDay.Game.Desk`; a sibling namespace is not in scope | `using HRZeroDay.Game.Desk;` |
+| CS0128 `glassView` | my new local in `Dump()` shadowed one declared further down the same method | renamed to `cardView` |
+| CS7036 `Make()` | the new INBOX plate passed 6 arguments to a 7-parameter helper: a whole `Make` overload missing its height, which is why the compiler message names a parameter called `m` and not the plate | `PlaqueH` supplied; all 24 `Make()` calls re-counted |
+| CS1061 `Keyboard.iKey` | the game reads `I` for the inbox and the Input System stub declared every key it needed **until then** | `iKey` added; the stub says each letter is a real `Keyboard` member |
+
+**The structural finding is not the six fixes, it is this:** `tools/check_project_files.py` -- written one hour
+earlier, specifically to catch build failures -- **passed while all six were live**, and it was telling the truth.
+It opens the project file as XML. A compile error is not a parse error. The gate I added to stop "the suite is
+unreachable" answered the question "can MSBuild OPEN the file", which is a different question from "can the
+compiler COMPILE it". That is the fifth time this project has shipped a gate that measured an adjacent thing.
+
+**What was done about the classes, honestly:**
+
+* **CS0128 (duplicate local)** is now checked by brace-matching each method body and comparing declared locals.
+  Negative control: the exact bug put back into a copy of `RuntimeStateDump.cs` is found at line 199 (declared
+  first at 108). It is a narrow check, and it says so.
+* **CS7036 (arity)** is checked by counting arguments at every call to a same-file helper and comparing against its
+  required parameter count. All 24 `Make()` calls now pass 7.
+* **CS1061 (member on a stubbed type)** is checked by resolving `Type.Member` against the members declared in that
+  class's own source. Two false positives found and understood (a multi-name `const` declaration, and a filename
+  string), no real ones.
+* **CS0103 (missing namespace)** was attempted and **abandoned**: a keyword-based scan reported 38 hits, of which
+  zero were real (English words like "of" and "is" matched member names). Deleting a lying scanner was the correct
+  outcome -- the alternative was another gate that cries wolf.
+
+**The rule this adds, and it is the important one:** *a gate must be able to FAIL on the bug it claims to catch.*
+Every gate added this round was run against a planted copy of its own bug before it was shipped, and the scanner
+that could not be made honest was deleted rather than kept. The absence of such a control is how six compile
+errors sat behind a green gate. And the corollary the player paid for twice: **when the tool will not run, run it
+and read the compiler** -- no static check in this repo replaces `dotnet build`.

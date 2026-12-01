@@ -435,6 +435,7 @@ function Try-Run ($label, $block) {
     # v130.51, BUG-184: an XML comment in CoreTests.csproj contained a two-hyphen dash pair, MSBuild refused
     # to load the project, and the whole test runner was unreachable while every other gate printed green.
     # This gate opens the files the tests are listed in, before anything tries to run them.
+    if (Have python) { Try-Run 'check_csharp_locals' { python tools/check_csharp_locals.py } }
     if (Have python) { Try-Run 'check_project_files' { python tools/check_project_files.py } }
     else { '    python not on PATH -- skip' }
 
