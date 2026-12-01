@@ -60,10 +60,10 @@ Two gates that mattered, from the same run:
 
 | | |
 |---|---|
-| bundle | `HR-ZeroDay-bundle-v130.60.zip` -- **22,658,150 B**, 1,503 files |
-| sha256 | `0cf7e6ee9b68ffad2d14dfbb646d54a019fbd12daf4f97befdee3274b1d94cb3` |
-| Drive | `17Q59aAKS4iIhgmNwTTsT2YtHUpjzz32G` -- the ONLY bundle in the folder, confirmed by listing |
-| receipt | fetched ANONYMOUSLY: `http=200 bytes=22658150`, header `504b`, hash match. Extracted, and **the downloaded copy's own gates run there**: `Build succeeded`, 0 warnings, **388 PASS / 0 FAIL**, `ALL TESTS PASSED`, `the state dump reads its own build number (130.60)`, and the four document gates PASS |
+| bundle | `HR-ZeroDay-bundle-v130.60.zip` -- **22,661,688 B**, 1,503 files |
+| sha256 | `6c21d36f36dce54cb780dd99cc67ab5d12ff260f1dcf9b663f87ebcc7ed081b9` |
+| Drive | `1IH-2oUmy_f47tH15gPttasFaMFw5b_MU` -- the ONLY bundle in the folder, confirmed by listing |
+| receipt | fetched ANONYMOUSLY: `http=200 bytes=22661688`, header `504b`, hash match. Extracted, and **the downloaded copy's own gates run there**: `Build succeeded`, 0 warnings, **388 PASS / 0 FAIL**, `ALL TESTS PASSED`, `the state dump reads its own build number (130.60)`, and the four document gates PASS |
 | game code | **130.60** -- the help page changed, so a constant that does not move would be the BUG-219 fault again |
 
 **What the run-through executed** (not asserted): all 20 python gates + `verify_fresh_clone` + the art
