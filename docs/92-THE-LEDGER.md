@@ -102,6 +102,25 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
 
+### v130.61 -- BUG-220 closed, and it is the only open item before rest
+
+Your v130.60 run was green in every way that matters and its hash matched to the character. It also exposed the
+last structural fault of the day: **the launcher that installs a round is the copy from the round before it**, so
+the four document gates added in v130.60 could not run in v130.60's own install. Fixed the way it should be --
+the launcher now **prints its ten-step plan before it runs**, so a missing step is a visible short list rather
+than silence, and `check_handover.py` counts the plan's steps and fails if there are fewer than eight.
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.61.zip` -- **22,667,327 B**, 1,503 files |
+| sha256 | `c97667b23726688e6a47323f93c3facf7f5f2879f1866ab7b0a5bff51b90283e` |
+| Drive | `18EQmscVBeYDDxtWoN3Rxfu6_qLLsV_aV` -- the ONLY bundle in the folder |
+| receipt | fetched ANONYMOUSLY: `http=200 bytes=22667327`, header `504b`, hash match. Extracted; **the downloaded copy built (`0 Warning(s) 0 Error(s)`) and ran 388 PASS / 0 FAIL**, and the four document gates pass in it |
+
+**Not needed before you rest.** Nothing in v130.61 changes the game; it changes the thing that tells you what was
+checked. Your v130.60 is installed and green -- leave it there until the next round starts, and the first paste of
+tomorrow gets the plan-printing launcher and the document gates together.
+
 ### v130.60 -- CONFIRMED ON HIS MACHINE, 2026-12-01 (the last run of the day)
 
 His output, verbatim, in order:
