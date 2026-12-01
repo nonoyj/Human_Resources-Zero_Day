@@ -364,6 +364,7 @@ try {
         # bundle transport files, not project files
         if ($it.Name -in @('history.bundle', 'history.branch')) { continue }
         if ($it.Name -eq 'Apply-Bundle.ps1') { $scriptCopied = $true }
+        if ($it.Name -eq 'bundle-manifest.sha256') { continue }   # the manifest describes the copy; it is not one
         if ($it.PSIsContainer -and ($keepDirs -contains $it.Name)) { W "skipped $($it.Name)"; continue }
         $dest = Join-Path $WorkingCopy $it.Name
         if ($it.PSIsContainer) {
@@ -567,28 +568,91 @@ try {
     }
 
     S "result"
+
+    # ---------------------------------------------------------------------------------------------------
+    # THE APPLY IS VERIFIED AGAINST THE BUNDLE, NOT AGAINST A COMMIT (v130.56, BUG-202).
+    #
+    # This block used to run `git status --porcelain` and call any difference a FAILURE, with a message
+    # explaining that .git "could not be updated". On 2026-12-01 that message was wrong twice over:
+    #
+    #   * the apply had fully succeeded -- the v130.56 files were on disk, correct and complete;
+    #   * the check COULD NOT PASS. BUG-191 stopped shipping .git inside the bundle to cut 31.8 MB to
+    #     6.36 MB, and this script's history-adoption path looks for a `history.bundle` to adopt. There
+    #     isn't one, so HEAD stays at whatever commit the player last had (his: 01c96b4, v130.51) while
+    #     the copied files are v130.56. The tree is "dirty" BY CONSTRUCTION and no amount of -Clean or
+    #     -Reinstall can fix it. The player was told to re-run a thing that cannot work.
+    #
+    # A verification step that cannot pass is worse than no verification: it converts success into an
+    # error and trains the player to ignore the word FAIL.
+    #
+    # So: a bundle carries `bundle-manifest.sha256`, one line per file, written by Build-Bundle.ps1 from
+    # the same tree it zipped. The check is that every file the bundle promised is present, byte for byte.
+    # That is a fact about the delivery, and it does not care what git thinks.
+    # ---------------------------------------------------------------------------------------------------
+    $manifest = Join-Path $temp 'bundle-manifest.sha256'
+    if (-not (Test-Path -LiteralPath $manifest)) {
+        $manifest = Join-Path $temp 'HR-ZeroDay\bundle-manifest.sha256'
+    }
+    if (Test-Path -LiteralPath $manifest) {
+        $want = @{}
+        foreach ($line in [System.IO.File]::ReadAllLines($manifest)) {
+            if (-not $line -or $line.Trim().Length -eq 0) { continue }
+            # format: <sha256>  <relative path with forward slashes>
+            $i = $line.IndexOf('  ')
+            if ($i -lt 0) { continue }
+            $rel = $line.Substring($i + 2).Trim()
+            # THE MANIFEST CANNOT CONTAIN ITSELF. The builder writes it, then the bundle carries it, so a
+            # naive `find` ends up listing bundle-manifest.sha256 with the hash it had BEFORE its last
+            # line was appended -- a file that differs from its own record and fails the check it exists
+            # to perform. Caught by porting this exact loop to python against the built zip: 1489 match,
+            # 1 differs, and the one that differs is the manifest.
+            if ($rel -eq 'bundle-manifest.sha256') { continue }
+            $want[$rel] = $line.Substring(0, $i).Trim().ToLower()
+        }
+        $missing = New-Object System.Collections.Generic.List[string]
+        $wrong   = New-Object System.Collections.Generic.List[string]
+        $checked = 0
+        foreach ($rel in $want.Keys) {
+            $full = Join-Path $WorkingCopy ($rel -replace '/', '\')
+            if (-not (Test-Path -LiteralPath $full)) { $missing.Add($rel); continue }
+            $h = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLower()
+            $checked++
+            if ($h -ne $want[$rel]) { $wrong.Add($rel) }
+        }
+        $bad = $missing.Count + $wrong.Count
+        if ($bad -eq 0) {
+            OK "$checked file(s) match the bundle's manifest exactly -- the apply is complete"
+        } else {
+            W "$bad of $($want.Count) file(s) do not match the bundle"
+            $missing | Select-Object -First 8 | ForEach-Object { Write-Host "    missing: $_" -ForegroundColor DarkYellow }
+            $wrong   | Select-Object -First 8 | ForEach-Object { Write-Host "    differs: $_" -ForegroundColor DarkYellow }
+            Write-Host "`n  These are files the bundle promised and the copy did not deliver. That IS a fault --"
+            Write-Host "  re-run with -Clean, and if it repeats, send these lines to the agent."
+            Set-Location $PSScriptRoot | Out-Null
+            exit 2
+        }
+    }
+    else {
+        W "this bundle carries no bundle-manifest.sha256 -- falling back to the git check, which cannot pass"
+        W "for a bundle built without history. Treat the copy as UNVERIFIED and tell the agent."
+    }
+
     Push-Location $WorkingCopy
     try {
         if ((Test-Path '.git') -and (Get-Command git -ErrorAction SilentlyContinue)) {
             $head  = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
             $count = (Invoke-Git @('-C', $WorkingCopy, 'rev-list', '--count', 'HEAD') -Quiet).Trim()
             OK "HEAD $head ($count commits)"
+            # HISTORY AND FILES ARE TWO DIFFERENT FACTS (BUG-202). The bundle no longer ships .git, so this
+            # tree will ALWAYS differ from HEAD. Reported as information, never as a failure.
             $statusOut = Invoke-Git @('-C', $WorkingCopy, 'status', '--porcelain') -Quiet
             $st = @($statusOut -split "`n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -and $_.Trim() })
             if ($st) {
-                W "working tree not clean ($($st.Count) entries) -- files do NOT match HEAD"
-                $st | Select-Object -First 12 | ForEach-Object { Write-Host "    $_" }
-                Write-Host @"
-
-  This means the .git folder could not be updated (you ran the copy of this script that lives
-  inside the working copy -- PowerShell cannot replace the folder it is running from).
-  Fix it with EITHER:
-      git reset --hard $head && git clean -fd          # keep history, make files match HEAD
-      .\scripts\Apply-Bundle.ps1 -BundlePath <zip> -Reinstall   # same thing, from the repo copy
-  or run this script from OUTSIDE the repo (e.g. from Downloads) with -Clean.
-"@ -ForegroundColor Yellow
-                Set-Location $PSScriptRoot | Out-Null
-                exit 2
+                OK "git sees $($st.Count) difference(s) from HEAD $head -- EXPECTED, and not a fault"
+                Write-Host "     The bundle ships files, not git history (BUG-191, to keep it 6.4 MB instead of" -ForegroundColor DarkGray
+                Write-Host "     31.8 MB). HEAD stays on the commit your machine already had. The files are what" -ForegroundColor DarkGray
+                Write-Host "     matter, and they were verified against the manifest above." -ForegroundColor DarkGray
+                Write-Host "     To make git agree later, once you have the repo remote:  git fetch --all" -ForegroundColor DarkGray
             }
             else { OK "working tree clean -- files match HEAD exactly" }
         }

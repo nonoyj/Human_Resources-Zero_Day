@@ -162,6 +162,30 @@ foreach ($f in $files) {
 }
 if ($lfs -gt 0) { OK "$lfs text file(s) normalised to LF before packing" } else { OK 'tree was already LF' }
 
+# ---------------------------------------------------------------------------------------------------
+# THE MANIFEST (v130.56, BUG-202). One line per file the bundle carries: sha256 + relative path.
+#
+# WHY. Apply-Bundle verifies an apply by asking git whether the working tree matches HEAD. That worked
+# while the bundle shipped history.bundle and the script could adopt the bundle's commit. When the
+# history was dropped to cut the bundle from 31.8 MB to 6.4 MB, the adoption stopped working and the
+# check became IMPOSSIBLE TO PASS: correct files, dirty tree, exit 2, "files do NOT match HEAD", and a
+# fix-it suggestion that could not fix it. The player got told a perfect apply had failed.
+#
+# A verification step that cannot pass is worse than none. So the bundle now states what it contains,
+# and Apply-Bundle checks the copy against THAT. It is a fact about the delivery and needs no git.
+# ---------------------------------------------------------------------------------------------------
+S "writing the file manifest"
+$manifestPath = Join-Path $root 'bundle-manifest.sha256'
+$manifestLines = New-Object System.Collections.Generic.List[string]
+foreach ($f in $files) {
+    $rel = $f.FullName.Substring($root.Length).TrimStart('\\', '/') -replace '\\', '/'
+    if ($rel -eq 'bundle-manifest.sha256') { continue }   # a manifest cannot list itself -- it changes as it is written
+    $h = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+    $manifestLines.Add("$h  $rel")
+}
+$manifestLines | Out-File -LiteralPath $manifestPath -Encoding ASCII
+OK "manifest: $($manifestLines.Count) file(s)"
+
 S "writing $zip"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
@@ -174,6 +198,10 @@ try {
     }
     [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
         $archive, $bundleTmp, 'history.bundle',
+        [System.IO.Compression.CompressionLevel]::Optimal)
+    # the manifest describes the copied files, so it must travel INSIDE the project folder
+    [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+        $archive, $manifestPath, 'HR-ZeroDay/bundle-manifest.sha256',
         [System.IO.Compression.CompressionLevel]::Optimal)
     # NOTE: the transport files ship at the ZIP ROOT only. Both bootstraps look for them there (the
     # whole zip is extracted to a temp folder first), and shipping them inside HR-ZeroDay\ made the
@@ -196,6 +224,7 @@ try {
 finally { $archive.Dispose() }
 OK "archive closed"
 Remove-Item -LiteralPath $bundleTmp -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $manifestPath -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $branchFileTmp -Force -ErrorAction SilentlyContinue
 
 S "verifying the archive"
@@ -209,6 +238,7 @@ if ($names -notcontains 'Fix-Repo.ps1')                            { D "rescue s
 if ($names -notcontains 'HR-ZeroDay/scripts/Apply-Bundle.ps1')     { D "bootstrap missing inside HR-ZeroDay" }
 if ($names -notcontains 'history.bundle')                          { D "history.bundle missing from zip root" }
 if ($names -notcontains 'history.branch')                          { D "history.branch missing from zip root" }
+if ($names -notcontains 'HR-ZeroDay/bundle-manifest.sha256')       { D "bundle-manifest.sha256 missing -- the apply cannot be verified" }
 if ($names | Where-Object { $_ -like 'HR-ZeroDay/.git/*' })        { D ".git leaked into the zip (must ship as history.bundle)" }
 # BUG-034 (v130.2): the zip must ship the handover script for ITS OWN version. v130.1 shipped a file called
 # v130 that contained the new code, and the player's block then looked for a script that was not in the zip --
