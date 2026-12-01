@@ -1,0 +1,113 @@
+﻿# ---- HR//0D v130.51: extract, apply, push, MERGE, capture the gate log, clean up, re-open Unity ----------
+#
+# THIS ROUND IS YOUR DESIGN, AND IT IS THE FIX FOR THE ONE THING YOU SAW.
+#
+#   You said, after playing v130.50:
+#
+#       "when inbox is clicked, maybe we should make the monitor switch between inbox and applicant details"
+#
+#       "why does the page close when looking at another email, maybe the page itself should transition not
+#        overlap each other"
+#
+#   Both sentences describe the same fault. The v130.50 inbox printed the day's mail onto a SHEET laid over the
+#   desk -- a second paper surface, in a game where paper already means the applicant's letter -- and the desk
+#   plate and the two turn pads crowded each other. You did not ask for the sheet to be moved. So it is gone.
+#
+#   WHAT YOU WILL SEE NOW, once this is applied and you press Play:
+#
+#     * press I, or the INBOX plate under ALERTS and HELP. THE MONITOR ITSELF changes card: the applicant's
+#       face goes away, the day's mail comes up on the CRT, green on black, at the tube's own 25 columns.
+#       Nothing is laid over the desk. The desk stays a desk.
+#     * at the top of the tube: INBOX 1/3 SHEET 1/2. Then FROM, ADDR, SUBJ, then the body.
+#     * at the bottom of the tube, three pads under the words they belong to: ALLOW, REFUSE, REPORT.
+#       Then, to the right, CLOSE, PREV, NEXT. The two groups do not touch; a gate measures the gap.
+#     * pressing NEXT does not close anything and open something else. The same tube repaints to the next
+#       page. Pressing I again, or ESC, puts the applicant back on the tube.
+#     * answer an email and the bottom of the tube becomes the receipt: what you said, and the tell you were
+#       meant to see, in its own words.
+#
+#   WHAT DID NOT CHANGE: the rules. Real IT mail from hr-it@company-hr.example is ALLOW. The same mail from
+#   hr-it@company-hr.examp1e -- one character swapped -- is not. A hostile email waved through costs ten
+#   trust and counts as a breach; refusing real mail costs six; refusing or reporting a hostile one pays, and
+#   reporting pays most. Three emails a day, no hostiles on day one.
+#
+#   THE PAGE IS GONE ON PURPOSE, and two gates now assert it stays gone: nothing in the project may paint the
+#   inbox as a full-screen sheet, and `PaintPage` may not draw the mail. If a later round reintroduces it, the
+#   build says so in words rather than letting you find it with your eyes.
+#
+#   THE ONE THING I NEED IS THE SAME AS LAST ROUND, and it is worth less this time: PLAY IT. Is the mail
+#   readable on the tube at arm's length, are the three verdicts where your thumb looks, and can you tell
+#   hr-it@company-hr.examp1e from hr-it@company-hr.example WITHOUT knowing that is the trick. If the third is
+#   no, the tube's address row is too dim and I change one colour.
+#
+#   STILL NOT BUILT, so nothing surprises you:
+#     * no arrival pacing -- the whole day's mail is there when you open it (A31's plan owns that)
+#     * no clickable links -- the URLs are words in the body; the tells are readable as words
+#     * the day summary does not print your inbox line yet -- that is A08's debrief row, and the hook
+#       `LastInboxLine` is already in place for it
+#
+# Nothing below needs your hands until the gate log is in front of you.
+
+$ErrorActionPreference = 'Stop'
+$base   = (Get-Location).Path
+$zip    = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.51.zip'
+$stage  = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.51'
+$repo   = Join-Path $base 'HR-ZeroDay'
+$log    = Join-Path $repo 'gate-v130.51.log'
+
+Write-Host ''
+Write-Host '=== 1. unpack the round ===' -ForegroundColor Cyan
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
+$src = Join-Path $stage 'HR-ZeroDay'
+if (-not (Test-Path $src)) { throw "the zip has no HR-ZeroDay folder -- wrong zip?" }
+
+Write-Host '=== 2. copy the round over your clone (no deletes, no .git touched) ==='
+robocopy $src $repo /E /NFL /NDL /NJH /NJS /XD .git /XF *.log | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "robocopy failed with $LASTEXITCODE" }
+$global:LASTEXITCODE = 0
+
+Write-Host '=== 3. commit and push, then merge front-end that fast-forwards main ===' -ForegroundColor Cyan
+Push-Location $repo
+git add -A
+git -c user.name="HR" -c user.email="hr@local" commit -m "v130.51: A07 -- the mail is printed on the CRT, and the sheet is deleted
+
+- Game/Desk/InboxGlass.cs: the day's mail painted onto the monitor's 175x116 glass, 25 cols x 11 rows,
+  heading, FROM/ADDR/SUBJ, body, answer block at the bottom, ink count returned so a gate can prove it is
+  not blank.
+- MonitorScreenView: Mail / ShowMail(InboxDay) / ShowingMail -- ONE tube, TWO cards. The applicant's card
+  and the mail can never be on it at once, and the repaint signature carries every part of the mail state.
+- DeskBootstrap: ShowMailOnGlass drives it from open, close, turn, answer and a new day. The presenter is
+  no longer hidden when the inbox opens -- the desk stays a desk.
+- InboxRules: the glass's budget (GlassCols/GlassRows/GlassFirstRow/GlassContentRows/GlassLines/GlassPads)
+  is now the ONLY budget. The sheet's PageCols/PageRows/PageLines/ContentRowsOnSheet block is deleted;
+  SheetCount is computed from the glass and still frozen once answered, so a receipt cannot invent a page.
+- HudRules: three verdicts left (ALLOW 20, REFUSE 64, REPORT 114, ending 160), screen controls right
+  (CLOSE 268, PREV 312, NEXT 390, ending 464) -- a 108 px gap where v130.50 had pads touching.
+- InboxPage.cs and its meta: DELETED, on the player's instruction.
+- Gates: InboxGlassTests (11) replaces InboxPageTests (15); two of the eleven assert the sheet's absence
+  and the switch's five call sites. InboxRulesTests now reads GlassLines.
+- RuntimeStateDump names which card the glass is printing, and reads version 130.51.
+2>&1 | Tee-Object -FilePath $log -Append
+git push origin front-end 2>&1 | Tee-Object -FilePath $log -Append
+git checkout main 2>&1 | Tee-Object -FilePath $log -Append
+git merge --ff-only front-end 2>&1 | Tee-Object -FilePath $log -Append
+git push origin main 2>&1 | Tee-Object -FilePath $log -Append
+Pop-Location
+
+Write-Host '=== 4. the gates, into gate-v130.51.log ===' -ForegroundColor Cyan
+Push-Location (Join-Path $repo 'tools\CoreTests')
+dotnet run -c Release 2>&1 | Tee-Object -FilePath $log -Append
+Pop-Location
+Push-Location $repo
+python tools\check_ascii.py        2>&1 | Tee-Object -FilePath $log -Append
+python tools\check_asks.py         2>&1 | Tee-Object -FilePath $log -Append
+python tools\check_asmdefs.py      2>&1 | Tee-Object -FilePath $log -Append
+python tools\check_orders.py       2>&1 | Tee-Object -FilePath $log -Append
+python tools\check_scene_bindings.py 2>&1 | Tee-Object -FilePath $log -Append
+git status --short | Tee-Object -FilePath $log -Append
+Pop-Location
+
+Write-Host ''
+Write-Host "DONE. The log is $log" -ForegroundColor Green
+Write-Host 'Send me that log -- or just the last 40 lines of it -- and play the inbox.'

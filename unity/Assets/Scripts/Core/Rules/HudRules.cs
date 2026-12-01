@@ -348,11 +348,14 @@ namespace HRZeroDay.Core.Rules
         /// is a person's face, and `IsAllowed` is right to refuse it.
         /// </summary>
         public const int InboxX = 120, InboxY = 54;
-        /// <summary>The inbox page's one answer pad: as wide as its longest label (ALLOW / REFUSE / REPORT),
-        /// on the same control row and right edge as every other page's controls.</summary>
-        public const int InboxAnswerW = 70;
-        /// <summary>The inbox page's paper margin, as the painter draws it (12,12 with an 8 px pad). Named here so
-        /// the answer pad sits on the sheet's own text column rather than on a copy of the number.</summary>
+        // (`InboxAnswerW = 70` stood here in v130.50 for a single answer pad. There is no single answer pad any
+        // more -- the mail asks three questions and the player chooses -- and a constant nothing reads is the
+        // spare-part defect the monitor layer's field was deleted for in v130.30. It is gone, not commented out.)
+        /// <summary>
+        /// WHERE THE VERDICT PADS START (v130.51): the left column the letter's text and the sheet's text both use,
+        /// 20 px in from the frame. It is the one column in this game that reads as "the start of the page", and
+        /// the mail on the glass is printed from the same place, so the pads sit under the words they belong to.
+        /// </summary>
         public const int InboxPageX = 12, InboxPagePad = 8;
         /// <summary>
         /// THE PLAQUES ARE SIZED BY THEIR OWN WORDS (v130.31, BUG-121). At 32 px, "ALERTS" printed 30 px of type
@@ -813,35 +816,44 @@ namespace HRZeroDay.Core.Rules
                 return list;
             }
 
-            // ---- THE INBOX OWNS THE SCREEN WHILE IT IS UP (v130.50, docs/95 row A07).
+            // ---- THE INBOX: THE MAIL IS ON THE GLASS, NOT ON A SHEET (v130.51, docs/95 row A07).
             //
-            // The same structure as the help page, for the same reason: a full-screen page that leaves the
-            // desk's pads live underneath it lets a press meant for the page stamp the person behind it. The
-            // page gets its own controls and nothing else -- CLOSE FILE, PREV, NEXT and the one answer pad, all
-            // on `ControlRow`, in the same reading order as every other page in the game.
+            // His report, and his design, in his own words:
             //
-            // THE ANSWER PAD IS DRAWN DEAD ONCE ANSWERED, not removed: "grey means dead" is the standing rule,
-            // and a pad that vanishes leaves the player wondering whether his press landed (BUG-096's class).
-            // It is dead, not gone, and the page prints the receipt beside it.
+            //     "when inbox is clicked, maybe we should make the monitor switch between inbox and applicant
+            //      details"
+            //     "why does the page close when looking at another email, maybe the page itself should transition
+            //      not overlap each other"
+            //
+            // So there is no sheet any more. The tube prints the mail -- `InboxGlass`, through
+            // `MonitorScreenView.ShowMail` -- and the desk underneath stays a desk. What the HUD owns is the row
+            // of controls, and there are exactly two kinds:
+            //
+            //   THE VERDICTS are the MAIL's, so they sit under the mail, left, in the sheet's own text column:
+            //     20, 64, 114 at widths 40/46/46 (BandFor measures them), ending at 160.
+            //   THE WAY OUT AND THE TURNS are the SCREEN's, so they stay where every other screen in this game
+            //     keeps them, right-aligned from 464: CLOSE at 268..308, PREV at 312..386, NEXT at 390..464.
+            //     That ordering is not a coincidence -- the old draft put the turns right where the verdicts are
+            //     now, which is the overlap he reported -- and the 108 px between REPORT's right edge (160) and
+            //     CLOSE's left edge (268) is the whole of the separation.
+            //
+            // THE VERDICTS GO DEAD ONCE ANSWERED, not away: "grey means dead" is the standing rule, and the
+            // receipt on the glass is what explains why.
             if (m.InboxOpen && !m.HelpVisible)
             {
                 bool answered = m.InboxAnswered;
                 int wClose = ControlRow.BandFor("CLOSE");
                 int nextX = ControlRow.Right - TurnW;
                 int prevX = nextX - ControlRow.Gap - TurnW;
-                // ---- THE THREE VERDICTS, LEFT TO RIGHT, IN THE LEAST SURPRISING ORDER: ALLOW, REFUSE,
-                // REPORT. Each is exactly as wide as the word it prints (`BandFor`: 6 px per character + 10,
-                // measured in v130.30), because a REFUSE pad sized for REPORT is a pad with a word floating in
-                // the middle of it. They start on the sheet's own text column, so the pads read as part of the
-                // page above them. The turns and the way out stay right, where every other page puts them.
-                int answerW = ControlRow.BandFor("ALLOW");
-                int answerX = InboxPageX + InboxPagePad;
-                list.Add(VerdictPad(HudId.InboxAllow, answerX, "ALLOW", answered, m));
-                answerX += answerW + ControlRow.Gap;
-                int refuseW = ControlRow.BandFor("REFUSE");
-                list.Add(VerdictPad(HudId.InboxRefuse, answerX, "REFUSE", answered, m));
-                answerX += refuseW + ControlRow.Gap;
-                list.Add(VerdictPad(HudId.InboxReport, answerX, "REPORT", answered, m));
+                int padX = InboxPageX + InboxPagePad;
+                string[] verdicts = { "ALLOW", "REFUSE", "REPORT" };
+                HudId[] ids = { HudId.InboxAllow, HudId.InboxRefuse, HudId.InboxReport };
+                for (int i = 0; i < verdicts.Length; i++)
+                {
+                    int w = ControlRow.BandFor(verdicts[i]);
+                    list.Add(VerdictPad(ids[i], padX, verdicts[i], answered, m));
+                    padX += w + ControlRow.Gap;
+                }
                 list.Add(Make(HudId.InboxClose, prevX - ControlRow.Gap - wClose, ControlRow.Y, wClose, ControlRow.H, "CLOSE", m));
                 list.Add(Make(HudId.InboxNext, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
                 list.Add(Make(HudId.InboxPrev, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));

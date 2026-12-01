@@ -1,63 +1,58 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.50, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.51, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
 
-    THIS ROUND IS PAPER AND GUARD RAILS. No gameplay changed. Read this anyway, because it is about YOU.
+    THIS ROUND MOVES THE INBOX ONTO THE MONITOR, BECAUSE YOU SAID WHERE IT BELONGS.
 
-    BUG-177 -- "I have noticed some missing features that I asked for to do but seems to be unrecorded."
+    BUG-178 -- "when inbox is clicked, maybe we should make the monitor switch between inbox and applicant
+               details" / "why does the page close when looking at another email, maybe the page itself
+               should transition not overlap each other"
 
-        You read the v130.48 handover and named four features that were not in it:
+        You played v130.51, which put the day's mail on a SHEET laid over the desk, and you said the desk
+        should not be covered -- the monitor already shows the applicant, so let it show the mail too. You
+        also reported that looking at another email made the page close, which was the sheet being torn
+        down and a new one raised in its place.
 
-            the day's emails          judge AI from human, what to click, what to approve
-            the walk with floors      including a DATABASE ROOM; floors show how far the AIs got
-            the fork between          continue interviewing, or step out and investigate
-            attacks as PUZZLES        hinted, solvable, cybersecurity
+        Both are the same fault and the fix is a deletion, not a move:
 
-        Every one of them had been asked for in an earlier round. None of them was in the handover, and the
-        reason is the shape of that document: it was written from the CODE, and the code does not contain
-        those four things, so a document organised by the code could not contain them either. The place they
-        DID live was docs/86-whats-owed.md, dated 2026-11-27, whose last line points at a plan that then
-        went quiet. A request written in a stale file pointing at a superseded plan has been forgotten
-        with paperwork.
+            InboxPage.cs (the sheet)      DELETED, with its meta
+            GameHudObjects PaintPage      no inbox branch any more (it draws paper, and mail is not paper)
+            MonitorScreenView             gains Mail / ShowMail(day) / ShowingMail -- one tube, two cards
+            Game/Desk/InboxGlass.cs       NEW: the mail painted straight onto the tube's 175x116 glass,
+                                          25 columns by 11 rows, heading, FROM/ADDR/SUBJ, body, and the
+                                          answer block at the bottom where the pads sit under it
+            DeskBootstrap                 ShowMailOnGlass from open, close, turn, answer, and new day
+            HudRules                      three verdicts left, three screen controls right, 108 px apart
 
-        THE FIX IS docs/95-THE-ASKED-FOR-LIST.md. One row per request, in your words, 31 of them, each with:
+        WHAT THIS FIXES FOR YOU, in the order you will notice it:
 
-            an ID           A01 .. A31
-            a state         DONE / PARTLY / BUILT-UNSEEN / DESIGNED / NOT STARTED / BLOCKED
-            an EVIDENCE     a file, a gate name, or the literal word "unproven"
+            * pressing I no longer covers the desk -- the applicant's card is replaced, on the same CRT
+            * NEXT does not close a page and raise another; the tube repaints, in place
+            * ALLOW / REFUSE / REPORT no longer crowd CLOSE / PREV / NEXT -- they are two groups, measured
+            * the presenter is not hidden while you read mail, so closing the mail cannot fail to bring the
+              applicant back -- the tube simply switches to him
 
-        and tools/check_asks.py, which fails the build if the file is deleted, if a row is removed, if a row
-        loses its state, or if a row stops naming its evidence. The four you named may not read DONE at all
-        until somebody edits the gate's own list on purpose.
+    AND THE RULE THAT SURVIVED ITS SURFACE: pages are still frozen once you answer an email, so the receipt
+    cannot create a page you have never seen. Every one of the fifteen shipped emails is 2 or 3 pages of the
+    tube, with no "MORE" left over; the gates print those numbers rather than asserting them in prose.
 
-        WHAT THE ROWS SAY, without softening them:
-            the emails     15 templates are WRITTEN and validated, 5 of them malicious, each with a legit
-                           twin and its own tell. NOTHING IN THE GAME READS THEM. No screen has ever shown
-                           an email.
-            the walk       exists, and it REPORTS: one page per floor of traces. It does not let you
-                           investigate. There is no database room. The floor count reads your damage, not
-                           the AIs' progress.
-            the fork       does not exist; the day is a fixed queue.
-            the attacks    six of them, each a pick-one-of-three CARD. That is a guess, not a puzzle.
+    AND: this round is the first one where the thing you asked for and the thing I built were the SAME
+    surface. v130.50 shipped the mail on a sheet nobody asked for; you named the tube; the sheet is now
+    deleted rather than hidden, and two of this round's gates assert it stays deleted, because the feature
+    after this one (the walk, A08) is the feature that would quietly put a page back over the desk.
 
-        The build order I recommend is at the bottom of docs/95 and it is NOT the order you listed them in:
-        emails first (the content already exists, only the screen is missing), then the walk and its floors,
-        then the puzzles (their hints come from the emails and the rooms, so they come after those), then
-        the fork last (it is the only one that changes the day's shape, and building it first means the
-        other three arrive into a shape that is still moving).
+    HOW TO READ THE LOG WHEN IT LANDS:
 
-    ALSO RECORDED THIS ROUND, all still open, all yours already:
-        the lighting is too dark on the GAME room (A11, the menu is the approved look),
-        the art consistency pass (A12), the animations beyond the intro (A13),
-        the HUD against That's Not My Neighbor and other references (A15),
-        one text scale instead of two unnamed ones (A16).
-
-    AND: your sentence "the buttons in the letter and help tabs now works properly" is now the evidence
-    that BUG-175 is closed. Six rounds, one return, and you were the one who said which half of the screen
-    was broken. It is recorded as DONE with your words, not with my gate.
+        ALL TESTS PASSED              about 376. v130.49 was 338, v130.50 added 44 (page + rules + loader);
+                                     this round removes the page's 15 and adds 11 glass gates.
+        check_asks                    31 rows / 24 open. A07 is BUILT, NOT PLAYED -- the row stays open.
+        Glass card <...>              a new line in the runtime dump. It names WHICH CARD the CRT is
+                                     printing. If you press I and nothing seems to change, that line is the
+                                     first thing I will ask you for.
+        version 130.51                the dump's own stamp.
 
     THE TWO-VARIANT RULE (BUG-049): the PASTE block keeps $want EMPTY, because a hash written into it
     becomes a lie the moment the zip is rebuilt.
@@ -97,9 +92,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.50.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.51.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.50'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.51'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -107,12 +102,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.50 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.51 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.50 bundle is about 20 MB, re-download it" }
+if ($size -lt 20MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.51 bundle is about 27 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -123,12 +118,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.50.ps1') {
-    Die ("this zip is not the v130.50 bundle -- it has no HR-ZeroDay/orders/RUN-v130.50.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.51.ps1') {
+    Die ("this zip is not the v130.51 bundle -- it has no HR-ZeroDay/orders/RUN-v130.51.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.50 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.51 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -177,7 +172,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.50). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.51). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -235,7 +230,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.50.log'
+$log = Join-Path $repo 'gate-v130.51.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -258,16 +253,29 @@ function Try-Run ($label, $block) {
     $map  = Join-Path $repo 'docs\90-bug-log.md'
     Select-String -Path $dump -Pattern 'BuildVersion = ' | ForEach-Object { '    ' + $_.Line.Trim() }
 
-    '=== v130.50: the inbox is in the bundle (expect: each line below to print) ==='
-    foreach ($rel in @('unity\Assets\Scripts\Core\Rules\InboxRules.cs',
-                       'unity\Assets\Scripts\Game\Desk\InboxPage.cs',
+    '=== v130.51: the mail is on the tube, and the sheet is gone (expect: each line below to print) ==='
+    foreach ($rel in @('unity\Assets\Scripts\Game\Desk\InboxGlass.cs',
+                       'tools\CoreTests\InboxGlassTests.cs',
                        'unity\Assets\Scripts\Game\Interaction\InboxLoader.cs',
                        'tools\CoreTests\InboxRulesTests.cs',
-                       'tools\CoreTests\InboxPageTests.cs',
                        'tools\CoreTests\InboxLoaderTests.cs')) {
         $p = Join-Path $repo $rel
         if (Test-Path $p) { "    $(Split-Path $rel -Leaf) is in this bundle" } else { "FAIL $rel is missing" }
     }
+    # ---- THE DELETION IS THE FEATURE THIS ROUND. A bundle that still carries the sheet has applied half the
+    # round, and half of this round shows the mail TWICE: once on the tube and once on a sheet over the desk.
+    foreach ($rel in @('unity\Assets\Scripts\Game\Desk\InboxPage.cs',
+                       'unity\Assets\Scripts\Game\Desk\InboxPage.cs.meta',
+                       'tools\CoreTests\InboxPageTests.cs')) {
+        if (Test-Path (Join-Path $repo $rel)) { "FAIL $rel is still here -- the sheet was not deleted" }
+        else { "    $(Split-Path $rel -Leaf) is gone, as it should be" }
+    }
+    $view = Join-Path $repo 'unity\Assets\Scripts\Game\Desk\MonitorScreenView.cs'
+    if (Test-Path $view) {
+        foreach ($sym in @('ShowMail', 'ShowingMail')) {
+            if (Select-String -Path $view -Pattern $sym -Quiet) { "    MonitorScreenView.$sym exists" } else { "FAIL MonitorScreenView.$sym is missing -- the tube cannot switch cards" }
+        }
+    } else { 'FAIL MonitorScreenView.cs is missing' }
     $emails = Join-Path $repo 'unity\Assets\Resources\Content\emails'
     if (Test-Path $emails) {
         $n = (Get-ChildItem $emails -Filter *.json).Count
@@ -281,13 +289,9 @@ function Try-Run ($label, $block) {
     }
     if (Test-Path $asks) { '    the asked-for list is in this bundle' } else { 'FAIL docs/95-THE-ASKED-FOR-LIST.md is missing' }
     if (Test-Path $gate) { '    the gate over it is in this bundle' } else { 'FAIL tools/check_asks.py is missing' }
-    # ---- THE SPOT-CHECK THAT LIED IN v130.49, FIXED.
-    #
-    # It searched for the literal '| A07' -- and every one of these four rows is written '| **A07** |' with the
-    # id in bold, so the search could never match and the gate printed FAIL four times while check_asks.py read
-    # the same file and passed. Two lessons, both paid for once here: a checker that greps a table must be RUN
-    # against the real table before it ships, and a gate that prints FAIL for a non-fault trains the player to
-    # ignore gates. The pattern now allows the bold markers and any spacing, and the row must also name a state.
+    # ---- THE SPOT-CHECK THAT LIED IN v130.49, FIXED. It searched for '| A07' and every row is written
+    # '| **A07** |', so it could never match. Two lessons: run a table-grepping check against the real table
+    # before shipping it, and never let a gate print FAIL for a non-fault.
     foreach ($id in @('A07','A08','A09','A10')) {
         if (Test-Path $asks) {
             $row = Select-String -Path $asks -Pattern ('\|\s*\*{0,2}' + [regex]::Escape($id) + '\*{0,2}\s*\|')
@@ -295,7 +299,7 @@ function Try-Run ($label, $block) {
             else { "FAIL $id is not in docs/95" }
         }
     }
-    foreach ($id in @('BUG-175','BUG-176','BUG-177')) {
+    foreach ($id in @('BUG-175','BUG-176','BUG-177','BUG-178')) {
         if (Test-Path $map) { if (Select-String -Path $map -Pattern $id -Quiet) { "    $id is in the bug log" } else { "FAIL $id is not in the bug log" } }
     }
 
@@ -318,28 +322,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.50, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.51, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.50: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.51: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.50, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.51, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.50, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.51, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.50: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.51: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 

@@ -22,11 +22,11 @@ namespace HRZeroDay.Game.Interaction
     public static class RuntimeStateDump
     {
         /// <summary>
-        /// THE ONE PLACE THIS ROUND'S VERSION IS WRITTEN DOWN (v130.50). Bumped with every bundle that changes
+        /// THE ONE PLACE THIS ROUND'S VERSION IS WRITTEN DOWN (v130.51). Bumped with every bundle that changes
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "130.50";
+        public const string BuildVersion = "130.51";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -101,6 +101,12 @@ namespace HRZeroDay.Game.Interaction
             // instead of raising it. It prints the day's mail counts too, so an empty inbox can be told apart
             // from an inbox that failed to load (InboxLoader.Problem carries the reason).
             sb.AppendLine("InboxOpen       " + game.InboxOpen + "   available " + game.InboxAvailable);
+            // v130.51: which of the two cards the CRT is printing. "inbox clicked and nothing changed on the glass"
+            // and "the glass is showing the applicant" are the same sentence until this line exists, and this
+            // round is the one where the tube became the mail's surface.
+            var glassView = UnityEngine.Object.FindAnyObjectByType<HRZeroDay.Game.MonitorScreenView>();
+            if (glassView == null) sb.AppendLine("Glass card      MonitorScreenView MISSING");
+            else sb.AppendLine("Glass card      " + (glassView.ShowingMail ? "INBOX (the day's mail)" : "APPLICANT"));
             sb.AppendLine("Inbox plate     " + game.InboxPlateLabel + "   asked for x" + game.InboxToggleCount);
             var inboxDay = game.InboxToday;
             if (inboxDay == null) sb.AppendLine("Inbox mail      NO DAY (no session)");

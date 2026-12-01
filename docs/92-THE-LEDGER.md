@@ -19,41 +19,30 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.50 -- 2026-11-30.
+**Last updated:** v130.51 -- 2026-12-01.
 
 ---
 
 ## 1. WHERE WE ARE, IN ONE PARAGRAPH
 
-**You had the answer and I had the wrong half of the screen.** You said it exactly: *"the Letter and the help
-button DOES open the tabs, but the problem is the buttons IN them."* Your own dump proved it in two lines --
-`asked for letter x2 help x2` beside `HelpVisible False` -- so both pages **opened twice and were shut by the
-same press.** The cause was one `return`: in `GameInputRouter.Update()` the mouse block sat below the keyboard
-block, and the two guards that stop a page letting keys through to the desk (`if (game.HelpVisible) ... return;`)
-ran *before the mouse was ever read*. A page could be opened (that pad is above the guards) and could never be
-closed, turned or flagged. Six reports, one bug, and it was ordering -- the third time in this project.
+**The mail is on the monitor now, because you looked at it and said where it belonged.** Two sentences did it:
+*"when inbox is clicked, maybe we should make the monitor switch between inbox and applicant details"* and *"why
+does the page close when looking at another email, maybe the page itself should transition not overlap each
+other."* The first build of the email feature put the mail on a **sheet in front of the desk** -- a second paper
+surface, on top of the pad row, in a game where paper already means the letter. You saw the overlap; the fix was
+not to move the sheet but to **delete it**. The CRT already prints the applicant's card, so it now prints the mail
+too, and switches between the two: `MonitorScreenView.Mail` is the switch, `InboxGlass` is the painter, and
+`InboxPage.cs` is gone. The desk is never covered, the presenter is never hidden, and two gates assert the sheet
+stays gone.
 
-**Fixed by moving the block, not by adding a feature**, and gated by the first test that asks the real question:
-*while a page is up, does the router read the pointer at all?* 338 PASS. Both compile passes 0 warnings.
+**The control row was fixed in the same pass**, because it could not hold three verdicts and two turns without
+touching: verdicts sit left (ALLOW 20, REFUSE 64, REPORT 114, ending 160) and screen controls right (CLOSE 268,
+PREV 312, NEXT 390, ending 464) -- a 108 px gap, measured by a gate at both answer states. The mail is still
+**not played**: eleven gates prove the arithmetic and the wiring, and no eye has seen it. That is the same thing I
+said last round and it is still true. What is different is that the surface is now the one you asked for, so the
+next paste is worth your time.
 
-**Your rule change is live but still decorative.** Three hires per day is in, the tube resets daily, and the
-sentence that threatened a false ending is gone. But no day contains three synthetics (the plans are 1,1,2,2,2),
-so the budget cannot be spent -- ledger section 9 has four options and I recommend D.
-
-**Your pacing ideas are answered with a system, not a list**: `docs/94-pacing-plan.md`. The spine is one rule --
-**the interview clock does not start when the applicant sits down, it starts when you look at them.** All twelve
-of the earlier ideas are consequences of it, plus three new ones.
-
-**And the pages work.** Your words: *"The buttons in the letter and help tabs now works properly."* Six rounds, one
-`return`, and you were the one who said which half of the screen was broken. That is closed.
-
-**What you found next was mine, not the game's.** You read the handover and named four features that had no home
-in it -- **the day's emails, the walk with floors and a database room, the fork between interviews, and attacks as
-hinted puzzles.** You asked for all four in earlier rounds. The handover was written from the CODE, and the code
-does not contain them, so the document could not hold them. That is **BUG-177**: `docs/95-THE-ASKED-FOR-LIST.md`
-now holds every request you have made -- 31 rows, in your words, each with a state and an evidence path -- and
-`tools/check_asks.py` fails the build if a row is deleted, loses its state, or stops naming its evidence. **The
-build order for those four is at the bottom of that file, and it is not the order you listed them in.**
+---
 
 ## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
 

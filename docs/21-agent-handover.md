@@ -1,4 +1,4 @@
-# 21 -- AGENT HANDOVER: HR//0D, state at v130.50
+# 21 -- AGENT HANDOVER: HR//0D, state at v130.51
 
 **Read this file first, then `docs/95-THE-ASKED-FOR-LIST.md`.** This file says what the CODE is; that file says
 what the PLAYER ASKED FOR, one row per request, with a state and an evidence path. On 2026-11-30 he read this
@@ -212,7 +212,7 @@ The first of the four features the player found missing on 2026-11-30 is now in 
 | piece | file | what it decides |
 |---|---|---|
 | the rule | `Core/Rules/InboxRules.cs` | which emails a day carries (run seed + day, deterministic), the three verdicts, the prices, the fairness invariant, pagination, and `PageLines` -- the ONE definition of what the page says |
-| the page | `Game/Desk/InboxPage.cs` | the sheet at the letter's geometry (12,12 456x246, 31 cols, 10 rows, 2x), painted through `PageSurface` |
+| the page | `Game/Desk/InboxGlass.cs` | **v130.51**: the mail on the CRT's 175x116 glass (25 cols x 11 rows), through `MonitorScreenView.ShowMail`. `InboxPage.cs` -- the full-screen sheet of v130.50 -- is deleted, on the player's instruction |
 | the files | `Game/Interaction/InboxLoader.cs` | the fifteen `content/emails/*.json`, mirrored in Resources; every refusal named |
 | the HUD | `HudRules` | `HudId.Inbox*` (appended), the desk plate, the page's four pads, the reading line |
 | the money | `ShiftController.ApplyEmailTrust` | trust + a separate `EmailBreaches` count, through the same door a stamp uses |
@@ -227,6 +227,32 @@ The first of the four features the player found missing on 2026-11-30 is now in 
 **And the gate that lied**: v130.49's spot-check searched for `| A07` in a table whose rows are written
 `| **A07** |`, so it printed four FAILs against a correct file. Run every table-grepping check against the real
 table before it ships.
+
+### v130.51 -- THE MAIL IS ON THE SCREEN, BECAUSE HE SAID SO
+
+Two reports, one decision, and it was his:
+
+> "when inbox is clicked, maybe we should make the monitor switch between inbox and applicant details"
+
+> "why does the page close when looking at another email, maybe the page itself should transition not overlap
+> each other"
+
+The first version put the mail on a sheet in front of the desk. That is a second paper metaphor in a game whose
+only other pages are things that ARE on paper (the letter, the help page, the night card) -- and the CRT, which
+already prints the applicant's card, is the surface the player was looking at when he asked. So:
+
+* **`MonitorScreenView.Mail`** is the switch. Null = the applicant's card, exactly as before. Set = the day's
+  mail. One tube, two cards, never both; the desk stays a desk underneath and the presenter is no longer hidden.
+* **`InboxGlass`** paints it: heading, FROM/ADDR/SUBJ, body wrapped to 25 columns, answer block at the bottom.
+* **The sheet is deleted**, not hidden: `InboxPage.cs` is gone, `PaintPage` has no inbox branch, and a gate
+  asserts both absences, because the next feature is the one that would put it back.
+* **The overlap he reported was real**: the v130.50 row put PREV/NEXT at 312..464 and the single answer pad at
+  20..90 with CLOSE at 268..308. It did not overlap -- but the three verdicts he now needs DO, so the row is
+  **verdicts left from 20 (ALLOW 40, REFUSE 46, REPORT 46, ending 160), screen controls right from 268**. A gate
+  measures both groups at both answer states and fails if they touch.
+* **The pagination rule survived its surface.** Pages are computed from the glass's budget (7 rows of mail, 2 of
+  answer block, 11 rows total), still frozen at answer time so a receipt cannot create a page the player has never
+  seen. Every one of the fifteen shipped emails fits 2 or 3 pages with no `~MORE`; the gates say so by number.
 
 ---
 

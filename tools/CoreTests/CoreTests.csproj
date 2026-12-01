@@ -81,7 +81,7 @@
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/LampView.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/PaletteLadder.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/ObjectPlate.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Game/Desk/InboxPage.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/InboxGlass.cs" />
     <Compile Include="../UnityStubs/UnityStubs.cs" />
     <!-- Package stubs live in their own file, included here and ONLY here: Unity never compiles
          anything under tools/, so the engine stubs stay package-free (ASSEMBLY-RULES.md). -->
@@ -100,7 +100,7 @@
          Resources.LoadAll line is the model's one untestable call and it is a folder name; everything that
          refuses a file is here. -->
     <Compile Include="InboxLoaderTests.cs" />
-    <Compile Include="InboxPageTests.cs" />
+    <Compile Include="InboxGlassTests.cs" />
     <!-- v130.32: the page gates. They paint the whole frame through GameHudObjects.PaintPage and drive the
          router's own press path, because v130.31's gates asked the rules and the player's screenshots proved
          the rules were not the question. -->
