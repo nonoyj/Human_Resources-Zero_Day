@@ -239,7 +239,7 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.51 (rev 5: + BUG-185, the six compile errors)** | **30,272,524** | `94d6b42088485907265738c3105a5d8b9955c9e7a5b3f993ed4ec90a13b6517f` | `1v6MmIgplAYoPvt9kFcxhK7Gb1XD7QCDE` |
+| **v130.51 (rev 5 final: + BUG-185)** | **30,296,342** | `740a1f078adc8266027f69c94dac0452a9d5500eb88b4b574f9c0d7443c1e3c8` | `1Q0uf14ExSiGDa5Co2S7U5fkOU0X8Fy5r` |
 | v130.51 (rev 4) | 29,954,675 | `394dafad...99045f` | superseded -- six compile errors, found by the player's first build |
 | v130.51 (rev 3) | 29,361,037 | `f14ce036...fe98f7` | superseded -- **the .csproj did not load**, so no test could run |
 | v130.51 (after BUG-180) | 29,142,517 | `7a7c6a68...8fdbf6` | superseded -- `function Git` recursed (BUG-181) |
