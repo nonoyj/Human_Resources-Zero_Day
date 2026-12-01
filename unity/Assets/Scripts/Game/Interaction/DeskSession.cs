@@ -117,6 +117,23 @@ namespace HRZeroDay.Game.Interaction
         /// v130.17: the night's incident lands in the run, through the one place trust and corruption are
         /// already changed. Nothing here re-decides the numbers -- IncidentRules did that.
         /// </summary>
+        /// <summary>
+        /// v130.50: one answered email. The price is `InboxRules.Price`'s, the movement is
+        /// `ShiftController.ApplyEmailTrust`'s, and the line written here is the one the day summary prints --
+        /// built from the email itself, so the receipt says WHICH mail and WHAT it was, not just a number.
+        /// </summary>
+        public void ApplyInboxVerdict(HRZeroDay.Core.Rules.InboxItem item, HRZeroDay.Core.Rules.InboxVerdict said,
+                                      out string line)
+        {
+            line = string.Empty;
+            if (item == null) return;
+            // ONE judgement, priced once, at the press: `Judge` is the only place a verdict becomes a number,
+            // so the page's receipt and the shift's trust cannot be two different opinions.
+            var result = HRZeroDay.Core.Rules.InboxRules.Judge(item, said);
+            _shift.ApplyEmailTrust(result.TrustDelta, result.Breach);
+            line = result.DebriefLine;
+        }
+
         public void ApplyIncident(HRZeroDay.Core.Rules.IncidentOutcome outcome)
         {
             if (outcome == null) return;

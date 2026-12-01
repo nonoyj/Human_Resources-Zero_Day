@@ -74,7 +74,44 @@ namespace HRZeroDay.Tests
             list.Add(new HudModel { IncidentOpen = true });
             list.Add(new HudModel { IncidentOpen = true, Hovered = HudId.Incident });
             list.Add(new HudModel { IncidentOpen = true, KeyboardArmed = HudId.Incident });
+            // v130.50, docs/95 row A07: THE INBOX, live and open. Everything the corner plates and the page pads
+            // do is drawn from these two fixtures; without them the three verdict pads would be checked only
+            // while dead, which is a gate that passes because it never ran (the contain pad's lesson, v130.16).
+            list.Add(new HudModel { InboxAvailable = true, InboxPlateLabel = "INBOX 0/3",
+                                    InboxDay = InboxFixture() });
+            var open = new HudModel { InboxAvailable = true, InboxOpen = true, InboxPlateLabel = "INBOX 0/3",
+                                      InboxDay = InboxFixture() };
+            list.Add(open);
+            list.Add(new HudModel { InboxAvailable = true, InboxOpen = true, InboxPlateLabel = "INBOX 0/3",
+                                    InboxDay = InboxFixture(), Hovered = HudId.InboxRefuse });
+            list.Add(new HudModel { InboxAvailable = true, InboxOpen = true, InboxPlateLabel = "INBOX 0/3",
+                                    InboxDay = InboxFixture(), KeyboardArmed = HudId.InboxReport });
             return list;
+        }
+
+        /// <summary>
+        /// A real two-email inbox with a real hostile pair, built in code. Core cannot read the content folder, so
+        /// the fixture is a literal -- and it is shaped exactly like content/emails/*.json, so the geometry the
+        /// gates measure is the geometry the game ships.
+        /// </summary>
+        private static InboxDay InboxFixture()
+        {
+            var day = new InboxDay { Day = 2 };
+            day.Items.Add(new InboxItem { id = "fx-01", kind = "legit", from = "HR IT SUPPORT",
+                                          fromAddress = "hr-it@company-hr.example",
+                                          subject = "Password reset window",
+                                          body = "The reset window opens at nine and closes at five.",
+                                          malicious = false });
+            day.Items.Add(new InboxItem { id = "fx-02", kind = "lookalike_domain", from = "HR IT SUPPORT",
+                                          fromAddress = "hr-it@company-hr.examp1e",
+                                          subject = "Password reset window URGENT",
+                                          body = "Your password expires in thirty minutes. Confirm it at the link.",
+                                          malicious = true, twinOf = "fx-01",
+                                          tell = new InboxTell { id = "lookalike_domain",
+                                                                 textSurface = "the address: company-hr.examp1e" } });
+            day.Answered.Add(InboxVerdict.None);
+            day.Answered.Add(InboxVerdict.None);
+            return day;
         }
 
         private static string InsideFrameAndOutOfBand()
@@ -86,6 +123,19 @@ namespace HRZeroDay.Tests
                     True(o.X >= 0 && o.Y >= 0 && o.X + o.W <= HudRules.CanvasW && o.Y + o.H <= HudRules.CanvasH,
                          o.Id + " is outside the 480x270 canvas at " + o.X + "," + o.Y + " " + o.W + "x" + o.H);
                     True(HudRules.IsAllowed(o), o.Id + " intrudes on the play band (the applicant's face)");
+                    // ---- THE BAND IS A RECTANGLE, NOT A LINE (v130.50). `IsAllowed` has always measured the
+                    // whole 120..380 x 40..230 band, but nothing asserted it -- the states this gate walks never
+                    // put a desk object down its column, so a plate that crossed it would have passed. The
+                    // inbox plate is the first desk object to sit beside the band rather than above it, so the
+                    // check is written out here explicitly and the exemption list stays the ONLY exception.
+                    bool exempt = o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 ||
+                                  o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue ||
+                                  o.Id == HudId.InboxAllow || o.Id == HudId.InboxRefuse || o.Id == HudId.InboxReport ||
+                                  o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose;
+                    bool crosses = o.X < HudRules.MiddleX1 && o.X + o.W > HudRules.MiddleX0 &&
+                                   o.Y < HudRules.MiddleY1 && o.Y + o.H > HudRules.MiddleY0;
+                    True(!crosses || exempt, o.Id + " crosses the play band's rectangle at " + o.X + "," + o.Y +
+                                             " " + o.W + "x" + o.H);
                 }
             }
             return "PASS  every object sits on the frame's edge and none enters the play band";
@@ -260,6 +310,14 @@ namespace HRZeroDay.Tests
                 // letter answers to, because it is the same kind of page. A page whose only exit is a plaque
                 // is the trap the player reported on the letter.
                 case HudId.HelpPage: return "H / ESC / X";
+                // v130.50: the inbox plate is I, its page closes on I/ESC/X, turns on A/D, and the three verdicts
+                // are 1/2/3 -- the same digits the letter's flag tabs use, because a player who has stamped has
+                // already learned that the numbers mean "the first, second, third thing on this page".
+                case HudId.Inbox: return "I";
+                case HudId.InboxClose: return "I / ESC / X";
+                case HudId.InboxPrev: return "A / LEFT";
+                case HudId.InboxNext: return "D / RIGHT";
+                case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport: return "1-3";
                 case HudId.Continue: return "SPACE";
                 default: return null;
             }
@@ -286,6 +344,18 @@ namespace HRZeroDay.Tests
                             break;
                         case HudId.Help:
                             True(!m.LetterOpen && !m.ShowingDebrief, o.Id + " is drawn over an overlay it cannot help with");
+                            break;
+                        case HudId.Inbox:
+                            True(!m.LetterOpen && !m.HelpVisible && !m.InboxOpen,
+                                 "the INBOX plate is drawn while a page already owns the screen");
+                            break;
+                        case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
+                            True(m.InboxOpen, o.Id + " is drawn with no inbox open -- nothing it could do");
+                            True(!m.InboxAnswered || o.State == HudState.Disabled,
+                                 o.Id + " is live on an email that has already been answered");
+                            break;
+                        case HudId.InboxPrev: case HudId.InboxNext: case HudId.InboxClose:
+                            True(m.InboxOpen, o.Id + " is drawn with no inbox open");
                             break;
                         case HudId.Continue:
                             True(m.ShowingDebrief || m.ShowingSummary || m.ShowingEnding,

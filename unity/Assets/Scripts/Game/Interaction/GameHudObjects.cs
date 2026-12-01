@@ -202,6 +202,14 @@ namespace HRZeroDay.Game.Interaction
             m.LetterPageIndex = _game.LetterPageIndex;
             m.LetterPageCount = _game.LetterPageCount;
             m.HelpPageIndex = _game.HelpPageIndex;
+            // ---- THE INBOX (v130.50, docs/95 row A07). Read from the bootstrap's live day, never rebuilt here:
+            // the page the player answers and the day the rules price must be the same object.
+            m.InboxOpen = _game.InboxOpen;
+            m.InboxAvailable = _game.InboxAvailable;
+            m.InboxDay = _game.InboxToday;
+            m.InboxPlateLabel = _game.InboxPlateLabel;
+            m.InboxAnswered = _game.InboxAnswered;
+            m.InboxSheet = _game.InboxSheet;
             // the page count comes from the copy itself, so a third help page needs no edit here (v130.30)
             m.HelpPageCount = HelpCopy.PageCount;
             m.ShowingDebrief = _game.ShowDebrief;
@@ -280,6 +288,13 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.LetterOpen ? 'P' : '-').Append(m.LetterPage != null ? 'p' : '-')
               .Append(m.LetterPageIndex).Append('/').Append(m.LetterPageCount)
               .Append(m.HelpPageIndex).Append('/').Append(m.HelpPageCount)
+              // v130.50: the inbox changes the screen in four ways at once -- open, which email, whether it is
+              // answered, and what its pad is called -- and every one of them has to repaint. This is BUG-105's
+              // class exactly (a state change nothing paints), so all four are in the signature.
+              .Append(m.InboxOpen ? 'B' : '-').Append(m.InboxAvailable ? 'b' : '-')
+              .Append(m.InboxAnswered ? 'k' : '-').Append(m.InboxPlateLabel)
+              .Append(HudRules.InboxIndexOf(m)).Append('/').Append(HudRules.InboxCountOf(m))
+              .Append('/').Append(m.InboxSheet)
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
               .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
               .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
@@ -319,6 +334,18 @@ namespace HRZeroDay.Game.Interaction
                                     Dictionary<string, Color32> palette, IGlyphSource glyphs)
         {
             if (buffer == null || m == null || list == null) return -1;
+
+            // ---- THE INBOX (v130.50, docs/95 row A07). A full-screen page, composed exactly as the letter and
+            // the help page are: content first, its own controls last, through PageSurface -- so it cannot
+            // repeat BUG-120 (a page whose controls nobody painted).
+            var inbox = m.InboxDay as InboxDay;
+            if (m.InboxOpen && inbox != null)
+            {
+                int painted = InboxPage.Draw(buffer, w, h, inbox, palette, glyphs);
+                if (painted == 0)
+                    painted = InboxPage.Draw(buffer, w, h, null, palette, glyphs);   // says "NO MAIL", never blank
+                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
+            }
 
             // ---- THE HELP PAGE (v130.28, BUG-112). Checked FIRST: it is the page the player opens when he does
             // not know what anything is, so a help page drawn under anything else is not help.
@@ -490,6 +517,16 @@ namespace HRZeroDay.Game.Interaction
                     if (_game.AlertsOpen) _game.CloseAlerts(); else _game.ToggleAlerts();
                     break;
                 case HudId.Help: _game.ToggleHelp(); break;
+                // ---- THE INBOX (v130.50, docs/95 row A07)
+                case HudId.Inbox:
+                    if (_game.InboxOpen) _game.CloseInbox(); else _game.ToggleInbox();
+                    break;
+                case HudId.InboxClose: _game.CloseInbox(); break;
+                case HudId.InboxPrev: _game.InboxTurn(-1); break;
+                case HudId.InboxNext: _game.InboxTurn(+1); break;
+                case HudId.InboxAllow: _game.InboxAnswer(InboxVerdict.Allow); break;
+                case HudId.InboxRefuse: _game.InboxAnswer(InboxVerdict.Refuse); break;
+                case HudId.InboxReport: _game.InboxAnswer(InboxVerdict.Report); break;
                 case HudId.HelpPage: _game.ToggleHelp(); break;   // v130.28: the page's own CLOSE
                 // v130.30 (BUG-116): the help page's turn pads. The page printed "A PREV  D NEXT" and a phone
                 // has neither key; these are the printed line's teeth.

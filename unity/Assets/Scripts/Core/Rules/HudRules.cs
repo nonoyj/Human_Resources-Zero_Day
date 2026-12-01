@@ -62,7 +62,26 @@ namespace HRZeroDay.Core.Rules
         PrevPage, NextPage,
         // ---- THE HELP PAGE'S OWN TURN PADS (v130.30, BUG-116). Same rects as the letter's, same reason:
         // the page prints "A PREV  D NEXT" and a phone has no A and no D.
-        HelpPrev, HelpNext
+        HelpPrev, HelpNext,
+        // ---- THE INBOX (v130.50, docs/95 row A07). The plate that opens the day's mail, the page's own way
+        // out and its two turns, and the ONE verdict pad the open email asks for. Appended after HelpNext on
+        // the standing rule: a HudId is persisted in a scene's serialised state, so inserting one above an
+        // existing id silently reassigns every object below it. Append only, forever.
+        Inbox,
+        InboxClose,
+        InboxPrev,
+        InboxNext,
+        /// <summary>
+        /// THE THREE VERDICTS, AND THEY ARE THE PLAYER'S TO CHOOSE (v130.50, docs/95 row A07).
+        ///
+        /// These were ONE pad first -- `InboxAnswer`, labelled with the verdict the email "asked for" -- and that
+        /// was wrong in a way worth writing down: a pad that only ever prints the CORRECT answer is not a
+        /// decision, it is a formality, and the whole feature is the player's judgement about what this company
+        /// is allowed to do. Three pads, the letter's own three words, and the receipt is what teaches.
+        /// </summary>
+        InboxAllow,
+        InboxRefuse,
+        InboxReport
     }
 
     public enum HudState
@@ -166,6 +185,19 @@ namespace HRZeroDay.Core.Rules
         public int LetterPageIndex, LetterPageCount;
         /// <summary>Which help page is up (v130.28, BUG-112). Two pages; A and D turn them.</summary>
         public int HelpPageIndex;
+        /// <summary>
+        /// THE INBOX (v130.50, docs/95 row A07). `InboxOpen` is the full-screen page, `InboxPlateLabel` is what
+        /// the desk's plate prints, and `InboxDay` is the live day itself (boxed, so this file stays pure C# --
+        /// a null simply means "no inbox open").
+        /// </summary>
+        public bool InboxOpen, InboxAvailable;
+        public object InboxDay;
+        public string InboxPlateLabel = "INBOX";
+        /// <summary>Has the open email been answered? Then the page is a receipt and the pad is gone.</summary>
+        public bool InboxAnswered;
+        /// <summary>Which sheet of the open email (v130.50). In the signature below, or the page does not repaint
+        /// when the player turns it -- BUG-105's class, which is the one this project keeps re-learning.</summary>
+        public int InboxSheet;
         /// <summary>
         /// How many pages the help copy is (v130.30). It lives in the MODEL, not read from the copy, because Core
         /// must not reference the Game assembly that holds the page -- and because the letter's own turn pads
@@ -306,6 +338,22 @@ namespace HRZeroDay.Core.Rules
         public const int PanelCloseX = PanelX + PanelW - PlaqueW - 6,
                          PanelCloseY = PanelY + PanelH - PlaqueH - 6;
         public const int HelpX = 430, HelpY = 40;
+        /// <summary>
+        /// THE INBOX PLATE (v130.50, docs/95 row A07). It sits under the desk's two plaques, aligned with the
+        /// column they are drawn in -- the right corner the player already reads for "what needs me" -- at
+        /// x 120, y 54. Measured, not guessed: the security board is 372..474 x 6..36 and ALERTS/HELP are
+        /// 382..476 x 40..52, so a plate at y 54..66 touches neither; ALERTS/HELP are only 12 px tall at 40, so
+        /// the column below them was empty. It is placed at the PLAY BAND'S LEFT EDGE rather than further right
+        /// because an inbox plate of the widest label is 64 px and a desk object may not cross x 120 -- the band
+        /// is a person's face, and `IsAllowed` is right to refuse it.
+        /// </summary>
+        public const int InboxX = 120, InboxY = 54;
+        /// <summary>The inbox page's one answer pad: as wide as its longest label (ALLOW / REFUSE / REPORT),
+        /// on the same control row and right edge as every other page's controls.</summary>
+        public const int InboxAnswerW = 70;
+        /// <summary>The inbox page's paper margin, as the painter draws it (12,12 with an 8 px pad). Named here so
+        /// the answer pad sits on the sheet's own text column rather than on a copy of the number.</summary>
+        public const int InboxPageX = 12, InboxPagePad = 8;
         /// <summary>
         /// THE PLAQUES ARE SIZED BY THEIR OWN WORDS (v130.31, BUG-121). At 32 px, "ALERTS" printed 30 px of type
         /// with a 1 px frame either side -- the label touching its own border, which is the same fault the letter's
@@ -765,6 +813,41 @@ namespace HRZeroDay.Core.Rules
                 return list;
             }
 
+            // ---- THE INBOX OWNS THE SCREEN WHILE IT IS UP (v130.50, docs/95 row A07).
+            //
+            // The same structure as the help page, for the same reason: a full-screen page that leaves the
+            // desk's pads live underneath it lets a press meant for the page stamp the person behind it. The
+            // page gets its own controls and nothing else -- CLOSE FILE, PREV, NEXT and the one answer pad, all
+            // on `ControlRow`, in the same reading order as every other page in the game.
+            //
+            // THE ANSWER PAD IS DRAWN DEAD ONCE ANSWERED, not removed: "grey means dead" is the standing rule,
+            // and a pad that vanishes leaves the player wondering whether his press landed (BUG-096's class).
+            // It is dead, not gone, and the page prints the receipt beside it.
+            if (m.InboxOpen && !m.HelpVisible)
+            {
+                bool answered = m.InboxAnswered;
+                int wClose = ControlRow.BandFor("CLOSE");
+                int nextX = ControlRow.Right - TurnW;
+                int prevX = nextX - ControlRow.Gap - TurnW;
+                // ---- THE THREE VERDICTS, LEFT TO RIGHT, IN THE LEAST SURPRISING ORDER: ALLOW, REFUSE,
+                // REPORT. Each is exactly as wide as the word it prints (`BandFor`: 6 px per character + 10,
+                // measured in v130.30), because a REFUSE pad sized for REPORT is a pad with a word floating in
+                // the middle of it. They start on the sheet's own text column, so the pads read as part of the
+                // page above them. The turns and the way out stay right, where every other page puts them.
+                int answerW = ControlRow.BandFor("ALLOW");
+                int answerX = InboxPageX + InboxPagePad;
+                list.Add(VerdictPad(HudId.InboxAllow, answerX, "ALLOW", answered, m));
+                answerX += answerW + ControlRow.Gap;
+                int refuseW = ControlRow.BandFor("REFUSE");
+                list.Add(VerdictPad(HudId.InboxRefuse, answerX, "REFUSE", answered, m));
+                answerX += refuseW + ControlRow.Gap;
+                list.Add(VerdictPad(HudId.InboxReport, answerX, "REPORT", answered, m));
+                list.Add(Make(HudId.InboxClose, prevX - ControlRow.Gap - wClose, ControlRow.Y, wClose, ControlRow.H, "CLOSE", m));
+                list.Add(Make(HudId.InboxNext, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
+                list.Add(Make(HudId.InboxPrev, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
+                return list;
+            }
+
             // ---- letter mode: the page is open. Its spine gets the five flag tabs, and the stamp pads stay
             // (a player must be able to stamp without closing the letter -- that is the whole gesture: read,
             // flag, stamp). The tray becomes CLOSE, in the same rect, because a tray you cannot close is a trap.
@@ -840,6 +923,16 @@ namespace HRZeroDay.Core.Rules
                           m.StampedToday ? "CLOSED" : (m.LetterAvailable ? "LETTER" : "CLOSED"), m));
             list.Add(Make(HudId.Alerts, AlertsX, AlertsY, PlaqueW, PlaqueH, "ALERTS", m));
             list.Add(Make(HudId.Help, HelpX, AlertsY, PlaqueW, PlaqueH, "HELP", m));
+            // v130.50: the day's mail, under the two plaques. Its label is the model's, so the plate can say
+            // "INBOX 2/3" without a second string being kept in step, and it is as wide as the widest label the
+            // plate can ever print, so the plate does not change size as the day is answered.
+            //
+            // IT IS NOT LISTED WHILE THE ALERTS PANEL IS UP. The panel is the one popup that owns this corner and
+            // it returns its own single CLOSE from above -- a plate drawn under it would be an object the player
+            // can press without seeing, which is the pile-up the panel's CLOSE was moved to fix in v130.25.
+            if (!m.AlertsOpen)
+                list.Add(Make(HudId.Inbox, InboxX, InboxY, ControlRow.BandFor("INBOX 3/3"),
+                              string.IsNullOrEmpty(m.InboxPlateLabel) ? "INBOX" : m.InboxPlateLabel, m));
             list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
             list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
@@ -909,6 +1002,18 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>Builds one object and applies its state. States are computed, never stored twice.</summary>
+        /// <summary>
+        /// One verdict pad: its own word, its own width, dead once the email has been answered. A separate
+        /// helper rather than three copies of the same six arguments, because the three must stay identical in
+        /// every way except which verdict they carry.
+        /// </summary>
+        private static HudObject VerdictPad(HudId id, int x, string label, bool answered, HudModel m)
+        {
+            var pad = Make(id, x, ControlRow.Y, ControlRow.BandFor(label), ControlRow.H, label, m);
+            if (answered) pad.State = HudState.Disabled;
+            return pad;
+        }
+
         private static HudObject Make(HudId id, int x, int y, int w, int h, string label, HudModel m)
         {
             var o = new HudObject { Id = id, X = x, Y = y, W = w, H = h, Label = label };
@@ -961,6 +1066,9 @@ namespace HRZeroDay.Core.Rules
                 case HudId.HelpPage:          // v130.28: the help page's own CLOSE
                 case HudId.PrevPage: case HudId.NextPage:   // v130.29: the letter's turn pads
                 case HudId.HelpPrev: case HudId.HelpNext:   // v130.30: the help page's own turn pads
+                case HudId.Inbox: case HudId.InboxClose:    // v130.50: the day's mail
+                case HudId.InboxPrev: case HudId.InboxNext:
+                case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
                     return true;
                 default:
                     return false;
@@ -1025,9 +1133,61 @@ namespace HRZeroDay.Core.Rules
                     return m.HelpVisible && m.HelpPageIndex > 0;
                 case HudId.HelpNext:
                     return m.HelpVisible && m.HelpPageIndex + 1 < Math.Max(1, m.HelpPageCount);
+                // ---- THE INBOX (v130.50). The plate is live whenever the day has mail and no other
+                // full-screen moment owns the desk; the page's turns are dead at the ends exactly as the
+                // letter's and the help page's are; and the answer pad is dead once the email is answered.
+                case HudId.Inbox:
+                    if (m.InboxOpen) return true;                     // it is CLOSE
+                    return m.InboxAvailable && !m.StampedToday && !m.LetterOpen && !m.HelpVisible
+                           && !m.IncidentOpen && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding
+                           && !m.ShowingWalk;
+                case HudId.InboxClose:
+                    return m.InboxOpen;
+                // ---- PREV and NEXT are live on a SHEET boundary as well as an email one (v130.50): an email
+                // too long for one page is read across sheets, and a pad that greys out halfway through the mail
+                // tells the player the rest of it does not exist. `CanTurn` is the one answer to "is there more".
+                case HudId.InboxPrev:
+                    return m.InboxOpen && CanTurnInbox(m, -1);
+                case HudId.InboxNext:
+                    return m.InboxOpen && CanTurnInbox(m, +1);
+                case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
+                    // one verdict, once. After the press the page is a receipt and all three pads are grey --
+                    // "grey means dead" is the standing rule, and pressing again cannot re-price a decision.
+                    return m.InboxOpen && !m.InboxAnswered && InboxCountOf(m) > 0;
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// WHICH EMAIL IS UP and HOW MANY THERE ARE, read from the live day the model carries (v130.50). The
+        /// inbox's `object` is an `InboxDay` in practice; these two read it through the same cast the painter
+        /// uses, and answer 0 for anything else so a model with no inbox cannot crash the rules.
+        /// </summary>
+        public static int InboxIndexOf(HudModel m)
+        {
+            var d = m == null ? null : m.InboxDay as InboxDay;
+            return d == null ? 0 : d.Index;
+        }
+
+        /// <summary>
+        /// IS THERE ANOTHER SHEET OR EMAIL IN THAT DIRECTION? Asked of a copy of the day so asking never moves it
+        /// -- `InboxRules.Turn` is the same function the pad and the key use, so the pad cannot be live when the
+        /// press would refuse, or dead when it would work.
+        /// </summary>
+        public static bool CanTurnInbox(HudModel m, int delta)
+        {
+            var d = m == null ? null : m.InboxDay as InboxDay;
+            if (d == null) return false;
+            var probe = new InboxDay { Day = d.Day, Items = d.Items, Answered = new List<InboxVerdict>(d.Answered),
+                                       Index = d.Index, Sheet = d.Sheet, Opened = d.Opened };
+            return InboxRules.Turn(probe, delta);
+        }
+
+        public static int InboxCountOf(HudModel m)
+        {
+            var d = m == null ? null : m.InboxDay as InboxDay;
+            return d == null ? 0 : d.Count;
         }
 
         public static int IndexOf(HudId id)
@@ -1096,8 +1256,14 @@ namespace HRZeroDay.Core.Rules
             // while the alarm is up; every desk object still has to stay out of the band.
             // v130.19: the night is a full-screen moment, so its four controls AND the alarm plaque may sit in
             // the middle band -- the applicant is behind the door at 02:14 and the band is the card's own page.
+            // v130.50: the inbox page's controls are the fifth full-screen moment. Its three verdict pads sit on
+            // the sheet's own left margin, inside the play band -- and the band is clear on the desk, not on a
+            // page: there is no applicant in the chair while the player is reading his mail, the same reading
+            // that lets the night's card use the middle of the screen.
             if (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 ||
-                o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue)
+                o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue ||
+                o.Id == HudId.InboxAllow || o.Id == HudId.InboxRefuse || o.Id == HudId.InboxReport ||
+                o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose)
                 return true;
             bool inBand = o.X < MiddleX1 && o.X + o.W > MiddleX0 && o.Y < MiddleY1 && o.Y + o.H > MiddleY0;
             return !inBand;
