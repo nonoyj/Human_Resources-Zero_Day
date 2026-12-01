@@ -239,12 +239,19 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.51 (rev 6: COMPILES on his machine, 0 Errors)** | **30,495,253** | `745914f28c5f1fdc7f531bcf1eae5724c7f01ffdaf2de5d14cc8cf3880f5b360` | `1RMqUG9-Rv8s1MVXYHq8seeIuo-NcGS3s` |
+| **v130.52 (rev 7: the five failing gates fixed)** | **31,819,852** | `8751ecb0d69502631edfff8a18124096e8d499991aed8695b1ced696bc9c76bc` | `1MELEGM5XFHLjkoScG4R_dJ9HoEExejf2` |
+| v130.51 (rev 6: COMPILES on his machine, 0 Errors) | 30,495,253 | `745914f28c5f1fdc7f531bcf1eae5724c7f01ffdaf2de5d14cc8cf3880f5b360` | `1RMqUG9-Rv8s1MVXYHq8seeIuo-NcGS3s` |
 | v130.51 (rev 4) | 29,954,675 | `394dafad...99045f` | superseded -- six compile errors, found by the player's first build |
 | v130.51 (rev 3) | 29,361,037 | `f14ce036...fe98f7` | superseded -- **the .csproj did not load**, so no test could run |
 | v130.51 (after BUG-180) | 29,142,517 | `7a7c6a68...8fdbf6` | superseded -- `function Git` recursed (BUG-181) |
 | v130.51 (after BUG-179) | 28,951,245 | `d9ae88ae...f7eb9` | superseded -- `git push` killed the block on stderr |
 | v130.51 (first upload) | 28,741,919 | `d0d48f13...0260f1` | superseded -- the scripts assumed Downloads |
+
+**CORRECTED 2026-12-01 (v130.52).** The note below was the intention, not the record. A count of the folder found
+**46 bundles**, back to v130.8: only the immediately-superseded file had been deleted each round, so every round
+left the one before it behind. All 46 were deleted in this round and the folder now holds **one** file, checked by
+listing it (`Found 1 files`). The rule is now a step in the round, not a hope: upload the new one, delete every
+older one, list to confirm the count is 1, and write the count in this table.
 
 Older bundles are **deleted from Drive on purpose**, not left behind: a folder holding v130.47 through v130.51 is
 how a person downloads the wrong zip and reports a bug that was fixed two rounds ago. If a round is in this table

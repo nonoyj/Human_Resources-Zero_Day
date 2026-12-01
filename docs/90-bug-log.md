@@ -5242,3 +5242,19 @@ CONTAIN at `x 6..80 y 212..232` -- it would have been drawn on the button.
 **Rule:** "outside the band" is a statement about the whole rect, so it must be checked with the whole rect. Every
 placement in this round was verified by computing all nine desk rects and testing intersections, not by eyeballing
 the coordinates.
+
+---
+
+## BUG-190 -- "one live bundle" was a habit, not a fact
+
+**CLOSED 2026-12-01.** The ledger said, for several rounds, that exactly one bundle sat on Drive because the old
+one was deleted each time. It was true of the last round and false of the folder: a listing returned **46 files**,
+from v130.8 to v130.51. Each round deleted *its own* predecessor and never looked at what the predecessor had left
+behind, so the folder grew by one every round while every individual round was correct.
+
+All 46 were deleted; a re-listing returns `Found 1 files` (`HR-ZeroDay-bundle-v130.52.zip`,
+`1MELEGM5XFHLjkoScG4R_dJ9HoEExejf2`).
+
+**Rule, and it is the same rule as BUG-188 and BUG-187 in different clothes:** a claim about the world has to be
+read back from the world. "I deleted the old one" is a claim about an action; "the folder holds one file" is a
+claim about a state, and only a listing settles it. The round now ends with `list_files` and the count written down.
