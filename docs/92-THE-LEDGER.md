@@ -33,6 +33,21 @@ code was mostly right. These replace the habit that caused it:
 | **Publish, then claim.** Never the reverse. | `HANDOVER.ps1` reads the version from the zip, so a stale bundle cannot be described as current |
 | **Print the screen.** Any round changing a surface ships `proof/dumpmail` output. | it found BUG-205 with every gate green |
 
+### v130.59 -- PUBLISHED, AND CHECKED AGAINST THE TREE AFTER UPLOAD
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.59.zip` -- 1,492 files |
+| sha256 | `d38bccf760226eff7685077bc75454b4eabf04571ffd69882efce874decebfd1` |
+| Drive | `1JPy4f2npu0j3b-_YITRsjqjJlSFawUki` -- the ONLY bundle on the drive, confirmed by listing |
+| game code | **v130.57** (unchanged this round; only the tree moved) |
+| receipt | fetched anonymously `http=200, 22,476,786 B`, hash match; **the downloaded file was then run through `check_publish.py` against the tree: `PASS -- 1,492 files, none behind, none stale`**, extracted, and its gates run: `Build succeeded`, 0 warnings, `ALL TESTS PASSED` |
+
+v130.58 was published and was already correct, but `check_publish.py` was edited *after* the upload, so the
+archive no longer contained the gate that cleared it. **The same fault as BUG-211, one level down.** v130.59
+carries the final version of every file. This is the first round where the artifact was checked against the tree
+*after* it was on the drive.
+
 ### v130.58 -- THE ARCHIVE IS THE TREE
 
 | | |

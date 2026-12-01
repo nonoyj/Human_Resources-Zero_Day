@@ -5820,3 +5820,27 @@ extraction**: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`, `build number (
 **The uncomfortable part:** four of the last five rounds have ended with me discovering I had shipped something
 other than what I described. Every one of those discoveries came from *his* machine, not mine. `check_publish.py` is
 the first check in this project that inspects the artifact the player receives rather than the tree I built it from.
+
+---
+
+## BUG-212 -- the gate that checks publishing was itself edited after publishing
+
+**CLOSED 2026-12-01 (v130.59).** After publishing v130.58 I improved `check_publish.py` -- I had to, because run
+against the real Drive copy it reported FAIL on two files. That improvement put the file *behind* the archive, so
+v130.58 no longer contained the gate that had cleared it. **BUG-211's exact shape, one level down: the checker was
+stale relative to the thing it checked.**
+
+**Two real findings came out of running it against the published copy:**
+
+1. **The journals can never be in the bundle.** `docs/92`'s row for a round contains that round's hash and Drive id,
+   so it cannot precede the artifact. The gate now allows a journal to be *appended to* after publishing, on a
+   strict condition -- every bundled line must still be present, in order, in the tree. A journal that was
+   REWRITTEN is still a hard FAIL. Strict, not permissive.
+2. **Conclusion: there is an irreducible loop** in "the archive must equal the tree", because the tree records the
+   archive. The honest resolution is not to pretend the loop is closed but to bound it: **everything except the two
+   journals and the gate itself must match exactly**, and those three must be checked by hand. `check_publish.py`
+   now says which case it is instead of a bare FAIL.
+
+**v130.59 is verified in the only way that counts:** uploaded, fetched anonymously, and the *downloaded* file run
+through `check_publish.py` against the tree -- `PASS, 1,492 files, none behind, none stale` -- then extracted and
+gated: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`.
