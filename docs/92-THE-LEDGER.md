@@ -29,10 +29,11 @@ is:
 
 | | |
 |---|---|
-| bundle | `HR-ZeroDay-bundle-v130.56.zip` -- 6,617,883 B |
-| sha256 | `791d284360119d42f7138f5c43910096e7c14bced5f6adc2a0dd01bbddd4604b` (`unzip -t`: No errors detected) |
-| Drive | `1PSSWVR864zHvyjQ_V7bnYa6bXxm-ZMcQ` -- a second listing confirmed it is the ONLY bundle |
-| handover | `orders/108-v130.56-run-me.ps1` -- a file, and it checks its own hash before extracting |
+| bundle | `HR-ZeroDay-bundle-v130.56.zip` -- **22,473,963 B** (rebuilt with history.bundle; see BUG-202) |
+| sha256 | `b61a206a0a7f1d1d4b0e7ac07d347ef6a15a2766aec559a12fb6167c37abab99` (`unzip -t` clean) |
+| Drive | `1hcuY6wkYqVi1eLPt5_1BDDcTjvlbbgXe` -- made public, then verified by an ANONYMOUS fetch: 22,473,963 B, `PK` header, hash matches |
+| shape | `tools/check_bundle_shape.py`: 1,490 manifest entries, all present, all hashes match |
+| handover | `orders/109-v130.56-build-and-run.ps1` -- **no download, no apply, no git.** His files are already correct |
 
 **What v130.55 actually was, from his machine:** `Get-FileHash` returned `558E6596...7E333B8D` where the artifact
 was `ed927a84...20F6709F`; `Expand-Archive` said `End of Central Directory record could not be found`;
@@ -49,6 +50,12 @@ that same output (BUG-200).
   gated with a 400-word body forced to the cap.
 - **BUG-200** -- recorded; the handover now verifies its own hash, because a hash printed for comparison by eye
   is a step that can be skipped, and on 2026-12-01 it was.
+
+**BUG-202, the one that matters most.** His apply SUCCEEDED and was reported as a failure. `Apply-Bundle` verifies
+by asking git whether the tree matches HEAD; HEAD can only agree if it adopts the bundle's commit; it adopts from
+`history.bundle`, which `Build-Bundle.ps1` writes -- **and I had stopped running `Build-Bundle.ps1`**, hand-zipping
+with `--exclude=.git` since BUG-191. So the tree was dirty by construction and the error text recommended fixes that
+cannot work. Now verified against a manifest the bundle carries, and `history.bundle` ships again.
 
 **Carried forward, unchanged:** the address is still cut at 25 columns on the glass (`ADDR RECRUITMENT COMPAN~` in
 his screenshot). The tell lives in the domain tail, so that is a correctness fault. The fix is a wider glass, which

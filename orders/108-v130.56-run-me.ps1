@@ -22,8 +22,8 @@
 [CmdletBinding()]
 param(
     [string]$WorkingCopy = "$env:USERPROFILE\HR-ZeroDay",
-    [string]$DriveId     = '1PSSWVR864zHvyjQ_V7bnYa6bXxm-ZMcQ',
-    [string]$ExpectedSha = '791d284360119d42f7138f5c43910096e7c14bced5f6adc2a0dd01bbddd4604b',
+    [string]$DriveId     = '1hcuY6wkYqVi1eLPt5_1BDDcTjvlbbgXe',
+    [string]$ExpectedSha = 'b61a206a0a7f1d1d4b0e7ac07d347ef6a15a2766aec559a12fb6167c37abab99',
     [switch]$Download,
     [switch]$SkipTests
 )
@@ -70,12 +70,12 @@ Write-Host "  $zip ($sizeMb MB)"
 
 # ---------------------------------------------------------------- 2. is this even a zip?
 #
-# v130.56 CAME BACK AT 0.96 MB. That is not a truncation -- it is the wrong KIND of file. The Drive file had
+# v130.56 CAME BACK AT 22.4 MB. That is not a truncation -- it is the wrong KIND of file. The Drive file had
 # never been shared, so the download URL served an HTML sign-in page, and the archive never had a chance. The
 # script's own message ("truncated or stale") described the symptom wrongly, so this block now identifies the
 # file by its first bytes and by its SIZE before anything is hashed or extracted.
 Step "is this a zip at all?"
-$expectBytes = 6617883
+$expectBytes = 22473963
 $sizeBytes   = (Get-Item -LiteralPath $zip).Length
 
 # a zip always begins "PK" (0x50 0x4B). An HTML error page begins "<" or "{" or the word "Google".

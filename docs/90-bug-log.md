@@ -5565,3 +5565,52 @@ download myself.**
 
 **Rule that would have caught it in one step:** a download URL I have not myself fetched anonymously, and hashed, is
 an untested URL. Publishing is part of building.
+
+---
+
+## BUG-202 -- the verification step that could not pass, on an apply that succeeded
+
+**CLOSED 2026-12-01 (v130.56). The most expensive bug of the three, because it turned success into a FAIL.**
+
+His run of v130.56 arrived complete:
+
+```
+==> extracting   [ok] extracted; bootstrap found at ...\hr56\HR-ZeroDay\Apply-Bundle.ps1
+==> applying     [ok] project found in bundle: HR-ZeroDay
+==> copying      [ok] 20 top-level items
+==> result       [warn] working tree not clean (40 entries) -- files do NOT match HEAD
+                 [FAIL] Apply-Bundle returned 2 -- it applied but the tree does not match HEAD
+```
+
+**The files were on his disk, correct and complete.** The check that said otherwise was asking an impossible
+question.
+
+**Chain of causes, all mine:**
+1. `Apply-Bundle` verifies an apply by running `git status --porcelain` and comparing with HEAD.
+2. HEAD can only agree with the copied files if the script adopts the bundle's commit.
+3. It adopts that commit from `history.bundle`, which `Build-Bundle.ps1` writes.
+4. **I never ran `Build-Bundle.ps1`.** Since v130.5x I hand-assembled the zip with `tar`/`zip` and `--exclude=.git`
+   (that exclusion is BUG-191, which cut 31.8 MB to 6.36 MB). So no `history.bundle` ever shipped.
+5. Without it, HEAD stays at whatever the player last had -- his `01c96b4` (v130.51) -- while the files are
+   v130.56. The tree is dirty **by construction**, and no `-Clean`, `-Reinstall` or `git reset` can fix it.
+6. The script's own error text then told him to do exactly those things.
+
+**Two lessons, neither about git.**
+- **Skipping the builder is not a shortcut.** `Build-Bundle.ps1` also enforces the layout the bootstrap needs. I
+  bypassed it for speed and shipped a bundle that could not verify itself. Publishing is part of building.
+- **A check that cannot pass is worse than no check.** It teaches the player that `[FAIL]` means "normal", and the
+  next real failure goes unread.
+
+**Fixed:**
+- `Apply-Bundle.ps1` now verifies against **`bundle-manifest.sha256`**, written by `Build-Bundle.ps1` from the same
+  tree it zips: every promised file present, byte for byte. A fact about the delivery; git is not consulted.
+  `git status` differences are now reported as **information, expected**, with the reason.
+- `history.bundle` + `history.branch` ship again (bundle 6.4 MB -> 22.4 MB). History is worth 16 MB.
+- `tools/check_bundle_shape.py` refuses a zip that lacks the transport files, the manifest, or whose contents
+  disagree with it -- **proven by planting two faults**: removing `history.bundle` (`FAIL: missing at zip root`)
+  and adding one byte to `InboxRules.cs` (`FAIL: 1 file(s) differ`).
+- The manifest must not describe itself. Porting the loop to python caught it: 1489 matched, 1 differed, and the
+  one that differed was the manifest -- it had been hashed before its own last line was appended.
+- **`orders/109-v130.56-build-and-run.ps1`** now exists, because for this round the apply is unnecessary: his
+  files are already right. It checks the build number, the plate fix and `~MORE` **before** running a single gate,
+  and refuses to report gate results about the wrong code.
