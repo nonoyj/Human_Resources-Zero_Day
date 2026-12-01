@@ -5785,3 +5785,38 @@ handover** -- the same class as BUG-182 (the fix in the workspace, not in the pa
 
 **Fixed:** the script prints its own full path when it runs (`$PSCommandPath`), and the reply now prints the whole
 path rather than a bare filename, plus a one-line `Set-Location` that makes the working directory explicit.
+
+---
+
+## BUG-211 -- I published a stale bundle again, six minutes after writing BUG-206 about it
+
+**CLOSED 2026-12-01 (v130.58).** BUG-206 says, in this file:
+
+> *"the fix was in my workspace and not in the thing he pastes."*
+
+I wrote that, then did it again inside the hour. At 13:42 I published v130.57 and verified it properly -- anonymously,
+`http=200`, hash match, extracted, built, `ALL TESTS PASSED`. All true. Then I wrote `docs/97`,
+`orders/11-DO-NOT-DELETE.md`, `orders/HANDOVER.ps1`, `check_workspace.py` and `check_handover.py` -- and told him
+v130.57 was ready. **None of those five files are in the bundle he holds.** He checked it himself and the disk said
+`v130.56`; the bundle said `v130.57`; both were right, and the tree he was about to receive was not the tree I was
+describing.
+
+**Why writing it down did not work.** Because publishing is a *manual step at the end of the round*, so it races
+every edit that follows it. A rule that says "publish after you finish" cannot be obeyed by someone who has not
+finished deciding what the round contains. The fix has to remove the race, not restate the intention.
+
+**`tools/check_publish.py`** compares the archive's own manifest against `git ls-files`, file by file:
+- a tracked file the archive lacks -> **BEHIND**
+- an archive file whose hash differs -> **STALE**
+- an archive file the tree has retired -> **AHEAD**
+
+Run before uploading, and again against the downloaded copy. **Proven on the actual stale bundle** -- it named all
+13: five docs/orders files that had changed, and the seven handover scripts I had retired, still inside the zip.
+
+**v130.58 is the first bundle where the archive IS the tree:** 1,492 files in the bundle, 1,492 tracked, none behind,
+none stale. Downloaded anonymously (`http=200`, 22,472,292 B, `26050a40...`), extracted, and the gates run **on that
+extraction**: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`, `build number (130.57)`.
+
+**The uncomfortable part:** four of the last five rounds have ended with me discovering I had shipped something
+other than what I described. Every one of those discoveries came from *his* machine, not mine. `check_publish.py` is
+the first check in this project that inspects the artifact the player receives rather than the tree I built it from.

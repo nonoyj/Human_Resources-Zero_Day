@@ -33,6 +33,19 @@ code was mostly right. These replace the habit that caused it:
 | **Publish, then claim.** Never the reverse. | `HANDOVER.ps1` reads the version from the zip, so a stale bundle cannot be described as current |
 | **Print the screen.** Any round changing a surface ships `proof/dumpmail` output. | it found BUG-205 with every gate green |
 
+### v130.58 -- THE ARCHIVE IS THE TREE
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.58.zip` -- 1,492 files, and `check_publish.py` confirms the tree has exactly those 1,492 |
+| sha256 | `26050a40ca4df735941a98dec2f4419578a067ec622b51881f8b1c23e75fd539` |
+| Drive | `1sahH6NV8y4hxECWPplUzEL6S1cS3HmUB` (public, no discovery) -- the ONLY bundle, confirmed by listing |
+| receipt | fetched anonymously: `http=200 bytes=22472292`, `504b`, hash match. Extracted in a clean directory and **the gates were run there**: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`, `build number (130.57)` |
+| contains | `docs/97`, `orders/11-DO-NOT-DELETE.md`, `orders/HANDOVER.ps1`, `check_workspace.py`, `check_handover.py`, `check_publish.py` |
+
+v130.57 was published and verified, then five files were written afterwards and described as part of it (BUG-211).
+The version did not change because the game code did not; the tree did.
+
 ### v130.57 -- FIRST VERIFIED DELIVERY
 
 | | |
