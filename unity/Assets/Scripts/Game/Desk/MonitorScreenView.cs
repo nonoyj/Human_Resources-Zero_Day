@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Data;
+using HRZeroDay.Game.Desk;   // v130.51: InboxGlass paints the mail onto this tube
 using UnityEngine;
 
 namespace HRZeroDay.Game

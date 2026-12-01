@@ -104,9 +104,11 @@ namespace HRZeroDay.Game.Interaction
             // v130.51: which of the two cards the CRT is printing. "inbox clicked and nothing changed on the glass"
             // and "the glass is showing the applicant" are the same sentence until this line exists, and this
             // round is the one where the tube became the mail's surface.
-            var glassView = UnityEngine.Object.FindAnyObjectByType<HRZeroDay.Game.MonitorScreenView>();
-            if (glassView == null) sb.AppendLine("Glass card      MonitorScreenView MISSING");
-            else sb.AppendLine("Glass card      " + (glassView.ShowingMail ? "INBOX (the day's mail)" : "APPLICANT"));
+            // named cardView, not glassView: a later block in this same method already declares `glassView`
+            // for the scene binding check, and two locals with one name is CS0128.
+            var cardView = UnityEngine.Object.FindAnyObjectByType<HRZeroDay.Game.MonitorScreenView>();
+            if (cardView == null) sb.AppendLine("Glass card      MonitorScreenView MISSING");
+            else sb.AppendLine("Glass card      " + (cardView.ShowingMail ? "INBOX (the day's mail)" : "APPLICANT"));
             sb.AppendLine("Inbox plate     " + game.InboxPlateLabel + "   asked for x" + game.InboxToggleCount);
             var inboxDay = game.InboxToday;
             if (inboxDay == null) sb.AppendLine("Inbox mail      NO DAY (no session)");

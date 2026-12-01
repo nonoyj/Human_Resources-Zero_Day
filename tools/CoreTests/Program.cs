@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Tests;
+using HRZeroDay.Core.Tests;   // v130.50: InboxRuleGates lives here and everywhere else is HRZeroDay.Tests
 
 internal static class Program
 {

@@ -49,6 +49,9 @@ namespace UnityEngine.InputSystem
         public ButtonControl leftArrowKey = new ButtonControl();
         public ButtonControl rightArrowKey = new ButtonControl();
         public ButtonControl downArrowKey = new ButtonControl();
+        /// <summary>v130.51: I, the inbox. A REAL UnityEngine.InputSystem.Keyboard member (every letter is),
+        /// and the INBOX plate's own letter, next to H for help. The stub lists it because the game reads it.</summary>
+        public ButtonControl iKey = new ButtonControl();
         public ButtonControl digit1Key = new ButtonControl();
         public ButtonControl digit2Key = new ButtonControl();
         public ButtonControl digit3Key = new ButtonControl();

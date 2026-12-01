@@ -943,7 +943,7 @@ namespace HRZeroDay.Core.Rules
             // it returns its own single CLOSE from above -- a plate drawn under it would be an object the player
             // can press without seeing, which is the pile-up the panel's CLOSE was moved to fix in v130.25.
             if (!m.AlertsOpen)
-                list.Add(Make(HudId.Inbox, InboxX, InboxY, ControlRow.BandFor("INBOX 3/3"),
+                list.Add(Make(HudId.Inbox, InboxX, InboxY, ControlRow.BandFor("INBOX 3/3"), PlaqueH,
                               string.IsNullOrEmpty(m.InboxPlateLabel) ? "INBOX" : m.InboxPlateLabel, m));
             list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
