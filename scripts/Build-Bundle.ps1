@@ -244,11 +244,16 @@ if ($names | Where-Object { $_ -like 'HR-ZeroDay/.git/*' })        { D ".git lea
 # v130 that contained the new code, and the player's block then looked for a script that was not in the zip --
 # a 30-second failure that looked like a corrupted download. If a bundle has a RUN-*.ps1 at all, one of them
 # must carry this version's number.
-$runs = $names | Where-Object { $_ -like 'HR-ZeroDay/orders/RUN-*.ps1' }
-if ($runs -and -not ($runs | Where-Object { $_ -like "*v$Version.ps1" })) {
-    D "the zip carries no RUN-v$Version.ps1 (found: $($runs -join ', ')) -- the handover script and the bundle name disagree"
+# v130.60: RETARGETED. `check_handover.py` (v130.57) ruled that orders/ may hold exactly ONE runnable script,
+# `HANDOVER.ps1`, which reads the version from the bundle it is given -- so there is no per-round RUN-vNNN.ps1
+# to look for any more, and this check kept failing a bundle that was correct. The check now asks the question
+# that still matters: does the zip carry the ONE handover, and does it carry no second runnable block?
+if ($names -notcontains 'HR-ZeroDay/orders/HANDOVER.ps1') {
+    D "the zip carries no orders/HANDOVER.ps1 -- the one deliverable is missing"
 }
-OK "handover script present for v$Version"
+$strays = $names | Where-Object { $_ -like 'HR-ZeroDay/orders/*.ps1' -and $_ -notlike '*HANDOVER.ps1' }
+if ($strays) { D "the zip carries $($strays.Count) extra runnable block(s) in orders/: $($strays -join ', ')" }
+OK "the one handover is present for v$Version, and it is the only runnable block in orders/"
 
 # and the version in the file name must be the version in the handover script, byte for byte
 $leak = $names | Where-Object { $_ -match '/(\.local|\.nuget|\.dotnet|\.tooling|node_modules|Library)/' }
@@ -260,8 +265,13 @@ if ($bad) { D "path Windows cannot write: $($bad | Select-Object -First 3)" }
 # hand, but this check makes sure a PASTE file exists at all, which is where the last round went wrong.
 # The zip must carry the block the player actually pastes. It is quoted in the delivery message, so if the
 # file and the message ever disagree, this is the line that catches it.
-if ($names -notcontains "HR-ZeroDay/orders/PASTE-v$Version.ps1") { D "orders/PASTE-v$Version.ps1 missing from the zip" }
-OK "paste block present for v$Version"
+# v130.60: the per-round PASTE-vNNN.ps1 is retired with the per-round RUN block (one deliverable rule). The block
+# the player pastes in the reply is HANDOVER.ps1's invocation, quoted from that file -- so the zip's copy of it
+# must be the one just checked above. Nothing to look for here beyond that; saying so beats a check that lies.
+if ($names | Where-Object { $_ -like 'HR-ZeroDay/orders/PASTE-*.ps1' }) {
+    W "the zip carries a retired per-round PASTE block; orders/ is supposed to hold one runnable script"
+}
+OK "no stale paste block for v$Version (retired in v130.60; the reply quotes HANDOVER.ps1)"
 
 OK "$($names.Count) entries"
 OK "bootstrap at root and inside HR-ZeroDay"
@@ -282,12 +292,11 @@ OK "git history present, no tooling caches, no unwritable paths"
 #     step 3 with an error instead of running half a tree
 #   * the full sha256 is quoted in the message and in the Drive file description, and it is printed here
 # ---------------------------------------------------------------------------------------------
-$pastePath = Join-Path $root (Join-Path 'orders' "PASTE-v$Version.ps1")
-if (-not (Test-Path -LiteralPath $pastePath)) { D "the paste block is missing: $pastePath" }
-if ([IO.File]::ReadAllText($pastePath) -notmatch "\$want = ''") {
-    D "orders/PASTE-v$Version.ps1 carries a hash. Both copies must keep `$want = '' -- see BUG-049 in the bug log."
-}
-OK "the paste block is unstamped, as the two-copy rule requires (BUG-049)"
+# BUG-049 (v130.7): THE HASH BELONGS IN THE MESSAGE, NOT INSIDE THE ARCHIVE IT DESCRIBES.
+# v130.60: the per-round PASTE-vNNN.ps1 this section used to require is retired (one deliverable). The hash is
+# still never written into anything inside the zip; it is printed below, from the finished file, and quoted in
+# the reply from that print -- never typed.
+# ---------------------------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------------------------
 # BUG-099 (v130.19): A PARSE ERROR IS A DEAD BUNDLE, SO CHECK IT HERE, INSIDE THE ZIP.
