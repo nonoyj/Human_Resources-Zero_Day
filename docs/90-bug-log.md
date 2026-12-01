@@ -5157,3 +5157,88 @@ Every gate added this round was run against a planted copy of its own bug before
 that could not be made honest was deleted rather than kept. The absence of such a control is how six compile
 errors sat behind a green gate. And the corollary the player paid for twice: **when the tool will not run, run it
 and read the compiler** -- no static check in this repo replaces `dotnet build`.
+
+---
+
+## BUG-186 -- the reading line counted the wrong half of its fraction
+
+**CLOSED 2026-12-01 (fixed; awaiting his re-run).**
+
+`InboxRules.ReadingLine` returned `Count - Unanswered`, which is the number of emails *already answered*. A fresh
+day's desk therefore read **`INBOX 0/1`** -- "nothing to do" -- and the number counted *up* as the player worked
+through the mail, which is the opposite of a to-do. His screenshot of the applicant card carries the evidence:
+`INBOX 0/1` under a LETTER plaque, on the first second of the day.
+
+It should have read `1/1` and counted down. `Unanswered` is already exactly that number.
+
+**The interesting part is which side was wrong.** The shipped gate `The_reading_line_says_how_much_mail_is_left`
+expected `INBOX  2/2` on a fresh day, i.e. it expected the correct behaviour, and the code did not deliver it. The
+standing instinct in this repo -- "a gate's expectation can be the wrong one" -- is usually right; here it would
+have led to editing the gate to bless `0/1`. The tie-breaker is not which file you are more willing to touch, it is
+**which behaviour the player can act on**: "0 of 1 done" on a plate that is meant to nag you is a lie, whatever the
+gate says. Fixed in the rule, gate untouched.
+
+---
+
+## BUG-187 -- a measurement that trusted the test double instead of the font
+
+**CLOSED 2026-12-01 (fixed; awaiting his re-run).**
+
+`InboxGlass.Columns` measured the glass by `glyphs.Pitch`. The shipped font does not report a pitch; the *test
+double* `HelpPageTests.Atlas` reports `Pitch == CellW` **on purpose**, so that BUG-135 (type welded together, no
+letter gap) stays reproducible. So the gate measured 175 px / 5 px = **35 columns** while `InboxRules.GlassCols`
+-- and the real font, 175 / (5 + 2) -- says **25**.
+
+The defect was not the 25 or the 35. It was that *measurement and drawing each chose their own pitch*: `Row()` drew
+at `glyphs.Pitch` and the rules wrapped at 25, so on the shipped font the wrap width and the pixel layout were two
+independent numbers that happened to be maintained by hand. Now one function, `PitchOf`, derives the step from the
+cell geometry, and `Columns()` and `Row()` both call it. A future change to the font's spacing moves the wrap and the
+pixels together.
+
+**Rule:** a test double may legitimately lie about the thing it is a double of. Never let a *measurement of the
+shipped artefact* read a number off one.
+
+---
+
+## BUG-188 -- `System.Text.Json` silently ignored every field on `InboxItem`
+
+**CLOSED 2026-12-01 (fixed; awaiting his re-run).**
+
+His run: `FAIL inbox_template_no_id  email_credential_request.json`. The file was correct -- `id`, `kind`, `from`,
+`subject`, `body` all present and valid. The shipped loader accepted it. The game read it fine.
+
+The gate did not. `InboxRulesTests` read the templates with
+
+```csharp
+System.Text.Json.JsonSerializer.Deserialize<InboxItem>(json)   // no options
+```
+
+and `System.Text.Json` **binds properties by default and ignores public fields entirely**. `InboxItem` is all public
+fields -- it has to be, because Unity's `JsonUtility` skips properties and the class comment says so -- so the gate
+was handed an object whose every field was `null` and correctly reported "no id" about its own reader.
+
+Two files in this repo already carried the fix (`HotspotReachTests`, `NightCardTests` both build
+`new JsonSerializerOptions { IncludeFields = true }`). This file did not, and nothing made the omission visible
+because a *successful* deserialisation of an all-null object throws nothing.
+
+**Rule:** a green-adjacent gate that reads shipped content must be run against a KNOWN-GOOD file and must be seen to
+read a field out of it. `Deserialize` returning non-null is not evidence of anything.
+
+---
+
+## BUG-189 -- the INBOX plate was drawn across the applicant's face
+
+**CLOSED 2026-12-01 (fixed; awaiting his re-run).** From the frame gate: `Inbox intrudes on the play band (the
+applicant's face)`. From the player, first: *"inbox button is in the middle"*.
+
+The plate was placed at `x 120, y 54` in v130.50 with the reasoning "a desk object may not cross x 120". True, and
+inverted: the band is `x 120..380` by `y 40..230`, so a 64 px plate *starting* at 120 is not beside the band, it is
+**64 px inside it**. The comment argued for the right edge and the constant chose the wrong side of it.
+
+Moved to the right-hand plaque column (`412, 54`, 64 x 12): under HELP, clear of the security board, clear of every
+other desk object, out of the band, inside the frame. The candidate on the left spine was tried and refused by
+CONTAIN at `x 6..80 y 212..232` -- it would have been drawn on the button.
+
+**Rule:** "outside the band" is a statement about the whole rect, so it must be checked with the whole rect. Every
+placement in this round was verified by computing all nine desk rects and testing intersections, not by eyeballing
+the coordinates.

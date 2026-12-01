@@ -81,6 +81,13 @@ namespace HRZeroDay.Core.Tests
             };
         }
 
+        /// <summary>
+        /// System.Text.Json needs to be TOLD to fill public fields. Without this, every gate in this file that
+        /// reads a shipped email would silently compare against an empty object.
+        /// </summary>
+        private static readonly System.Text.Json.JsonSerializerOptions FieldJson =
+            new System.Text.Json.JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true };
+
         private static List<InboxItem> Pool()
         {
             return new List<InboxItem>
@@ -452,7 +459,18 @@ namespace HRZeroDay.Core.Tests
             foreach (var file in files)
             {
                 InboxItem item;
-                try { item = System.Text.Json.JsonSerializer.Deserialize<InboxItem>(System.IO.File.ReadAllText(file)); }
+                // ---- [Serializable] AND IncludeFields (v130.51, the gate that found this).
+                //
+                // System.Text.Json binds PROPERTIES by default and ignores public FIELDS entirely. `InboxItem`
+                // is all public fields (Unity's JsonUtility needs that, and the class comment says so), so this
+                // call returned an object whose every field was null and the gate printed
+                // `inbox_template_no_id email_credential_request.json` -- correctly, but about its own reader
+                // rather than about the file. The SAME JSON read by the game (JsonUtility) was fine.
+                //
+                // NightCardTests already carries this exact options object for this exact reason. This file did
+                // not, which is how a gate can be right about a fact and wrong about the world.
+                try { item = System.Text.Json.JsonSerializer.Deserialize<InboxItem>(
+                          System.IO.File.ReadAllText(file), FieldJson); }
                 catch (System.Exception e)
                 {
                     return $"FAIL  inbox_template_unreadable  {System.IO.Path.GetFileName(file)}: {e.Message}";

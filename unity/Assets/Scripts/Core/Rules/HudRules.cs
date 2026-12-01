@@ -339,15 +339,34 @@ namespace HRZeroDay.Core.Rules
                          PanelCloseY = PanelY + PanelH - PlaqueH - 6;
         public const int HelpX = 430, HelpY = 40;
         /// <summary>
-        /// THE INBOX PLATE (v130.50, docs/95 row A07). It sits under the desk's two plaques, aligned with the
-        /// column they are drawn in -- the right corner the player already reads for "what needs me" -- at
-        /// x 120, y 54. Measured, not guessed: the security board is 372..474 x 6..36 and ALERTS/HELP are
-        /// 382..476 x 40..52, so a plate at y 54..66 touches neither; ALERTS/HELP are only 12 px tall at 40, so
-        /// the column below them was empty. It is placed at the PLAY BAND'S LEFT EDGE rather than further right
-        /// because an inbox plate of the widest label is 64 px and a desk object may not cross x 120 -- the band
-        /// is a person's face, and `IsAllowed` is right to refuse it.
+        /// THE INBOX PLATE (v130.50, docs/95 row A07) -- AND WHY IT MOVED IN v130.52.
+        ///
+        /// v130.50 put it at x 120, y 54, reasoning "a desk object may not cross x 120". The rule is right and the
+        /// placement inverted it: the play band is x 120..380 by y 40..230, so a 64 px plate STARTING at 120 is
+        /// not beside the band, it is 64 px inside it -- across the applicant's face, on the one part of the desk
+        /// the player is reading. The frame gate named it, and the player had already said it in five words:
+        /// "inbox button is in the middle".
+        ///
+        /// It follows ALERTS/HELP down their own right-hand column instead, as a third plaque in the stack the
+        /// player already reads for "what needs me": help's right edge is the frame's 4 px margin at 476, the
+        /// plate is 64 px, so it starts at 412 -- under HELP, two px below the pair's 40..52, clear of the board
+        /// above (6..36), and nowhere near the band.
+        ///
+        /// MEASURED against every other object, not chosen:
+        ///
+        ///   greeting chip  x   6..118  y   4..24
+        ///   letter tray    x   6.. 80  y  26..42
+        ///   flag tabs      x  14.. 38  y  46..162   (letter only)
+        ///   security board x 372..474  y   6..36
+        ///   ALERTS / HELP  x 382..476  y  40..52
+        ///   CONTAIN        x   6.. 80  y 212..232
+        ///   stamps         x   6..160  y 240..264
+        ///
+        /// The left spine was tried first and refused by CONTAIN at x 6..80 y 212..232 -- the plate would have
+        /// been drawn on the button. 64 px is the widest label it can ever print ("INBOX 3/3" at
+        /// ControlRow.LabelPitch), so the plate does not change size as the day is answered.
         /// </summary>
-        public const int InboxX = 120, InboxY = 54;
+        public const int InboxX = 412, InboxY = 54, InboxW = 64;
         // (`InboxAnswerW = 70` stood here in v130.50 for a single answer pad. There is no single answer pad any
         // more -- the mail asks three questions and the player chooses -- and a constant nothing reads is the
         // spare-part defect the monitor layer's field was deleted for in v130.30. It is gone, not commented out.)
@@ -943,7 +962,7 @@ namespace HRZeroDay.Core.Rules
             // it returns its own single CLOSE from above -- a plate drawn under it would be an object the player
             // can press without seeing, which is the pile-up the panel's CLOSE was moved to fix in v130.25.
             if (!m.AlertsOpen)
-                list.Add(Make(HudId.Inbox, InboxX, InboxY, ControlRow.BandFor("INBOX 3/3"), PlaqueH,
+                list.Add(Make(HudId.Inbox, InboxX, InboxY, InboxW, PlaqueH,
                               string.IsNullOrEmpty(m.InboxPlateLabel) ? "INBOX" : m.InboxPlateLabel, m));
             list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));

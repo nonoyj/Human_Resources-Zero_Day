@@ -268,11 +268,30 @@ namespace HRZeroDay.Core.Rules
             }
 
             // ---- SLOT 3: the day's coin. Early days stay safe; late days ask twice.
+            //
+            // IT MAY NEVER ORPHAN A TWIN (v130.51). The first version of this slot simply picked a second
+            // hostile on day 4+, and the gate found the consequence on seed 2 day 4: `m-04 shown without
+            // m-01`. A hostile email arriving in slot 3 with no safe email beside it is the one day this
+            // feature cannot teach from -- the player has nothing to compare the address against, which is
+            // the whole lesson. So a hostile third is only allowed when ITS OWN twin is already on the page;
+            // otherwise the day asks a second safe question instead.
             InboxItem third = null;
             if (mayBeHostile && day >= 4 && hostile.Count > 1)
-                third = hostile[(rng.Next(hostile.Count) + 1) % hostile.Count];
-            else if (safe.Count > 0)
-                third = safe[(rng.Next(safe.Count) + 1) % safe.Count];
+            {
+                var candidate = hostile[(rng.Next(hostile.Count) + 1) % hostile.Count];
+                var candidateTwin = FindTwin(candidate, safe);
+                if (candidateTwin != null && Contains(result.Items, candidateTwin.id) && !Contains(result.Items, candidate.id))
+                    third = candidate;
+            }
+            if (third == null && safe.Count > 0)
+            {
+                // a second safe email, never the one already chosen
+                for (int attempt = 0; attempt < safe.Count; attempt++)
+                {
+                    var pick = safe[(rng.Next(safe.Count) + attempt) % safe.Count];
+                    if (!Contains(result.Items, pick.id)) { third = pick; break; }
+                }
+            }
 
             // the order they arrive in: the safe one the player is meant to compare against comes FIRST when its
             // hostile twin is in the same day, otherwise the hostile one sits in the middle where it is read
@@ -457,6 +476,12 @@ namespace HRZeroDay.Core.Rules
         // This block is that rule, and the ONLY difference between it and the sheet's is the budget.
         /// <summary>Columns of type across the glass: 175 px / (5 px glyph + 2 px gap).</summary>
         public const int GlassCols = 25;
+        /// <summary>
+        /// The pen's horizontal step on the glass: the 5 px glyph cell plus the font's 2 px letter gap. Column
+        /// count and column POSITION both come from this one number (MonitorScreen.LetterGap), so a change to the
+        /// font's spacing moves the wrap width and the pixel layout together instead of leaving one behind.
+        /// </summary>
+        public const int GlyphPitch = 7;
         /// <summary>Rows of type down the glass: 116 px / (7 px glyph + 3 px gap).</summary>
         public const int GlassRows = 11;
         /// <summary>
@@ -666,10 +691,19 @@ namespace HRZeroDay.Core.Rules
         public const string PageTitle = "INBOX";
 
         /// <summary>A one-line summary for the desk's reading band: what the day's inbox has left in it.</summary>
+        /// <summary>
+        /// THE READING LINE: how much mail is LEFT, out of how much the day brought -- "INBOX  2/2", "INBOX  1/3".
+        ///
+        /// It shipped as `Count - Unanswered` (v130.50), which is the number of emails ALREADY ANSWERED, and it
+        /// is the wrong half of the fraction: a fresh day's inbox read "INBOX 0/1" on the desk, which says the
+        /// player has nothing to do, and it counted UP as he worked through the mail. The plate is a to-do, so it
+        /// counts down. `Unanswered` is already exactly that number -- the shipped gate was right and this
+        /// function was wrong, which is the reverse of the usual direction and worth the comment.
+        /// </summary>
         public static string ReadingLine(InboxDay day)
         {
             if (day == null || day.Count == 0) return "INBOX  0";
-            return "INBOX  " + (day.Count - day.Unanswered).ToString() + "/" + day.Count.ToString();
+            return "INBOX  " + day.Unanswered.ToString() + "/" + day.Count.ToString();
         }
     }
 }

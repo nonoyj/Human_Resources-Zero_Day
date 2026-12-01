@@ -71,11 +71,27 @@ namespace HRZeroDay.Game.Desk
             return painted;
         }
 
-        /// <summary>How many columns of type this glass holds at this glyph source's own pitch.</summary>
+        /// <summary>
+        /// The pen's step for a glyph source: the cell plus the font's own gutter.
+        ///
+        /// NOT `glyphs.Pitch`. A test double may legitimately report a gutter-less pitch (HelpPageTests.Atlas does,
+        /// so that BUG-135 -- type welded together -- is reproducible), and a measurement that trusts it says this
+        /// 175 px glass holds 35 columns when the shipped font fits 25. The number that matters is the FONT's
+        /// geometry, and it is the same one `Row` draws with, so measurement and drawing cannot disagree again.
+        /// </summary>
+        private static int PitchOf(IGlyphSource glyphs)
+        {
+            if (glyphs == null) return InboxRules.GlyphPitch;
+            int pitch = glyphs.CellW + MonitorScreen.LetterGap;
+            if (pitch <= 0) pitch = glyphs.Pitch > 0 ? glyphs.Pitch : InboxRules.GlyphPitch;
+            return pitch;
+        }
+
+        /// <summary>How many columns of type this glass holds at the shipped font's pitch.</summary>
         public static int Columns(int w, IGlyphSource glyphs)
         {
             if (glyphs == null) return InboxRules.GlassCols;
-            int pitch = glyphs.Pitch <= 0 ? glyphs.CellW : glyphs.Pitch;
+            int pitch = PitchOf(glyphs);
             if (pitch <= 0) return InboxRules.GlassCols;
             return w / pitch;
         }
@@ -97,7 +113,7 @@ namespace HRZeroDay.Game.Desk
                                IGlyphSource glyphs, Color32 ink)
         {
             if (string.IsNullOrEmpty(text)) return 0;
-            int pitch = glyphs.Pitch <= 0 ? glyphs.CellW : glyphs.Pitch;
+            int pitch = PitchOf(glyphs);
             int top = row * (glyphs.CellH + MonitorScreen.LineGap);
             int painted = 0;
             int limit = text.Length < cols ? text.Length : cols;
