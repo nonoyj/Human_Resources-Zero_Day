@@ -239,7 +239,8 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.51 (rebuilt, BUG-179)** | **28,951,245** | `d9ae88aeecdf73cf6fe166515563a05019a8b928b95614acbdfa8a8cfabf7eb9` | `1icHe2paogTDP6b3q26Gb0VKy21Phw6ol` |
+| **v130.51 (rebuilt, BUG-179 + BUG-180)** | **29,142,517** | `7a7c6a689c3da1f7f2bc6894ee75df226c9d49b426ccb656b9a27a43df8fdbf6` | `1wy3WUAikzAzdyh_6goy_Bx6AN1bOPBD_` |
+| v130.51 (after BUG-179) | 28,951,245 | `d9ae88ae...f7eb9` | superseded -- `git push` killed the block on stderr |
 | v130.51 (first upload) | 28,741,919 | `d0d48f13...0260f1` | superseded -- the scripts assumed Downloads |
 
 Older bundles are **deleted from Drive on purpose**, not left behind: a folder holding v130.47 through v130.51 is
