@@ -239,7 +239,7 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.52 (rev 7: the five failing gates fixed)** | **6,363,171** | `9ae53bda3e62c56a83cca1fc199af9524b51c599509c47e584b4e9e8a8beb7e3` | uploading |
+| **v130.52 (rev 7: the five failing gates fixed)** | **6,363,171** | `9ae53bda3e62c56a83cca1fc199af9524b51c599509c47e584b4e9e8a8beb7e3` | **workspace file** (Drive upload rate-limited this turn; Drive is EMPTY until it is restored) |
 | v130.51 (rev 6: COMPILES on his machine, 0 Errors) | 30,495,253 | `745914f28c5f1fdc7f531bcf1eae5724c7f01ffdaf2de5d14cc8cf3880f5b360` | `1RMqUG9-Rv8s1MVXYHq8seeIuo-NcGS3s` |
 | v130.51 (rev 4) | 29,954,675 | `394dafad...99045f` | superseded -- six compile errors, found by the player's first build |
 | v130.51 (rev 3) | 29,361,037 | `f14ce036...fe98f7` | superseded -- **the .csproj did not load**, so no test could run |
