@@ -139,9 +139,32 @@ $stale = Select-String -Path (Join-Path $repo 'unity\Assets\Scripts\*\*\*.cs') -
 if ($stale) { Write-Host "  [warn] something still mentions InboxPage.:" -ForegroundColor Yellow; $stale | ForEach-Object { '    ' + $_.Filename + ':' + $_.LineNumber } }
 
 Write-Host '=== 4. commit and push, then merge front-end that fast-forwards main ===' -ForegroundColor Cyan
+# ---- BUG-180: GIT PRINTS TO STDERR, AND UNDER `$ErrorActionPreference = 'Stop'` THAT KILLS THE BLOCK ------
+# v130.51's first real run of this block died here:
+#
+#     git : To https://github.com/nonoyj/Human_Resources-Zero_Day.git
+#     + FullyQualifiedErrorId : NativeCommandError
+#
+# Nothing had failed. `git push` writes its progress line ("To <url>", "refs updated") to STDERR, and
+# PowerShell 5.1 wraps a native program's stderr in a NativeCommandError which -- with `Stop` set -- TERMINATES
+# the script. The push had already succeeded when the block died. So the round's whole second half (the gates,
+# the log) never ran, and the player is looking at red text for a green outcome.
+#
+# The long script (RUN-v130.51.ps1) has had a Git-In helper for this since v130.27. The short block copied the
+# bare `git ... | Tee-Object` lines and never got it. Now it has it too: every git call goes through `Git`,
+# which captures stderr as text, returns the real exit code, and only fails the block when that code is
+# non-zero.
+function Git {
+    param([string] $What, [string[]] $GitArgs)
+    $out = & git @GitArgs 2>&1 | ForEach-Object { $_.ToString() }
+    $code = $LASTEXITCODE
+    $out | Tee-Object -FilePath $log -Append
+    if ($code -ne 0) { throw "git $What failed with exit $code -- see the lines above" }
+    return $out
+}
 Push-Location $repo
-git add -A
-git -c user.name="HR" -c user.email="hr@local" commit -m "v130.51: A07 -- the mail is printed on the CRT, and the sheet is deleted
+Git 'add' @('add', '-A') | Out-Null
+Git 'commit' @('-c','user.name=HR','-c','user.email=hr@local','commit','-m','v130.51: A07 -- the mail is printed on the CRT, and the sheet is deleted
 
 - Game/Desk/InboxGlass.cs: the day's mail painted onto the monitor's 175x116 glass, 25 cols x 11 rows,
   heading, FROM/ADDR/SUBJ, body, answer block at the bottom, ink count returned so a gate can prove it is
@@ -159,24 +182,34 @@ git -c user.name="HR" -c user.email="hr@local" commit -m "v130.51: A07 -- the ma
   robocopy only copies: a leftover sheet would not fail a gate, it would fail the EDITOR.
 - Gates: InboxGlassTests (11) replaces InboxPageTests (15); two of the eleven assert the sheet's absence
   and the switch's five call sites. InboxRulesTests now reads GlassLines.
-- RuntimeStateDump names which card the glass is printing, and reads version 130.51." 2>&1 | Tee-Object -FilePath $log -Append
-git push origin front-end 2>&1 | Tee-Object -FilePath $log -Append
-git checkout main 2>&1 | Tee-Object -FilePath $log -Append
-git merge --ff-only front-end 2>&1 | Tee-Object -FilePath $log -Append
-git push origin main 2>&1 | Tee-Object -FilePath $log -Append
+- RuntimeStateDump names which card the glass is printing, and reads version 130.51.') | Out-Null
+Git 'push front-end' @('push', 'origin', 'front-end') | Out-Null
+Git 'checkout main'  @('checkout', 'main') | Out-Null
+# --ff-only on purpose: if main has moved, a merge that is not a fast-forward is a decision, not a step.
+Git 'merge'          @('merge', '--ff-only', 'front-end') | Out-Null
+Git 'push main'      @('push', 'origin', 'main') | Out-Null
 Pop-Location
 
 Write-Host '=== 5. the gates, into gate-v130.51.log ===' -ForegroundColor Cyan
+# The same rule for the tools: the exit code is the verdict, the text is the evidence. A gate failing must be
+# READ, not thrown -- so the block prints every gate's result and only a crash stops it.
+function Gate {
+    param([string] $Name, [scriptblock] $Body)
+    $out = & $Body 2>&1 | ForEach-Object { $_.ToString() }
+    $code = $LASTEXITCODE
+    $out | Tee-Object -FilePath $log -Append
+    if ($code -ne 0) { Write-Host "  [note] $Name exited $code -- read its lines above" -ForegroundColor Yellow }
+    else { Write-Host "  [ok]   $Name" -ForegroundColor Green }
+}
 Push-Location (Join-Path $repo 'tools\CoreTests')
-dotnet run -c Release 2>&1 | Tee-Object -FilePath $log -Append
+Gate 'CoreTests' { dotnet run -c Release }
 Pop-Location
 Push-Location $repo
-python tools\check_ascii.py        2>&1 | Tee-Object -FilePath $log -Append
-python tools\check_asks.py         2>&1 | Tee-Object -FilePath $log -Append
-python tools\check_asmdefs.py      2>&1 | Tee-Object -FilePath $log -Append
-python tools\check_orders.py       2>&1 | Tee-Object -FilePath $log -Append
-python tools\check_scene_bindings.py 2>&1 | Tee-Object -FilePath $log -Append
-git status --short | Tee-Object -FilePath $log -Append
+Gate 'check_ascii'          { python tools\check_ascii.py }
+Gate 'check_asks'           { python tools\check_asks.py }
+Gate 'check_asmdefs'        { python tools\check_asmdefs.py }
+Gate 'check_orders'         { python tools\check_orders.py }
+Gate 'check_scene_bindings' { python tools\check_scene_bindings.py }
 Pop-Location
 
 Write-Host ''

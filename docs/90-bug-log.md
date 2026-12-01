@@ -4852,3 +4852,42 @@ is a new process and would otherwise ignore the path given to the first one.
 **The rule this adds:** a handover may not depend on a folder the player has to populate. Every path it needs is
 either **found** or **printed**, and a failure names what it looked for and where. "Put the file here first" is
 not a step; it is a chance to fail with no information.
+
+---
+
+## BUG-180 -- `git push` succeeded and killed the handover on its way out
+
+**Reported 2026-12-01, second run of the v130.51 paste.** The log stops in the middle of step 4:
+
+```
+[front-end 01c96b4] v130.51: A07 -- the mail is printed on the CRT, and the sheet is deleted
+ 24 files changed, 1234 insertions(+), 1146 deletions(-)
+ ...
+git : To https://github.com/nonoyj/Human_Resources-Zero_Day.git
+    + FullyQualifiedErrorId : NativeCommandError
+```
+
+**The commit landed, the deletions landed, and nothing failed.** `git push` writes its progress line
+`To <url>` to **stderr**. PowerShell 5.1 wraps a native program's stderr in a `NativeCommandError`, and with
+`$ErrorActionPreference = 'Stop'` set at the top of the block, that **terminates the script**. So the push
+completed, `Tee-Object` had already written the red line into the log, and everything after it -- checkout,
+merge, push to main, **and the whole gate run** -- never executed. A green outcome wearing red text, which is
+the worst of both: the player cannot tell whether to act.
+
+**The fix already existed and the short block did not use it.** `RUN-v130.51.ps1` has had `Git-In` since
+v130.27, written for precisely this: capture the stream, read `$LASTEXITCODE`, decide on the code rather than on
+PowerShell's opinion about stderr. The short `PASTE` block had copied the bare `git ... | Tee-Object` lines and
+never got the helper, so the two handovers disagreed about how to call git -- and the one the player runs was
+the one without the fix. Both blocks now route **every** git call through `Git` (same contract as `Git-In`), and
+the gates through `Gate`, which prints a failing gate's lines and continues instead of throwing: **a gate's
+output is evidence to be read, not an exception to be caught.**
+
+**A finish script was shipped for this round** (`orders/FINISH-v130.51.ps1.md`) that re-runs only the half that
+was lost -- no download, no unpack, no second commit: verify what is on disk, push, fast-forward main, prove the
+sheet is gone, then run the gates into the log.
+
+**The rule this adds:** *the two handovers must call external programs the same way.* A short paste that is a
+copy of a section of the long script will drift from it; when it does, the drift is invisible until the player's
+run stops halfway. Either the short block **calls** the long one, or every line they share is generated from one
+place. And: **stderr is not failure.** Any `git`, `dotnet`, or `python` invocation in a handover decides success
+by exit code, never by whether PowerShell printed red.
