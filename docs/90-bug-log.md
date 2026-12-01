@@ -5279,3 +5279,74 @@ contain its own hash, so the copy of the ledger *inside* the zip names the previ
 **Unfixed, and now written down rather than assumed:** `history.bundle` is never generated, so `-NoGit` is
 effectively always the behaviour. The project's history reaches the working copy by `git pull`, not by bundle.
 Generating `history.bundle` is a separate decision (it would add ~20 MB back) and is NOT scheduled.
+
+---
+
+## BUG-192 -- `Test-Path : Illegal characters in path.` killed the apply script
+
+**CLOSED 2026-12-01 (v130.53).** His output, the step AFTER the copy succeeded:
+
+```
+==> normalising line endings (git expects LF)
+Test-Path : Illegal characters in path.
+At ...\Apply-Bundle.ps1:420 char:19
++         if (-not (Test-Path -LiteralPath $full)) { continue }
+```
+
+`$ErrorActionPreference = 'Stop'` turns that into a terminating error, so the script died there -- two steps
+before its own result block, which is why he saw no verdict.
+
+**Cause.** `Invoke-Git` returns the entire standard output of git as **one string** (that is what
+`.NET ProcessStartInfo.StandardOutput.ReadToEnd()` does). Almost every caller in the file splits it:
+
+```powershell
+@((Invoke-Git @(...) -Quiet) -split "`n") | Where-Object { $_ -and $_.Trim() }
+```
+
+The line-ending normaliser did not:
+
+```powershell
+$changed = @(Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only') -Quiet) |
+           Where-Object { $_ -and $_.Trim() }
+```
+
+With ONE changed file this is correct by accident -- there is nothing after the newline, so `Trim()` leaves a
+usable path. With TWO OR MORE, `$rel` is the literal text
+`"unity/.../RuntimeStateDump.cs`nunity/.../X.cs"`, `Join-Path` builds a path containing a newline, and
+`Test-Path` refuses it. His tree had **nine** `.bak` files deleted by the `-Reinstall` reset, so git reported
+nine paths and the crash was certain. Every rehearsal on a tidy tree passed for rounds because a tidy tree
+has one changed file or none.
+
+**The same one-string trap, already fixed once:** `parenthesised = @(Invoke-Git ...)` followed by `foreach`
+appears in this file in five places; four split correctly. Only this one did not.
+
+**Gate added, and proven to fail:** `tools/check_powershell_syntax.py` now carries
+`unsplit_capture_violations` -- it flags a capture from an `Invoke-*` helper that is later used per-item
+without a `-split`. Run against a planted copy of the bug it reports it; run against the fixed tree it is
+silent. It found a second live instance in `scripts/Apply-Bundle.ps1` on its first run (see BUG-193).
+
+---
+
+## BUG-193 -- two copies of the apply script, and the fixes only went into one
+
+**CLOSED 2026-12-01 (v130.53).** `Apply-Bundle.ps1` exists at the repo root AND in `scripts/`.
+`Build-Bundle.ps1` packages the copy in **`scripts/`**. Nothing checked that the two agreed, and in HEAD they
+did not:
+
+```
+scripts/Apply-Bundle.ps1 :  if ($LASTEXITCODE -eq 0)          <- the BUG-181 defect
+Apply-Bundle.ps1 (root)  :  if ($script:GitExitCode -eq 0)   <- the BUG-181 fix
+```
+
+Every BUG-181 repair was written into the root copy. BUG-181's whole point was that `ProcessStartInfo` never
+sets `$LASTEXITCODE`, so a caller reading it reads whatever the previous native program left there -- and that
+defect was still sitting in the file that ships, with the fix documented three feet away.
+
+It had not yet bitten him because `-Reinstall` decides git state through the earlier `reset --hard`, and
+`-Clean` was not passed. The next `-Clean` apply would have read a stale exit code and taken the wrong branch.
+
+**Gate added:** `tools/check_script_copies.py` requires the two files to be byte-identical (proven: appending
+one byte to either file fails it). Root was the newer copy; it was copied over `scripts/` and both committed.
+
+**Rule:** when one file is packaged from two paths, the paths are one artifact and must be gated as one. A
+divergence is not untidiness, it is a fix that cannot reach the player.

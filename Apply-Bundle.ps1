@@ -410,7 +410,18 @@ try {
     # The fix is normalisation by the owner of the bytes, not by git: after copying, ask git which files
     # it believes differ and rewrite those that differ ONLY in line endings. A real edit is left alone.
     S "normalising line endings (git expects LF)"
-    $changed = @(Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only') -Quiet) |
+    # BUG-192 (v130.53). Invoke-Git returns the WHOLE standard output as ONE string -- that is what the
+    # .NET ProcessStartInfo reader does, and it is why every correct caller in this file splits on newline
+    # before using the result. This one did not. With a single changed file the newline trim made it LOOK
+    # right; with two or more, `$rel` became the literal text
+    #      "unity/.../RuntimeStateDump.cs`nunity/.../X.cs"
+    # and Join-Path produced a path containing a newline, which Test-Path rejects with
+    # "Illegal characters in path". That is the crash the player hit on 2026-12-01, and it killed the
+    # apply two steps before the result block.
+    #
+    # A crash that only appears when MORE THAN ONE file differs is the worst kind: every rehearsal on a
+    # tidy tree passed. Split first, always.
+    $changed = @((Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only') -Quiet) -split "`n") |
                Where-Object { $_ -and $_.Trim() }
     $fixed = 0
     $realEdits = @()
@@ -490,6 +501,9 @@ try {
         $gone = @((Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only', '--diff-filter=D',
                           $preAdoptHead, $bundleHead) -Quiet) -split "`n" |
                   Where-Object { $_ -and $_.Trim() })
+        # (this one already split -- kept as it is, and named here so the next reader can tell the two
+        # sweeps apart: a sweep that DOES split and a sweep that did not, three lines of apart in the same
+        # file, is exactly how the bug survived a review)
         $removed = 0
         foreach ($rel in $gone) {
             $rel = $rel.Trim()

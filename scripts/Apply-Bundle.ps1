@@ -134,7 +134,11 @@ function Invoke-Git {
     $out = $p.StandardOutput.ReadToEnd()
     $err = $p.StandardError.ReadToEnd()
     $p.WaitForExit()
+    # BUG-181: `$LASTEXITCODE` is NOT set by ProcessStartInfo, so a caller reading it after this call reads
+    # whatever the PREVIOUS native program left there. The code is preserved properly here, and every caller
+    # below reads $script:GitExitCode.
     $script:GitExitCode = $p.ExitCode
+    $global:LASTEXITCODE = $p.ExitCode
     if (-not $Quiet) {
         if ($out.Trim()) { Write-Host $out.TrimEnd() }
         if ($err.Trim()) { Write-Host $err.TrimEnd() -ForegroundColor DarkGray }   # diagnostics, never fatal
@@ -406,7 +410,18 @@ try {
     # The fix is normalisation by the owner of the bytes, not by git: after copying, ask git which files
     # it believes differ and rewrite those that differ ONLY in line endings. A real edit is left alone.
     S "normalising line endings (git expects LF)"
-    $changed = @(Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only') -Quiet) |
+    # BUG-192 (v130.53). Invoke-Git returns the WHOLE standard output as ONE string -- that is what the
+    # .NET ProcessStartInfo reader does, and it is why every correct caller in this file splits on newline
+    # before using the result. This one did not. With a single changed file the newline trim made it LOOK
+    # right; with two or more, `$rel` became the literal text
+    #      "unity/.../RuntimeStateDump.cs`nunity/.../X.cs"
+    # and Join-Path produced a path containing a newline, which Test-Path rejects with
+    # "Illegal characters in path". That is the crash the player hit on 2026-12-01, and it killed the
+    # apply two steps before the result block.
+    #
+    # A crash that only appears when MORE THAN ONE file differs is the worst kind: every rehearsal on a
+    # tidy tree passed. Split first, always.
+    $changed = @((Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only') -Quiet) -split "`n") |
                Where-Object { $_ -and $_.Trim() }
     $fixed = 0
     $realEdits = @()
@@ -486,6 +501,9 @@ try {
         $gone = @((Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only', '--diff-filter=D',
                           $preAdoptHead, $bundleHead) -Quiet) -split "`n" |
                   Where-Object { $_ -and $_.Trim() })
+        # (this one already split -- kept as it is, and named here so the next reader can tell the two
+        # sweeps apart: a sweep that DOES split and a sweep that did not, three lines of apart in the same
+        # file, is exactly how the bug survived a review)
         $removed = 0
         foreach ($rel in $gone) {
             $rel = $rel.Trim()
@@ -532,7 +550,9 @@ try {
         $target = $bundleHead
         if ($target) {
             Invoke-Git @('-C', $WorkingCopy, 'cat-file', '-e', ($target + '^{commit}')) -Quiet | Out-Null
-            if ($LASTEXITCODE -eq 0) {
+            # BUG-181: read the helper's own record, not $LASTEXITCODE -- see the note in Invoke-Git. Both are
+            # set now, but the explicit one cannot be clobbered by anything in between.
+            if ($script:GitExitCode -eq 0) {
                 Invoke-Git @('-C', $WorkingCopy, 'reset', '-q', '--hard', $target) | Out-Null
                 OK "tree forced to the bundle's commit $($target.Substring(0,7))"
             } else {

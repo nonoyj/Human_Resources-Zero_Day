@@ -307,6 +307,59 @@ def readonly_violations(path):
     return rows
 
 
+# ----------------------------------------------------------------------------------------------
+# THE MULTI-LINE CAPTURE RULE (BUG-192, v130.53).
+#
+# `Invoke-Git` (and every helper built on ProcessStartInfo) returns the program's ENTIRE standard output
+# as a SINGLE string. A caller that then iterates it as a list of lines is iterating one thing, and
+# Join-Path on that thing produces a path containing newlines -- `Test-Path` then throws
+# "Illegal characters in path" instead of failing quietly, which is how the apply script died two steps
+# before its result block on 2026-12-01.
+#
+# It is a latent bug that hides on a tidy tree: with ONE changed file, `$rel.Trim()` makes the blob look
+# like a path because there is nothing after the newline. Rehearsals on clean copies passed for rounds.
+#
+# The rule is narrow on purpose -- it only flags a capture that is used as a per-line value without a
+# `-split` -- so it does not cry wolf about string concatenation.
+def unsplit_capture_violations(path):
+    with open(path, encoding="utf-8-sig") as fh:
+        raw = fh.read()
+    code = strip_code(raw)
+    rows = []
+
+    # helper names whose output is a single multi-line string
+    multiline_helpers = set()
+    for m in re.finditer(r"function\s+(Invoke-[A-Za-z0-9_-]+)", code, re.I):
+        multiline_helpers.add(m.group(1))
+    if not multiline_helpers:
+        return rows
+
+    for helper in sorted(multiline_helpers):
+        # capture into a variable, with or without @( ) around it
+        pat = re.compile(
+            r"(?m)^[ \t]*\$(\w+)\s*=\s*(?:@\()?\s*" + re.escape(helper) +
+            r"\b[^\n]*")
+        for m in pat.finditer(code):
+            line_no = code[:m.start()].count("\n") + 1
+            stmt = m.group(0)
+            if "-split" in stmt:
+                continue
+            var = m.group(1)
+            # does anything downstream treat $var as a per-item path?
+            downstream = re.search(
+                r"Join-Path[^\n]*\$" + re.escape(var) + r"\b|"
+                r"foreach\s*\(\s*\$\w+\s+in\s+\$" + re.escape(var) + r"\b|"
+                r"\$" + re.escape(var) + r"\s*\|\s*Where-Object",
+                code[m.end():m.end() + 4000])
+            if downstream:
+                rows.append((path, line_no, "UnsplitMultiLineCapture",
+                             "$%s captures %s output without -split, then uses it per-item. %s returns the "
+                             "whole standard output as ONE string, so this builds a path containing a "
+                             "newline and Test-Path throws 'Illegal characters in path'. Add "
+                             "-split \"`n\" before the pipeline (BUG-192)." % (var, helper, helper)))
+    return rows
+
+
 def main(argv):
     if argv:
         files = [os.path.abspath(a) for a in argv]
@@ -336,6 +389,7 @@ def main(argv):
         for f in files:
             rows += name_collisions(f)
             rows += readonly_violations(f)
+            rows += unsplit_capture_violations(f)
         bad = [r for r in rows if r[2] != "OK"]
         for path, line, err_id, msg in bad:
             print("%s:%d  %s  %s" % (os.path.relpath(path, REPO), line, err_id, msg))
@@ -352,6 +406,7 @@ def main(argv):
         bad += fallback_check(f)
         bad += name_collisions(f)
         bad += readonly_violations(f)
+        bad += unsplit_capture_violations(f)
     for path, line, err_id, msg in bad:
         print("%s:%d  %s  %s" % (os.path.relpath(path, REPO), line, err_id, msg))
     if bad:
