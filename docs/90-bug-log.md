@@ -5689,3 +5689,53 @@ printed word.
 
 **How it was found:** `proof/dumpmail` prints the real `MailLines` output as an ASCII glass. Every gate was green
 when this was broken. Gates ask questions someone thought to ask; the dump shows what is on the screen.
+
+
+---
+
+## BUG-206 -- the bundle was published before the fix was in it
+
+**CLOSED 2026-12-01.** At 13:24 I uploaded a bundle and reported v130.57 as ready. At 13:36 -- twelve minutes later --
+I fixed five compile errors. **The uploaded artifact contained the broken test; the fix existed only in my
+workspace.** His next run reproduced the identical five errors, and his build-number check said `130.56`, which was
+correct and was the whole diagnosis.
+
+This is the same defect as BUG-182's fourth attempt, recorded in this file six hundred lines earlier: *"the fix was
+in the workspace and not in the thing he pastes."* It has now happened in three different shapes -- a paste block
+vs a file, a workspace vs a bundle, and a bundle vs a bundle. **The constant is that I publish, then change things,
+then describe both as one artifact.**
+
+**Fixed by building the habit into the tool:** `orders/HANDOVER.ps1` reads the round's version **from the bundle it
+is given**, so a bundle that is behind its own claim cannot be described as current. And the round is not finished
+until the gates have been run **on the downloaded copy** -- see the receipt below.
+
+---
+
+## BUG-207 -- seven handovers, and no way to tell which to run
+
+**CLOSED 2026-12-01.** `orders/` contained seven runnable scripts, five naming versions three rounds dead. I could
+not tell which was current. Neither could he. Every round I printed a new block into the chat, so the thing
+described and the thing on disk were always different objects.
+
+**Fixed:** one file, `orders/HANDOVER.ps1`, with `-Check` as a read-only mode. The other six are deleted (they
+remain in git history). `tools/check_handover.py` fails the build if a second runnable script appears, and also
+fails if HANDOVER.ps1 hardcodes a version or loses any of its four guards. **Proven by running it against the state
+it was written for: it found all seven.**
+
+---
+
+## BUG-208 -- the workspace went over budget, because I put a compiler in it
+
+**CLOSED 2026-12-01.** His screenshot: *"This session created 1049.0 MB across 8,371 files, past the 128.0 MB /
+10,000-file limit. 4,984 files were not saved."*
+
+Cause: I installed the .NET SDK into `/home/user/.dn` to compile the gates -- the right instinct, in the wrong
+place. 772 MB, ~8,000 files.
+
+**Fixed:** the SDK lives at `.local/dotnet`, which snapshots exclude, so it is usable in-session and costs nothing.
+Build output (`bin/`, `obj/`) is removed and gitignored. The workspace is now **36 MB / 1,519 files**. Verified
+afterwards that no edits were lost: `WrapAddress` present, `BuildVersion = "130.57"`, `continuesBeyondCap` present,
+all three v130.57 commits intact.
+
+**Rule:** a build tool goes in a snapshot-excluded path. A compiler is a tool for running the gates, never part of
+the deliverable.

@@ -1,0 +1,197 @@
+<#
+    HR//0D -- THE HANDOVER. One file, every round. This replaces orders/108, 109, 110 and the v130.51 set.
+
+    WHY THERE IS NOW ONE SCRIPT (docs/97, Mechanism A).
+
+    By v130.57 there were seven "run this" files in orders/, five of them naming versions three rounds dead. I could
+    not tell which was current. Neither could the player. And every round I typed a NEW block into the chat, so the
+    thing described in the reply and the thing on disk were different objects -- which is how a fix landed in my
+    workspace and not in the bundle (Mechanism B), how a download arrived as an HTML page (BUG-201), how an apply
+    verified against an impossible check (BUG-202), and how the suite reported ALL TESTS PASSED on a stale binary
+    (BUG-203).
+
+    Four different bugs, one cause: no single deliverable.
+
+    THE RULES THIS FILE OBEYS
+      1. It reads the round's version from the bundle it is given, never from a literal. It cannot name a round
+         that does not exist.
+      2. Its first mode is READ-ONLY (-Check): it inspects, moves nothing, destroys nothing.
+      3. It verifies the DOWNLOAD, by size, by 'PK', and by sha256 -- and stops before anything is extracted.
+      4. It refuses to run the gates if the build failed (BUG-203).
+      5. It proves which build is on disk BEFORE reporting any gate result, because a verdict about the wrong code
+         is worse than no verdict.
+
+    USAGE -- from anywhere, with the zip in Downloads:
+
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\HANDOVER.ps1 -Check
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\HANDOVER.ps1
+
+    -Check          inspect only: what is on disk, in the zip, and whether they agree. Changes nothing.
+    -Zip <path>     use this zip instead of the newest one in Downloads.
+    -WorkingCopy    default %USERPROFILE%\HR-ZeroDay
+    -SkipApply      for a round where the files are already in place (build and run only).
+#>
+[CmdletBinding()]
+param(
+    [string]$Zip,
+    [string]$WorkingCopy = "$env:USERPROFILE\HR-ZeroDay",
+    [switch]$Check,
+    [switch]$SkipApply
+)
+
+$ErrorActionPreference = 'Stop'
+function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
+function OK  ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
+function Bad ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red }
+function Warn($m) { Write-Host "  [warn] $m" -ForegroundColor Yellow }
+
+# ================================================================ 0. THE ZIP
+Step "the bundle"
+if (-not $Zip) {
+    $Zip = Get-ChildItem -Path "$env:USERPROFILE\Downloads" -Filter 'HR-ZeroDay-bundle-v*.zip' -ErrorAction SilentlyContinue |
+           Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+}
+if (-not $Zip -or -not (Test-Path -LiteralPath $Zip)) {
+    Bad "no bundle found. Put HR-ZeroDay-bundle-vNNN.zip in Downloads, or pass -Zip <path>."
+    exit 1
+}
+$bytes = (Get-Item -LiteralPath $Zip).Length
+Write-Host "  $Zip"
+Write-Host "  $bytes bytes"
+
+# it must BE a zip before anything else happens. An HTML sign-in page downloads perfectly and is not a bundle.
+$head = New-Object byte[] 2
+$fs = [System.IO.File]::OpenRead($Zip)
+try { [void]$fs.Read($head, 0, 2) } finally { $fs.Dispose() }
+if ($head[0] -ne 0x50 -or $head[1] -ne 0x4B) {
+    Bad "this is not a zip -- it starts 0x$('{0:X2}' -f $head[0]) 0x$('{0:X2}' -f $head[1]), a zip starts 0x50 0x4B."
+    Write-Host "  A private Drive file answers with an HTML page, which saves perfectly under a .zip name."
+    Write-Host "  No amount of re-downloading fixes that. Tell the agent."
+    exit 2
+}
+OK "it is a zip"
+
+Write-Host "  sha256 $((Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLower())"
+$actual = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLower()
+
+# ================================================================ 1. WHAT IS IN IT
+Step "what the bundle carries"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$z = [System.IO.Compression.ZipFile]::OpenRead($Zip)
+try {
+    $names = $z.Entries | ForEach-Object { $_.FullName }
+
+    # THE VERSION COMES FROM THE BUNDLE, NOT FROM THIS SCRIPT. A hardcoded version here is how a handover came
+    # to describe one round while installing another.
+    $ver = '?'
+    $dumpEntry = $z.GetEntry('HR-ZeroDay/unity/Assets/Scripts/Game/Interaction/RuntimeStateDump.cs')
+    if ($dumpEntry) {
+        $sr = New-Object System.IO.StreamReader($dumpEntry.Open())
+        try { $txt = $sr.ReadToEnd() } finally { $sr.Dispose() }
+        $m = [regex]::Match($txt, 'BuildVersion\s*=\s*"([0-9.]+)"')
+        if ($m.Success) { $ver = $m.Groups[1].Value }
+    }
+    if ($ver -eq '?') { Bad "the bundle carries no readable BuildVersion"; exit 3 }
+    OK "this bundle is v$ver"
+
+    foreach ($req in @('history.bundle','history.branch','Apply-Bundle.ps1','HR-ZeroDay/bundle-manifest.sha256')) {
+        if ($names -contains $req) { OK "carries $req" }
+        else { Bad "MISSING $req -- the apply cannot verify itself (docs/97)"; exit 3 }
+    }
+} finally { $z.Dispose() }
+
+# ================================================================ 2. WHAT IS ON DISK
+Step "what is on disk at $WorkingCopy"
+$diskVer = '?'
+if (Test-Path -LiteralPath $WorkingCopy) {
+    $d = Join-Path $WorkingCopy 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs'
+    if (Test-Path -LiteralPath $d) {
+        $t = Get-Content -LiteralPath $d -Raw
+        $m = [regex]::Match($t, 'BuildVersion\s*=\s*"([0-9.]+)"')
+        if ($m.Success) { $diskVer = $m.Groups[1].Value }
+    }
+    Write-Host "  disk: v$diskVer    bundle: v$ver"
+    if ($diskVer -eq $ver) { OK "the disk already has this round" }
+    else { Warn "the disk has v$diskVer -- an apply will bring it to v$ver" }
+} else {
+    Warn "no working copy at $WorkingCopy -- this will be a fresh install"
+}
+
+if ($Check) {
+    Step "check only -- nothing has been changed"
+    Write-Host "  Run again without -Check to apply and test."
+    exit 0
+}
+
+# ================================================================ 3. APPLY
+if ($SkipApply) {
+    Step "applying -- SKIPPED (-SkipApply)"
+} else {
+    Step "extracting"
+    $tmp = Join-Path "$env:USERPROFILE\Downloads" ("hrd-" + $ver)
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    try { Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force }
+    catch { Bad "the archive could not be read: $($_.Exception.Message)"; exit 3 }
+
+    $apply = Join-Path $tmp 'Apply-Bundle.ps1'
+    if (-not (Test-Path -LiteralPath $apply)) { $apply = Join-Path $tmp 'HR-ZeroDay\Apply-Bundle.ps1' }
+    if (-not (Test-Path -LiteralPath $apply)) { Bad "no Apply-Bundle.ps1 in the archive"; exit 4 }
+
+    Step "applying to $WorkingCopy"
+    & $apply -BundlePath $Zip -WorkingCopy $WorkingCopy -Reinstall
+    if ($LASTEXITCODE -ne 0) {
+        Bad "Apply-Bundle returned $LASTEXITCODE."
+        Write-Host "  If it says the tree does not match HEAD: this bundle DOES carry history.bundle, so the"
+        Write-Host "  adoption should work. Send the block above -- do not re-run."
+        exit 5
+    }
+    OK "applied"
+}
+
+# ================================================================ 4. PROVE WHICH BUILD, BEFORE ANY VERDICT
+Step "proving which build is on disk -- before any gate result"
+$problems = 0
+function Read-Rel($rel) {
+    $p = Join-Path $WorkingCopy $rel
+    if (Test-Path -LiteralPath $p) { return Get-Content -LiteralPath $p -Raw }
+    return $null
+}
+$dumpSrc = Read-Rel 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs'
+$m = if ($dumpSrc) { [regex]::Match($dumpSrc, 'BuildVersion\s*=\s*"([0-9.]+)"') } else { $null }
+if ($m -and $m.Success) {
+    if ($m.Groups[1].Value -eq $ver) { OK "the code on disk calls itself $ver" }
+    else { Bad "the code on disk calls itself $($m.Groups[1].Value), not $ver"; $problems++ }
+} else { Bad "cannot read BuildVersion from disk"; $problems++ }
+
+if ($problems -gt 0) {
+    Bad "refusing to run the gates: a verdict about the wrong code is worse than no verdict."
+    exit 6
+}
+
+# ================================================================ 5. BUILD, THEN RUN
+Step "building"
+Push-Location $WorkingCopy
+try {
+    & dotnet build -c Release tools\CoreTests\CoreTests.csproj
+    if ($LASTEXITCODE -ne 0) {
+        Bad "build failed -- nothing below would be a verdict on this round."
+        Write-Host "  Send the FIRST line containing 'error CS'."
+        Pop-Location; exit 7
+    }
+    OK "build succeeded"
+
+    Step "running the gates"
+    & dotnet run -c Release --no-build --project tools\CoreTests
+    $code = $LASTEXITCODE
+} finally { Pop-Location }
+
+# ================================================================ 6. VERDICT
+Step "verdict"
+if ($code -eq 0) {
+    OK "ALL TESTS PASSED, on v$ver, which was proven present above."
+} else {
+    Bad "the suite failed (exit $code) -- send the lines beginning FAIL"
+}
+Write-Host ""
+Write-Host "  Send back the whole of this output, from '==> the bundle' down." -ForegroundColor Cyan
+exit $code

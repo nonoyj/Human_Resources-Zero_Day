@@ -40,49 +40,40 @@ Missing any of the four = incomplete delivery. This has been missed twice and re
 
 ## The PowerShell block -- mandatory every time
 
-It must, in one paste: fetch the bundle from the repo, extract it to a versioned folder, apply it with a
-reinstall, push, and **run the gates with the output saved to a file the player can send back**.
+**Corrected 2026-12-01 (docs/97, Mechanism A).** This section previously specified a block that ran `git pull`,
+`Expand-Archive`, `Apply-Bundle.ps1 -Reinstall`, `Push.ps1` and four gate commands -- **fetched from a git repo**.
+This project does not deliver through a repo. It delivers a zip from Google Drive, and the repo is not on the
+player's machine in the shape that block assumes. The order and the reality disagreed for twenty rounds; the order
+lost, and every round I invented a new block instead.
 
-```powershell
-# ---- HR//0D vNNN: extract, apply, push, and capture the gate log -------------------------------
-$ErrorActionPreference = 'Stop'
-$repo = 'C:\path\to\Human_Resources-Zero_Day'      # <-- the player's clone
-Set-Location $repo
+That is the origin of seven competing "run this" scripts and of four delivery failures. So the block is no longer
+improvised:
 
-# 1. the bundle (already committed in the repo, so a pull is all that is needed)
-git pull --ff-only
+**The deliverable is `orders/HANDOVER.ps1`.** One file, committed, attached to the reply, and quoted verbatim if the
+player needs to paste it. It is not regenerated per round; it reads the round's version **from the bundle it is
+given**, so it cannot name a round it is not installing.
 
-# 2. extract beside the repo, never on top of it
-$zip = Join-Path $repo 'HR-ZeroDay-bundle-vNNN.zip'
-$dir = Join-Path $repo 'hrd-vNNN'
-if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-Expand-Archive -LiteralPath $zip -DestinationPath $dir
-
-# 3. apply it (Reinstall = the bundle is the whole tree, not a patch)
-Copy-Item (Join-Path $dir 'Apply-Bundle.ps1') . -Force
-.\Apply-Bundle.ps1 -BundlePath $zip -Reinstall
-
-# 4. push (fast-forward only; it will stop rather than overwrite)
-.\scripts\Push.ps1
-
-# 5. the gates, captured in one file
-$log = Join-Path $repo 'gate-vNNN.log'
-& {
-  '=== CoreTests ===';        dotnet run --project tools\CoreTests -c Release
-  '=== CompileCheck ===';     dotnet build tools\UnityStubs\CompileCheck.csproj -c Release
-  '=== ArtPipeline ===';      .\scripts\Test-ArtPipeline.ps1
-  '=== FreshClone ===';       python tools\verify_fresh_clone.py
-} *>&1 | Tee-Object -FilePath $log
-Write-Host ''
-Write-Host "Send back: $log" -ForegroundColor Cyan
-Select-String -Path $log -Pattern 'FAIL|ERROR|error CS|Exception' | ForEach-Object { $_.Line }
 ```
+powershell -NoProfile -ExecutionPolicy Bypass -File .\HANDOVER.ps1 -Check     # inspect, change nothing
+powershell -NoProfile -ExecutionPolicy Bypass -File .\HANDOVER.ps1            # apply, build, run
+```
+
+Its four guards are mandatory and gated by `tools/check_handover.py`:
+
+1. a **read-only** mode, so the first contact with the player's machine cannot destroy a round;
+2. a **zip header check** (`0x50 0x4B`) before hashing, because a private Drive file serves an HTML page that saves
+   perfectly under a `.zip` name (BUG-201);
+3. a **build-exit check** before any run, because `dotnet run` executes the previous binary after a failed build
+   (BUG-203);
+4. a **build-number proof** before any gate result, because a verdict about the wrong code is worse than none
+   (BUG-198).
+
+A round that needs something else does not get a second script. It gets `HANDOVER.ps1` with another flag.
 
 ## What the player sends back
 
-1. `gate-vNNN.log` -- the whole file.
-2. The **ERROR lines** the block prints at the end (it prints them, so they are already in the file and in the
-   console).
-3. A screenshot of the running game, if the round changed art.
-
-The reply must say this explicitly, in `What I did`, with the file name.
+1. The whole output, from `==> the bundle` down. Not the FAIL lines alone: the `[ok]` lines are what made BUG-202
+   diagnosable, and a player who sent only the error got a patch to the wrong thing.
+2. The sha256 the script printed, if it stopped on a mismatch.
+3. A screenshot, if the round changed a surface -- and `tools/dump_screen.py` output so the screen can be read
+   without launching Unity.

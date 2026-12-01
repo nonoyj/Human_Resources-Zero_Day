@@ -21,6 +21,31 @@ is:
 
 **Last updated:** v130.57 -- 2026-12-01.
 
+### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
+
+Four of five commits for sixty rounds produced no game. The delivery failed a new way every round while the game
+code was mostly right. These replace the habit that caused it:
+
+| rule | enforced by |
+|---|---|
+| **One deliverable.** `orders/HANDOVER.ps1`, version read from the bundle, `-Check` first. | `tools/check_handover.py` -- proven: it found all seven competing scripts |
+| **A round is finished when the DOWNLOADED copy passes**, not when my workspace compiles. | the receipt below; `tools/check_drive_public.py` for the URL |
+| **Publish, then claim.** Never the reverse. | `HANDOVER.ps1` reads the version from the zip, so a stale bundle cannot be described as current |
+| **Print the screen.** Any round changing a surface ships `proof/dumpmail` output. | it found BUG-205 with every gate green |
+
+### v130.57 -- FIRST VERIFIED DELIVERY
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.57.zip` -- 1,495 manifest entries, shape gate PASS |
+| sha256 | `1ee44b94eca457e4322dd1ca134e1a5a8ab480f1acc742794fbfdaff3c4b270c` |
+| Drive | `1xuB4-vfzRkh-NVpUwQ2MpQ04MnHPdMjL` (public, no discovery) |
+| **receipt** | fetched anonymously: `http=200 bytes=22513700`, header `504b`, hash match; **extracted in a clean directory and the gates run there: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`, `build number (130.57)`** |
+
+**This is the first round in the session where the thing asserted and the thing delivered were proven identical.**
+Every previous "verified" was a claim about my copy.
+
+
 ---
 
 ## v130.56 -- 2026-12-01
