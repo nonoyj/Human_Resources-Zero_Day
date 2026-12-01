@@ -547,6 +547,40 @@ namespace HRZeroDay.Game.Interaction
                         game.CueDeniedHold();
                     return;
                 }
+                // ---- THE INBOX OWNS THE DESK KEYS WHILE IT IS UP (v130.50, docs/95 row A07).
+                //
+                // The fourth page, obeying the rule the other three were taught one bug at a time: a full-screen
+                // page that lets the desk's keys through stamps the applicant standing behind it. I (or ESC or
+                // X) closes, A/LEFT and D/RIGHT turn, SPACE/ENTER is the answer -- the same key that commits a
+                // stamp commits a verdict, deliberately, because both are "yes, this is what I say". Everything
+                // else answers with the deny cue: a key that does nothing silently is a crash to the player.
+                if (game.InboxOpen && !game.HelpVisible)
+                {   // the help page outranks it, as it outranks everything: opening HELP over the inbox leaves one
+                    // set of keys live, and they are the help page's
+                    if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame ||
+                        kb.iKey.wasPressedThisFrame)   // I: inbox, the plate's own letter
+                    { game.CloseInbox(); return; }
+                    if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+                    { game.InboxTurn(-1); return; }
+                    if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
+                    { game.InboxTurn(+1); return; }
+                    // ---- THE THREE VERDICTS ON THE THREE NUMBER KEYS, the same digits the letter's flag tabs
+                    // use. SPACE does NOT answer here: on every other screen it means "go on", and a key that
+                    // silently means APPROVE on one screen is how a player waves a phish through by reflex.
+                    if (kb.digit1Key.wasPressedThisFrame) { game.InboxAnswer(InboxVerdict.Allow); return; }
+                    if (kb.digit2Key.wasPressedThisFrame) { game.InboxAnswer(InboxVerdict.Refuse); return; }
+                    if (kb.digit3Key.wasPressedThisFrame) { game.InboxAnswer(InboxVerdict.Report); return; }
+                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+                    { game.CueDeniedHold(); return; }
+                    if (kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
+                        kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame ||
+                        kb.hKey.wasPressedThisFrame || kb.lKey.wasPressedThisFrame ||
+                        kb.tabKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame ||
+                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame)
+                        game.CueDeniedHold();
+                    return;
+                }
+
                 // ---- THE LETTER PAGE OWNS THE DESK KEYS WHILE IT IS UP (v130.32, BUG-130).
                 //
                 // Same structure as the help page above, and it is here for the same reason: a full-screen page
@@ -581,6 +615,8 @@ namespace HRZeroDay.Game.Interaction
                 if (kb.lKey.wasPressedThisFrame) game.ToggleLetter();
                 if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) game.CloseLetter();
                 if (kb.hKey.wasPressedThisFrame) game.ToggleHelp();
+                // I = the inbox (v130.50, docs/95 row A07): the plate's own letter, next to H for help.
+                if (kb.iKey.wasPressedThisFrame) game.ToggleInbox();
                 // F = the monitor's power switch (v130.4). The player asked how to turn it on; this is how.
                 if (kb.fKey.wasPressedThisFrame) game.ToggleMonitor();
                 // K = the DESK LAMP's switch (v130.5). The room has two practicals; F was the only switch on

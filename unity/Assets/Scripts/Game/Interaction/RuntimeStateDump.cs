@@ -1,4 +1,4 @@
-// HR//0D -- WHAT THE RUNNING GAME ACTUALLY HAS (v130.49)
+// HR//0D -- WHAT THE RUNNING GAME ACTUALLY HAS (v130.50)
 // Assembly: HRZeroDay.Game
 //
 // WHY THIS FILE EXISTS. v130.44's report carried six faults and not one of them is visible from the repo:
@@ -22,11 +22,11 @@ namespace HRZeroDay.Game.Interaction
     public static class RuntimeStateDump
     {
         /// <summary>
-        /// THE ONE PLACE THIS ROUND'S VERSION IS WRITTEN DOWN (v130.49). Bumped with every bundle that changes
+        /// THE ONE PLACE THIS ROUND'S VERSION IS WRITTEN DOWN (v130.50). Bumped with every bundle that changes
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "130.49";
+        public const string BuildVersion = "130.50";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -95,6 +95,33 @@ namespace HRZeroDay.Game.Interaction
             sb.AppendLine("LampOn          " + game.LampOn);
             sb.AppendLine("ShowingMenu     " + game.ShowingMenu + "   ShowingIntro " + game.ShowingIntro);
             sb.AppendLine("AlertsOpen      " + game.AlertsOpen);
+            // ---- THE INBOX (v130.50, docs/95 row A07). The same shape as the letter and help lines above, and for
+            // the same reason: "the press never arrived" and "the press arrived and was refused" are different
+            // bugs that look identical on screen, and this dump is how the next report answers that question
+            // instead of raising it. It prints the day's mail counts too, so an empty inbox can be told apart
+            // from an inbox that failed to load (InboxLoader.Problem carries the reason).
+            sb.AppendLine("InboxOpen       " + game.InboxOpen + "   available " + game.InboxAvailable);
+            sb.AppendLine("Inbox plate     " + game.InboxPlateLabel + "   asked for x" + game.InboxToggleCount);
+            var inboxDay = game.InboxToday;
+            if (inboxDay == null) sb.AppendLine("Inbox mail      NO DAY (no session)");
+            else
+            {
+                sb.AppendLine("Inbox mail      " + inboxDay.Count + " email(s)   showing " + (inboxDay.Index + 1) +
+                              " sheet " + (inboxDay.Sheet + 1) + "   unanswered " + inboxDay.Unanswered);
+                for (int i = 0; i < inboxDay.Count; i++)
+                {
+                    var it = inboxDay.Items[i];
+                    sb.AppendLine("   [" + (i + 1) + "] " + (it == null ? "?" : it.id) + "   kind " +
+                                  (it == null ? "?" : it.kind) + "   said " + inboxDay.AnswerAt(i));
+                }
+                if (!string.IsNullOrEmpty(game.LastInboxLine))
+                    sb.AppendLine("Inbox last      " + game.LastInboxLine);
+            }
+            var inboxProblem = HRZeroDay.Game.Interaction.InboxLoader.Problem;
+            if (!string.IsNullOrEmpty(inboxProblem))
+                sb.AppendLine("Inbox load      " + inboxProblem);
+            if (game.InboxToggleCount > 0 && !game.InboxOpen)
+                sb.AppendLine("                inbox was ASKED FOR and is not up: " + InboxRefusal(game));
 
             var lamp = game.GetComponentInChildren<HRZeroDay.Game.LampView>(true);
             var fixture = GameObject.Find("DeskRoot");
@@ -351,6 +378,24 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>Every reason ToggleLetter can decline, in the order it checks them.</summary>
+        /// <summary>
+        /// Why the inbox plate would refuse a press RIGHT NOW, in the same spirit as `LetterRefusal`. The plate is
+        /// live exactly when this returns nothing, so a dump that shows the plate dead can say which condition did
+        /// it.
+        /// </summary>
+        private static string InboxRefusal(DeskBootstrap game)
+        {
+            if (game == null) return "no DeskBootstrap";
+            if (game.InboxToday == null) return "no session, so no day to have mail in";
+            if (game.InboxToday.Count == 0) return "the day has no mail (InboxLoader: " +
+                                                  HRZeroDay.Game.Interaction.InboxLoader.Problem + ")";
+            if (game.ShowDebrief) return "the debrief owns the screen";
+            if (game.IncidentOpen) return "the night owns the screen";
+            if (game.HelpVisible) return "the help page owns the screen";
+            if (game.LetterOpen) return "the letter owns the screen";
+            return "nothing obvious -- the press never reached the plate";
+        }
+
         private static string LetterRefusal(HRZeroDay.Game.Interaction.DeskBootstrap game)
         {
             if (game.LetterOpen) return "it thinks it is already open";

@@ -293,6 +293,153 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
+        // --------------------------------------------------------------- THE INBOX (v130.50, docs/95 row A07)
+        //
+        // WHAT THIS IS, IN THE PLAYER'S WORDS: "the email events where the player receives different emails
+        // through out the day ... what to approve and what not to approve."
+        //
+        // THE EMAILS ARE THE EMAILS THE COMPANY SENDS ITS OWN STAFF. Not an abstract quiz: the mailbox at the
+        // desk belongs to the hiring officer, the mail is addressed to him, and every one of the fifteen
+        // templates is a thing a real office gets -- an IT password reset from a lookalike domain, a "urgent"
+        // wire request from the CEO, an unexpected invoice attachment, three replies to a thread he never
+        // started. The player's job is the job he was hired for: decide what this company is allowed to do.
+        //
+        // THE RULE IS IN CORE, the day is here, and the money is in `Session` next to every other price, so the
+        // day summary and the arc card can print this day's inbox line beside the interviews' (A08's debt).
+        //
+        // ONE VERDICT PER EMAIL, AND A PRESS IS A COMMITMENT. There is no undo: the page turns to a receipt that
+        // names the tell he should have read, and the pad goes dead. That is the same contract as the letter's
+        // stamp -- the player asked for consequences he designs, and the consequence of a decision in this game
+        // has always been that it counts.
+        private InboxDay _inbox;
+        private bool _inboxOpen;
+        private int _inboxDayOf = -1;          // which shift day `_inbox` was built for, or -1 for none
+
+        /// <summary>Today's mail, built once per shift day from (run seed, day) and never rebuilt.</summary>
+        public InboxDay InboxToday
+        {
+            get
+            {
+                if (Session == null) return null;
+                if (_inbox == null || _inboxDayOf != Session.Day) BuildInbox();
+                return _inbox;
+            }
+        }
+
+        public bool InboxOpen { get { return _inboxOpen; } }
+        public bool InboxAvailable { get { var d = InboxToday; return d != null && d.Count > 0; } }
+
+        /// <summary>What the desk's plate prints: "INBOX" alone once every email is answered, else "INBOX 2/3".</summary>
+        public string InboxPlateLabel
+        {
+            get
+            {
+                var d = InboxToday;
+                if (d == null || d.Count == 0) return "INBOX";
+                if (d.AllAnswered) return "INBOX 3/3";   // the plate does not change shape when the mail is done
+                return "INBOX " + (d.Count - d.Unanswered).ToString() + "/" + d.Count.ToString();
+            }
+        }
+
+        /// <summary>Which sheet of the open email is showing. The page reads it; the pads prove they can turn it.</summary>
+        public int InboxSheet
+        {
+            get { var d = InboxToday; return d == null ? 0 : d.Sheet; }
+        }
+
+        public bool InboxAnswered
+        {
+            get { var d = InboxToday; return d != null && d.AnswerAt(d.Index) != InboxVerdict.None; }
+        }
+
+        private void BuildInbox()
+        {
+            if (Session == null) { _inbox = null; _inboxDayOf = -1; return; }
+            int day = Session.Day;
+            var pool = InboxLoader.All();
+            _inbox = HRZeroDay.Core.Rules.InboxRules.Build(Session.Seed, day, pool);
+            _inboxDayOf = day;
+            _inboxOpen = false;
+        }
+
+        /// <summary>
+        /// OPENS THE MAIL. Refused -- with the same deny cue as every other refused press -- when another
+        /// full-screen moment owns the desk, exactly the rule ToggleLetter obeys. A page opened behind the night
+        /// card or the walk would be the two-full-screens bug the night was rebuilt to fix (BUG-100).
+        /// </summary>
+        public void ToggleInbox()
+        {
+            InboxToggleCount++;
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) { DenyCue(); return; }
+            if (_helpVisible) { DenyCue(); return; }
+            if (LetterOpen) { DenyCue(); return; }
+            if (_inboxOpen) { CloseInbox(); return; }
+            var d = InboxToday;
+            if (d == null || d.Count == 0) { DenyCue(); return; }
+            _inboxOpen = true;
+            Presenter.Hide();                    // one thing on the monitor at a time
+            Cue(Sfx.Page);
+        }
+
+        public void CloseInbox()
+        {
+            if (!_inboxOpen) return;
+            _inboxOpen = false;
+            Cue(Sfx.Page);
+        }
+
+        /// <summary>
+        /// Turn the mail by one step. Refuses with the deny cue at either end.
+        ///
+        /// ONE STEP IS ONE SHEET, THEN ONE EMAIL: `InboxRules.Turn` owns the order, so the pads, the arrow keys
+        /// and the printed "A PREV  D NEXT" all walk the same sequence, and an email too long for one sheet is
+        /// read rather than cut. Answering does not turn the page -- the player closes the receipt himself, the
+        /// same contract as the letter's.
+        /// </summary>
+        public void InboxTurn(int delta)
+        {
+            var d = InboxToday;
+            if (!_inboxOpen || d == null) return;
+            if (!HRZeroDay.Core.Rules.InboxRules.Turn(d, delta)) { DenyCue(); return; }
+            Cue(Sfx.Page);
+        }
+
+        /// <summary>
+        /// THE PRESS THAT COUNTS. `said` is the PLAYER's verdict -- one of the three pads he chose -- and
+        /// `InboxRules.Judge` prices it, names the tell if he was wrong, and decides whether it was a breach.
+        /// The money lands in the session's own trust fields so the day summary, the arc card and the ending read
+        /// it without knowing the inbox exists.
+        ///
+        /// ANSWERING ONCE IS THE POINT: a second press on an answered email is refused with the deny cue, not
+        /// silently re-priced. The player can still turn back to a receipt and re-read the tell.
+        /// </summary>
+        public void InboxAnswer(InboxVerdict said)
+        {
+            var d = InboxToday;
+            if (!_inboxOpen || d == null || d.Current == null) return;
+            if (said == InboxVerdict.None) return;
+            if (d.AnswerAt(d.Index) != InboxVerdict.None) { DenyCue(); return; }
+
+            int before = Session.CorruptionLevel;
+            d.Answered[d.Index] = said;
+            string line;
+            Session.ApplyInboxVerdict(d.Current, said, out line);
+            LastInboxLine = line;
+            if (Session.CorruptionLevel > before)
+                RaiseAlert(SecurityRules.Alert(AlertKind.CorruptionRose, Session.Day, null));
+            // THE CUE IS THE VERDICT, NOT THE PRICE: the stamp for a commitment, the deny tone for a press the
+            // page refused. A right answer clicks; a wrong one is silent, because the receipt is what tells him.
+            Cue(Sfx.Stamp);
+            // the last email answered closes nothing by itself -- the page turns to a receipt, and the player
+            // closes it. A page that slams shut on the last answer takes the receipt with it.
+        }
+
+        /// <summary>The line the day summary prints for this inbox. Written by the last verdict; the summary
+        /// reads it beside the interview tally (A08).</summary>
+        public string LastInboxLine { get; private set; }
+
+        public int InboxToggleCount { get; private set; }
+
         // --------------------------------------------------------------- ALERTS (v119.6, docs/87 v110)
         /// <summary>
         /// The ALERTS panel is up. It is a POPUP OVER THE DESK, not a screen: the shift keeps running behind

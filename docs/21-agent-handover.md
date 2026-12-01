@@ -1,4 +1,4 @@
-# 21 -- AGENT HANDOVER: HR//0D, state at v130.49
+# 21 -- AGENT HANDOVER: HR//0D, state at v130.50
 
 **Read this file first, then `docs/95-THE-ASKED-FOR-LIST.md`.** This file says what the CODE is; that file says
 what the PLAYER ASKED FOR, one row per request, with a state and an evidence path. On 2026-11-30 he read this
@@ -204,6 +204,29 @@ pwsh -NoProfile -File scripts/Build-Bundle.ps1 -Version 130.XX    # refuses a DI
   control. That is the only thing between this project and the pacing work.
 - Next, in order: the pacing plan step 1-4 (`docs/94-pacing-plan.md`), the content decision in ledger section 9, then
   four longer days.
+
+### v130.50 -- A07 IS BUILT, THE INBOX EXISTS
+
+The first of the four features the player found missing on 2026-11-30 is now in the game, not in a plan:
+
+| piece | file | what it decides |
+|---|---|---|
+| the rule | `Core/Rules/InboxRules.cs` | which emails a day carries (run seed + day, deterministic), the three verdicts, the prices, the fairness invariant, pagination, and `PageLines` -- the ONE definition of what the page says |
+| the page | `Game/Desk/InboxPage.cs` | the sheet at the letter's geometry (12,12 456x246, 31 cols, 10 rows, 2x), painted through `PageSurface` |
+| the files | `Game/Interaction/InboxLoader.cs` | the fifteen `content/emails/*.json`, mirrored in Resources; every refusal named |
+| the HUD | `HudRules` | `HudId.Inbox*` (appended), the desk plate, the page's four pads, the reading line |
+| the money | `ShiftController.ApplyEmailTrust` | trust + a separate `EmailBreaches` count, through the same door a stamp uses |
+
+**The lesson this round paid for, twice**, and both were caught by gates rather than by the player:
+
+1. One pad labelled with the *expected* answer is not a decision. It shipped that way for one draft. Three pads.
+2. Recomputing the sheet count AFTER an answer moved three real emails from two sheets to three -- a sheet the
+   player had never seen, holding the last paragraph of mail he had already dealt with. The sheet count is now
+   settled while the email is unanswered and never grows; answering clips the tail and prints `~MORE`.
+
+**And the gate that lied**: v130.49's spot-check searched for `| A07` in a table whose rows are written
+`| **A07** |`, so it printed four FAILs against a correct file. Run every table-grepping check against the real
+table before it ships.
 
 ---
 

@@ -216,6 +216,26 @@ namespace HRZeroDay.Core.Data
             CheckDefeat();
         }
 
+        /// <summary>
+        /// v130.50, docs/95 row A07: THE MAIL'S PRICE. Trust moves through here exactly as a stamp's and a
+        /// night's do, so a save, a summary or an ending can never disagree with what the player watched -- the
+        /// rule that made `ApplyIncidentTrust` exist in v130.17, applied to the second thing that costs trust.
+        ///
+        /// A WAVED-THROUGH HOSTILE EMAIL IS A BREACH, and it is stored as a count of its own rather than folded
+        /// into `SyntheticsHired`: hiring a synthetic put a body in the building, letting one through the mail
+        /// let a permission through the door. Same direction of damage, different receipt, and the day summary
+        /// needs to say which one happened.
+        /// </summary>
+        public void ApplyEmailTrust(int trustDelta, int breaches)
+        {
+            Trust = Math.Max(0, Math.Min(100, Trust + trustDelta));
+            if (breaches > 0) EmailBreaches = Math.Min(3, EmailBreaches + breaches);
+            CheckDefeat();
+        }
+
+        /// <summary>Hostile emails the player let through today-of-run (0..3). Feeds the ending's read.</summary>
+        public int EmailBreaches { get; private set; }
+
         /// <summary>Corruption added by answered-for-wrong nights (0..3), on top of the hires' own level.</summary>
         public int IncidentCorruption { get; private set; }
 

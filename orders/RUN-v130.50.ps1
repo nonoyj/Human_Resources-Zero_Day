@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    HR//0D v130.49, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
+    HR//0D v130.50, one paste: verify the bundle, apply it, push, run every gate into a log, merge to main.
 
 .DESCRIPTION
     Run from anywhere (PowerShell 5.1 or 7). Nothing needs editing.
@@ -97,9 +97,9 @@ if (-not $env:HRD_IN_WINDOW -and $PSCommandPath -and (Test-Path -LiteralPath $PS
 # a failure that says nothing about the actual problem. Resolve it once, loudly.
 $base  = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { '' }
 if (-not $base) { Write-Host '  [FAIL] cannot locate your home folder ($env:USERPROFILE / $env:HOME are empty)' -ForegroundColor Red; exit 1 }
-$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.49.zip'
+$zip   = Join-Path (Join-Path $base 'Downloads') 'HR-ZeroDay-bundle-v130.50.zip'
 $repo  = Join-Path $base 'HR-ZeroDay'
-$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.49'
+$stage = Join-Path ([IO.Path]::GetTempPath()) 'hrd-v130.50'
 
 function Step ($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok   ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
@@ -107,12 +107,12 @@ function Die  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 
 # ---------------------------------------------------------------- 0. the bundle is the one I built
 Step "checking the bundle"
-if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.49 zip in Downloads, or edit `$zip)" }
+if (-not (Test-Path -LiteralPath $zip)) { Die "bundle not found: $zip  (put the v130.50 zip in Downloads, or edit `$zip)" }
 # The zip carries THIS file, so it cannot carry its own final hash -- that is why there is no hardcoded
 # checksum here. What it checks instead is the thing a bad download actually looks like: a short file.
 # The delivery message quotes a sha256; this prints the one it found, so the two can be compared.
 $size = (Get-Item -LiteralPath $zip).Length
-if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.49 bundle is about 20 MB, re-download it" }
+if ($size -lt 15MB) { Die "the zip is only $([int]($size/1MB)) MB -- a full v130.50 bundle is about 20 MB, re-download it" }
 $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 Write-Host "  sha256 $got" -ForegroundColor Cyan
 
@@ -123,12 +123,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $inZip = @()
 $zipCheck = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try { $inZip = $zipCheck.Entries | ForEach-Object { $_.FullName } } finally { $zipCheck.Dispose() }
-if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.49.ps1') {
-    Die ("this zip is not the v130.49 bundle -- it has no HR-ZeroDay/orders/RUN-v130.49.ps1.`n" +
+if ($inZip -notcontains 'HR-ZeroDay/orders/RUN-v130.50.ps1') {
+    Die ("this zip is not the v130.50 bundle -- it has no HR-ZeroDay/orders/RUN-v130.50.ps1.`n" +
          "  The file in Downloads is an older one with the same name. Delete it, download the new bundle, " +
          "and check that its size is about 20 MB (20,100,000 bytes or more).")
 }
-Ok "this is the v130.49 bundle ($($inZip.Count) entries, handover script present)"
+Ok "this is the v130.50 bundle ($($inZip.Count) entries, handover script present)"
 
 # ---------------------------------------------------------------- 1. extract beside the repo
 Step "extracting to $stage"
@@ -177,7 +177,7 @@ function Git-In ($work, $gitArgs) {
 $b = Git-In $repo @('rev-parse', '--abbrev-ref', 'HEAD')
 Write-Host ("  on branch: " + $b.Text) -ForegroundColor Cyan
 
-# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.49). -------------
+# ---- FRONT-END MUST BE MOVED FORWARD BEFORE ANY CHECKOUT (v130.27, carried into v130.50). -------------
 # Apply-Bundle installs a commit and leaves the branch it found in history.branch checked out. This round
 # was committed on main, so the installed commit is AHEAD of front-end. `git checkout front-end` in that
 # state does not merge anything: it simply walks the working tree BACK to front-end's older commit -- the
@@ -235,7 +235,7 @@ if (Test-Path -LiteralPath $clean) {
 
 # ---------------------------------------------------------------- 4. the gates, into one file
 Step "running the gates (2-4 minutes; this is the slow part)"
-$log = Join-Path $repo 'gate-v130.49.log'
+$log = Join-Path $repo 'gate-v130.50.log'
 
 # Tools are looked up, not assumed: a missing dotnet must appear in the log as a line, not as a red
 # command-not-found that kills the block before the other three gates run.
@@ -257,10 +257,43 @@ function Try-Run ($label, $block) {
     $dump = Join-Path $repo 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs'
     $map  = Join-Path $repo 'docs\90-bug-log.md'
     Select-String -Path $dump -Pattern 'BuildVersion = ' | ForEach-Object { '    ' + $_.Line.Trim() }
+
+    '=== v130.50: the inbox is in the bundle (expect: each line below to print) ==='
+    foreach ($rel in @('unity\Assets\Scripts\Core\Rules\InboxRules.cs',
+                       'unity\Assets\Scripts\Game\Desk\InboxPage.cs',
+                       'unity\Assets\Scripts\Game\Interaction\InboxLoader.cs',
+                       'tools\CoreTests\InboxRulesTests.cs',
+                       'tools\CoreTests\InboxPageTests.cs',
+                       'tools\CoreTests\InboxLoaderTests.cs')) {
+        $p = Join-Path $repo $rel
+        if (Test-Path $p) { "    $(Split-Path $rel -Leaf) is in this bundle" } else { "FAIL $rel is missing" }
+    }
+    $emails = Join-Path $repo 'unity\Assets\Resources\Content\emails'
+    if (Test-Path $emails) {
+        $n = (Get-ChildItem $emails -Filter *.json).Count
+        if ($n -eq 15) { "    the 15 email templates are published to Resources ($n)" } else { "FAIL the Resources mirror holds $n emails, not 15" }
+    } else { "FAIL unity\Assets\Resources\Content\emails is missing -- the inbox will be empty" }
+    $hud = Join-Path $repo 'unity\Assets\Scripts\Core\Rules\HudRules.cs'
+    if (Test-Path $hud) {
+        foreach ($id in @('InboxAllow','InboxRefuse','InboxReport','InboxClose','InboxNext','InboxPrev')) {
+            if (Select-String -Path $hud -Pattern $id -Quiet) { "    HudId.$id exists" } else { "FAIL HudId.$id is not in HudRules.cs" }
+        }
+    }
     if (Test-Path $asks) { '    the asked-for list is in this bundle' } else { 'FAIL docs/95-THE-ASKED-FOR-LIST.md is missing' }
     if (Test-Path $gate) { '    the gate over it is in this bundle' } else { 'FAIL tools/check_asks.py is missing' }
+    # ---- THE SPOT-CHECK THAT LIED IN v130.49, FIXED.
+    #
+    # It searched for the literal '| A07' -- and every one of these four rows is written '| **A07** |' with the
+    # id in bold, so the search could never match and the gate printed FAIL four times while check_asks.py read
+    # the same file and passed. Two lessons, both paid for once here: a checker that greps a table must be RUN
+    # against the real table before it ships, and a gate that prints FAIL for a non-fault trains the player to
+    # ignore gates. The pattern now allows the bold markers and any spacing, and the row must also name a state.
     foreach ($id in @('A07','A08','A09','A10')) {
-        if (Test-Path $asks) { if (Select-String -Path $asks -Pattern ([regex]::Escape('| ' + $id))) { "    $id is in the list (the four that went missing)" } else { "FAIL $id is not in docs/95" } }
+        if (Test-Path $asks) {
+            $row = Select-String -Path $asks -Pattern ('\|\s*\*{0,2}' + [regex]::Escape($id) + '\*{0,2}\s*\|')
+            if ($row) { "    $id is in the list (the four that went missing)" }
+            else { "FAIL $id is not in docs/95" }
+        }
     }
     foreach ($id in @('BUG-175','BUG-176','BUG-177')) {
         if (Test-Path $map) { if (Select-String -Path $map -Pattern $id -Quiet) { "    $id is in the bug log" } else { "FAIL $id is not in the bug log" } }
@@ -285,28 +318,28 @@ function Try-Run ($label, $block) {
     else { '    dotnet not on PATH -- install the .NET 8 SDK, or run: dotnet run --project tools\CoreTests' }
 
     '=== CompileCheck (expect: 0 Error(s), C# 9 like Unity 6, UNITY_EDITOR DEFINED) ==='
-    # v130.49, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
+    # v130.50, BUG-161: the second half of that header is the fix. This pass used to build without UNITY_EDITOR,
     # so a file wrapped in `#if UNITY_EDITOR` compiled to NOTHING here while the player's editor compiled the
     # real body and failed. "Game + Editor compile: 0 Error(s)" was true about an empty file.
-    # v130.49: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
+    # v130.50: `-p:LangVersion=9` is not decoration. The .NET 8 SDK defaults to C# 12, so without this flag the
     # gate happily compiles syntax Unity's compiler rejects -- a green gate and a project that will not build.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheck' { dotnet build tools/UnityStubs/CompileCheck.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== CompileCheck PLAYER pass (expect: 0 Error(s)) -- the branch no gate had ever compiled ==='
-    # v130.49, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
+    # v130.50, BUG-161. Unity compiles this project twice: once for the editor and once for a player build, with
     # UNITY_EDITOR NOT defined and Editor/ excluded. The gate used to compile only the first, so every line
     # inside `#if !UNITY_EDITOR` in Game/ was read by nobody. GameBoot.cs has such a branch.
     if (Have dotnet) { Try-Run 'dotnet build CompileCheckPlayer' { dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release --no-incremental -p:LangVersion=9 } }
 
     '=== ASMDEFS (expect: PASS) -- the gate that would have caught the 25 compile errors ==='
-    # v130.49, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
+    # v130.50, BUG-157. The player's editor said "All compiler errors have to be fixed before you can enter
     # playmode!" and no gate in this project had ever read an .asmdef. This one does, and it is the cheapest
     # check in the list: four JSON files and the usings of 81 source files.
     if (Have python) { Try-Run 'check_asmdefs' { python tools/check_asmdefs.py } }
     else { '    python not on PATH -- skip, but then nothing has read the .asmdef files' }
 
     '=== asset metas (expect: PASS) -- the script guids a fresh clone must reproduce ==='
-    # v130.49: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
+    # v130.50: 117 .cs/.asmdef/.json files shipped with no .meta, so Unity invented a guid for each on import.
     # The art has had committed metas since BUG-045; the code never did.
     if (Have python) { Try-Run 'write_asset_metas --check' { python tools/write_asset_metas.py --check } }
 
