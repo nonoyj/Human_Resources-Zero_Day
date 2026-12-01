@@ -232,3 +232,15 @@ are shown is stopped by **trust**, not by the hire budget.
 
 I have **not** changed any of the content numbers, because day sizes and the number of synthetics are design
 decisions and the pacing question below is the same decision seen from a different side.
+
+---
+
+## 8. THE BUNDLE -- ONE FILE, AND WHERE IT IS
+
+| round | bytes | sha256 | Drive id |
+|---|---|---|---|
+| **v130.51** | **28,741,919** | `d0d48f131c2c5a3ea7c4107e82db83f4ff5c4f2f30fd5c7623ddb462150260f1` | `1_SwOrDsDdhyoQohGsjuzJK6P__Y-fkft` |
+
+Older bundles are **deleted from Drive on purpose**, not left behind: a folder holding v130.47 through v130.51 is
+how a person downloads the wrong zip and reports a bug that was fixed two rounds ago. If a round is in this table
+and no longer on Drive, the round is superseded -- take the newest row. The workspace keeps exactly one zip.
