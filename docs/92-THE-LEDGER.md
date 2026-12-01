@@ -239,7 +239,8 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.51** | **28,741,919** | `d0d48f131c2c5a3ea7c4107e82db83f4ff5c4f2f30fd5c7623ddb462150260f1` | `1_SwOrDsDdhyoQohGsjuzJK6P__Y-fkft` |
+| **v130.51 (rebuilt, BUG-179)** | **28,951,245** | `d9ae88aeecdf73cf6fe166515563a05019a8b928b95614acbdfa8a8cfabf7eb9` | `1icHe2paogTDP6b3q26Gb0VKy21Phw6ol` |
+| v130.51 (first upload) | 28,741,919 | `d0d48f13...0260f1` | superseded -- the scripts assumed Downloads |
 
 Older bundles are **deleted from Drive on purpose**, not left behind: a folder holding v130.47 through v130.51 is
 how a person downloads the wrong zip and reports a bug that was fixed two rounds ago. If a round is in this table
