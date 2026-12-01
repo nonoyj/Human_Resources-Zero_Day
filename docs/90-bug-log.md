@@ -5531,3 +5531,37 @@ handover now:
 1. downloads with `-MaximumRedirection` and a resumable retry, and
 2. **compares the hash itself and refuses to continue on a mismatch**, before anything is extracted.
 A hash printed for the player to compare by eye was a step that could be skipped, and it was.
+
+---
+
+## BUG-201 -- the bundle was never shared, so "download" served a web page
+
+**CLOSED 2026-12-01 (v130.56).** The v130.56 handover failed on its first real use:
+
+```
+C:\Users\User\Downloads\HR-ZeroDay-bundle-v130.56.zip (0.96 MB)
+[FAIL] the file is not the bundle this round built.
+       expected 791d2843...
+       actual   A6900158B4CB81237F94BF2A417FEAF6245379AD02CB32A83087DAD6F9C6E896
+```
+
+**0.96 MB against 6,617,883 bytes is not a truncated zip -- it is a different KIND of file.** `list_permissions`
+on the Drive file returned exactly one grant: the owner. The file had **never been made public**, so
+`drive.usercontent.google.com/download?id=...` answered with an HTML sign-in page, and `Invoke-WebRequest` saved it
+faithfully under a `.zip` name. Every subsequent step then told the truth about the wrong object.
+
+**This also re-reads BUG-200.** v130.55's "End of Central Directory record could not be found" was attributed to a
+cut transfer. That may still be true of that file, but an HTML body produces the same message: `Expand-Archive`
+looks for `PK` and finds `<!DOCTYPE`. **Two rounds, one cause: the file was private and I never verified the
+download myself.**
+
+**Fixed by verifying, not by asserting:**
+- `make_public` (reader, no discovery), then an **unauthenticated** `curl` from outside:
+  `http=200 bytes=6617883 type=application/octet-stream`, `file` -> `Zip archive data`,
+  sha256 `791d2843...604b`. Byte-exact.
+- The handover now checks the **first two bytes are `0x50 0x4B`** before hashing, and says "this file is not a zip
+  -- it is a web page" with the cause, instead of blaming truncation.
+- A retry that returns under 1 MB is treated as a failed attempt, not a success.
+
+**Rule that would have caught it in one step:** a download URL I have not myself fetched anonymously, and hashed, is
+an untested URL. Publishing is part of building.

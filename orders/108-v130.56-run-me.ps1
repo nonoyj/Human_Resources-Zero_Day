@@ -47,7 +47,14 @@ if ($Download -or -not (Test-Path -LiteralPath $zip)) {
     $okDownload = $false
     for ($attempt = 1; $attempt -le 3 -and -not $okDownload; $attempt++) {
         try {
+            if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
             Invoke-WebRequest -Uri $url -OutFile $zip -MaximumRedirection 10 -UseBasicParsing
+            # a retry that "succeeds" with a 2 KB sign-in page is not a success
+            if ((Get-Item -LiteralPath $zip).Length -lt 1MB) {
+                Warn "attempt $attempt returned only $((Get-Item $zip).Length) bytes -- retrying"
+                Start-Sleep -Seconds 3
+                continue
+            }
             $okDownload = $true
         } catch {
             Warn "attempt $attempt failed: $($_.Exception.Message)"
@@ -61,7 +68,40 @@ if (-not (Test-Path -LiteralPath $zip)) { Bad "no bundle at $zip -- pass -Downlo
 $sizeMb = [math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 2)
 Write-Host "  $zip ($sizeMb MB)"
 
-# ---------------------------------------------------------------- 2. the hash, checked not trusted
+# ---------------------------------------------------------------- 2. is this even a zip?
+#
+# v130.56 CAME BACK AT 0.96 MB. That is not a truncation -- it is the wrong KIND of file. The Drive file had
+# never been shared, so the download URL served an HTML sign-in page, and the archive never had a chance. The
+# script's own message ("truncated or stale") described the symptom wrongly, so this block now identifies the
+# file by its first bytes and by its SIZE before anything is hashed or extracted.
+Step "is this a zip at all?"
+$expectBytes = 6617883
+$sizeBytes   = (Get-Item -LiteralPath $zip).Length
+
+# a zip always begins "PK" (0x50 0x4B). An HTML error page begins "<" or "{" or the word "Google".
+$head = New-Object byte[] 2
+$fs = [System.IO.File]::OpenRead($zip)
+try { [void]$fs.Read($head, 0, 2) } finally { $fs.Dispose() }
+$isZip = ($head[0] -eq 0x50 -and $head[1] -eq 0x4B)
+
+if (-not $isZip) {
+    Bad "this file is not a zip -- it is a web page, saved under a .zip name."
+    Write-Host "      first bytes: 0x$('{0:X2}' -f $head[0]) 0x$('{0:X2}' -f $head[1])  (a zip starts 0x50 0x4B)"
+    Write-Host "      size: $sizeBytes bytes, expected about $expectBytes"
+    Write-Host "`n  WHAT THIS MEANS: Drive answered with HTML instead of the file. The cause is almost always that"
+    Write-Host "  the file is not shared -- a private Drive file returns a sign-in or error page, and PowerShell"
+    Write-Host "  saves it faithfully under whatever name you gave. No amount of re-downloading fixes that."
+    Write-Host "`n  Open the link in a browser first: it should DOWNLOAD a 6.6 MB zip. If you see a Google page,"
+    Write-Host "  the sharing is wrong on the agent's side, not yours. Tell the agent, do not retry."
+    exit 2
+}
+OK "it is a zip (first bytes 0x50 0x4B)"
+
+if ([math]::Abs($sizeBytes - $expectBytes) -gt 1024) {
+    Warn "size $sizeBytes differs from the expected $expectBytes by $($sizeBytes - $expectBytes) bytes"
+}
+
+# ---------------------------------------------------------------- 3. the hash, checked not trusted
 Step "the hash -- checked HERE, not by eye"
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $ExpectedSha) {
@@ -76,7 +116,7 @@ if ($actual -ne $ExpectedSha) {
 }
 OK "sha256 matches ($($ExpectedSha.Substring(0,12))...)"
 
-# ---------------------------------------------------------------- 3. extract, and prove the archive reads
+# ---------------------------------------------------------------- 4. extract, and prove the archive reads
 Step "extracting"
 $tmp = Join-Path "$env:USERPROFILE\Downloads" 'hr56'
 if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
@@ -98,7 +138,7 @@ if (-not (Test-Path -LiteralPath $apply)) {
 }
 OK "extracted; bootstrap found at $apply"
 
-# ---------------------------------------------------------------- 4. apply
+# ---------------------------------------------------------------- 5. apply
 Step "applying to $WorkingCopy"
 & $apply -BundlePath $zip -WorkingCopy $WorkingCopy -Reinstall -NoGit
 if ($LASTEXITCODE -ne 0) {
@@ -108,7 +148,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 OK "applied"
 
-# ---------------------------------------------------------------- 5. prove WHICH code is on disk
+# ---------------------------------------------------------------- 6. prove WHICH code is on disk
 Step "which build is on disk (this is the check that would have caught last round)"
 $dump = Join-Path $WorkingCopy 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs'
 if (Test-Path -LiteralPath $dump) {
@@ -123,7 +163,7 @@ else        { Warn "the plate fix is NOT on disk -- the copy did not land; tell 
 
 if ($SkipTests) { Step "done (tests skipped)"; exit 0 }
 
-# ---------------------------------------------------------------- 6. build and run
+# ---------------------------------------------------------------- 7. build and run
 Step "building the gate suite"
 Push-Location $WorkingCopy
 try {
