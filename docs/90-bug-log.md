@@ -4891,3 +4891,51 @@ copy of a section of the long script will drift from it; when it does, the drift
 run stops halfway. Either the short block **calls** the long one, or every line they share is generated from one
 place. And: **stderr is not failure.** Any `git`, `dotnet`, or `python` invocation in a handover decides success
 by exit code, never by whether PowerShell printed red.
+
+---
+
+## BUG-181 -- I named the wrapper `Git` and then called `git` inside it. PowerShell chose the wrapper.
+
+**Reported 2026-12-01, second finish attempt of v130.51:**
+
+```
+The script failed due to call depth overflow.
+At line:5 char:5
++     $out = & git @GitArgs 2>&1 | ForEach-Object { $_.ToString() }
+```
+
+**Nothing was wrong with the machine, the repo, or git.** PowerShell resolves a command name by looking for a
+**function**, an **alias**, or a cmdlet **before** it looks for a native program on the PATH. My helper was
+
+```powershell
+function Git {
+    $out = & git @GitArgs 2>&1     # `git` here resolves to THIS FUNCTION, not git.exe
+}
+```
+
+so `& git` called `Git`, which called `& git`, until the stack overflowed. `git.exe` was never reached once. The
+error names neither the function nor the program -- it reports the line inside the wrapper and a 1-based index
+(`0:Int32`) that means nothing to the reader.
+
+**Fixed by renaming, not by explaining:** the wrapper is `Invoke-Git`, the gate wrapper is `Invoke-Gate` (approved
+verbs, no collision with any program the scripts call). The same audit found `Apply-Bundle.ps1` and
+`scripts/Push.ps1` carrying the identical `function Git` shape -- the class of bug had been in the repo for rounds
+without ever recursing, because those paths had not been exercised on a machine where the function was defined
+before the call.
+
+**A gate was added, and it was wrong on its first run.** `tools/check_powershell_syntax.py` now scans every
+`.ps1` for a function that invokes its own name. The first cut attributed "everything after the function" to that
+function and printed **21 false FAILs** across 21 innocent files (`Die`, `D`, `Try-Run`, `Bad`, and so on). It was
+rewritten to brace-match the function body and to look only for the two shapes that can actually recurse,
+`& name` and `name.exe`. Verified both ways on scratch files: the bug exits 1 with a `SelfCall` row, the fix exits
+2 (FALLBACK, no pwsh on this box) with nothing printed.
+
+**A real second defect was found while reading that line:** in `$out = & $Body 2>&1 | ForEach-Object { ... }`,
+`$LASTEXITCODE` is read after the pipeline, and PowerShell does not guarantee it still holds the native program's
+code. "Usually" is how a gate run reports `[ok]` for a failing test. Both wrappers now capture the exit code
+**immediately** after the native call, before anything is piped.
+
+**The rule this adds:** *a wrapper may not be named after the program it wraps.* It is the same failure as the
+earlier `| A07` and the comment-scanning gate: a check whose pass/fail is decided by something other than the
+thing being checked. And the second rule, which this round earned three times: **read the line above the red one.**
+`To https://` above a "failure" meant success; `& git @GitArgs` above a crash meant recursion.

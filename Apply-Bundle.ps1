@@ -121,7 +121,7 @@ if (-not $env:HR0D_SELF_UPDATED -and (Test-Path -LiteralPath $BundlePath)) {
 # No amount of redirection fixes that class: the redirect happens too late. So git is now started as a
 # PROCESS and its streams are read as text. Nothing native is invoked with '&' in this file any more.
 $script:GitExitCode = 0
-function Git {
+function Invoke-Git {
     param([Parameter(Mandatory = $true)][string[]]$GitArgs, [switch]$Quiet)
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName  = 'git'
@@ -134,7 +134,11 @@ function Git {
     $out = $p.StandardOutput.ReadToEnd()
     $err = $p.StandardError.ReadToEnd()
     $p.WaitForExit()
+    # BUG-181: `$LASTEXITCODE` is NOT set by ProcessStartInfo, so a caller reading it after this call reads
+    # whatever the PREVIOUS native program left there. The code is preserved properly here, and every caller
+    # below reads $script:GitExitCode.
     $script:GitExitCode = $p.ExitCode
+    $global:LASTEXITCODE = $p.ExitCode
     if (-not $Quiet) {
         if ($out.Trim()) { Write-Host $out.TrimEnd() }
         if ($err.Trim()) { Write-Host $err.TrimEnd() -ForegroundColor DarkGray }   # diagnostics, never fatal
@@ -189,9 +193,9 @@ try {
 
     if ($Reinstall -and -not $Clean) {
         S "discarding local changes (keeping .git)"
-        Git @('-C', $WorkingCopy, 'reset', '--hard', 'HEAD') | Out-Null
-        Git @('-C', $WorkingCopy, 'clean', '-fd') | Out-Null
-        $rsShort = (Git @('-C', $WorkingCopy, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
+        Invoke-Git @('-C', $WorkingCopy, 'reset', '--hard', 'HEAD') | Out-Null
+        Invoke-Git @('-C', $WorkingCopy, 'clean', '-fd') | Out-Null
+        $rsShort = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
         OK "working copy reset to HEAD ($rsShort)"
     }
 
@@ -207,7 +211,7 @@ try {
             # not in the bundle.
             if (-not (Test-Path -LiteralPath $inner)) { continue }
             $tracked = ''
-            $tracked = Git @('-C', $WorkingCopy, 'ls-tree', '-r', '--name-only', 'HEAD', '--', "$d/$d/") -Quiet
+            $tracked = Invoke-Git @('-C', $WorkingCopy, 'ls-tree', '-r', '--name-only', 'HEAD', '--', "$d/$d/") -Quiet
             if ($tracked) { continue }   # tracked: it belongs to the bundle, leave it alone
             Remove-Item -LiteralPath $inner -Recurse -Force
             $removed++
@@ -225,7 +229,7 @@ try {
     # under unity/, so seven superseded reference stills survived an apply and made the tree read dirty.
     $preAdoptHead = ''
     if (Test-Path -LiteralPath (Join-Path $WorkingCopy '.git')) {
-        $preAdoptHead = (Git @('-C', $WorkingCopy, 'rev-parse', 'HEAD') -Quiet | Out-String).Trim()
+        $preAdoptHead = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', 'HEAD') -Quiet | Out-String).Trim()
     }
 
     if (-not $NoGit) {
@@ -259,7 +263,7 @@ try {
                 # native stderr into a NativeCommandError -> the whole apply dies (BUG-036, exactly what
                 # the operator hit). get-url has no -q, so redirect the stream and trust the exit code.
                 $savedRemote = $null
-                $remoteOut = Git @('-C', $WorkingCopy, 'remote', 'get-url', 'origin') -Quiet
+                $remoteOut = Invoke-Git @('-C', $WorkingCopy, 'remote', 'get-url', 'origin') -Quiet
                 if ($script:GitExitCode -eq 0 -and $remoteOut.Trim()) { $savedRemote = $remoteOut.Trim() }
                 if (-not $savedRemote) { $savedRemote = $null }
                 # Unity does not lock .git, but its file watcher and Windows' indexer can hold a handle for a
@@ -292,17 +296,17 @@ try {
             #      ALWAYS full of the previous version.
             # So: init, fetch into a namespace that can never be checked out, then move the refs by hand.
             # Nothing is ever "checked out into", so there is nothing for git to refuse.
-            Git @('-C', $WorkingCopy, 'init', '-q') -Quiet | Out-Null
+            Invoke-Git @('-C', $WorkingCopy, 'init', '-q') -Quiet | Out-Null
             $incoming = 'refs/hr0d-incoming'
             # source -> destination. Getting this backwards is silent: the fetch "succeeds" and creates
             # nothing, which then looks like "the bundle has no branch". It did, once.
             # NOT -Quiet: a failed fetch must show its reason. It failed silently once and the script
             # then blamed the bundle for having no branches.
-            Git @('-C', $WorkingCopy, 'fetch', '-q', '--no-tags', $srcBundle, ('+refs/heads/*:' + $incoming + '/*')) | Out-Null
+            Invoke-Git @('-C', $WorkingCopy, 'fetch', '-q', '--no-tags', $srcBundle, ('+refs/heads/*:' + $incoming + '/*')) | Out-Null
             if ($script:GitExitCode -ne 0) { D "fetch from history.bundle failed: $srcBundle" }
             if ($script:GitExitCode -ne 0) {
                 # older syntax fallback: fetch the single branch straight to a temp ref
-                Git @('-C', $WorkingCopy, 'fetch', '-q', $srcBundle, ('+' + 'refs/heads/' + $bBranch + ':refs/heads/' + $bBranch)) -Quiet | Out-Null
+                Invoke-Git @('-C', $WorkingCopy, 'fetch', '-q', $srcBundle, ('+' + 'refs/heads/' + $bBranch + ':refs/heads/' + $bBranch)) -Quiet | Out-Null
                 if ($script:GitExitCode -ne 0) { D "fetch from history.bundle failed ($bBranch): $srcBundle" }
             }
             # Two traps, both found the hard way:
@@ -310,7 +314,7 @@ try {
             #   * a format string with a SPACE in it survives as one PowerShell argument but not
             #     through ProcessStartInfo quoting -- git receives two args, expands only the first,
             #     and the output silently loses the sha. Use one token with a separator.
-            $refs = Git @('-C', $WorkingCopy, 'for-each-ref', '--format=%(refname)|%(objectname)', $incoming) -Quiet
+            $refs = Invoke-Git @('-C', $WorkingCopy, 'for-each-ref', '--format=%(refname)|%(objectname)', $incoming) -Quiet
             $moved = 0
             foreach ($line in ($refs -split "`n")) {
                 $t = $line.Trim()
@@ -321,22 +325,22 @@ try {
                 $prefix = $incoming + '/'
                 if (-not $full.StartsWith($prefix)) { continue }
                 $name = $full.Substring($prefix.Length)
-                Git @('-C', $WorkingCopy, 'update-ref', ('refs/heads/' + $name), $sha) -Quiet | Out-Null
+                Invoke-Git @('-C', $WorkingCopy, 'update-ref', ('refs/heads/' + $name), $sha) -Quiet | Out-Null
                 $moved++
             }
             if ($moved -eq 0) { D "the bundle carried no branches (nothing fetched into $incoming)" }
-            Git @('-C', $WorkingCopy, 'symbolic-ref', 'HEAD', ('refs/heads/' + $bBranch)) | Out-Null
-            $headSha = Git @('-C', $WorkingCopy, 'rev-parse', '--verify', '--quiet', ('refs/heads/' + $bBranch)) -Quiet
+            Invoke-Git @('-C', $WorkingCopy, 'symbolic-ref', 'HEAD', ('refs/heads/' + $bBranch)) | Out-Null
+            $headSha = Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--verify', '--quiet', ('refs/heads/' + $bBranch)) -Quiet
             if (-not $headSha.Trim()) { D "branch '$bBranch' is not in the bundle (history.branch says otherwise)" }
-            Git @('-C', $WorkingCopy, 'reset', '-q', '--mixed', ('refs/heads/' + $bBranch)) | Out-Null
-            $shortSha = (Git @('-C', $WorkingCopy, 'rev-parse', '--short', $bBranch) -Quiet).Trim()
+            Invoke-Git @('-C', $WorkingCopy, 'reset', '-q', '--mixed', ('refs/heads/' + $bBranch)) | Out-Null
+            $shortSha = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--short', $bBranch) -Quiet).Trim()
             OK "history adopted: $bBranch at $shortSha"
             $bundleHead = $headSha.Trim()
             $script:bundleHead = $bundleHead
             # hooks/config from the source repo are not needed; keep the bundle's identity out of it
-            Git @('-C', $WorkingCopy, 'config', 'core.autocrlf', 'false') -Quiet | Out-Null
+            Invoke-Git @('-C', $WorkingCopy, 'config', 'core.autocrlf', 'false') -Quiet | Out-Null
             if ($savedRemote) {
-                Git @('-C', $WorkingCopy, 'remote', 'add', 'origin', $savedRemote) | Out-Null
+                Invoke-Git @('-C', $WorkingCopy, 'remote', 'add', 'origin', $savedRemote) | Out-Null
                 OK "origin preserved: $savedRemote"
             } else {
                 W "no origin in the old .git -- set it with: git remote add origin <url>"
@@ -406,7 +410,7 @@ try {
     # The fix is normalisation by the owner of the bytes, not by git: after copying, ask git which files
     # it believes differ and rewrite those that differ ONLY in line endings. A real edit is left alone.
     S "normalising line endings (git expects LF)"
-    $changed = @(Git @('-C', $WorkingCopy, 'diff', '--name-only') -Quiet) |
+    $changed = @(Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only') -Quiet) |
                Where-Object { $_ -and $_.Trim() }
     $fixed = 0
     $realEdits = @()
@@ -483,7 +487,7 @@ try {
     # A note the player wrote is untracked in BOTH, so it is never touched.
     # ---------------------------------------------------------------------------------------------
     if ($preAdoptHead -and $bundleHead -and ($preAdoptHead -ne $bundleHead)) {
-        $gone = @((Git @('-C', $WorkingCopy, 'diff', '--name-only', '--diff-filter=D',
+        $gone = @((Invoke-Git @('-C', $WorkingCopy, 'diff', '--name-only', '--diff-filter=D',
                           $preAdoptHead, $bundleHead) -Quiet) -split "`n" |
                   Where-Object { $_ -and $_.Trim() })
         $removed = 0
@@ -502,11 +506,11 @@ try {
 
     $unityDir = Join-Path $WorkingCopy 'unity'
     if (Test-Path -LiteralPath $unityDir) {
-        $before = @((Git @('-C', $WorkingCopy, 'status', '--porcelain', '--', 'unity') -Quiet) -split "`n" |
+        $before = @((Invoke-Git @('-C', $WorkingCopy, 'status', '--porcelain', '--', 'unity') -Quiet) -split "`n" |
                     Where-Object { $_ -and $_.Trim() -and $_.Trim().StartsWith('??') })
         if ($before.Count -gt 0) {
-            Git @('-C', $WorkingCopy, 'clean', '-fdq', '--', 'unity') | Out-Null
-            $after = @((Git @('-C', $WorkingCopy, 'status', '--porcelain', '--', 'unity') -Quiet) -split "`n" |
+            Invoke-Git @('-C', $WorkingCopy, 'clean', '-fdq', '--', 'unity') | Out-Null
+            $after = @((Invoke-Git @('-C', $WorkingCopy, 'status', '--porcelain', '--', 'unity') -Quiet) -split "`n" |
                        Where-Object { $_ -and $_.Trim() -and $_.Trim().StartsWith('??') })
             $swept = $before.Count - $after.Count
             if ($swept -gt 0) { OK "swept $swept stray file(s) Unity left in unity/ (meta files, editor assets)" }
@@ -531,18 +535,20 @@ try {
         # genuinely absent do we fall back to hard reset + clean, which is what -Reinstall means.
         $target = $bundleHead
         if ($target) {
-            Git @('-C', $WorkingCopy, 'cat-file', '-e', ($target + '^{commit}')) -Quiet | Out-Null
-            if ($LASTEXITCODE -eq 0) {
-                Git @('-C', $WorkingCopy, 'reset', '-q', '--hard', $target) | Out-Null
+            Invoke-Git @('-C', $WorkingCopy, 'cat-file', '-e', ($target + '^{commit}')) -Quiet | Out-Null
+            # BUG-181: read the helper's own record, not $LASTEXITCODE -- see the note in Invoke-Git. Both are
+            # set now, but the explicit one cannot be clobbered by anything in between.
+            if ($script:GitExitCode -eq 0) {
+                Invoke-Git @('-C', $WorkingCopy, 'reset', '-q', '--hard', $target) | Out-Null
                 OK "tree forced to the bundle's commit $($target.Substring(0,7))"
             } else {
-                Git @('-C', $WorkingCopy, 'reset', '--hard') -Quiet | Out-Null
-                Git @('-C', $WorkingCopy, 'clean', '-fd') -Quiet | Out-Null
+                Invoke-Git @('-C', $WorkingCopy, 'reset', '--hard') -Quiet | Out-Null
+                Invoke-Git @('-C', $WorkingCopy, 'clean', '-fd') -Quiet | Out-Null
                 W "bundle commit $($target.Substring(0,7)) is not in this copy's history -- tree reset to HEAD instead"
             }
         } else {
-            Git @('-C', $WorkingCopy, 'reset', '--hard') -Quiet | Out-Null
-            Git @('-C', $WorkingCopy, 'clean', '-fd') -Quiet | Out-Null
+            Invoke-Git @('-C', $WorkingCopy, 'reset', '--hard') -Quiet | Out-Null
+            Invoke-Git @('-C', $WorkingCopy, 'clean', '-fd') -Quiet | Out-Null
         }
     }
 
@@ -550,10 +556,10 @@ try {
     Push-Location $WorkingCopy
     try {
         if ((Test-Path '.git') -and (Get-Command git -ErrorAction SilentlyContinue)) {
-            $head  = (Git @('-C', $WorkingCopy, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
-            $count = (Git @('-C', $WorkingCopy, 'rev-list', '--count', 'HEAD') -Quiet).Trim()
+            $head  = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
+            $count = (Invoke-Git @('-C', $WorkingCopy, 'rev-list', '--count', 'HEAD') -Quiet).Trim()
             OK "HEAD $head ($count commits)"
-            $statusOut = Git @('-C', $WorkingCopy, 'status', '--porcelain') -Quiet
+            $statusOut = Invoke-Git @('-C', $WorkingCopy, 'status', '--porcelain') -Quiet
             $st = @($statusOut -split "`n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -and $_.Trim() })
             if ($st) {
                 W "working tree not clean ($($st.Count) entries) -- files do NOT match HEAD"
@@ -580,7 +586,7 @@ try {
             # (filesystem test removed entirely: see above -- ls-tree is the only question that has an
             # answer here. A 474-entry dirty tree is the real symptom; nesting is a phantom.)
             $rev = if ($bundleHead) { $bundleHead } else { 'HEAD' }
-            $tracked = Git @('-C', $WorkingCopy, 'ls-tree', '-r', '--name-only', $rev, '--', "$d/$d/") -Quiet
+            $tracked = Invoke-Git @('-C', $WorkingCopy, 'ls-tree', '-r', '--name-only', $rev, '--', "$d/$d/") -Quiet
             if ($tracked) { W "still nested: $d\$d -- the BUNDLE tracks $d\$d, which is a build problem. Tell the agent." }
         }
     } finally { Pop-Location }

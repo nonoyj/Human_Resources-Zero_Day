@@ -231,6 +231,57 @@ def fallback_check(path):
     return rows
 
 
+# ---------------------------------------------------------------------------------------------
+# BUG-181 (v130.51): A FUNCTION MAY NOT BE NAMED AFTER THE PROGRAM IT CALLS.
+#
+#     function Git {
+#         $out = & git @GitArgs 2>&1 ...      <- `& git` finds THIS function. Recursion. CallDepthOverflow.
+#     }
+#
+# PowerShell resolves a command name by looking for a function, alias, or cmdlet BEFORE a native program on
+# the PATH. Naming a wrapper after its program is therefore not a style question, it is an infinite loop that
+# surfaces as "The script failed due to call depth overflow" in the player's console -- a message that names
+# neither the function nor the program.
+#
+# This scan is cheap, it does not need pwsh, and it catches the exact shape that got through: a function whose
+# body calls the same bare word it is named.
+# The only shape that can recurse is an EXPLICIT invocation of the same word inside the function body:
+#     & git ...        or        git.exe ...
+# A plain `Git 'push' ...` at top level is a call to the function and is exactly what we want, so it is not
+# flagged. The body is found by brace matching from the function's own `{`, not by "everything until the next
+# function" -- the first cut of this scan did the latter and blamed twenty innocent functions for the calls
+# that came after them.
+def _function_bodies(code):
+    for m in re.finditer(r"\bfunction\s+([A-Za-z_][\w-]*)\s*(?:\([^)]*\))?\s*\{", code, re.I):
+        depth = 0
+        i = m.end() - 1
+        while i < len(code):
+            if code[i] == "{":
+                depth += 1
+            elif code[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        yield m.group(1), code[m.end():i], code[:m.start()].count("\n") + 1
+
+
+def name_collisions(path):
+    with open(path, encoding="utf-8-sig") as fh:
+        code = strip_code(fh.read())
+    rows = []
+    for name, body, line in _function_bodies(code):
+        if len(name) < 2:
+            continue
+        pat = r"&\s*" + re.escape(name) + r"(?:\.exe)?\b|\b" + re.escape(name) + r"\.exe\b"
+        if re.search(pat, body, re.I):
+            rows.append((path, line, "SelfCall",
+                         "function '%s' invokes '%s' inside its own body -- PowerShell resolves a function "
+                         "before a native program, so this recurses until the stack dies. Rename the wrapper "
+                         "(Invoke-%s) or call the program by full path." % (name, name, name)))
+    return rows
+
+
 def main(argv):
     if argv:
         files = [os.path.abspath(a) for a in argv]
@@ -255,6 +306,10 @@ def main(argv):
     pwsh = find_pwsh()
     if pwsh:
         rows = parse_with_pwsh(pwsh, files)
+        # a real parse cannot see a self-recursive wrapper: it is valid syntax and dies at run time. So this
+        # scan runs on BOTH paths.
+        for f in files:
+            rows += name_collisions(f)
         bad = [r for r in rows if r[2] != "OK"]
         for path, line, err_id, msg in bad:
             print("%s:%d  %s  %s" % (os.path.relpath(path, REPO), line, err_id, msg))
@@ -269,6 +324,7 @@ def main(argv):
     bad = []
     for f in files:
         bad += fallback_check(f)
+        bad += name_collisions(f)
     for path, line, err_id, msg in bad:
         print("%s:%d  %s  %s" % (os.path.relpath(path, REPO), line, err_id, msg))
     if bad:

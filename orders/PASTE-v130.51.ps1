@@ -154,7 +154,14 @@ Write-Host '=== 4. commit and push, then merge front-end that fast-forwards main
 # bare `git ... | Tee-Object` lines and never got it. Now it has it too: every git call goes through `Git`,
 # which captures stderr as text, returns the real exit code, and only fails the block when that code is
 # non-zero.
-function Git {
+# ---- BUG-181: DO NOT NAME THE WRAPPER AFTER THE PROGRAM IT WRAPS --------------------------------------
+# v130.51's second finish attempt died with "The script failed due to call depth overflow" on the line
+#     $out = & git @GitArgs 2>&1 | ...
+# PowerShell resolves a COMMAND by looking for functions and aliases BEFORE it looks for native programs, so
+# `& git` inside `function Git` found the function itself and called it again, forever. `git.exe` was never
+# reached. The wrapper is named `Invoke-Git` -- approved verb, no collision -- and the scanner
+# tools/check_powershell_syntax.py now fails if any function shares its name with the program it calls.
+function Invoke-Git {
     param([string] $What, [string[]] $GitArgs)
     $out = & git @GitArgs 2>&1 | ForEach-Object { $_.ToString() }
     $code = $LASTEXITCODE
@@ -163,8 +170,8 @@ function Git {
     return $out
 }
 Push-Location $repo
-Git 'add' @('add', '-A') | Out-Null
-Git 'commit' @('-c','user.name=HR','-c','user.email=hr@local','commit','-m','v130.51: A07 -- the mail is printed on the CRT, and the sheet is deleted
+Invoke-Git 'add' @('add', '-A') | Out-Null
+Invoke-Git 'commit' @('-c','user.name=HR','-c','user.email=hr@local','commit','-m','v130.51: A07 -- the mail is printed on the CRT, and the sheet is deleted
 
 - Game/Desk/InboxGlass.cs: the day's mail painted onto the monitor's 175x116 glass, 25 cols x 11 rows,
   heading, FROM/ADDR/SUBJ, body, answer block at the bottom, ink count returned so a gate can prove it is
@@ -183,33 +190,40 @@ Git 'commit' @('-c','user.name=HR','-c','user.email=hr@local','commit','-m','v13
 - Gates: InboxGlassTests (11) replaces InboxPageTests (15); two of the eleven assert the sheet's absence
   and the switch's five call sites. InboxRulesTests now reads GlassLines.
 - RuntimeStateDump names which card the glass is printing, and reads version 130.51.') | Out-Null
-Git 'push front-end' @('push', 'origin', 'front-end') | Out-Null
-Git 'checkout main'  @('checkout', 'main') | Out-Null
+Invoke-Git 'push front-end' @('push', 'origin', 'front-end') | Out-Null
+Invoke-Git 'checkout main'  @('checkout', 'main') | Out-Null
 # --ff-only on purpose: if main has moved, a merge that is not a fast-forward is a decision, not a step.
-Git 'merge'          @('merge', '--ff-only', 'front-end') | Out-Null
-Git 'push main'      @('push', 'origin', 'main') | Out-Null
+Invoke-Git 'merge'          @('merge', '--ff-only', 'front-end') | Out-Null
+Invoke-Git 'push main'      @('push', 'origin', 'main') | Out-Null
 Pop-Location
 
 Write-Host '=== 5. the gates, into gate-v130.51.log ===' -ForegroundColor Cyan
 # The same rule for the tools: the exit code is the verdict, the text is the evidence. A gate failing must be
 # READ, not thrown -- so the block prints every gate's result and only a crash stops it.
-function Gate {
+# ---- AND THE SAME CLASS OF BUG, ONE LAYER DOWN: `$LASTEXITCODE` AFTER A PIPELINE IS NOT THE PROGRAM'S ------
+# In `$out = & $Body 2>&1 | ForEach-Object { ... }`, $LASTEXITCODE is read after `ForEach-Object` has run, and
+# PowerShell does not guarantee it still holds the native program's code -- the CmdletBinding pipeline can clear
+# or overwrite it. On 5.1 it usually survives; "usually" is how a gate run reports `[ok]` for a failing test.
+# So the exit code is captured IMMEDIATELY after the native call, before anything is piped.
+function Invoke-Gate {
     param([string] $Name, [scriptblock] $Body)
-    $out = & $Body 2>&1 | ForEach-Object { $_.ToString() }
+    $raw  = & $Body 2>&1
     $code = $LASTEXITCODE
+    $out  = $raw | ForEach-Object { $_.ToString() }
     $out | Tee-Object -FilePath $log -Append
     if ($code -ne 0) { Write-Host "  [note] $Name exited $code -- read its lines above" -ForegroundColor Yellow }
     else { Write-Host "  [ok]   $Name" -ForegroundColor Green }
 }
 Push-Location (Join-Path $repo 'tools\CoreTests')
-Gate 'CoreTests' { dotnet run -c Release }
+Invoke-Gate 'CoreTests' { dotnet run -c Release }
 Pop-Location
 Push-Location $repo
-Gate 'check_ascii'          { python tools\check_ascii.py }
-Gate 'check_asks'           { python tools\check_asks.py }
-Gate 'check_asmdefs'        { python tools\check_asmdefs.py }
-Gate 'check_orders'         { python tools\check_orders.py }
-Gate 'check_scene_bindings' { python tools\check_scene_bindings.py }
+Invoke-Gate 'check_ascii'          { python tools\check_ascii.py }
+Invoke-Gate 'check_asks'           { python tools\check_asks.py }
+Invoke-Gate 'check_asmdefs'        { python tools\check_asmdefs.py }
+Invoke-Gate 'check_orders'         { python tools\check_orders.py }
+Invoke-Gate 'check_scene_bindings' { python tools\check_scene_bindings.py }
+Invoke-Gate 'check_powershell_syntax' { python tools\check_powershell_syntax.py }
 Pop-Location
 
 Write-Host ''

@@ -53,7 +53,7 @@ function D  ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red; exit 1 }
 # native git through a process, never '&' -- PS 5.1 turns native stderr into a terminating error
 # under $ErrorActionPreference='Stop', which is how a harmless git message once killed an apply.
 $script:Code = 0
-function Git {
+function Invoke-Git {
     param([Parameter(Mandatory = $true)][string[]]$GitArgs, [switch]$Quiet)
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'git'
@@ -79,36 +79,36 @@ if (-not (Test-Path (Join-Path $repo '.git'))) { D "no .git at $repo -- run Appl
 
 if ($Message) {
     S "committing"
-    Git @('-C', $repo, 'add', '-A') | Out-Null
-    Git @('-C', $repo, 'commit', '-m', $Message) | Out-Null
+    Invoke-Git @('-C', $repo, 'add', '-A') | Out-Null
+    Invoke-Git @('-C', $repo, 'commit', '-m', $Message) | Out-Null
     if ($script:Code -ne 0) { W "nothing to commit (or commit failed) -- continuing" }
 }
 
 S "remote"
-$url = (Git @('-C', $repo, 'remote', 'get-url', $Remote) -Quiet).Trim()
+$url = (Invoke-Git @('-C', $repo, 'remote', 'get-url', $Remote) -Quiet).Trim()
 if ($script:Code -ne 0 -or -not $url) {
     W "no remote '$Remote' -- adding origin"
-    Git @('-C', $repo, 'remote', 'add', 'origin', 'https://github.com/nonoyj/Human_Resources-Zero_Day.git') | Out-Null
-    $url = (Git @('-C', $repo, 'remote', 'get-url', $Remote) -Quiet).Trim()
+    Invoke-Git @('-C', $repo, 'remote', 'add', 'origin', 'https://github.com/nonoyj/Human_Resources-Zero_Day.git') | Out-Null
+    $url = (Invoke-Git @('-C', $repo, 'remote', 'get-url', $Remote) -Quiet).Trim()
 }
 OK "$Remote = $url"
 
 S "fetch"
-Git @('-C', $repo, 'fetch', '--no-tags', $Remote) | Out-Null
+Invoke-Git @('-C', $repo, 'fetch', '--no-tags', $Remote) | Out-Null
 if ($script:Code -ne 0) { D "fetch failed -- check that git can authenticate to GitHub (git credential manager / PAT)" }
 
-$head    = (Git @('-C', $repo, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
+$head    = (Invoke-Git @('-C', $repo, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
 $upstream = "refs/remotes/$Remote/$Branch"
 $hasUp   = $true
-Git @('-C', $repo, 'rev-parse', '--verify', '--quiet', $upstream) -Quiet | Out-Null
+Invoke-Git @('-C', $repo, 'rev-parse', '--verify', '--quiet', $upstream) -Quiet | Out-Null
 if ($script:Code -ne 0) { $hasUp = $false }
 
 if ($hasUp) {
-    Git @('-C', $repo, 'merge-base', '--is-ancestor', $upstream, 'HEAD') -Quiet | Out-Null
+    Invoke-Git @('-C', $repo, 'merge-base', '--is-ancestor', $upstream, 'HEAD') -Quiet | Out-Null
     if ($script:Code -eq 0) {
         OK "$Remote/$Branch is already contained in HEAD ($head) -- push is a fast-forward"
     } else {
-        Git @('-C', $repo, 'merge-base', '--is-ancestor', 'HEAD', $upstream) -Quiet | Out-Null
+        Invoke-Git @('-C', $repo, 'merge-base', '--is-ancestor', 'HEAD', $upstream) -Quiet | Out-Null
         if ($script:Code -eq 0) {
             W "HEAD is BEHIND $Remote/$Branch."
             Write-Host @"
@@ -131,11 +131,11 @@ if ($hasUp) {
 }
 
 S "upstream"
-Git @('-C', $repo, 'branch', '--set-upstream-to', "$Remote/$Branch", $Branch) -Quiet | Out-Null
+Invoke-Git @('-C', $repo, 'branch', '--set-upstream-to', "$Remote/$Branch", $Branch) -Quiet | Out-Null
 if ($script:Code -ne 0) { W "could not set upstream now -- the push below sets it" }
 
 S "push"
-Git @('-C', $repo, 'push', '--set-upstream', $Remote, $Branch)
+Invoke-Git @('-C', $repo, 'push', '--set-upstream', $Remote, $Branch)
 if ($script:Code -ne 0) {
     D @"
 push failed. The two causes, in order of likelihood:
