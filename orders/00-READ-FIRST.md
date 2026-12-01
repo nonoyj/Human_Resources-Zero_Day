@@ -14,7 +14,7 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `04-IMPORTANT-MEMORY.md` | the player's corrections, verbatim, newest first |
 | `../docs/95-THE-ASKED-FOR-LIST.md` | **EVERYTHING HE HAS ASKED FOR, with a state and an evidence path per row** -- gated by `tools/check_asks.py`; a deleted row fails the build |
 | `05-phases.md` | phase board, steps left in each, and every pending item |
-| `98-v130.44-what-I-need.md` | **this round's handover**: BUG-166 -- the camera letterboxes the canvas and the pointer was a pure proportion of the WINDOW, so aiming is exact in the middle and drifts both ways with opposite signs. Why the page gate could not see it, and the ONE thing needed back |
+| `99-v130.51-what-I-need.md` | **this round's handover**: BUG-178 -- the inbox was a sheet over the desk and he said the MONITOR should switch cards. The sheet is deleted, the mail is on the glass, and three gates keep it there. Three questions at the end, all about the tube |
 | `../docs/92-THE-LEDGER.md` | **the player-facing ledger**: every finished thing with its proof, every open item, every phase, what is owed by him -- **update it at the end of EVERY round** |
 | `06-art-and-light-research.md` | the study (colour, light, texture, UI, mobile, animation) with **the enforcer named next to each rule** |
 | `07-THE-REPO.md` | the repo in undeletable memory: what the game is, its mechanics, its locked decisions |
@@ -22,7 +22,8 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `10-interface-standard.md` | **the interface standard** (v130.31): one control row, one exit, labels that fit, the contrast floor |
 | `09-what-we-learned.md` | **the ledger of every bug, as a rule, sorted by the symptom you would see.** Read this first when something breaks |
 | `../docs/21-agent-handover.md` | **the handover for a NEW agent or a new backend model**: what the game is, the ten rules, what is built, what is not, what to do next |
-| `RUN-v130.ps1` | the one-paste handover for this round |
+| `RUN-v130.51.ps1` | the one-paste handover for this round (verifies the bundle, applies it, runs every gate into `gate-v130.51.log`, merges to main) |
+| `PASTE-v130.51.ps1` | the short paste: extract, delete the retired sheet by hand, commit, push, merge |
 
 ## The four-heading report -- the exact definition
 

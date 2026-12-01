@@ -396,7 +396,8 @@ namespace HRZeroDay.Core.Tests
                                               malicious = kind != "legit",
                                               tell = new InboxTell { id = "t", textSurface = "a visible tell" } });
                 day.Answered.Add(InboxVerdict.None);
-                var lines = InboxRules.PageLines(day);
+                var lines = InboxRules.GlassLines(day, InboxRules.GlassCols, InboxRules.GlassFirstRow,
+                                                  InboxRules.GlassRows);
                 bool ok = false;
                 foreach (var line in lines)
                     foreach (var w in words) if (line == "PRESS " + w) ok = true;
@@ -551,7 +552,8 @@ namespace HRZeroDay.Core.Tests
             for (int s = 0; s < sheets; s++)
             {
                 day.Sheet = s;
-                foreach (var line in InboxRules.PageLines(day)) all.Append(' ').Append(line);
+                foreach (var line in InboxRules.GlassLines(day, InboxRules.GlassCols, InboxRules.GlassFirstRow,
+                                                           InboxRules.GlassRows)) all.Append(' ').Append(line);
             }
             string flat = all.ToString();
             // A CUT IS ALLOWED TO SAY SO. If the last sheet carries the ~MORE mark the page is telling the player
@@ -559,7 +561,8 @@ namespace HRZeroDay.Core.Tests
             // mark is the last line's tail, so the words after the cut are simply not printed -- and that is the
             // one case this method tolerates, by returning empty for a marked page.
             bool marked = false;
-            foreach (var line in InboxRules.PageLines(day)) if (line.EndsWith("MORE")) marked = true;
+            foreach (var line in InboxRules.GlassLines(day, InboxRules.GlassCols, InboxRules.GlassFirstRow,
+                                                       InboxRules.GlassRows)) if (line.EndsWith("MORE")) marked = true;
             if (marked) return string.Empty;
             foreach (var w in (item.body ?? string.Empty).Split(' '))
                 if (w.Length >= 5 && flat.IndexOf(w, System.StringComparison.Ordinal) < 0) return w;

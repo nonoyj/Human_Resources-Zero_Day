@@ -353,6 +353,30 @@ namespace HRZeroDay.Game
         [SerializeField] private Color32 _bg = new Color32(0x0b, 0x0e, 0x13, 0xff);
         private string _lastSignature;
 
+        // ---- THE GLASS HAS TWO THINGS TO SAY (v130.51, docs/95 row A07).
+        //
+        // The player's own words: "when inbox is clicked, maybe we should make the monitor switch between inbox
+        // and applicant details." So the tube is a SWITCH, not a second window: `Mail` is the day's inbox while
+        // the player is reading it, and null the rest of the time, when the tube shows the applicant's card
+        // exactly as it always has. One screen, two cards, and the desk never has two things painted at once --
+        // which is also the answer to his second report, that the page overlapped itself.
+        //
+        // It is a field and not a second component because the texture, the glyphs, the glass rect and the light
+        // are all already this object's. A second view would be a second tube drawn where the first one is.
+        public HRZeroDay.Core.Rules.InboxDay Mail { get; private set; }
+
+        /// <summary>Show the day's mail on the tube, or (null) go back to the applicant's card.</summary>
+        public void ShowMail(HRZeroDay.Core.Rules.InboxDay day)
+        {
+            EnsureGlass();                       // a scene loaded from disk arrives without its tube (BUG-169)
+            Mail = day;
+            _lastSignature = null;               // whatever is on the glass is not this
+            Repaint(force: true);
+        }
+
+        /// <summary>True when the glass is showing mail rather than a person.</summary>
+        public bool ShowingMail { get { return Mail != null; } }
+
         /// <summary>
         /// THE TUBE'S POWER (v130.6, BUG-043). The player, twice: "the monitor is the same when F is clicked",
         /// and the menu's monitor "still does not change or turn on". Both were true, and both had the same
@@ -564,6 +588,13 @@ namespace HRZeroDay.Game
                 return;
             }
             string sig = shift.Day + "|" + shift.Trust + "|" + (shift.Current != null ? shift.Current.id : "-");
+            // ---- THE MAIL'S PAGE IS PART OF THE PICTURE (v130.51). Without these four numbers, turning to the
+            // next email or answering one would change a value nothing repaints -- BUG-105's class, which this
+            // project has now paid for on the letter, the help page, the hold animation and the HUD. The mail's
+            // signature is separate so that a person arriving mid-read does not force a mail repaint either.
+            if (Mail != null)
+                sig = "mail|" + Mail.Day + "|" + Mail.Index + "|" + Mail.Sheet + "|" +
+                      Mail.AnswerAt(Mail.Index) + "|" + Mail.Count;
             if (sig == _lastSignature) return;
             Repaint(force: false);
         }
@@ -576,6 +607,27 @@ namespace HRZeroDay.Game
                 DeadTube();
                 return;
             }
+            // ---- THE MAIL, IF THE PLAYER IS READING IT (v130.51). This is checked before the run, because the
+            // mail exists whether or not there is somebody in the chair -- and a day whose applicants are all
+            // stamped is exactly when a player goes back to his inbox.
+            if (Mail != null)
+            {
+                var mailBuf = new Color32[_glass.w * _glass.h];
+                int mailInk = InboxGlass.Draw(mailBuf, _glass.w, _glass.h, Mail,
+                                              PaletteReadOnly, _glyphs, _bg);
+                if (mailInk <= 0)
+                {
+                    // a page that draws nothing must SAY so, not go blank: BUG-111's rule, one surface over
+                    for (int i = 0; i < mailBuf.Length; i++) mailBuf[i] = _bg;
+                }
+                MonitorScreenRaster.FlipToTextureOrder(mailBuf, _glass.w, _glass.h);
+                _tex.SetPixels32(mailBuf);
+                _tex.Apply(false);
+                _lastSignature = "mail|" + Mail.Day + "|" + Mail.Index + "|" + Mail.Sheet + "|" +
+                                 Mail.AnswerAt(Mail.Index) + "|" + Mail.Count;
+                return;
+            }
+
             if (shift == null || shift.Current == null)
             {
                 // NO RUN YET IS NOT "LEAVE THE LAST PICTURE UP" (v130.6). A glass that keeps whatever it drew

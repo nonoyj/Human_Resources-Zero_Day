@@ -335,17 +335,18 @@ namespace HRZeroDay.Game.Interaction
         {
             if (buffer == null || m == null || list == null) return -1;
 
-            // ---- THE INBOX (v130.50, docs/95 row A07). A full-screen page, composed exactly as the letter and
-            // the help page are: content first, its own controls last, through PageSurface -- so it cannot
-            // repeat BUG-120 (a page whose controls nobody painted).
-            var inbox = m.InboxDay as InboxDay;
-            if (m.InboxOpen && inbox != null)
-            {
-                int painted = InboxPage.Draw(buffer, w, h, inbox, palette, glyphs);
-                if (painted == 0)
-                    painted = InboxPage.Draw(buffer, w, h, null, palette, glyphs);   // says "NO MAIL", never blank
-                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
-            }
+            // ---- THE INBOX IS NOT A PAGE ANY MORE (v130.51, and the player said so twice).
+            //
+            //     "when inbox is clicked, maybe we should make the monitor switch between inbox and applicant
+            //      details"
+            //
+            // The mail is printed on the CRT (`MonitorScreenView.ShowMail` -> `InboxGlass`), which is the screen
+            // this game already reads everything on. So there is deliberately NO branch here: `PaintPage` paints
+            // full-screen SHEETS, and an inbox that took one would cover the desk it is supposed to sit on -- the
+            // overlap he reported. What this object layer still owns is the inbox's row of controls, and that
+            // comes from `HudRules.Objects(m)` below like every other pad.
+            //
+            // This deletion is the whole point of the round: a second surface for the same mail was the bug.
 
             // ---- THE HELP PAGE (v130.28, BUG-112). Checked FIRST: it is the page the player opens when he does
             // not know what anything is, so a help page drawn under anything else is not help.

@@ -360,64 +360,42 @@ namespace HRZeroDay.Core.Rules
             return r;
         }
 
-        // ------------------------------------------------------------------ the page's budget
+        // ------------------------------------------------------------------ the mail, as lines
         //
-        // THE ONE PLACE THE PAGE'S SHAPE IS DEFINED (v130.50). The painter reads these; the gates read these;
-        // and the pagination below is computed from them, so "what fits" and "what is drawn" cannot disagree --
-        // the class of bug that gave this project BUG-134 and BUG-135, twice, in the letter.
-        /// <summary>Characters across a page at 2x, the letter's own budget.</summary>
-        public const int PageCols = 31;
-        /// <summary>Rows a page prints. Ten, not eleven: an eleventh row ends inside the control band.</summary>
-        public const int PageRows = 10;
-        /// <summary>The answer line is carved off the bottom of EVERY sheet, so a player can act on any of them.</summary>
-        public const int AnswerRows = 1;
-        /// <summary>A day's email may run to three sheets; the longest shipping body needs two.</summary>
-        public const int MaxSheetsPerEmail = 3;
-
-        /// <summary>The email's body, wrapped to the page. The same wrapper the letter uses.</summary>
-        public static List<string> BodyLines(InboxItem item)
-        {
-            return TextWrap.Wrap(item == null ? string.Empty : item.body, PageCols);
-        }
-
-        /// <summary>
-        /// THE HEADER, wrapped. Sender, address, subject -- in that order, because the address is the tell on the
-        /// template where the domain is wrong, and the sender's name is the tell on the one where it is not.
-        /// The address gets two rows to itself: a 35-character address is the longest the content ships, and an
-        /// address cut at the page edge is a tell the player cannot see.
-        /// </summary>
+        // THE HEADER, WRAPPED. Sender, address, subject -- in that order, because the address is the tell on the
+        // template where the domain is wrong and the sender's name is the tell on the ones where it is not.
+        // The address gets two rows to itself: the longest the content ships is 35 characters, and an address cut
+        // at the screen's edge is a tell the player cannot see.
         public static List<string> HeaderLines(InboxItem item)
         {
             var lines = new List<string>();
             if (item == null) return lines;
-            AddHeader(lines, "FROM  ", item.from, 2);
-            AddHeader(lines, "ADDR  ", item.fromAddress, 2);
-            AddHeader(lines, "SUBJ  ", item.subject, 2);
+            AddHeader(lines, "FROM  ", item.from, 2, GlassCols);
+            AddHeader(lines, "ADDR  ", item.fromAddress, 2, GlassCols);
+            AddHeader(lines, "SUBJ  ", item.subject, 2, GlassCols);
             return lines;
         }
 
-        private static void AddHeader(List<string> lines, string label, string value, int maxRows)
+        private static void AddHeader(List<string> lines, string label, string value, int maxRows, int cols)
         {
-            var wrapped = TextWrap.Wrap((value ?? string.Empty).Trim(), PageCols - label.Length);
+            var wrapped = TextWrap.Wrap((value ?? string.Empty).Trim(), cols - label.Length);
             if (wrapped.Count == 0) { lines.Add(label.TrimEnd()); return; }
             lines.Add(label + wrapped[0]);
             for (int i = 1; i < wrapped.Count && i < maxRows; i++)
                 lines.Add(new string(' ', label.Length) + wrapped[i]);
         }
 
+        /// <summary>The body at the glass's width. The same wrapper the letter and the walk use.</summary>
+        public static List<string> BodyLines(InboxItem item)
+        {
+            return TextWrap.Wrap(item == null ? string.Empty : item.body, GlassCols);
+        }
+
         /// <summary>
-        /// THE ANSWER BLOCK: one row while the email is unanswered (the PRESS line), one plus up to two rows of
-        /// receipt once it has been answered. It is reserved on EVERY sheet before the content is placed, which is
-        /// the difference between this page and the one that would have shipped a question nobody could answer.
-        /// </summary>
-        /// <summary>
-        /// THE ANSWER BLOCK, IN AT MOST `AnswerRowsReserved` ROWS (two -- see the constant), because that is what
-        /// the sheet count reserved for it before the content was placed. An unanswered email's block is its
-        /// PRESS line, and it is padded to the same two rows so the content never shifts under the player's eye
-        /// when he answers; an answered one is the verdict plus the wrapped receipt, cut at the same two rows.
-        ///
-        /// THE PADDING IS INK. The second row is a blank line, and the page's own gate skips it -- a blank line
-        /// is one the page does not draw, so it cannot hide copy behind a row it never prints.
+        /// THE ANSWER BLOCK, IN AT MOST `AnswerRowsReserved` ROWS, because that is what every glass page reserves
+        /// for it before the mail is placed. Unanswered it is the PRESS line, padded to two rows so the mail does
+        /// not shift under the player's eye when he answers; answered it is the verdict plus the first wrapped
+        /// row of the receipt that names the tell.
         /// </summary>
         public const int AnswerRowsReserved = 2;
 
@@ -429,20 +407,17 @@ namespace HRZeroDay.Core.Rules
             if (said == InboxVerdict.None)
             {
                 lines.Add("PRESS " + VerdictLabel(day.Current.kind));
-                lines.Add(string.Empty);                       // the row the receipt will use
+                lines.Add(string.Empty);
                 return lines;
             }
             lines.Add("ANSWER  " + VerdictWord(said));
-            var receipt = TextWrap.Wrap(Judge(day.Current, said).DebriefLine, PageCols);
+            var receipt = TextWrap.Wrap(Judge(day.Current, said).DebriefLine, GlassCols);
             lines.Add(receipt.Count > 0 ? receipt[0] : string.Empty);
             return lines;
         }
 
-        /// <summary>
-        /// THE PAINTED ANSWER BLOCK: the rows above with the blanks removed, which is what the painter draws and
-        /// what the gate expects at the bottom of every sheet. Keeping both is the point -- the reserved block is
-        /// layout, the painted block is type, and a page may not print a blank row as though it said something.
-        /// </summary>
+        /// <summary>The answer block with its blank row removed: what the glass prints and the gates expect at the
+        /// bottom of every page. The reserved block is layout; this is type.</summary>
         public static List<string> PaintedAnswerLines(InboxDay day)
         {
             var painted = new List<string>();
@@ -450,129 +425,100 @@ namespace HRZeroDay.Core.Rules
             return painted;
         }
 
-        /// <summary>
-        /// THE CONTENT, AS ONE STREAM: sender, address, subject, a blank, then the body. Paginating a SINGLE
-        /// stream -- rather than a header that must fit on sheet one and a body that must fit behind it -- is what
-        /// makes a 35-character address or a 54-character subject cost body rows instead of overflowing the
-        /// sheet. Nothing here is ever cut; it is only ever pushed to the next sheet.
-        /// </summary>
-        public static List<string> ContentLines(InboxItem item)
-        {
-            var content = new List<string>();
-            if (item == null) return content;
-            content.AddRange(HeaderLines(item));
-            content.Add(string.Empty);
-            content.AddRange(BodyLines(item));
-            return content;
-        }
-
-        /// <summary>Rows of content a sheet holds, once the heading and the answer block are taken off.</summary>
-        public static int ContentRowsOnSheet(int sheet, int answerRows)
-        {
-            int room = PageRows - 1 - answerRows;        // the heading, the answer block
-            if (sheet > 0) room -= 1;                    // the CONTINUED line, so a sheet never starts mid-thought
-            return room < 1 ? 1 : room;
-        }
-
-        /// <summary>How many sheets this page needs. Never fewer than one; capped at `MaxSheetsPerEmail`.</summary>
-        public static int SheetCount(InboxDay day)
-        {
-            if (day == null || day.Current == null) return 1;
-            int content = ContentLines(day.Current).Count;
-            int answerRows = AnswerLines(day).Count;
-            int sheets = 1;
-            int room = ContentRowsOnSheet(0, answerRows);
-            // ---- ONCE ANSWERED, NOTHING NEW MAY START A SHEET (v130.50).
-            //
-            // Answering an email adds rows to its answer block (the receipt), and those rows come out of the
-            // page's content. Recomputing the sheet count afterwards could therefore ask for a sheet the player
-            // has never seen and cannot navigate to -- a third sheet of an email he has already dealt with, with
-            // its last paragraph on it, reachable only by paging backwards through mail he thought he was done
-            // with. The gates caught exactly that on the real content (three emails went from two sheets to
-            // three the moment they were answered). So the sheets are settled while the email is UNANSWERED and
-            // never grow: answering clips the tail and says so with the ~MORE mark the page already prints.
-            if (day.Answered.Count > day.Index && day.AnswerAt(day.Index) != InboxVerdict.None)
-                return sheets;
-            while (room < content && sheets < MaxSheetsPerEmail)
-            {
-                room += ContentRowsOnSheet(sheets, answerRows);
-                sheets++;
-            }
-            return sheets;
-        }
-
-        /// <summary>The sheets the email now on the page needs, whatever its answer state.</summary>
-        public static int SheetCountOf(InboxDay day) { return SheetCount(day); }
-
-        /// <summary>
-        /// THE PAGE, AS LINES. This is the ONE definition of what the inbox page says and how much of it fits:
-        /// the painter draws these lines and nothing else, and the gates read these lines and nothing else, so
-        /// "what fits" and "what is printed" cannot disagree -- BUG-134 and BUG-135, the two this project paid
-        /// for in the letter, once in letters and once in cells.
-        /// </summary>
-        public static List<string> PageLines(InboxDay day)
-        {
-            var lines = new List<string>();
-            if (day == null || day.Count == 0 || day.Current == null)
-            {
-                lines.Add(PageTitle);
-                lines.Add(string.Empty);
-                lines.Add("NO MAIL TODAY.");
-                lines.Add(string.Empty);
-                lines.Add("THE DESK IS CLEAR.");
-                return lines;
-            }
-
-            var item = day.Current;
-            int reserved = AnswerRowsReserved;
-            var painted = PaintedAnswerLines(day);
-            int sheets = SheetCount(day);
-            int sheet = day.Sheet < 0 ? 0 : (day.Sheet >= sheets ? sheets - 1 : day.Sheet);
-
-            string heading = PageTitle + "  " + (day.Index + 1).ToString() + "/" + day.Count.ToString();
-            if (sheets > 1) heading += "  " + (sheet + 1).ToString() + "/" + sheets.ToString();
-            lines.Add(Fit(heading, PageCols));
-
-            var content = ContentLines(item);
-            int start = 0;
-            for (int i = 0; i < sheet; i++) start += ContentRowsOnSheet(i, reserved);
-            int room = ContentRowsOnSheet(sheet, reserved);
-
-            if (sheet > 0) lines.Add("CONTINUED");
-
-            int printed = 0;
-            for (int i = start; i < content.Count && printed < room; i++, printed++)
-                lines.Add(Fit(content[i], PageCols));
-
-            // ---- THE TAIL MARK. If the content still runs past the last sheet the cap allows, the page says so
-            // (~MORE) on a row it already has, rather than stopping mid-sentence and pretending that was the mail.
-            if (start + printed < content.Count && lines.Count > 0)
-            {
-                int last = lines.Count - 1;
-                const string tail = " ~MORE";
-                string cut = lines[last] ?? string.Empty;
-                int keep = PageCols - tail.Length;
-                if (cut.Length > keep) cut = cut.Substring(0, keep).TrimEnd();
-                lines[last] = Fit(cut + tail, PageCols);
-            }
-
-            lines.AddRange(painted);
-            return lines;
-        }
-
-        /// <summary>Cut or pad-free fit to the page's columns. The one place a line is bounded.</summary>
+        /// <summary>Cut to the screen's columns. The one place a line is bounded.</summary>
         public static string Fit(string s, int columns)
         {
             if (string.IsNullOrEmpty(s)) return string.Empty;
             return s.Length <= columns ? s : s.Substring(0, columns);
         }
 
+        // ------------------------------------------------------------------ the glass
+        //
+        // THE INBOX IS READ ON THE MONITOR (v130.51, and it was the player's idea, in his own words):
+        //
+        //     "when inbox is clicked, maybe we should make the monitor switch between inbox and applicant
+        //      details"
+        //
+        //     and again, having seen the first draft of this round:
+        //
+        //     "why does the page close when looking at another email, maybe the page itself should transition
+        //      not overlap each other"
+        //
+        // He is right on both counts, and for one reason: this game's screen IS the CRT. A sheet the size of a
+        // letter that covers the desk is a second paper metaphor, and every other page in the game (the letter,
+        // the help page, the night card) is already a sheet because those things are READ ON PAPER. Mail is not
+        // -- mail is on the screen the hiring officer already has. So the inbox takes the glass, the way the
+        // applicant's card does, and the desk stays a desk underneath.
+        //
+        // WHAT THAT MEANS FOR THE LAYOUT. The monitor glass is not the letter's sheet: it is 175 x 116 art px
+        // holding 20 columns and 10 rows at one-to-one type, i.e. about a third of the letter's copy per line and
+        // the same number of lines. A 279-character body is therefore ~14 lines on the glass -- more than one
+        // screen -- so the SAME pagination rule applies, computed from these numbers instead of the sheet's.
+        // This block is that rule, and the ONLY difference between it and the sheet's is the budget.
+        /// <summary>Columns of type across the glass: 175 px / (5 px glyph + 2 px gap).</summary>
+        public const int GlassCols = 25;
+        /// <summary>Rows of type down the glass: 116 px / (7 px glyph + 3 px gap).</summary>
+        public const int GlassRows = 11;
         /// <summary>
-        /// ONE STEP THROUGH THE DAY'S MAIL, in reading order: this email's next sheet, then the next email's
-        /// first sheet. Returns false -- and changes nothing -- at either end, so the caller can answer with the
-        /// deny cue rather than a silent no-op (a press that does nothing reads as a broken control).
-        /// Going BACKWARDS into an email lands on its LAST sheet, which is where a reader turning back wants to be.
+        /// Where the mail's text starts on the glass. The card's own heading rows are printed by the CARD (the
+        /// presenter repaints them each frame), so the mail is laid out BELOW them -- one row of heading and one
+        /// of gap. The presenter clamps this to the glass it actually has, which is the number the gates measure.
         /// </summary>
+        public const int GlassFirstRow = 1;
+
+        /// <summary>
+        /// How many glass pages one email may run to. Three is enough for every template the content ships (the
+        /// longest is 17 lines against 7 rows a page) and short enough that a run of pages never feels like a
+        /// document: mail on a CRT is skimmed, and a fourth page would be a report.
+        /// </summary>
+        public const int MaxSheetsPerEmail = 3;
+
+        /// <summary>The rows of mail a glass page holds, once its heading and answer block are taken off.</summary>
+        public static int GlassContentRows(int firstRow, int rows)
+        {
+            int room = rows - firstRow - 1 - AnswerRowsReserved;     // the heading row, then the answer block
+            return room < 1 ? 1 : room;
+        }
+
+        /// <summary>
+        /// THE MAIL, WRAPPED TO THE GLASS: sender, address, subject, a blank, the body -- one stream, because
+        /// paginating a single stream is what lets a 35-character address or a 54-character subject cost body
+        /// rows instead of overflowing the screen.
+        /// </summary>
+        public static List<string> GlassContent(InboxItem item, int cols)
+        {
+            var content = new List<string>();
+            if (item == null) return content;
+            foreach (var h in HeaderLines(item)) content.AddRange(TextWrap.Wrap(h, cols));
+            content.Add(string.Empty);
+            foreach (var b in BodyLines(item)) content.AddRange(TextWrap.Wrap(b, cols));
+            return content;
+        }
+
+        /// <summary>
+        /// HOW MANY GLASS PAGES THIS MAIL NEEDS. Settled while the email is UNANSWERED and never grows: answering
+        /// adds the receipt's rows to the answer block, and a sheet the player has never seen must not appear
+        /// behind him once he has dealt with the mail. (The gates caught that on the real content when the
+        /// surface was a sheet; the rule outlived the surface because it was never about the surface.)
+        /// </summary>
+        public static int SheetCount(InboxDay day)
+        {
+            if (day == null || day.Current == null) return 1;
+            int cols = GlassCols, firstRow = GlassFirstRow, rows = GlassRows;
+            int content = GlassContent(day.Current, cols).Count;
+            int room = GlassContentRows(firstRow, rows);
+            int sheets = (content + room - 1) / room;
+            if (sheets < 1) sheets = 1;
+            if (sheets > MaxSheetsPerEmail) sheets = MaxSheetsPerEmail;
+            return sheets;
+        }
+
+        /// <summary>The sheets the email now on the page needs, whatever its answer state.</summary>
+        public static int SheetCountOf(InboxDay day) { return SheetCount(day); }
+
+        /// <summary>One step through the day's mail, in reading order: this email's next page, then the next
+        /// email's first. False, having changed nothing, at either end -- so the caller can answer with the deny
+        /// cue rather than a silent no-op. Backwards into an email lands on its LAST page.</summary>
         public static bool Turn(InboxDay day, int delta)
         {
             if (day == null || day.Count == 0 || delta == 0) return false;
@@ -590,6 +536,66 @@ namespace HRZeroDay.Core.Rules
             day.Index--;
             day.Sheet = SheetCount(day) - 1;
             return true;
+        }
+
+        /// <summary>
+        /// THE GLASS PAGE, as lines: the heading (INBOX n/N and, when the mail runs long, sheet s/S), then as
+        /// much of the email as the glass holds, then the answer block. Same pagination as the sheet -- `SheetCount`
+        /// -- because the SHEETS ARE THE MAIL'S, not the surface's: turning the glass must walk exactly the pages
+        /// the letter would have, or the player learns two different shapes for one email.
+        /// </summary>
+        public static List<string> GlassLines(InboxDay day, int cols, int firstRow, int rows)
+        {
+            var lines = new List<string>();
+            if (day == null || day.Count == 0 || day.Current == null)
+            {
+                lines.Add(Fit(PageTitle, cols));
+                lines.Add(Fit("NO MAIL TODAY.", cols));
+                return lines;
+            }
+            var item = day.Current;
+            var answer = PaintedAnswerLines(day);
+            int sheets = SheetCount(day);
+            int sheet = day.Sheet < 0 ? 0 : (day.Sheet >= sheets ? sheets - 1 : day.Sheet);
+
+            string heading = PageTitle + " " + (day.Index + 1).ToString() + "/" + day.Count.ToString();
+            if (sheets > 1) heading += " " + (sheet + 1).ToString() + "/" + sheets.ToString();
+            if (sheet > 0) heading += " >>";
+            lines.Add(Fit(heading, cols));
+
+            // the content, wrapped to the GLASS's width -- this is the one place the surface changes the wrap,
+            // and it is why the lines are computed here and not by the glass
+            var content = GlassContent(item, cols);
+
+            int start = 0;
+            for (int i = 0; i < sheet; i++) start += GlassContentRows(firstRow, rows);
+            int room = GlassContentRows(firstRow, rows);
+            int printed = 0;
+            for (int i = start; i < content.Count && printed < room; i++, printed++)
+                lines.Add(Fit(content[i], cols));
+            if (start + printed < content.Count && lines.Count > 0)
+            {
+                int last = lines.Count - 1;
+                const string tail = " ~MORE";
+                int keep = cols - tail.Length;
+                string cut = lines[last] ?? string.Empty;
+                if (cut.Length > keep) cut = cut.Substring(0, keep).TrimEnd();
+                lines[last] = Fit(cut + tail, cols);
+            }
+            foreach (var a in answer) lines.Add(Fit(a, cols));
+            return lines;
+        }
+
+        /// <summary>
+        /// WHICH PADS THE GLASS SHOWS (v130.51), in the glass's own reading order, left to right. He asked for the
+        /// page's controls to change with what is on the screen: the three verdicts are the MAIL's, so they are on
+        /// the glass under the mail; the way out and the turns belong to the SURFACE, and they stay where every
+        /// other screen in this game keeps them. One list, so the rules and the paint cannot disagree, and a gate
+        /// can walk it.
+        /// </summary>
+        public static List<string> GlassPads()
+        {
+            return new List<string> { "ALLOW", "REFUSE", "REPORT" };
         }
 
         // ------------------------------------------------------------------ the fairness invariant

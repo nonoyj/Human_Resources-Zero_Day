@@ -360,6 +360,9 @@ namespace HRZeroDay.Game.Interaction
             _inbox = HRZeroDay.Core.Rules.InboxRules.Build(Session.Seed, day, pool);
             _inboxDayOf = day;
             _inboxOpen = false;
+            // A NEW DAY IS NOT MAIL FROM YESTERDAY. The tube goes back to the applicant's card here, or a shift
+            // that began while the player was reading his mail would open on the previous day's letterhead.
+            ShowMailOnGlass(null);
         }
 
         /// <summary>
@@ -377,7 +380,12 @@ namespace HRZeroDay.Game.Interaction
             var d = InboxToday;
             if (d == null || d.Count == 0) { DenyCue(); return; }
             _inboxOpen = true;
-            Presenter.Hide();                    // one thing on the monitor at a time
+            // ---- THE TUBE SWITCHES, IT DOES NOT GET COVERED (v130.51). His words: "the monitor switch between
+            // inbox and applicant details". So the mail is handed to the glass and the desk underneath is left
+            // exactly as it was -- the applicant is still in the chair, the room still lit, and coming back is a
+            // switch back, not a re-open. This also removes the reason the old page had to hide the presenter:
+            // one screen, two cards, never two things painted at once.
+            ShowMailOnGlass(d);
             Cue(Sfx.Page);
         }
 
@@ -385,7 +393,20 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!_inboxOpen) return;
             _inboxOpen = false;
+            ShowMailOnGlass(null);              // the tube goes back to whoever is sitting in front of it
             Cue(Sfx.Page);
+        }
+
+        /// <summary>
+        /// Hand the day's mail to the CRT, or (null) take it back. One call so the glass and the desk's own
+        /// `_inboxOpen` cannot disagree -- the defect class this project keeps catching: a flag written in two
+        /// places and read by one painter.
+        /// </summary>
+        private void ShowMailOnGlass(InboxDay day)
+        {
+            var glass = Glass;
+            if (glass == null) return;
+            glass.ShowMail(day);
         }
 
         /// <summary>
@@ -401,6 +422,7 @@ namespace HRZeroDay.Game.Interaction
             var d = InboxToday;
             if (!_inboxOpen || d == null) return;
             if (!HRZeroDay.Core.Rules.InboxRules.Turn(d, delta)) { DenyCue(); return; }
+            ShowMailOnGlass(d);                  // the next email is painted now, not on the next hover
             Cue(Sfx.Page);
         }
 
@@ -429,6 +451,7 @@ namespace HRZeroDay.Game.Interaction
                 RaiseAlert(SecurityRules.Alert(AlertKind.CorruptionRose, Session.Day, null));
             // THE CUE IS THE VERDICT, NOT THE PRICE: the stamp for a commitment, the deny tone for a press the
             // page refused. A right answer clicks; a wrong one is silent, because the receipt is what tells him.
+            ShowMailOnGlass(d);                  // the receipt is a new picture, not the old one with a caption
             Cue(Sfx.Stamp);
             // the last email answered closes nothing by itself -- the page turns to a receipt, and the player
             // closes it. A page that slams shut on the last answer takes the receipt with it.

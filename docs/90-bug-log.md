@@ -4749,3 +4749,59 @@ evidence path`.
 **The rule this bug adds to the project:** a handover is written from **his list first and the code second**. If
 the two disagree, the list wins -- the code is what exists, the list is what was asked for, and the gap between
 them is the work.
+
+---
+
+## BUG-178 -- the inbox was built on the wrong surface, and the player had to point at the monitor
+
+**Reported 2026-12-01, after playing v130.50.** His words, two sentences that are one fault:
+
+> "when inbox is clicked, maybe we should make the monitor switch between inbox and applicant details"
+
+> "why does the page close when looking at another email, maybe the page itself should transition not overlap
+> each other"
+
+**What I built, and why it was wrong.** v130.50 printed the day's mail onto a **sheet** -- `InboxPage.cs`, at the
+letter's own geometry, painted through `PageSurface`, laid over the desk. It passed 44 gates. Every one of them
+asked whether the sheet was correct: the geometry, the wrap, the pagination, the answer pad. **Not one asked
+whether the sheet should exist.** The game already has one thing that is paper (the applicant's letter) and one
+thing that is a screen (the CRT, which prints the applicant's card and the shift's numbers). Mail is not the
+letter, and the desk is where the player's hands are; a sheet over it hid the plate he had just pressed.
+
+**Two symptoms, one cause.** "The page closes when looking at another email" was `InboxPage` being destroyed and
+re-raised at the desk's overlay layer on every turn -- the player saw a page shut and another open. And because
+`DeskBootstrap.OpenInbox` had called `Presenter.Hide()`, closing the sheet was the *only* path that brought the
+applicant back, which is why the two halves of the screen could disagree at all.
+
+**The fix is a deletion, not a move.**
+
+| path | v130.50 | v130.51 |
+|---|---|---|
+| `Game/Desk/InboxPage.cs` | the sheet | **deleted, with its meta** |
+| `Game/Interaction/GameHudObjects.cs` | `PaintPage` had an inbox branch | branch removed; `PaintPage` is for paper again |
+| `Game/Desk/MonitorScreenView.cs` | printed the applicant | `Mail` / `ShowMail(day)` / `ShowingMail`: one tube, two cards |
+| `Game/Desk/InboxGlass.cs` | -- | **new**: the mail painted into the tube's `Color32[]`, 25x11 |
+| `Game/Interaction/DeskBootstrap.cs` | `Presenter.Hide()` on open | `ShowMailOnGlass` from open, close, turn, answer, new day |
+| `Core/Rules/InboxRules.cs` | sheet budget `PageCols/PageRows/PageLines` | sheet budget deleted; the glass's budget is the only one |
+| `Core/Rules/HudRules.cs` | one answer pad at 20, turns at 312..464 | verdicts 20/64/114 (end 160), turns 268/312/390 (end 464) |
+
+**The pagination rule outlived its surface.** `SheetCount` was frozen once an email was answered, because
+answering adds the receipt's rows and a page invented after the fact would appear behind the player. That rule
+was never about paper, so it moved to the glass unchanged -- and on the real content it prints 2 or 3 pages for
+all fifteen templates with no `~MORE` left over.
+
+**The gates this bug adds, and the shape of them.** Two of the eleven new gates assert an **absence**: no file may
+paint the inbox as a sheet, and `PaintPage` may not draw the mail. That is uncomfortable and correct -- the next
+feature (A08, the walk) is the one that would put a page back over the desk. A third gate counts the five places
+`ShowMailOnGlass` must be called. It found six, because the new-day reset was missing when I wrote it: a shift
+starting after an evening of mail would open with yesterday's letterhead on the tube.
+
+**And one self-inflicted lesson, recorded because it is the second time.** The first cut of the "no sheet" gate
+scanned `GameHudObjects.cs` **with its comments included** and fired on the comment that explains why the mail is
+NOT painted there. A gate that prints FAIL for a non-fault trains the player to ignore gates -- v130.49 already
+paid for this once with `| A07`. Every source-scanning gate now strips comments first, and the stripper was run
+against the real file before the gate shipped.
+
+**Rules for the project, from this bug:** a surface is a design decision, not a rendering detail, and it is the
+player's to make -- I built an inbox page because pages were what I had. When he names a surface, the old one is
+**deleted**, not hidden, and a gate is added that fails if it comes back.
