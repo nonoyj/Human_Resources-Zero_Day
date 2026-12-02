@@ -47,7 +47,7 @@ NOT_A_ROOM = {'walker', 'keys'}
 
 
 def floors() -> list:
-    """The floor order, read out of the C# — the same list the game walks."""
+    """The floor order, read out of the C# -- the same list the game walks."""
     src = open(SCRIPT, encoding='utf-8').read()
     m = re.search(r'FloorOrder\s*=\s*\{([^}]*)\}', src, re.S)
     if not m:

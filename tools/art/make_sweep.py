@@ -329,10 +329,13 @@ def database():
     f.frame(ox1 + 2, top - 6, ox1 + 16, bot - 2, 'line')
 
     # the room's plate, fixed to the wall with two brackets so it is IN the room and not floating over it
-    # filled with the WALL's own material, not true black: a black rectangle on a dark bank reads as a UI
-    # element pasted over the scene, which is the same mistake the first version made with a "hanging" sign.
+    # AND THE PLATE: I changed this fill to 'panel' believing black-on-a-dark-bank reads as pasted UI, then
+    # looked at the two side by side at 3x. The 'panel' version MUDDIES -- the plate stops separating from the
+    # trays behind it and stops being a label. What made the first attempt look pasted was never the colour, it
+    # was the plate HAVING NO FIXINGS; the two brackets above are the fix. So the fill stays 'void' and the
+    # brackets stay, and the change is recorded instead of quietly kept.
     px0, px1, py0, py1 = 352, 452, 62, 78
-    f.rect(px0, py0, px1, py1, 'panel')
+    f.rect(px0, py0, px1, py1, 'void')
     f.frame(px0, py0, px1, py1, 'line')
     f.rect(px0 + 6, py0 - 4, px0 + 10, py0 - 1, 'linehi')   # bracket
     f.rect(px1 - 10, py0 - 4, px1 - 6, py0 - 1, 'linehi')   # bracket
