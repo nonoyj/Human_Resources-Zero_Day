@@ -672,7 +672,7 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.67 (A08: the building grows, the records room, the requests -- 400 gates)** | **40,987,032** | `c2c5a9739955ad2e56a033f40846f7e3f75861cca18f962851c125337c1a5ca6` | `16KQPJg6PN1ZEOfoayQ6lYfvTUhTTSvXV` |
+| **v130.67 (A08: the building grows, the records room, the requests -- 400 gates)** | **40,988,580** | `ebc926812a99427734bfd25f49695d0220c4f700d19a8ad62e8ff29d00bcae48` | `1PJc0GcduOnVzipiPSEOWDI3kIYVJyynT` |
 | **v130.55 (rev 10: the plate's own copy of the count, killed and gated)** | **6,442,890** | `ed927a84c75723c9013e1c87bcb38bb924e4c679966f0aadf9d633b320f6709f` | `1loYrmYL5EMou82RU-94IAW61qN-C7Qnk` |
 | v130.54 (rev 9: the mail painted in four inks, 7 new gates) | 6,385,668 | `c8e8568dd96d9dac282b34f0af53ac1f0167128536694c3c34b588033597559b` | `1Cpx5rpOh9RvSSiL8FTBTM2P5vwJaLD6i` |
 | v130.53 (rev 8: the apply fixed, and the fix now reaches the copy that ships) | 6,371,077 | `c7b8104e252739d8321c360d297956361798f279a950c898e9ff0a29f1dbdf6e` | `1quxoa7O3GNQIQoDWorcIXyZOehoOvYPU` |
