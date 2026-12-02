@@ -123,4 +123,4 @@ the smallest change with the largest visible return.
 
 - It does not price anything in rounds. Pricing lives in `docs/92-THE-LEDGER.md` and `orders/05-phases.md`.
 - It does not decide content. A03's day sizes and A22's link tell are his calls.
-- It does not record bugs. `docs/90-bug-log.md` does, and the next free number is **BUG-231**.
+- It does not record bugs. `docs/90-bug-log.md` does, and the next free number is **BUG-232**.

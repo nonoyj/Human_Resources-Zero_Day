@@ -67,6 +67,13 @@ REQUIRED_FIND = [
     ("offers the one variable that fixes it (BUG-226)", "HR0D_ROOT"),
 ]
 
+REQUIRED_CHOICE = [
+    # BUG-231: two zips in Downloads and the launcher silently installs the newest -- while printing a sha256 it
+    # never compares to anything. A superseded bundle must not be picked in silence.
+    ("names every bundle when there is more than one (BUG-231)", "more than one bundle is in that folder"),
+    ("announces the folder it will change, in colour (BUG-229)", "the repo this run will change"),
+]
+
 REQUIRED_WORKDIR = [
     ("derives a working folder and creates it (BUG-223)", "function Get-WorkDir"),
     ("refuses to continue when no folder is writable (BUG-223)", "no writable working folder"),
@@ -117,6 +124,10 @@ def main():
         for name, needle in REQUIRED_GUARDS:
             if needle not in src:
                 problems.append("HANDOVER.ps1 is missing its %s (%r) -- see docs/97" % (name, needle))
+
+        for name, needle in REQUIRED_CHOICE:
+            if needle not in src:
+                problems.append("HANDOVER.ps1 does not do this: %s (%r is absent)" % (name, needle))
 
         for name, needle in REQUIRED_FIND:
             if needle not in src:

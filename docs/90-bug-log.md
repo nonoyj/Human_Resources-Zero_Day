@@ -6279,3 +6279,30 @@ has not verified is a worse check than none.
   Downloads: it must find the zip, apply, build, and print the verdict. That drill is what found this.
 - **Prevention rule:** **one rule, one implementation.** When a path is computed in two places, the second place
   does not inherit the fixes made to the first -- and the one that breaks is always the one nobody re-read.
+
+## BUG-231 -- the launcher printed a sha256 and compared it to nothing
+
+- **Found:** 2026-12-03, by the player asking the simplest possible question: *"Where's the bundle or the
+  powershell command? There's no clarity on last response."* **Severity: P1 -- a whole round was dropped on the
+  floor at the last inch, and the instrument that should have caught it was decorative.**
+- **Symptom, both halves:**
+  1. The reply described a measurement and a picture and **never printed the two things the player acts on** --
+     the bundle's address and the command. He had to ask.
+  2. When he does paste it against a folder that already holds an older zip, `$found | Sort-Object LastWriteTime
+     -Descending | Select-Object -First 1` installs **whichever is newest, silently** -- and the launcher's own
+     `$actual` (the sha256 of the file) was computed and then **never compared with anything**. The number it
+     printed looked like verification and was only a read-out.
+- **Root cause:** the round's deliverable was treated as the *finding* rather than the *paste*. The rule in
+  `orders/02` is that every delivery ends with the command block; it was followed for twenty rounds and then I
+  described a picture instead. And the launcher's guard stopped at "print the hash" because printing feels like
+  checking.
+- **Fix:** more than one bundle in the folder is now **named, with its size and its timestamp**, and the launcher
+  says which one it is about to use and how to override it. The gate `check_handover.py` refuses a launcher that
+  picks in silence.
+- **Regression test:** two presence guards (the multi-bundle warning, and the folder announcement from BUG-229,
+  which had also quietly gone missing from the gate) -- both proven by removing the code and watching the gate
+  fail. The delivery half is enforced by the four-heading format in `orders/02`, and this round is the example in
+  it.
+- **Prevention rule:** **a deliverable is a thing the player can run, not a thing the player can read.** And a
+  number that is printed but never compared is a decoration: every printed hash must be compared to a named hash,
+  or it is not evidence.

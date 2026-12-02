@@ -259,6 +259,16 @@ if (-not $Zip) {
     } else {
         Write-Host "  found none" -ForegroundColor DarkGray
     }
+    # BUG-231: "the newest zip wins" is how a superseded bundle gets installed without anyone noticing -- and
+    # this launcher computed its own sha256 and then compared it to nothing, so the number it printed proved
+    # nothing about which round was installed. If the folder holds more than one, they are named, with times.
+    if ($found.Count -gt 1) {
+        Write-Host "  [warn] more than one bundle is in that folder -- the newest is used, whatever it is:" -ForegroundColor Yellow
+        $found | Sort-Object LastWriteTime -Descending | ForEach-Object {
+            Write-Host ("    {0}  {1} bytes  {2}" -f $_.Name, $_.Length, $_.LastWriteTime.ToString('yyyy-MM-dd HH:mm')) -ForegroundColor Yellow
+        }
+        Write-Host "  If the reply named a different sha256, pass the one you want: -Zip '<full path>'" -ForegroundColor Yellow
+    }
     $Zip = $found | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $Zip -or -not (Test-Path -LiteralPath $Zip)) {
