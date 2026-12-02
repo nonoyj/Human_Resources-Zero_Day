@@ -76,14 +76,18 @@ WINDOW = (52, 71, 116, 128, 1.95, 1.0, 0.35)
 # wall and a second on the floor, both always on, both scaled by roomLevel.
 GLOW_WALL = (240, 120, 330, 150, 1.45, 0.0, 1.0)
 GLOW_FLOOR = (240, 244, 340, 46, 1.30, 0.0, -1.0)
-CLOCK = (404, 40, 54, 38, 1.00, -0.4, 1.0)
+CLOCK = (404, 40, 54, 38, 0.00, -0.4, 1.0)   # BUG-236: no clock sprite exists; the face is painted
 WALL_SHARE = 0.72   # LightRig.WallShare: the share a WOOD-plane source keeps above the desk line
 KEY_FADER = 0.90    # LightRig.KeyFader: a fader over the two switched sources (tube + lamp)
-GLOW_WALL = (240, 140, 340, 112, 1.10)   # LightRig.GlowWall* -- the room's fill on the wall, always on
+GLOW_WALL = (150, 118, 330, 190, 1.10)   # LightRig.GlowWall* -- the room's fill, ANCHORED AT THE WINDOW (v130.66)
 GLOW_FLOOR = (240, 250, 340, 40, 0.00)   # LightRig.GlowFloor* -- named, ships at zero (measured off)
 # WHICH PLANE A SOURCE LIVES ON (LightRig.LightsTheWood): the three that lie on the wood lose WALL_SHARE of
 # themselves above the desk's far edge; the window, the clock and the room's fill are already on the wall.
 WOOD_PLANE = ('bounce', 'tube', 'tube_spill', 'cone', 'pool')
+# THE EMITTER IS NOT LIT (v130.66): the window's painted glass -- sky, moon, skyline -- takes no light, because
+# it is where the room's key comes FROM. Painting it is "glazing the light source", which reads as a stain.
+WINDOW_GLASS = (28, 6, 193, 149)
+SHAFT = (110, 189, 140, 110, 0.90)   # LightRig: LightKind.Shaft -- the ONLY path the key takes into the room
 _CANDIDATES = {}
 
 
@@ -102,6 +106,7 @@ def desk_sources(candidate):
         (444, 116, 66, 46, 0.90, 'cone', 'lamp'),
         (390, 205, 120, 40, 1.60, 'pool', 'lamp'),
         (404, 40, 54, 38, 1.00, 'clock', None),
+        (SHAFT[0], SHAFT[1], SHAFT[2], SHAFT[3], SHAFT[4], 'shaft', None),
         (GLOW_WALL[0], GLOW_WALL[1], GLOW_WALL[2], GLOW_WALL[3], GLOW_WALL[4], 'glow_wall', None),
         (GLOW_FLOOR[0], GLOW_FLOOR[1], GLOW_FLOOR[2], GLOW_FLOOR[3], GLOW_FLOOR[4], 'glow_floor', None),
     ]
@@ -155,13 +160,53 @@ def _contribution(src, x, y):
     return strength * (1.0 - d) ** 0.5
 
 
+# WHICH SOURCES LIE ON THE WOOD'S PLANE -- LightRig.LightsTheWood, by name. Written as a set of the tuples
+# themselves so a source cannot be on the wood in one place and on the wall in another.
+def _is_wood(src):
+    return src in (TUBE_CORE, TUBE_SPILL, LAMP_POOL, LAMP_BOUNCE)
+
+
+def inside_shaft(x, y):
+    """LightRig.InsideShaft -- a TRAPEZOID from the sill, not a halo around the frame."""
+    if y < 149:
+        return False
+    half = 82 + (y - 149) * 55 // 100
+    return abs(x - 110) <= half
+
+
+def _at(src, x, y):
+    """`_contribution` WITH THE PLANE RULE APPLIED, exactly as LightRig.SumAt does it.
+
+    The twin used to omit this entirely: it lit the WALL with the full strength of the tube's pool and the
+    lamp's bounce, which LightRig discounts to WallShare (0.72) above the desk line. Every wall number this
+    preview printed before v130.66 was up to 39% too bright, which is why a fill that measures 0.30 in the rig
+    still painted visible patches here.
+    """
+    c = _contribution(src, x, y)
+    if c <= 0.0:
+        return 0.0
+    if y < DESK_ROW + 2 and _is_wood(src):
+        c *= WALL_SHARE
+    return c
+
+
 def steps_at(x, y, tube, lamp):
     """LightRig.LightAt: every source ADDS, then one floor and one clamp to LEVELS."""
-    total = _contribution(WINDOW, x, y) + _contribution(CLOCK, x, y)
+    # v130.66: the GLOW sources were missing from this sum, so the twin lit the room with six of the rig's
+    # eight and the picture could never show the room fill -- the same class of fault as BUG-232 (a twin
+    # reciting numbers instead of reading them). All eight, in ForDesk's order.
+    if WINDOW_GLASS[0] <= x <= WINDOW_GLASS[2] and WINDOW_GLASS[1] <= y <= WINDOW_GLASS[3]:
+        return 0                      # LightRig.SumAt: the emitter is not lit (v130.66)
+    # LightRig.SumAt: what comes THROUGH THE GLASS travels the shaft; a practical lights where it stands.
+    shaft_ok = inside_shaft(x, y)
+    total = _at(SHAFT, x, y)
+    if shaft_ok:
+        total += _at(WINDOW, x, y) + _at(GLOW_WALL, x, y) + _at(GLOW_FLOOR, x, y)
+    total += _at(CLOCK, x, y)
     if tube:
-        total += _contribution(TUBE_CORE, x, y) + _contribution(TUBE_SPILL, x, y)
+        total += _at(TUBE_CORE, x, y) + _at(TUBE_SPILL, x, y)
     if lamp:
-        total += _contribution(LAMP_CONE, x, y) + _contribution(LAMP_POOL, x, y) + _contribution(LAMP_BOUNCE, x, y)
+        total += _at(LAMP_CONE, x, y) + _at(LAMP_POOL, x, y) + _at(LAMP_BOUNCE, x, y)
     if total <= 0.0:
         return 0
     return min(LEVELS, int(total))
@@ -183,6 +228,8 @@ def apply(img: Image.Image, tube: float, lamp: float, dither=True, skip=None) ->
         for x in range(w):
             if skip is not None and skip[0] <= x < skip[2] and skip[1] <= y < skip[3]:
                 continue                      # the applicant: drawn, never lit
+            if WINDOW_GLASS[0] <= x <= WINDOW_GLASS[2] and WINDOW_GLASS[1] <= y <= WINDOW_GLASS[3]:
+                continue                      # the window: the emitter, kept exactly as painted
             n = steps_at(x, y, tube_on, lamp_on)
             # the fractional part is a 1-in-32 dither, exactly as the renderer draws it -- without it a
             # brightness under one whole step is invisible (BUG-053), which is how four rounds of "nothing

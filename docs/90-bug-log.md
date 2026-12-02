@@ -6372,3 +6372,46 @@ has not verified is a worse check than none.
 - **Fix:** `LightRigTests.desk_has_lamp_too` now asserts the desk's count **by kind** (two `Glow` fills, eight
   sources), so the two rooms can never be confused by a count again.
 - **Prevention rule:** a console line says WHICH ROOM it is talking about.
+
+## BUG-236 -- the rig had a light for a clock nobody draws, shining on bare wall
+
+**Found:** v130.66, while measuring what "lit" means for the window gate. The gate flagged a 240-luma pixel at
+(209,27) as "a lit pixel brighter than the window". It is not lit: it is the **painted bezel of the wall clock**,
+which is part of `office_M0.png`.
+
+- **What was wrong:** `desk_layout.json` places **seven** layers -- background, monitor, document, applicant, lamp,
+  desk_slab, desk -- and **not one of them is a clock**. The room's clock is PAINTED into the background painting at
+  x196..222, y12..44. The rig nevertheless carried `LightKind.Clock` at **(404, 40)** with strength **1.0**, a 54x38
+  ellipse: a light source shining on empty wall 190 px to the right of a clock it could not possibly reach. Its own
+  comment claimed it kept "the wall around it" a step brighter, which is exactly what it did -- to the wrong wall.
+- **Fix:** strength **0.0**. The source is kept, because `LightKind.Clock` is a name the tests and the HUD look up
+  (`Find(LightKind.Clock) != null`), and deleting it would break a lookup to fix a picture.
+- **Gate:** `the_clock_source_lights_nothing` -- strength must stay <= 0 until somebody actually draws the clock as a
+  sprite and places it in the layout.
+- **Prevention rule:** **a source exists because something is DRAWN.** If no layer, sprite or code path puts a thing
+  on the canvas, there is nothing for its light to land on, and the source is a lamp pointed at a wall. Before adding
+  a kind, name the layer it lights.
+
+## BUG-237 -- "copy the menu" was never a gate, and its reference had been stale since v130.11
+
+**Found:** v130.66. The round's required proof is `python3 tools/art/make_menu_composite.py` followed by an empty
+`git diff art/kit/reference/`. This round produced **18398 changed pixels**. The round's own change could not have
+caused it: a HEAD render and this tree's render differ by **0 px**.
+
+- **What was wrong:** the committed reference `art/kit/reference/menu_v119_1x.png` was last written in **v119.4**
+  (commit `a60e36e`), and the painter that draws it changed after that. Bisected: rendering the tree at **v130.11**
+  (`6bc4353`, "the lamp's halo is its own switchable CASF") already differs from the committed reference by 18291 px.
+  So for ~55 versions the proof step compared the current painter against a picture drawn by older code, found no
+  difference, and reported "the menu is byte-identical". **A stale reference cannot fail; it can only be believed.**
+  It was never a gate at all -- just a paste somebody ran by eye and read optimistically.
+- **Fix, in two parts:**
+  1. `tools/check_menu_copy.py` -- a real gate. It renders, compares **against HEAD's blob** (not the working file,
+     which the painter overwrites in place -- the first version of this gate compared a render against itself and
+     would have blessed the stale reference), and names which cause is true: the painter moved this round, or the
+     reference went stale in an earlier one. `--update` accepts a render, and says out loud that it must be its own
+     commit.
+  2. The reference was refreshed in **its own commit** (`v130.66: refresh the front door's reference...`), so the
+     gate starts from a true baseline instead of a three-month-old one.
+- **Wired:** `orders/HANDOVER.ps1` runs it as the **sixth** document gate, so every future log prints it.
+- **Prevention rule:** **a proof that is a command somebody retypes is not a proof.** If a round's acceptance says
+  "run X and see an empty diff", then X belongs in the handover with an exit code.

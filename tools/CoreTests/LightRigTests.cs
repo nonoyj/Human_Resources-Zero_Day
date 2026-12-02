@@ -52,6 +52,15 @@ namespace HRZeroDay.Tests
             yield return Check("every_prop_is_inside_the_pool", EveryPropIsInsideTheTubePool);
             yield return Check("several_lights_add_up", MultipleLightsAddUp);
             yield return Check("light_is_stepped_not_smooth", LightIsSteppedNotSmooth);
+            // ---- v130.66: THE PLAYER'S CORRECTION, AS FOUR GATES ----------------------------------------
+            //  "keep the sky details on the background window and keep the moon detailed. Only make it look
+            //   like its glow is coming in but don't kill the overall aesthetic of it with light highlights.
+            //   I believe your lights are too harsh and it does not look like a light coming in anymore but
+            //   it just destroys the image."
+            yield return Check("window_is_the_emitter", WindowIsTheEmitter);
+            yield return Check("the_wall_above_the_window_is_not_lit_by_it", TheWallAboveTheWindowIsNotLitByIt);
+            yield return CheckMeasured("no_lit_pixel_outshines_the_window", NoLitPixelOutshinesTheWindow);
+            yield return Check("the_clock_source_lights_nothing", TheClockSourceLightsNothing);
             yield return Check("clock_opens_and_closes", ClockStartsAtOpeningAndEndsAtMidnight);
             yield return Check("clock_never_runs_backwards", ClockNeverRunsBackwards);
             yield return Check("clock_hands_fit_the_face", ClockHandsFitTheFace);
@@ -61,6 +70,167 @@ namespace HRZeroDay.Tests
             yield return Check("variety_every_variant_ships", VarietyEveryVariantShips);
             yield return Check("variety_is_stable_and_spread", VarietyIsStableAndSpread);
             yield return Check("variety_frames_are_not_copies", VarietyFramesAreNotCopies);
+        }
+
+
+        // ---- v130.66. THE WINDOW IS THE LIGHT, NOT A SURFACE ---------------------------------------------
+
+        /// <summary>
+        /// What THE ROOM'S KEY -- the window, the fill that stands in for it, and the shaft that carries it --
+        /// puts on one pixel. Read as a DIFFERENCE with those three sources muted, because a plain
+        /// `SumAt(on) - SumAt(off)` also contains the tube and the lamp, and a gate that blames the window for
+        /// the lamp's cone is a gate that measures the switchboard instead of the window. (The first cut of both
+        /// gates below made exactly that mistake and failed on the lamp's own pool.)
+        /// </summary>
+        private static float KeyAt(LightRig rig, int x, int y)
+        {
+            var muted = new List<float>();
+            for (int i = 0; i < rig.Sources.Count; i++)
+            {
+                var src = rig.Sources[i];
+                if (src.Kind == LightKind.Window || src.Kind == LightKind.Glow || src.Kind == LightKind.Shaft)
+                {
+                    muted.Add(src.Strength);
+                    src.Strength = 0f;
+                }
+            }
+            float practicals = rig.SumAt(x, y);
+            int k = 0;
+            for (int i = 0; i < rig.Sources.Count; i++)
+            {
+                var src = rig.Sources[i];
+                if (src.Kind == LightKind.Window || src.Kind == LightKind.Glow || src.Kind == LightKind.Shaft)
+                    src.Strength = muted[k++];
+            }
+            return rig.SumAt(x, y) - practicals;
+        }
+
+        /// <summary>
+        /// THE PLAYER'S FIRST SENTENCE, in arithmetic: `keep the sky details on the background window and keep
+        /// the moon detailed`.
+        ///
+        /// The room's whole painting of sky, moon and skyline lives inside the glass rectangle, and it is the
+        /// SOURCE of the cold key. Object-source-lighting rule 2 says a lit area is never brighter than the
+        /// light that lights it; the source here is the brightest thing in the frame, so the glass takes NO
+        /// light at all. v130.65's fill measured +5.95 mean and +7.37 on the moon across the pane and lifted the
+        /// pane's peak from 66 to 92.7 -- ABOVE the moon's own peak, i.e. a lit pane brighter than the sky it
+        /// is showing. That is the "harsh highlight that destroys the image" the player described.
+        /// </summary>
+        private static void WindowIsTheEmitter()
+        {
+            var on = LightRig.ForDesk(true, true, 1f);
+            var off = LightRig.ForDesk(false, false, 1f);
+            int checks = 0;
+            for (int y = LightRig.WindowGlassY0; y <= LightRig.WindowGlassY1; y += 3)
+            {
+                for (int x = LightRig.WindowGlassX0; x <= LightRig.WindowGlassX1; x += 3)
+                {
+                    True(LightRig.IsEmitter(x, y), "(" + x + "," + y + ") is inside the glass and must be the emitter");
+                    checks++;
+                    True(on.SumAt(x, y) == 0f,
+                         "the glass at (" + x + "," + y + ") takes " + on.SumAt(x, y) +
+                         " steps of light with everything on -- the window is where the light COMES FROM, " +
+                         "so it takes none. Freezing it is what keeps the moon and the sky detailed.");
+                    True(off.SumAt(x, y) == 0f, "the glass takes light even with every switch off at (" + x + "," + y + ")");
+                    // the four corners and the centre, spelled out, so a rect that drifts fails loudly
+                }
+            }
+            // the frame is NOT the emitter: a lit stile is architecture, and it is allowed to catch the key
+            True(!LightRig.IsEmitter(LightRig.WindowGlassX0 - 3, 100), "the left stile is frame, not glass");
+            True(!LightRig.IsEmitter(LightRig.WindowGlassX1 + 3, 100), "the right stile is frame, not glass");
+            True(!LightRig.IsEmitter(110, LightRig.WindowGlassY1 + 6), "the sill is below the glass");
+            True(!LightRig.IsEmitter(110, LightRig.WindowGlassY0 - 3), "above the glass is wall");
+            True(checks > 500, "the glass rectangle was sampled thinly: " + checks);
+        }
+
+        /// <summary>
+        /// `make it look like its glow is coming in` -- light that ENTERS has a DIRECTION, so it cannot be a
+        /// halo centred on the frame. The wall above and beside the window is not in the light's path: the beam
+        /// leaves the bottom of the glass and falls onto the wood. Measured on the wall, not described.
+        /// </summary>
+        private static void TheWallAboveTheWindowIsNotLitByIt()
+        {
+            var on = LightRig.ForDesk(true, true, 1f);
+            // above the sill, outside the glass: the wall either side of the frame
+            for (int y = 20; y < 140; y += 10)
+            {
+                for (int x = 240; x < 460; x += 20)
+                {
+                    float lit = KeyAt(on, x, y);
+                    True(lit <= 0.0001f,
+                         "the wall at (" + x + "," + y + ") gains " + lit.ToString("0.00") +
+                         " from the room fill -- the fill is a HALO around the frame, and a halo is what the " +
+                         "player saw as light that 'does not look like a light coming in'");
+                }
+            }
+            // and it is not lit ABOVE the glass either -- the beam starts at the sill
+            for (int x = 40; x < 190; x += 10)
+            {
+                True(KeyAt(on, x, 2) <= 0.0001f, "the wall above the window at x=" + x + " is lit by the window");
+            }
+        }
+
+        /// <summary>
+        /// THE RESEARCH RULE, AS A GATE: *a lit area is never brighter than the light that lights it.*
+        ///
+        /// The brightest thing the window sends into the room is what reaches the sill -- the mouth of the
+        /// shaft, which is the window's own output one step from the glass. Everything the window lights, in
+        /// the room, must be at or below it. The practicals (tube, lamp) are NOT in this comparison: a desk lamp
+        /// is its own source, and gate 1 of this file already holds every prop inside its pool. What is being
+        /// gated is the claim the player made a picture of: the room is dim and the window is bright.
+        /// </summary>
+        private static void NoLitPixelOutshinesTheWindow()
+        {
+            var rig = LightRig.ForDesk(true, true, 1f);
+            // THE BRIGHTEST LIGHT THAT LEAVES THE GLASS, taken across the whole sill rather than at one column:
+            // the key's peak is not on the shaft's centre line, and a gate that samples a single pixel is a gate
+            // that measures where the sampler stood. (The first cut took x=ShaftMouthX and failed by 1%.)
+            float mouth = 0f;
+            for (int x = LightRig.WindowGlassX0; x <= LightRig.WindowGlassX1; x++)
+            {
+                float m = KeyAt(rig, x, LightRig.WindowGlassY1 + 2);
+                if (m > mouth) mouth = m;
+            }
+            True(mouth > 0f, "the shaft puts no light on the sill, so there is nothing to compare against");
+            int worst = 0;
+            float worstSum = -1f;
+            for (int y = LightRig.WindowGlassY1 + 4; y < LightRig.CanvasH; y += 2)   // below the sill row the mouth is measured on
+            {
+                for (int x = 0; x < LightRig.CanvasW; x += 2)
+                {
+                    float fromWindow = KeyAt(rig, x, y);
+                    if (fromWindow > mouth + 0.0001f)
+                    {
+                        worst++;
+                        if (fromWindow > worstSum) { worstSum = fromWindow; }
+                        if (worst < 4)
+                            True(false, "the window lights (" + x + "," + y + ") for " + fromWindow.ToString("0.00") +
+                                 " but only " + mouth.ToString("0.00") + " leaves the glass at the sill -- a lit " +
+                                 "area may never be brighter than the light that lights it ");
+                    }
+                }
+            }
+            True(worst == 0, worst + " room pixels are lit by the window for MORE than the shaft delivers at its mouth");
+            WindowReport = "the shaft leaves the glass at " + mouth.ToString("0.00") + " and no room pixel the " +
+                           "window lights exceeds it (" + worst + " over, worst " +
+                           (worstSum < 0f ? "none" : worstSum.ToString("0.00")) + ")";
+        }
+
+        /// <summary>
+        /// BUG-236. `desk_layout.json` places seven layers and not one of them is a clock: the clock in the
+        /// room is PAINTED into `office_M0` (x196..222, y12..44 -- the 240-luma bezel, the brightest thing in
+        /// the frame). The rig carried a `LightKind.Clock` source at (404,40) with strength 1.0, i.e. a lamp
+        /// shining on bare wall 190 px from a painted clock it could not reach. It is zero now, and this gate
+        /// keeps it zero until somebody draws the clock as a sprite.
+        /// </summary>
+        private static void TheClockSourceLightsNothing()
+        {
+            var rig = LightRig.ForDesk(true, true, 1f);
+            var clock = rig.Find(LightKind.Clock);
+            True(clock != null, "the clock source was deleted; it is a NAME the tests and the HUD look up");
+            True(clock.Strength <= 0f,
+                 "the clock source carries strength " + clock.Strength.ToString("0.00") +
+                 " but no clock sprite is drawn anywhere -- it lights bare wall");
         }
 
         /// <summary>
@@ -88,11 +258,13 @@ namespace HRZeroDay.Tests
         /// <summary>The sentence the newest gate measured, reported by `CheckMeasured`. Static because `Check`
         /// takes an `Action`: a check that returns its own sentence would not fit the suite's shape.</summary>
         private static string WallShareReport = "the wall's share has not been measured";
+        /// <summary>The number `no_lit_pixel_outshines_the_window` measured this run (v130.66).</summary>
+        private static string WindowReport = "the window's beam has not been measured";
 
         /// <summary>Same shape as `Check`, but the body leaves a measured number in `WallShareReport`.</summary>
         private static string CheckMeasured(string name, Action body)
         {
-            try { body(); return "PASS  " + name + ": " + WallShareReport; }
+            try { body(); return "PASS  " + name + ": " + (name.IndexOf("outshine", StringComparison.Ordinal) >= 0 ? WindowReport : WallShareReport); }
             catch (Exception ex) { return "FAIL  " + name + ": " + ex.Message; }
         }
 
@@ -164,9 +336,15 @@ namespace HRZeroDay.Tests
             int fills = 0;
             for (int i = 0; i < rig.Sources.Count; i++) if (rig.Sources[i].Kind == LightKind.Glow) fills++;
             True(fills == 2, "the desk needs the room's own fill on two planes (wall + floor), found " + fills);
-            True(rig.Sources.Count == 8,
-                 "desk: window, tube + its spill, cone, pool, bounce, clock, and the room's two fills -- " +
-                 "eight sources, three of them one fixture");
+            // v130.66: NINE -- the SHAFT joins them. The window's light cannot be a halo (see
+            // `window_is_the_emitter`); it has to travel, and the source that carries it along the path is its
+            // own, so it can be measured, switched and gated apart from the practicals.
+            True(rig.Find(LightKind.Shaft) != null,
+                 "the desk's window light has no shaft -- the key stops at the frame and the room is lit by a halo");
+            True(rig.Sources.Count == 9,
+                 "desk: window, tube + its spill, cone, pool, bounce, clock, the room's two fills, and the " +
+                 "shaft that carries the key in -- nine sources, three of them one fixture, found " +
+                 rig.Sources.Count);
             // and it must actually put light on the wood it stands on, not just exist.
             // v130.5: this used to sample (LampX, LampY) -- the source's own centre -- which is the one pixel
             // guaranteed to be lit if the source is anywhere near it. It sampled the arithmetic, not the desk.

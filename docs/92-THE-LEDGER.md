@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.65 -- 2026-12-03.
+**Last updated:** v130.66 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,43 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.66 -- THE WINDOW IS THE LIGHT, NOT A SURFACE (his correction, measured)
+
+**A picture change, not a feature: the way the room is lit. No new content, no new mechanic.**
+
+You approved v130.65 with one against: *"keep the sky details on the background window and keep the moon detailed.
+Only make it look like its glow is coming in but don't kill the overall aesthetic of it with light highlights. I
+believe your lights are too harsh and it does not look like a light coming in anymore but it just destroys the
+image."* You were right, and it came with a number: the rig was lighting the glass to **92.7 luma** while the
+brightest thing in the painting -- the moon -- peaks at **66**. Lit brighter than its own light source.
+
+| the pane's own art | mean | distinct luma | peak |
+|---|---|---|---|
+| as painted | 16.52 | 10 | 65.9 |
+| v130.65 | 22.47 | 14 | **92.7** |
+| v130.66 | **16.52** | **10** | **65.9** |
+
+**9621 of 23904 pane pixels (40.2%) were being repainted; now 0.** The moon's values were {33, 39, 66} and the rig
+was painting a fourth into it.
+
+| what changed | why |
+|---|---|
+| the glass takes NO light, from any source | the window is the emitter; OSL rule 2 -- a lit area is never brighter than its light |
+| the key travels along a **shaft** (trapezoid from the sill), not a halo | "make it look like its glow is coming in" -- a halo says "this is bright", a shaft says "it came from there" |
+| the wall above and beside the frame is not lit by the key | measured **+0.03**; the light does not gather where it cannot fall |
+| `LightKind.Shaft` lands the light on the wood | **+8.21** under the window, +3.48 on the floor, where the ramp is dense enough to read |
+| **BUG-236**: the clock source went to 0 | no clock sprite exists -- it was lighting bare wall 190 px from the painted clock |
+| **BUG-237**: `check_menu_copy.py`, a sixth document gate | "copy the menu" was a paste run by eye against a reference stale since v130.11 |
+
+**Gates added (each proven able to fail):** `window_is_the_emitter`, `the_wall_above_the_window_is_not_lit_by_it`,
+`no_lit_pixel_outshines_the_window` (prints *"the shaft leaves the glass at 3.35 and no room pixel the window lights
+exceeds it"*), `the_clock_source_lights_nothing`.
+
+**Suite:** 393 PASS, 0 FAIL. **Menu:** the painter was not touched (a HEAD render and this tree differ by 0 px); the
+reference was refreshed in its own commit, so the check means something again.
+
+Proof: `proof/A12b-window-light.png`. Research and measurements: `docs/101-the-window-is-the-light.md`.
 
 ### v130.65 -- A12: THE CONSISTENCY SWEEP, AND 88 SPRITES NOBODY DRAWS
 

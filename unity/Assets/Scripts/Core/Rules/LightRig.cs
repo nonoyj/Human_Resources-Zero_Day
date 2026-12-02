@@ -55,6 +55,12 @@ namespace HRZeroDay.Core.Rules
         /// <summary>The lamp's CONE, painted on the wall behind it: what an observer sees leaving the shade.
         /// It lights no object -- see `LampConeIsSeenNotLanded`.</summary>
         LampCone = 5,
+        /// <summary>
+        /// THE SHAFT: the light that has LEFT the window and is falling across the room. Not a halo around the
+        /// pane -- a CONE whose mouth is the bottom edge of the glass and whose body widens as it travels down
+        /// and right, which is the only shape that reads as "coming in" rather than "glowing out".
+        /// </summary>
+        Shaft = 9,
         /// <summary>The lamp's POOL, painted on the wood: the hot spot where the shade points, plus its
         /// shadow. This is the source that answers "the lamp must change the objects around it".</summary>
         LampPool = 6,
@@ -200,6 +206,61 @@ namespace HRZeroDay.Core.Rules
             return kind == LightKind.Tube || kind == LightKind.LampPool || kind == LightKind.LampBounce;
         }
 
+        // ---- THE WINDOW IS THE LIGHT, NOT A SURFACE (v130.66, the player's correction) ----------------
+        /// The window's glass, in canvas px: the room's painting has its night sky, its hazy moon and its
+        /// skyline here, and it is the SOURCE of the cold key -- `WindowX/Y` is that key's centre.
+        /// The rect is READ OFF `art/kit/backgrounds/office_M0.png`, not guessed: stiles x<=27 and x>=194, sill
+        /// rows 150..157, so the glass is x28..193, y6..149. The moon is a 25x25 haze at x132..156, y21..45
+        /// (halo 39, core 33, peak 66); the sky bands are 15 and 26; the skyline is 11 / 5 / 39.
+        ///
+        /// THE PLAYER'S SENTENCE, and it is a rule of painting, not a preference:
+        ///     "keep the sky details on the background window and keep the moon detailed. Only make it look
+        ///      like its glow is coming in but don't kill the overall aesthetic of it with light highlights.
+        ///      I believe your lights are too harsh and it does not look like a light coming in anymore but it
+        ///      just destroys the image."
+        ///
+        /// He is describing the classic object-source-lighting failure: paint the object that EMITS, and you
+        /// glaze the emitter with a translucent wash of its own light, which reads as a stain and flattens every
+        /// value in the painting. OSL rule 2 says the opposite -- a lit area is never brighter than the light
+        /// that lights it, and the source is the brightest thing in the frame. So the glass takes NO light at
+        /// all: not a step, not a dither.
+        public const int WindowGlassX0 = 28, WindowGlassY0 = 6, WindowGlassX1 = 193, WindowGlassY1 = 149;
+
+        /// <summary>True inside the window's painted glass -- where the room's own key comes FROM.</summary>
+        public static bool IsEmitter(int px, int py)
+        {
+            return px >= WindowGlassX0 && px <= WindowGlassX1 && py >= WindowGlassY0 && py <= WindowGlassY1;
+        }
+
+        /// THE SHAFT'S MOUTH AND ITS REACH, read off the glass: the pane's bottom edge is row 149 and its
+        /// centre column is 110, so the light starts as a band on the sill and widens as it falls.
+        public const int ShaftMouthX = 110, ShaftMouthY = 149, ShaftMouthHalf = 82;
+
+        /// <summary>
+        /// IS THIS PIXEL INSIDE THE SHAFT? A TRAPEZOID, not an ellipse.
+        ///
+        /// WHY A TRAPEZOID. The rig's every other source is an ellipse, and an ellipse around the window is a
+        /// HALO: it lights the wall as much as the room, and because the wall's ramp is sparse (15 / 26 / 39 /
+        /// 66 -- a single step is +39% luma) the dither turns it into a field of bright dots. That is what the
+        /// player called "too harsh and it does not look like a light coming in any more". Light that ENTERS
+        /// does not gather in a halo around the frame: it travels. So the shaft is bounded by two lines that
+        /// leave the frame's bottom corners and spread as they go down, and by nothing above the sill -- the
+        /// wall above the window is not lit by the window.
+        ///
+        /// The spread is 0.55 px of half-width per row travelled, which puts the far edge at x~260 where the
+        /// wood's own pool takes over: the beam meets the pool, which is how a room reads as lit from one
+        /// source.
+        /// </summary>
+        public static bool InsideShaft(int px, int py)
+        {
+            if (py < ShaftMouthY) return false;                  // above the sill: not in the path
+            int spread = (py - ShaftMouthY) * 55 / 100;
+            int half = ShaftMouthHalf + spread;
+            int dx = px - ShaftMouthX;
+            if (dx < 0) dx = -dx;
+            return dx <= half;
+        }
+
         /// <summary>
         /// The room's own fill, and the reason the wall read as black (A11, v130.64).
         ///
@@ -210,7 +271,11 @@ namespace HRZeroDay.Core.Rules
         /// under 3%. This is that fill: one wide, weak, always-on ellipse over the wall, and one over the floor
         /// in front of the desk, so darkness has somewhere to come from other than an un-liftable colour.
         /// </summary>
-        public const int GlowWallX = 240, GlowWallY = 140, GlowWallRx = 340, GlowWallRy = 112;
+        /// A11.1 (v130.66): the fill is no longer a blob centred on the room -- it is ANCHORED AT THE WINDOW and
+        /// falls off AWAY from it, which is what "light coming in" means. A centred fill lights every wall
+        /// equally and reads as a fog; a window-anchored one has a direction, and the direction is the story:
+        /// the room is dark because the only key is the street outside.
+        public const int GlowWallX = 150, GlowWallY = 118, GlowWallRx = 330, GlowWallRy = 190;
         public const float GlowWallStrength = 1.10f;
         /// <summary>
         /// The wall fill's own centre is high on the wall and its bottom rim stops ABOVE the desk line (row
@@ -319,6 +384,12 @@ namespace HRZeroDay.Core.Rules
         public const float LampBounceStrength = 1.15f * KeyFader;
 
         // clock (v130): the new wall clock, upper right of the wall, above the tube.
+        /// THE CLOCK LIGHTS NOTHING (v130.66, BUG-236). This source sat at (404,40) and carried strength 1.0.
+        /// `desk_layout.json` places SEVEN layers and none of them is a clock: the room's clock is PAINTED into
+        /// `office_M0` at x196..222, y12..44 (that is the 240-luma bezel -- the brightest thing in the frame,
+        /// and an EMITTER, so nothing may brighten it). The rig therefore had a lamp shining on a patch of bare
+        /// wall 190 px away from a painted clock it could not touch. Its strength is now 0 and the source stays,
+        /// because `LightKind.Clock` is still the NAME of the clock's own light and the tests assert it exists.
         public const int ClockX = 404, ClockY = 40, ClockRx = 54, ClockRy = 38;
 
         // glow: the room's floor bounce. Wide, weak, always on -- it is what stops black.
@@ -492,12 +563,21 @@ namespace HRZeroDay.Core.Rules
             // part, so a source under 1.0 shows nothing except a one-in-thirty-two dither. The clock reads
             // because the room is dark and its face is bright, not because of this source -- but if the source
             // stays in the list it has to do its job. One whole step, and the wall around it gains a step.
+            // v130.66 (BUG-236): STRENGTH ZERO. There is no clock sprite in `desk_layout.json` -- the face is
+            // painted into the background and the source sat 190 px away from it, brightening bare wall. Zero,
+            // and the source stays named so `Find(LightKind.Clock)` still answers.
             rig.Sources.Add(new LightSource(LightKind.Clock, ClockX, ClockY, ClockRx, ClockRy,
-                                            1.0f, -0.4f, 1f, true));
+                                            0f, -0.4f, 1f, true));
             // THE ROOM'S OWN FILL (A11, v130.64). Always on, never switched: it is the answer to "the room
             // behind the person is black", and it is the one source a night tint can still scale through
             // `roomLevel` once A12 lands. Two planes, because a room has two: the wall the applicant is
             // photographed against, and the floor in front of the desk.
+            // THE SHAFT (v130.66). Anchored on the sill and reaching down onto the wood, where the ramp is
+            // dense enough for a step to read as light. Its strength is under one whole step ON PURPOSE: the
+            // first step on the wood is wood_1 -> wood_2, +12 luma out of 28, so a shaft worth 0.9 sits at the
+            // edge of visible and a shaft worth more than 1 paints a slab.
+            rig.Sources.Add(new LightSource(LightKind.Shaft, ShaftMouthX, ShaftMouthY + 40, 140, 110,
+                                            0.90f * roomLevel, 0, 1, false));
             rig.Sources.Add(new LightSource(LightKind.Glow, GlowWallX, GlowWallY,
                                             GlowWallRx, GlowWallRy,
                                             GlowWallStrength * roomLevel, 0f, 1f, true));
@@ -546,6 +626,10 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public float SumAt(int px, int py)
         {
+            // THE EMITTER IS NOT LIT (v130.66). The window's glass is where this room's key comes from, so it
+            // takes no light from anything -- otherwise the rig paints over the sky, the moon and the skyline
+            // that the player asked to keep. One rule, read by the renderer, the twin and every test alike.
+            if (IsEmitter(px, py)) return 0f;
             float sum = 0f;
             bool above = py < DeskRow + 2;
             for (int i = 0; i < Sources.Count; i++)
@@ -553,6 +637,12 @@ namespace HRZeroDay.Core.Rules
                 var src = Sources[i];
                 float c = src.Contribution(px, py);
                 if (c <= 0f) continue;
+                // THE WINDOW'S LIGHT TRAVELS ALONG THE SHAFT (v130.66). Only what COMES THROUGH THE GLASS is
+                // bounded by it: the window's own key and the room fill that stands in for it. A practical --
+                // the tube, the lamp -- lights where it STANDS, and must never be re-routed through the window's
+                // beam. (The first cut of this gate applied to every source and put out the lamp's pool.)
+                if ((src.Kind == LightKind.Window || src.Kind == LightKind.Glow) && !InsideShaft(px, py))
+                    continue;
                 if (above && LightsTheWood(src.Kind)) c *= WallShare;
                 sum += c;
             }
