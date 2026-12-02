@@ -45,6 +45,16 @@ REQUIRED_GUARDS = [
 ]
 
 
+# BUG-222: a launcher that only works on Windows cannot be TESTED, and what cannot be tested is not checked.
+# Three assumptions have each broken a run: an environment variable that is empty off Windows, a backslash path
+# handed to a native program, and a hardcoded user folder. All three are mechanical and all three are refused here.
+PORTABILITY = [
+    (r"\$env:TEMP", "$env:TEMP is empty outside Windows -- ask [System.IO.Path]::GetTempPath() instead"),
+    (r"\$env:USERPROFILE\\Downloads", "a hardcoded \\Downloads path -- use [Environment]::GetFolderPath('UserProfile')"),
+    (r"-project\s+tools\\", "a backslash path handed to dotnet -- native programs want tools/CoreTests"),
+    (r"dotnet\s+build\s+-c\s+Release\s+tools\\", "a backslash path handed to dotnet build"),
+]
+
 PLAN_ENTRIES = 10          # BUG-220: the plan must LIST the work, not merely mention a variable
 
 
@@ -92,6 +102,12 @@ def main():
                 problems.append("HANDOVER.ps1 is missing its %s (%r) -- see docs/97" % (name, needle))
 
         plan_problem(src, problems)
+
+        # only CODE counts -- the comment above line 217 names `$env:TEMP` precisely because it was the fault.
+        srccode = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
+        for pattern, why in PORTABILITY:
+            if re.search(pattern, srccode):
+                problems.append("HANDOVER.ps1 assumes this machine: %s (BUG-222)" % why)
 
     # every other runnable script in orders/ is a second handover waiting to be run
     others = [f for f in glob.glob(os.path.join(ORDERS, "*.ps1"))

@@ -106,7 +106,7 @@ if ($Zip -and -not (Test-Path -LiteralPath $Zip)) {
     exit 1
 }
 if (-not $Zip) {
-    $dl = "$env:USERPROFILE\Downloads"
+    $dl = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads'
     Write-Host "  looking for HR-ZeroDay-bundle-v*.zip in $dl" -ForegroundColor DarkGray
     $found = @(Get-ChildItem -Path $dl -Filter 'HR-ZeroDay-bundle-v*.zip' -ErrorAction SilentlyContinue)
     if ($found.Count -gt 0) {
@@ -214,7 +214,11 @@ if (-not $Recreated -and -not $Check -and -not $SkipApply -and $Zip) {
         try {
             $entry = $za.GetEntry('HR-ZeroDay/orders/HANDOVER.ps1')
             if ($entry) {
-                $child = Join-Path $env:TEMP ("hr0d-handover-" + $ver + ".ps1")
+                # BUG-222: `$env:TEMP` is EMPTY outside Windows, and Join-Path refuses an empty parent -- so
+                # the hand-over silently failed on any machine that is not the player's, which is exactly where a
+                # launcher gets tested. Ask .NET for the temp path instead of assuming an environment variable.
+                $tempDir = [System.IO.Path]::GetTempPath()
+                $child = Join-Path $tempDir ("hr0d-handover-" + $ver + ".ps1")
                 [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $child, $true)
             }
         } finally { $za.Dispose() }
@@ -243,7 +247,7 @@ if ($SkipApply) {
     Step "applying -- SKIPPED (-SkipApply)"
 } else {
     Step "extracting"
-    $tmp = Join-Path "$env:USERPROFILE\Downloads" ("hrd-" + $ver)
+    $tmp = Join-Path (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads') ("hrd-" + $ver)
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
     try { Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force }
     catch { Bad "the archive could not be read: $($_.Exception.Message)"; exit 3 }
@@ -287,7 +291,7 @@ if ($problems -gt 0) {
 Step "building"
 Push-Location $WorkingCopy
 try {
-    & dotnet build -c Release tools\CoreTests\CoreTests.csproj
+    & dotnet build -c Release tools/CoreTests/CoreTests.csproj
     if ($LASTEXITCODE -ne 0) {
         Bad "build failed -- nothing below would be a verdict on this round."
         Write-Host "  Send the FIRST line containing 'error CS'."
@@ -296,7 +300,7 @@ try {
     OK "build succeeded"
 
     Step "running the gates"
-    & dotnet run -c Release --no-build --project tools\CoreTests
+    & dotnet run -c Release --no-build --project tools/CoreTests
     $code = $LASTEXITCODE
 
     # ---- THE DOCUMENT GATES (v130.60, docs/98 Part 4.3) ------------------------------------------------
@@ -313,7 +317,7 @@ try {
         Warn "no python found -- the four document gates were SKIPPED, not passed."
     } else {
         foreach ($g in @("check_asks", "check_asks_evidence", "check_phase_board", "check_orders")) {
-            & $py ("tools\" + $g + ".py")
+            & $py ("tools/" + $g + ".py")
             if ($LASTEXITCODE -ne 0) {
                 Bad ($g + " FAILED -- a document and the tree disagree; the line above names which.")
                 $code = 9
