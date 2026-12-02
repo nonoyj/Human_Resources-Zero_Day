@@ -634,6 +634,15 @@ def main():
               % (GLASS_W, GLASS_H))
         return 0
 
+    # v130.66a (BUG-239): the guard above degrades to --check when Pillow is missing, but the DRAWING path
+    # below ran anyway and died inside `kit()` with `AttributeError: 'NoneType' object has no attribute
+    # 'open'` -- a traceback that names nothing and blames the wrong thing. If we got here without Pillow,
+    # say exactly what is missing, in words, and exit with a code that means "cannot", not "wrong".
+    if not HAVE_PIL:
+        print('CANNOT DRAW: Pillow is not installed, so the menu cannot be rendered.')
+        print('  python -m pip install pillow')
+        print('  or run the geometry half, which needs no Pillow:  python tools/art/make_menu_composite.py --check')
+        return 3
     img = compose()
     glass_material(img)
     light(img)

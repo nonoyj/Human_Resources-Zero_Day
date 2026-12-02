@@ -6436,3 +6436,35 @@ caused it: a HEAD render and this tree's render differ by **0 px**.
   That is the behaviour the corrected paste relies on.
 - **Prevention rule:** **a delivery's paste is run, verbatim, before it is sent.** Two faults in one line -- a
   path and a parameter -- both survive a careful reading and both die in a single execution.
+
+## BUG-239 -- my own gate failed a passing round because the machine had no Pillow
+
+**Found:** 2026-11-25, in his log for v130.66. Every test passed (399 PASS, 0 FAIL), five of six document gates
+`[ok]`, and then:
+
+    FAIL: the menu painter did not run, so the reference was not reproduced:
+    ... File ".../make_menu_composite.py", line 137, in kit
+            return Image.open(...).convert('RGBA')
+        AttributeError: 'NoneType' object has no attribute 'open'
+    [FAIL] check_menu_copy FAILED -- a document and the tree disagree
+
+- **What was wrong:** `check_menu_copy.py` -- the gate I added THIS ROUND to stop exactly this class of fault --
+  ran the painter without asking whether the machine could draw. His Python has no Pillow.
+  `make_menu_composite.py` already guards that import and degrades to `--check`, but the gate did not use the
+  guard: it ran the painter unguarded, the painter fell past its own check into the drawing path, and a missing
+  third-party package was reported as "a document and the tree disagree". **A MISSING TOOL IS NOT A WRONG
+  DOCUMENT.**
+- **How it was diagnosed:** by refusing to guess. The bundle demonstrably carried `art/kit/menu/shell.png` (1522
+  entries, 1517 verified). So either numpy or PIL. Blocking PIL reproduced his traceback line for line --
+  same file, same line, same truncated message -- which is what identified it.
+- **Fix, in three places:**
+  1. `check_menu_copy.py` has three states and never merges the last two: **MATCH** (exit 0), **MISMATCH**
+     (exit 1, a real fault), **UNKNOWN** (SKIP, exit 0, with the reason and the command that fixes it). A new
+     `--require` flag turns UNKNOWN into a failure for my own runs and CI.
+  2. `make_menu_composite.py` says `CANNOT DRAW: Pillow is not installed` and exits **3** instead of crashing
+     into a traceback that names nothing.
+  3. `orders/HANDOVER.ps1` prints **UNCHECKED** over a SKIP. It used to print `[ok] the document agrees with the
+     tree` for a gate that never ran -- the same lie as v130.65's console line, one layer down.
+- **Prevention rule:** a gate must be able to say "I could not check this", and the run must show it as
+  **UNCHECKED** -- never as green. **BUG-136 said this in v130.34. I shipped a new gate in v130.66 that had
+  forgotten it**, which is why the rule is now written into the gate's own docstring rather than only here.

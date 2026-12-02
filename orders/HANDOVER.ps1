@@ -482,10 +482,15 @@ try {
         # paste somebody ran by eye for ~55 versions, against a reference that had been stale since v130.11, so
         # it could never fail. It is a document gate now: a fresh render must reproduce HEAD's reference.
         foreach ($g in @("check_asks", "check_asks_evidence", "check_phase_board", "check_orders", "check_ghosts", "check_menu_copy")) {
-            & $py ("tools/" + $g + ".py")
+            $gateText = (& $py ("tools/" + $g + ".py") 2>&1 | Tee-Object -Variable gateLines | Out-String)
             if ($LASTEXITCODE -ne 0) {
                 Bad ($g + " FAILED -- a document and the tree disagree; the line above names which.")
                 $code = 9
+            } elseif ($g -eq "check_menu_copy" -and $gateText -match "SKIP:") {
+                # v130.66a (BUG-239): a gate that COULD NOT RUN has not agreed with anything. Printing
+                # "[ok] the document agrees with the tree" over a SKIP is the v130.65 lie wearing a new coat:
+                # a green tick attached to a check that never happened. Say UNCHECKED, and say why.
+                Warn ($g + ": UNCHECKED on this machine -- see the SKIP line above. Nothing was verified here.")
             } else {
                 OK ($g + ": the document agrees with the tree")
             }

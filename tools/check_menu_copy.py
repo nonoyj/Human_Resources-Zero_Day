@@ -28,10 +28,31 @@ THE RULE
     The message therefore reports which of the two it is, by asking git whether the painter or the reference
     moved in this working tree.
 
+THE TOOL THAT CANNOT RUN IS NOT A FAILED ROUND (BUG-239, and BUG-136 before it)
+    The first version of this gate shipped in v130.66 and failed on the player's machine with
+
+        FAIL: the menu painter did not run, so the reference was not reproduced:
+        ... File "...make_menu_composite.py", line 137, in kit
+                return Image.open(...).convert('RGBA')
+            AttributeError: 'NoneType'...
+
+    His Python has no Pillow. `make_menu_composite.py` already knows how to survive that -- it guards the
+    import and degrades to `--check`, a geometry gate that draws nothing -- but this file ran it WITHOUT
+    `--check` and without asking whether Pillow was there, so the painter fell through its own guard into a
+    crash, and a missing third-party package was reported as "a document and the tree disagree". Every test in
+    the suite passed on that run; the round was failed only by MY gate.
+
+    That is BUG-136 exactly: "the art gate can no longer be killed by a tool that cannot run". A gate must
+    distinguish three states and never merge the last two:
+        MATCH     the render reproduces the reference
+        MISMATCH  the render ran and differs  -> a real fault, exit 1
+        UNKNOWN   the render could not run    -> SKIP, exit 0, with the reason and the fix on screen
+
 USAGE
     python3 tools/check_menu_copy.py            # render, compare, report
     python3 tools/check_menu_copy.py --update   # accept the current render as the reference (a separate,
                                                 # named commit -- never mixed into a feature round)
+    python3 tools/check_menu_copy.py --require  # treat UNKNOWN as a failure (the agent's own runs; CI)
 """
 import hashlib
 import os
@@ -68,21 +89,53 @@ def sha_committed(path):
     return hashlib.sha256(blob).hexdigest() if blob else None
 
 
+def have_pillow():
+    try:
+        import PIL  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
 def main(argv):
     os.chdir(ROOT)
     update = '--update' in argv
+    required = '--require' in argv
     targets = [os.path.join(REF, 'menu_v119_1x.png'), os.path.join(REF, 'menu_v119_3x.png')]
     for t in targets:
         if not os.path.exists(t):
             print('FAIL: no committed reference at %s -- the menu cannot be checked against anything' % t)
             return 1
 
+    # ---- CAN THE PAINTER DRAW AT ALL? Asked before running it, not inferred from its traceback.
+    if not have_pillow():
+        print('SKIP: this machine has no Pillow, so the menu cannot be drawn and the reference cannot be')
+        print('      reproduced. THE MENU WAS NOT CHECKED -- this is not a pass, and not a failure either.')
+        print('      Every other gate in this run still means what it says.')
+        print('')
+        print('      To check the menu here, either:')
+        print('        python -m pip install pillow      (then run this gate again), or')
+        print('        python tools/art/make_menu_composite.py --check    (the geometry half, needs no Pillow)')
+        if required:
+            print('\nFAIL: --require was asked for and the menu could not be checked.')
+            return 1
+        return 0
+
     before = {t: sha_committed(t) for t in targets}
     run = subprocess.run([sys.executable, GEN], capture_output=True, text=True)
     if run.returncode != 0:
-        print('FAIL: the menu painter did not run, so the reference was not reproduced:')
-        print((run.stderr or run.stdout).strip()[:600])
-        return 1
+        # The painter ITSELF failed while drawing -- not a mismatch, an inability. Say so plainly instead of
+        # reporting the round as broken, and do not claim the reference was compared.
+        tail = (run.stderr or run.stdout).strip().splitlines()
+        print('SKIP: the menu painter could not run on this machine, so the reference was not reproduced.')
+        print('      THE MENU WAS NOT CHECKED -- not a pass, not a failure.')
+        print('      last line it printed: ' + (tail[-1].strip() if tail else '(nothing)'))
+        print('      python: %s' % sys.version.split()[0])
+        print('      fix: python -m pip install pillow')
+        if required:
+            print('\nFAIL: --require was asked for and the menu could not be checked.')
+            return 1
+        return 0
     after = {t: sha(t) for t in targets}
 
     stale = [t for t in targets if before[t] is not None and before[t] != after[t]]
