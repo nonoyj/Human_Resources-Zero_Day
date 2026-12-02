@@ -68,16 +68,25 @@ Write-Host "  HR//0D handover -- this file is: $PSCommandPath" -ForegroundColor 
 # Every previous round's advice began "cd to the repo first" and he has had to find it every time. A handover
 # that a player cannot START is not a handover. So the launcher finds the repo itself, and when it cannot, it
 # prints the folders it looked in rather than an error from cmdlet binding that names nothing.
+function Test-IsRepo($path) {
+    if (-not $path) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $path 'unity/Assets/Scripts/Game/Interaction/RuntimeStateDump.cs'))
+}
+
 function Find-Repo {
-    # 1. the launcher is inside it (the normal case)
+    # ORDER MATTERS, AND IT IS THE WHOLE BUG. First the explicit answer, then the launcher's own position, then the
+    # places a zip of this project usually ends up. BUG-229 was this order backwards: a test run from a copy of the
+    # launcher found the copy's own folder first, applied a full round there, and printed a green verdict about a
+    # repo nobody meant. An explicit variable is a statement; its own neighbourhood is a guess.
+    if ($env:HR0D_ROOT -and (Test-IsRepo $env:HR0D_ROOT.TrimEnd('/\'))) { return $env:HR0D_ROOT.TrimEnd('/\') }
+
     $here = $PSScriptRoot
     for ($i = 0; $i -lt 4 -and $here; $i++) {
-        if (Test-Path -LiteralPath (Join-Path $here 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs')) { return $here }
+        if (Test-IsRepo $here) { return $here }
         $here = Split-Path -Parent $here
     }
-    # 2. the flag, then the usual install locations, then one level down from them
+
     $tries = @()
-    if ($env:HR0D_ROOT) { $tries += $env:HR0D_ROOT }
     if ($env:USERPROFILE) {
         $tries += (Join-Path $env:USERPROFILE 'HR-ZeroDay')
         $tries += (Join-Path (Join-Path $env:USERPROFILE 'Documents') 'HR-ZeroDay')
@@ -85,13 +94,13 @@ function Find-Repo {
         $tries += (Join-Path (Join-Path $env:USERPROFILE 'Downloads') 'HR-ZeroDay')
     }
     foreach ($t in $tries) {
-        if ($t) { $c = $t.TrimEnd('\') ; if (Test-Path -LiteralPath (Join-Path $c 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs')) { return $c } }
+        if ($t -and (Test-IsRepo $t.TrimEnd('/\'))) { return $t.TrimEnd('/\') }
     }
-    # 3. last resort: one level below each of those (his zip may have been extracted inside one)
+    # last resort: one level below each of those (a zip extracted inside Downloads)
     foreach ($t in $tries) {
         if (-not $t -or -not (Test-Path -LiteralPath $t)) { continue }
         $hit = Get-ChildItem -LiteralPath $t -Directory -ErrorAction SilentlyContinue |
-               Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs') } |
+               Where-Object { Test-IsRepo $_.FullName } |
                Select-Object -First 1
         if ($hit) { return $hit.FullName }
     }
