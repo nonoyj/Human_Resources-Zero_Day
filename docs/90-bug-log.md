@@ -6415,3 +6415,24 @@ caused it: a HEAD render and this tree's render differ by **0 px**.
 - **Wired:** `orders/HANDOVER.ps1` runs it as the **sixth** document gate, so every future log prints it.
 - **Prevention rule:** **a proof that is a command somebody retypes is not a proof.** If a round's acceptance says
   "run X and see an empty diff", then X belongs in the handover with an exit code.
+
+## BUG-238 -- the delivery printed a paste that cannot run, twice wrong
+
+**Found:** 2026-11-25, by him, in the first line he pasted after v130.66:
+
+    .\HANDOVER.ps1 -Zip .\HR-ZeroDay-bundle-v130.66.zip -Clean
+    -> The term '.\HANDOVER.ps1' is not recognized as the name of a cmdlet...
+
+- **What was wrong, in the reply:** `orders/HANDOVER.ps1` is **in the repo**; it is never downloaded, and it was
+  never in `Downloads`. The reply said to launch it from Downloads.
+- **What was wrong, in the arguments:** `HANDOVER.ps1` has **no `-Clean` parameter**. `-Clean` belongs to
+  `Apply-Bundle.ps1`, which the launcher calls itself. PowerShell rejects the whole invocation on the parameter
+  name, so even with the correct path that line would have failed.
+- **Where the bad line came from:** `scripts/Build-Bundle.ps1` printed its closing "Apply it" block as a single
+  recipe that mixed the two scripts. That text is what got copied into replies. It now prints the two
+  invocations separately, says which script lives where, and records this exact error.
+- **Verified, not assumed:** the launcher was run from a DIFFERENT directory with `-Zip` pointing at a
+  `Downloads`-style path; it found the repo itself and reached the bundle (`the repo this run will change: ...`).
+  That is the behaviour the corrected paste relies on.
+- **Prevention rule:** **a delivery's paste is run, verbatim, before it is sent.** Two faults in one line -- a
+  path and a parameter -- both survive a careful reading and both die in a single execution.

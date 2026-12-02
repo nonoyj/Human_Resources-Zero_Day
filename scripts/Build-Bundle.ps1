@@ -346,9 +346,25 @@ Bundle ready
   size   $([math]::Round($size, 2)) MB
   sha256 $hashFull
 
-Apply it (from Downloads):
-  cd `$env:USERPROFILE\Downloads
-  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-  .\Apply-Bundle.ps1 -BundlePath .\HR-ZeroDay-bundle-v$Version.zip -Clean
+Apply it -- TWO different scripts, and they do not take the same flags (BUG-238, 2026-11-25):
+
+  1. THE LAUNCHER does the round: it finds the repo itself, applies through the bundle, then builds and runs
+     every gate. It lives in the REPO, not in Downloads, and it does NOT take -Clean (that is Apply-Bundle's
+     flag; passing it here fails on the parameter name before anything runs).
+
+       & `"`$env:USERPROFILE\HR-ZeroDay\orders\HANDOVER.ps1`" -Zip `"`$env:USERPROFILE\Downloads\HR-ZeroDay-bundle-v$Version.zip`"
+
+  2. APPLY-BUNDLE alone only installs the files, and is the one that takes -Clean. It is written into
+     Downloads and into the repo root by this script.
+
+       cd `$env:USERPROFILE\Downloads
+       Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+       .\Apply-Bundle.ps1 -BundlePath .\HR-ZeroDay-bundle-v$Version.zip -Clean
+
+  THE ERROR THAT PROMPTED THIS (2026-11-25): the reply printed
+       .\HANDOVER.ps1 -Zip .\HR-ZeroDay-bundle-v130.66.zip -Clean
+  and PowerShell answered `The term '.\HANDOVER.ps1' is not recognized`. Both halves were wrong: the launcher
+  is in the repo and was never in Downloads, and -Clean is not its parameter. A paste that cannot run is not a
+  delivery.
 
 "@ -ForegroundColor Cyan
