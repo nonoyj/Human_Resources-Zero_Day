@@ -61,6 +61,71 @@ function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 Write-Host ""
 Write-Host "  HR//0D handover -- this file is: $PSCommandPath" -ForegroundColor DarkGray
 
+# ================================================================ WHERE THE REPO IS
+#
+# BUG-226 (2026-12-02): the return message said "run this from C:\Users\User\HR-ZeroDay" and the answer was
+#     The term '.\orders\HANDOVER.ps1' is not recognized ...
+# Every previous round's advice began "cd to the repo first" and he has had to find it every time. A handover
+# that a player cannot START is not a handover. So the launcher finds the repo itself, and when it cannot, it
+# prints the folders it looked in rather than an error from cmdlet binding that names nothing.
+function Find-Repo {
+    # 1. the launcher is inside it (the normal case)
+    $here = $PSScriptRoot
+    for ($i = 0; $i -lt 4 -and $here; $i++) {
+        if (Test-Path -LiteralPath (Join-Path $here 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs')) { return $here }
+        $here = Split-Path -Parent $here
+    }
+    # 2. the flag, then the usual install locations, then one level down from them
+    $tries = @()
+    if ($env:HR0D_ROOT) { $tries += $env:HR0D_ROOT }
+    if ($env:USERPROFILE) {
+        $tries += (Join-Path $env:USERPROFILE 'HR-ZeroDay')
+        $tries += (Join-Path (Join-Path $env:USERPROFILE 'Documents') 'HR-ZeroDay')
+        $tries += (Join-Path (Join-Path $env:USERPROFILE 'Desktop') 'HR-ZeroDay')
+        $tries += (Join-Path (Join-Path $env:USERPROFILE 'Downloads') 'HR-ZeroDay')
+    }
+    foreach ($t in $tries) {
+        if ($t) { $c = $t.TrimEnd('\') ; if (Test-Path -LiteralPath (Join-Path $c 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs')) { return $c } }
+    }
+    # 3. last resort: one level below each of those (his zip may have been extracted inside one)
+    foreach ($t in $tries) {
+        if (-not $t -or -not (Test-Path -LiteralPath $t)) { continue }
+        $hit = Get-ChildItem -LiteralPath $t -Directory -ErrorAction SilentlyContinue |
+               Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'unity\Assets\Scripts\Game\Interaction\RuntimeStateDump.cs') } |
+               Select-Object -First 1
+        if ($hit) { return $hit.FullName }
+    }
+    return $null
+}
+
+$found = Find-Repo
+if (-not $found) {
+    Write-Host ""
+    Write-Host "  [FAIL] I cannot find your HR-ZeroDay folder." -ForegroundColor Red
+    Write-Host "  A repo is the folder that contains unity, tools, orders and docs. I looked in:" -ForegroundColor Gray
+    # BUG-227: the advice must not fail while giving advice. Off Windows $env:USERPROFILE is empty and Join-Path
+    # threw 'Cannot bind argument to Path because it is null' INSIDE the cannot-find message. Same fault as
+    # BUG-222 and BUG-223, one level further out: printing a path is not a place to assume an environment.
+    if ($env:USERPROFILE) {
+        foreach ($sub in @('', 'Documents', 'Desktop', 'Downloads')) {
+            $p = if ($sub) { Join-Path (Join-Path $env:USERPROFILE $sub) 'HR-ZeroDay' } else { Join-Path $env:USERPROFILE 'HR-ZeroDay' }
+            Write-Host "    $p" -ForegroundColor Gray
+        }
+    } else {
+        Write-Host "    the folder this launcher is in, and its parents" -ForegroundColor Gray
+    }
+    Write-Host "  If it is somewhere else, run this and nothing else:" -ForegroundColor Gray
+    Write-Host ""
+    Write-Host "      `$env:HR0D_ROOT = 'C:\path\to\HR-ZeroDay'" -ForegroundColor Cyan
+    Write-Host "      & `"$PSCommandPath`"" -ForegroundColor Cyan
+    Write-Host ""
+    exit 8
+}
+if (-not $PSBoundParameters.ContainsKey('WorkingCopy')) {
+    $WorkingCopy = (Resolve-Path -LiteralPath $found).Path
+}
+Write-Host "  repo: $WorkingCopy" -ForegroundColor DarkGray
+
 # ================================================================ WHAT THIS WILL CHECK
 #
 # BUG-220 (v130.60): a launcher is a file ON THE PLAYER'S DISK, so the launcher that installs a round is the copy
@@ -111,27 +176,38 @@ if ($Zip -and -not (Test-Path -LiteralPath $Zip)) {
 # and was blamed for a path the launcher never checked. The target is now derived from the zip we are actually
 # installing and TESTED before it is used, so a working run cannot end on a folder that does not exist.
 function Get-WorkDir($zipPath) {
-    $u = [Environment]::GetFolderPath('UserProfile')
-    if (-not $u) { $u = [System.IO.Path]::GetTempPath() }
-    # BUG-225: created only if the parent exists. On Linux a profile folder of '/' is legal and '/' + Downloads
-    # is still '/Downloads' -- writable only by root. The test, not the join, decides.
-    $d = Join-Path $u 'Downloads'
-    try { if (-not (Test-Path -LiteralPath $d) -and (Test-Path -LiteralPath $u)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
-    catch { $d = $null }
+    # BUG-228, FIRST CHOICE: the system temp. It is outside any checkout by definition, so a launcher run from
+    # the repo can no longer leave its extraction inside the repo -- which is how one commit this evening carried
+    # 1,509 extra files and a copy of its own history into the shipped artifact.
+    $d = Join-Path ([System.IO.Path]::GetTempPath()) ('hr0d-' + $ver)
     $writable = $false
-    if ($d -and (Test-Path -LiteralPath $d)) {
-        try { $probe = Join-Path $d ('.hr0d-write-' + $PID); Set-Content -LiteralPath $probe -Value 'x' -ErrorAction Stop; Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue; $writable = $true } catch { $writable = $false }
-    }
+    try {
+        if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+        $probe = Join-Path $d ('.hr0d-write-' + $PID)
+        Set-Content -LiteralPath $probe -Value 'x' -ErrorAction Stop
+        Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+        $writable = $true
+    } catch { $writable = $false }
+
     if (-not $writable) {
-        $d = Join-Path ([System.IO.Path]::GetTempPath()) ('hr0d-' + $ver)
-        try { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } } catch { }
-        if (Test-Path -LiteralPath $d) {
+        # BUG-225: created only if the parent exists. BUG-223: the profile folder is empty off Windows, so it is
+        # only ever tried when it is actually there.
+        $u = [Environment]::GetFolderPath('UserProfile')
+        if ($u -and (Test-Path -LiteralPath $u)) {
+            $d = Join-Path $u 'Downloads'
+            try { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } } catch { }
+        }
+        if ($d -and (Test-Path -LiteralPath $d)) {
             try { $probe = Join-Path $d ('.hr0d-write-' + $PID); Set-Content -LiteralPath $probe -Value 'x' -ErrorAction Stop; Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue; $writable = $true } catch { $writable = $false }
         }
     }
     if (-not $writable -or -not (Test-Path -LiteralPath $d)) {
-        Bad "no writable working folder: tried the profile's Downloads and the system temp. Nothing was changed."
-        exit 7
+        # BUG-226, one more time: THE PROBE MUST NOT HIDE THE BUNDLE. This exit used to run before the bundle
+        # search below, so a machine with no writable temp reported "no writable working folder" about a run where
+        # the archive had not even been opened -- and, once, the answer to a correct question was a message that
+        # named the wrong fault. Provision is checked where the folder is USED, not before it is needed.
+        Write-Host "  [warn] no writable temp folder here -- the working folder will be asked for at the apply" -ForegroundColor Yellow
+        return $null
     }
     return $d
 }
@@ -282,7 +358,9 @@ if ($SkipApply) {
     Step "applying -- SKIPPED (-SkipApply)"
 } else {
     Step "extracting"
-    $tmp = Join-Path (Get-WorkDir $Zip) ("hrd-" + $ver)
+    $work = Get-WorkDir $Zip
+    if (-not $work) { Bad "no writable working folder: tried the system temp and the profile's Downloads. Nothing was changed."; exit 7 }
+    $tmp = Join-Path $work ("hrd-" + $ver)
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
     try { Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force }
     catch { Bad "the archive could not be read: $($_.Exception.Message)"; exit 3 }

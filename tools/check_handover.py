@@ -60,6 +60,13 @@ PORTABILITY = [
      "a Downloads path built from an unproved user folder -- ask Get-WorkDir, which creates it and tests it (BUG-223)"),
 ]
 
+# BUG-226 / BUG-227: the launcher must find the repo itself, and its cannot-find message must not fail.
+REQUIRED_FIND = [
+    ("finds the repo instead of assuming the player's current folder (BUG-226)", "function Find-Repo"),
+    ("tells him where it looked when it cannot find the repo (BUG-226)", "I cannot find your HR-ZeroDay folder"),
+    ("offers the one variable that fixes it (BUG-226)", "HR0D_ROOT"),
+]
+
 REQUIRED_WORKDIR = [
     ("derives a working folder and creates it (BUG-223)", "function Get-WorkDir"),
     ("refuses to continue when no folder is writable (BUG-223)", "no writable working folder"),
@@ -111,6 +118,21 @@ def main():
             if needle not in src:
                 problems.append("HANDOVER.ps1 is missing its %s (%r) -- see docs/97" % (name, needle))
 
+        for name, needle in REQUIRED_FIND:
+            if needle not in src:
+                problems.append("HANDOVER.ps1 does not do this: %s (%r is absent)" % (name, needle))
+
+        # BUG-227: printing a path is not a place to assume an environment variable is set.
+        find_code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
+        for m in re.finditer(r"Join-Path\s+\$env:USERPROFILE", find_code):
+            line_no = find_code[:m.start()].count("\n") + 1
+            window = "\n".join(find_code.splitlines()[max(0, line_no - 6):line_no + 1])
+            if "if ($env:USERPROFILE)" not in window:
+                problems.append("HANDOVER.ps1 joins a path to $env:USERPROFILE without checking it is set -- off "
+                                "Windows that is a null path, and it throws inside the message that was supposed to "
+                                "help (BUG-227)")
+                break
+
         # BUG-223: the apply needs a folder it is allowed to write in, and it must PROVE that before it starts.
         for name, needle in REQUIRED_WORKDIR:
             if needle not in src:
@@ -124,12 +146,12 @@ def main():
         # BUG-225: Test-Path proves a path is NAMED, not that it can be written. /Downloads exists on Linux as a
         # directory at the root, is not writable, and passed the v130.62 check -- the apply then died on it. The
         # working folder must be PROBED with a real write before it is used.
+        if "$work = Get-WorkDir $Zip" not in src:
+            problems.append("HANDOVER.ps1 does not ask Get-WorkDir for its working folder before extracting -- a "
+                            "path nobody proved must not reach Expand-Archive (BUG-223/225)")
         if "Set-Content -LiteralPath $probe" not in src:
             problems.append("HANDOVER.ps1 picks a working folder without writing a probe file into it -- an "
                             "existing folder that cannot be written passes every other check (BUG-225)")
-        if "Join-Path (Get-WorkDir $Zip)" not in src:
-            problems.append("HANDOVER.ps1 does not extract into a folder it asked Get-WorkDir for -- the apply "
-                            "would be handed a path nobody proved exists (BUG-223)")
 
         plan_problem(src, problems)
 

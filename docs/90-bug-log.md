@@ -6176,3 +6176,43 @@ has not verified is a worse check than none.
   `.gitignore`, and the working folder goes to the system temp whenever the profile folder cannot be proved.
 - **Prevention rule:** **a check must test the property the next line needs.** Exists is not writable, reachable
   is not correct, and a generated folder inside the repo is a file in the next bundle.
+
+## BUG-226 -- the handover could not be started, and the reply's own advice was the reason
+
+- **Found:** 2026-12-02, by the player, exactly as written:
+  ```
+  .\orders\HANDOVER.ps1 : The term '.\orders\HANDOVER.ps1' is not recognized as the name of a cmdlet,
+  function, script file, or operable program.
+  ```
+  **Severity: P1.** The round could not begin.
+- **Root cause:** a relative path is resolved against the terminal's *current directory*, and his shell was not
+  sitting in `C:\Users\User\HR-ZeroDay`. Every round's advice has opened with "from the repo folder", so the
+  launcher has needed the player to find the repo himself before it can help him -- a launcher that assumes
+  where it is being called from is a launcher that half the time cannot be called at all.
+- **Fix:** the launcher **finds the repo itself**: it walks up from its own location looking for a real project
+  marker (`unity\...\RuntimeStateDump.cs`), then tries `%USERPROFILE%\HR-ZeroDay`, `Documents`, `Desktop`,
+  `Downloads`, and one folder down inside each (for a zip extracted inside Downloads). If it still cannot find
+  it, it prints the folders it tried and the two lines that fix it -- `$env:HR0D_ROOT` and the launcher -- and
+  exits 8. An explicit `-WorkingCopy` still wins.
+- **Regression test:** `check_handover.py` requires `Find-Repo`, the cannot-find message, and the `HR0D_ROOT`
+  escape hatch to be present; proven by renaming the function and watching the gate fail.
+- **Prevention rule:** **a tool the player starts must work from wherever he happens to be standing.** Locate
+  the project from the tool's own position; never from the caller's.
+
+## BUG-227 -- the cannot-find message crashed
+
+- **Found:** 2026-12-02, one minute after BUG-226, by running the new failure path off Windows.
+- **Symptom:**
+  ```
+  [FAIL] I cannot find your HR-ZeroDay folder.
+  HANDOVER.ps1: Cannot bind argument to parameter 'Path' because it is null.
+  ```
+- **Root cause:** the advice printed `Join-Path $env:USERPROFILE 'HR-ZeroDay'` for each candidate folder, and off
+  Windows `$env:USERPROFILE` is empty -- the BUG-222 fault again, one level further out, in the message that
+  exists to help. A diagnostic that can fail is not a diagnostic.
+- **Fix:** the advice is guarded: with a profile it lists the four candidate paths, without one it describes
+  where it looked in words. Nothing in a failure path may depend on an environment variable being set.
+- **Regression test:** `check_handover.py` fails if any `Join-Path $env:USERPROFILE` appears outside a guard,
+  proven by removing the guard.
+- **Prevention rule:** **the failure path is code too, and it is the code most likely to run on a machine nobody
+  tested.** Run the error branch on purpose.
