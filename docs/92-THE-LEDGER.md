@@ -115,7 +115,7 @@ scan code only.
 
 | | |
 |---|---|
-| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **22,682,647 B**, 1,509 entries |
+| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **1,509 entries, about 21.6 MB**. The exact byte count moves by a few hundred with every rebuild, because this row is inside the zip; the launcher prints it from the file on disk. |
 | sha256 | not written here: a file cannot carry its own hash (BUG-191). **The launcher prints it** when it opens the zip, from the file on disk, and it is the number to compare. |
 | receipt | the launcher itself, run end to end off Windows: the hand-over fired, the child printed the plan, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
 
