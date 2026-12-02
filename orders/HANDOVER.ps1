@@ -113,14 +113,23 @@ if ($Zip -and -not (Test-Path -LiteralPath $Zip)) {
 function Get-WorkDir($zipPath) {
     $u = [Environment]::GetFolderPath('UserProfile')
     if (-not $u) { $u = [System.IO.Path]::GetTempPath() }
+    # BUG-225: created only if the parent exists. On Linux a profile folder of '/' is legal and '/' + Downloads
+    # is still '/Downloads' -- writable only by root. The test, not the join, decides.
     $d = Join-Path $u 'Downloads'
-    try { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
+    try { if (-not (Test-Path -LiteralPath $d) -and (Test-Path -LiteralPath $u)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
     catch { $d = $null }
-    if (-not $d -or -not (Test-Path -LiteralPath $d)) {
+    $writable = $false
+    if ($d -and (Test-Path -LiteralPath $d)) {
+        try { $probe = Join-Path $d ('.hr0d-write-' + $PID); Set-Content -LiteralPath $probe -Value 'x' -ErrorAction Stop; Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue; $writable = $true } catch { $writable = $false }
+    }
+    if (-not $writable) {
         $d = Join-Path ([System.IO.Path]::GetTempPath()) ('hr0d-' + $ver)
         try { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } } catch { }
+        if (Test-Path -LiteralPath $d) {
+            try { $probe = Join-Path $d ('.hr0d-write-' + $PID); Set-Content -LiteralPath $probe -Value 'x' -ErrorAction Stop; Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue; $writable = $true } catch { $writable = $false }
+        }
     }
-    if (-not (Test-Path -LiteralPath $d)) {
+    if (-not $writable -or -not (Test-Path -LiteralPath $d)) {
         Bad "no writable working folder: tried the profile's Downloads and the system temp. Nothing was changed."
         exit 7
     }

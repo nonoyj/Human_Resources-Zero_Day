@@ -6153,3 +6153,26 @@ has not verified is a worse check than none.
 - **Prevention rule:** **when two processes split a job, say which one does each half in the code, and make the
   half that can be verified the one that does the work.** A skip flag inherited from an older design is a
   silent no-op waiting to happen.
+
+## BUG-225 -- the fix for BUG-223 was a fix that could not fail on the machine that wrote it
+
+- **Found:** 2026-12-02, immediately after BUG-223, by asking what else could be assumed about a folder rather
+  than tested. **Severity: P2 -- but it would have stopped the player's paste dead, which makes it P1 in effect.**
+- **Symptom:** the fixed launcher put its working folder at `/<profile>/Downloads`, created it if missing, and
+  then checked it with `Test-Path`. On Linux that folder now *existed* -- at the root of the filesystem, owned by
+  root -- so the check passed and the apply died on the next line with the same **access denied** as BUG-223.
+  A worse failure than the one it replaced: the launcher had *proved* the folder instead of *using* it.
+- **Root cause:** `Test-Path` answers "does this path exist", and BUG-223 needed "may this path be written". The
+  message was even about writing. Testing the wrong property is how a fix for a bug becomes a second bug.
+- **Fix:** the folder is now probed with a real write -- a `.hr0d-write-<pid>` file is created and removed, and
+  only a successful round trip counts as proof. The profile folder is also only created when its parent exists,
+  so a profile of `/` no longer produces a folder at the filesystem root.
+- **Regression test:** `check_handover.py` fails if the probe write is absent from the launcher, proven by
+  replacing the probe with a no-op and watching the gate fail.
+- **Second half -- the bundle ate its own working folder.** A launcher run from the repo (as agents run it)
+  left `Downloads/hrd-130.62/` inside the checkout, untracked and not ignored; the bundler packs with
+  `git add -A`, so the next archive carried the previous archive's extraction: **1,509 entries became 3,017 and
+  22.7 MB became 45.6 MB.** Caught by the entry count in the build output, not by a gate. `Downloads/` is now in
+  `.gitignore`, and the working folder goes to the system temp whenever the profile folder cannot be proved.
+- **Prevention rule:** **a check must test the property the next line needs.** Exists is not writable, reachable
+  is not correct, and a generated folder inside the repo is a file in the next bundle.

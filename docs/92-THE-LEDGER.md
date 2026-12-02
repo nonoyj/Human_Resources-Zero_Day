@@ -128,7 +128,12 @@ on a correct archive -- and, once that was fixed, the hand-over installed **noth
 hand-over and the child had been started with `-SkipApply`, so the round never landed. Both are fixed and gated
 (`check_handover.py` now refuses an unproved working folder and refuses that combination), and the whole paste was
 then re-run on a simulated disk one round behind: v130.60 -> v130.62, applied, built `0 Error(s)`, 388 PASS, four
-document gates PASS.
+document gates PASS. Running it again, one more time, found **BUG-225**: the working folder was placed and then
+*checked with `Test-Path`*, which answers "does it exist", not "may it be written" -- so the fix proved a folder it
+could not use, and the apply died on it again. The folder is now probed with a real write, and `Downloads/` is out
+of the repo, because a launcher run from the checkout had left its extraction inside it and the next bundle
+carried it: 3,017 entries instead of 1,509. Every one of tonight's five bugs was found by running the paste, and
+none of them by reading it.
 
 **v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
 answer is always "this round's own script".

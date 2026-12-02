@@ -121,6 +121,12 @@ def main():
         if "-SkipApply -Recreated" in src:
             problems.append("HANDOVER.ps1 starts the re-created launcher with -SkipApply -- the parent exits at the "
                             "hand-over, so that combination installs nothing and the round never lands (BUG-224)")
+        # BUG-225: Test-Path proves a path is NAMED, not that it can be written. /Downloads exists on Linux as a
+        # directory at the root, is not writable, and passed the v130.62 check -- the apply then died on it. The
+        # working folder must be PROBED with a real write before it is used.
+        if "Set-Content -LiteralPath $probe" not in src:
+            problems.append("HANDOVER.ps1 picks a working folder without writing a probe file into it -- an "
+                            "existing folder that cannot be written passes every other check (BUG-225)")
         if "Join-Path (Get-WorkDir $Zip)" not in src:
             problems.append("HANDOVER.ps1 does not extract into a folder it asked Get-WorkDir for -- the apply "
                             "would be handed a path nobody proved exists (BUG-223)")

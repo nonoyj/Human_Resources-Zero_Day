@@ -173,3 +173,7 @@ devsdk/
 .dn/
 **/bin/
 **/obj/
+
+# BUG-225: the launcher's own working folder. A run left it in the checkout, the next build packed it, and the
+# bundle went from 1,509 entries to 3,017 -- an archive carrying a copy of the archive.
+Downloads/
