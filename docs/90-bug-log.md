@@ -6343,3 +6343,32 @@ has not verified is a worse check than none.
   `every_light_lands_on_its_neighbours` samples the fill on the WALL it exists to light rather than on the wood.
 - **Prevention rule:** a source's `Level` is a statement about which SWITCH owns it. A name that says "room" and
   a level that says "lamp" cannot both be right.
+
+## BUG-234 -- two paintings of one object, and one of them is dead weight in every bundle
+
+- **Found:** 2026-12-03, by A12's sweep (the player's *"fixing of the overall art ... make them consistent"*).
+  **Severity: P2 -- it cannot be seen on screen, and that is what makes it expensive.** Nothing says which of the
+  two drawings the player is looking at, so the next session redraws the wrong one.
+- **Symptom:** the desk places **7 sprites**; the mug, keyboard, mouse and papers are painted INTO `desk_slab_M`.
+  The kit then draws all four AGAIN as standalone props, at other sizes:
+  `mug in the slab 26x30 / 960 ink px / 46.6 luma` against `props_coffee.png 30x38 / 456 ink px / 71.9 luma`.
+  `props_junk.png` is the mess the player asked to be **removed** from the game version in `orders/04`.
+- **Root cause:** props moved INTO the slab (v129, "a prop belongs in the surface's layer") and the standalone
+  files they replaced were never retired, because no gate ever asked whether a shipped sprite is drawn.
+- **Fix:** `art/kit/unused.json` now names **all 88** sprites that no layout row and no code path draws, each with a
+  reason, and recommends **17** for deletion. **Nothing was deleted this round** -- four of the 17 may be A08's
+  assets, so the deletion is the player's call.
+- **Regression test:** `tools/check_ghosts.py`, in the suite and in the handover's document gates. A sprite is
+  **drawn or declared**; a new unaccounted png fails by name. Proven by planting `art/kit/desk/zz_probe.png`.
+- **Prevention rule:** **a sprite nobody draws is a decision nobody made.** Every file in the bundle answers "who
+  draws this", in writing, or it does not ship.
+
+## BUG-235 -- the light rig's fill was named "room" and switched by the lamp (BUG-233's twin, found by the count)
+
+- **Found:** 2026-12-03, reading the desk console's *"6 sources"* against a rig that now builds **8**.
+- **Symptom:** nothing broken -- the count is the MENU's line (`MenuLayout.Lights().Length`, 6 sources, unchanged
+  and correct). But the episode is worth recording: a number in the console that is read as if it described the
+  desk is a number that will one day be believed.
+- **Fix:** `LightRigTests.desk_has_lamp_too` now asserts the desk's count **by kind** (two `Glow` fills, eight
+  sources), so the two rooms can never be confused by a count again.
+- **Prevention rule:** a console line says WHICH ROOM it is talking about.

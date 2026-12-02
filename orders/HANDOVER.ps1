@@ -164,7 +164,7 @@ $PLAN = @(
     "the code on disk calls itself the bundle's version (before any verdict)",
     "dotnet build exits 0 (before any test runs)",
     "the C# suite: every gate it prints",
-    "the document gates (python): check_asks, check_asks_evidence, check_phase_board, check_orders"
+    "the document gates (python): check_asks, check_asks_evidence, check_phase_board, check_orders, check_ghosts"
 )
 foreach ($line in $PLAN) { Write-Host "  -  $line" -ForegroundColor DarkGray }
 Write-Host "  ($($PLAN.Count) steps; if a step you expect is not on this list, this launcher is older than the round)" -ForegroundColor DarkGray
@@ -476,7 +476,9 @@ try {
     if (-not $py) {
         Warn "no python found -- the four document gates were SKIPPED, not passed."
     } else {
-        foreach ($g in @("check_asks", "check_asks_evidence", "check_phase_board", "check_orders")) {
+        # v130.65: check_ghosts joins them. A12's rule -- a sprite is DRAWN or DECLARED -- is a document gate:
+        # without it in every log, an 88-file ghost pile grew in a bundle nothing drew from.
+        foreach ($g in @("check_asks", "check_asks_evidence", "check_phase_board", "check_orders", "check_ghosts")) {
             & $py ("tools/" + $g + ".py")
             if ($LASTEXITCODE -ne 0) {
                 Bad ($g + " FAILED -- a document and the tree disagree; the line above names which.")

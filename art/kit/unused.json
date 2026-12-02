@@ -1,0 +1,445 @@
+{
+  "note": "A12: every sprite Unity ships that no layout row and no code path names. Each row says why it exists and whether the sweep recommends keeping it. The gate holds this list: it may shrink, never grow silently.",
+  "ghosts": [
+    {
+      "path": "art/kit/applicants/app_human_bait_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_human_bait_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_human_nervous_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_human_nervous_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_human_solid_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_human_solid_c_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_synthetic_cloned_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_synthetic_cloned_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_synthetic_collusion_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_synthetic_collusion_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_synthetic_polished_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_synthetic_polished_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/app_synthetic_polished_c_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_M_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_human_bait_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_human_bait_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_human_nervous_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_human_nervous_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_human_solid_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_human_solid_c_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_synthetic_cloned_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_synthetic_cloned_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_synthetic_collusion_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_synthetic_collusion_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_synthetic_polished_a_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_synthetic_polished_b_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/applicants/bust_synthetic_polished_c_192x216.png",
+      "why": "ApplicantView.LoadFrames(name): the idle strip is chosen PER APPLICANT at runtime from the manifest, so no layout row can name it. Kept: this is the game's cast.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/desk/document_sheet.png",
+      "why": "The full A4 sheet; the desk carries document_small (96x54) because the sheet overflowed the glass by 6 px. Kept: the letter page is that sheet, painted into the HUD.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/desk/id_card.png",
+      "why": "The applicant's ID card, drawn by the desk's card painter. Kept.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/desk/menu_monitor.png",
+      "why": "The menu's CRT -- the front door loads it. It lives under desk/ by accident of history. Kept.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/desk/monitor_bezel.png",
+      "why": "The un-scaled source the desk's monitor_M was redrawn from (promote_composition_L says so). Kept as the reference drawing.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/desk/monitor_big.png",
+      "why": "An earlier monitor at a THIRD size. This is exactly the 'same object at two sizes' A12 exists for. Candidate to DELETE.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/desk/props_desk_M.png",
+      "why": "The desk at the older 68 px slab depth, superseded by desk_slab_M (44 px). Candidate to DELETE.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/desk/server_rack.png",
+      "why": "The database room's rack -- A08, not built yet. Kept, and A08's first asset.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/desk/table_and_chair.png",
+      "why": "The interview furniture from the earlier composition. Superseded by the slab. Candidate to DELETE.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/desk/wall_labels.png",
+      "why": "Wall signage for the corridor floors -- A08. Kept.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/desk/wall_monitors.png",
+      "why": "The wall's monitor bank -- the game's wall is office_M0's painted silhouette; this is a separate, fuller bank. Candidate: A08's corridor.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/fx/screen_halo.png",
+      "why": "Corruption states (wear_a/b) and the tube's halo layer: the halo IS drawn by MenuView (KitRoot + MenuLayout.GlowSprites), the wear states are not drawn yet. Kept: A13/A08 will need them.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/fx/wear_a.png",
+      "why": "Corruption states (wear_a/b) and the tube's halo layer: the halo IS drawn by MenuView (KitRoot + MenuLayout.GlowSprites), the wear states are not drawn yet. Kept: A13/A08 will need them.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/fx/wear_b.png",
+      "why": "Corruption states (wear_a/b) and the tube's halo layer: the halo IS drawn by MenuView (KitRoot + MenuLayout.GlowSprites), the wear states are not drawn yet. Kept: A13/A08 will need them.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/check_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/cross_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/gear.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/gear_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/id_registry.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/id_registry_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/inbox_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/manual_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/metadata_scan.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/metadata_scan_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/pause_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/reference_call.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/icons/reference_call_active.png",
+      "why": "Same as ui/: the icon set is painted by the page code from the font atlas, so these files are references. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/portraits/portrait_human_bait_a_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_human_bait_b_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_human_nervous_a_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_human_nervous_b_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_human_solid_a_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_human_solid_b_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_human_solid_c_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_synthetic_cloned_a_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_synthetic_cloned_b_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_synthetic_collusion_a_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_synthetic_collusion_b_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_synthetic_polished_a_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_synthetic_polished_b_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/portraits/portrait_synthetic_polished_c_96x96.png",
+      "why": "Nothing loads these. The applicant on the desk is the 192x216 strip; a 96x96 portrait is a second painting of the same person at a size no screen uses. Candidate to DELETE with the portrait generator.",
+      "decision": "delete"
+    },
+    {
+      "path": "art/kit/sweep/sweep_corridor_480x270.png",
+      "why": "SweepView: Resources.Load('Art/Kit/' + page.BackgroundKey), where the key is built as 'sweep/sweep_<floor>_480x270'. The file is named by a BUILT key, so a text search for it finds nothing. Kept: the walk draws it.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/sweep/sweep_desk_480x270.png",
+      "why": "SweepView: Resources.Load('Art/Kit/' + page.BackgroundKey), where the key is built as 'sweep/sweep_<floor>_480x270'. The file is named by a BUILT key, so a text search for it finds nothing. Kept: the walk draws it.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/sweep/sweep_keys_480x22.png",
+      "why": "SweepView: Resources.Load('Art/Kit/' + page.BackgroundKey), where the key is built as 'sweep/sweep_<floor>_480x270'. The file is named by a BUILT key, so a text search for it finds nothing. Kept: the walk draws it.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/sweep/sweep_lift_480x270.png",
+      "why": "SweepView: Resources.Load('Art/Kit/' + page.BackgroundKey), where the key is built as 'sweep/sweep_<floor>_480x270'. The file is named by a BUILT key, so a text search for it finds nothing. Kept: the walk draws it.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/sweep/sweep_walker_16x24.png",
+      "why": "SweepView: Resources.Load('Art/Kit/' + page.BackgroundKey), where the key is built as 'sweep/sweep_<floor>_480x270'. The file is named by a BUILT key, so a text search for it finds nothing. Kept: the walk draws it.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/bar_trust_high.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/bar_trust_low.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/bar_trust_mid.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/button_danger_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/button_disabled_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/button_hover_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/button_idle_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/button_pressed_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/button_primary_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/inset_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/panel_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/panel_danger_9slice.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/pip_full.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/pip_used.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/slider_knob.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    },
+    {
+      "path": "art/kit/ui/slider_track.png",
+      "why": "HUD and menu paint their own plates from the RULES layer (HudTests measures 123 printed pairs), so these nine-slices are source art for a widget that is drawn, not loaded. Kept for now, named here.",
+      "decision": "keep"
+    }
+  ]
+}

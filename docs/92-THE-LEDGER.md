@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.64 -- 2026-12-03.
+**Last updated:** v130.65 -- 2026-12-03.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,34 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.65 -- A12: THE CONSISTENCY SWEEP, AND 88 SPRITES NOBODY DRAWS
+
+**No game change. This round is the review the art row asked for, and it found one real fault.**
+
+| question | result |
+|---|---|
+| every pixel a palette colour, hard alpha? | **yes** -- 0 off-palette, 0 semi-transparent, across 100 kit sprites |
+| one light direction? | **yes** -- 8 of 9 props rimmed on the LEFT, where the window key is (mug +7.4, lamp +10.6) |
+| duplicate files? | **1** -- `desk/lamp_M.png` and `menu/lamp.png` are byte-identical, by generation |
+| same object at two sizes? | **five monitors at five sizes**, and **the mug twice** |
+| is every shipped sprite drawn? | **no -- 88 of 127 are drawn by nothing** |
+
+**The fault (BUG-234).** The desk draws seven sprites; the mug, keyboard, mouse and papers are painted INTO the
+slab. The kit also ships standalone props that draw the same objects again, at other sizes -- the mug is 26x30 in
+the slab and 30x38 as a file, with 455 fewer ink pixels. `props_junk.png` is the mess you asked to be *removed* from
+the game version.
+
+`art/kit/unused.json` now names all 88 with a written reason and recommends **17 deletions**. **Nothing is deleted
+yet** -- four of them may be A08's assets, so that is your call. `tools/check_ghosts.py` now fails the suite on any
+new sprite nobody draws, and it runs in your handover's document gates from this round on.
+
+| where | what |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.65.zip` |
+| proof | `proof/A12-consistency-sheet.png` (the desk bin beside the ghost bin), `proof/A12-mug-drawn-vs-ghost.png` |
+| written | `docs/100-A12-consistency-sweep.md` |
+| gates | `ALL TESTS PASSED`, plus `check_ghosts` |
 
 ### v130.64 -- THE ROOM GETS ITS OWN LIGHT, AND THE WALL STOPS BEING A THIRD
 
