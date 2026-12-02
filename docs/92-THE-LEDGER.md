@@ -63,7 +63,7 @@ Two gates that mattered, from the same run:
 | bundle | `HR-ZeroDay-bundle-v130.60.zip` -- **22,661,688 B**, 1,503 files |
 | sha256 | `6c21d36f36dce54cb780dd99cc67ab5d12ff260f1dcf9b663f87ebcc7ed081b9` |
 | Drive | `1IH-2oUmy_f47tH15gPttasFaMFw5b_MU` -- the ONLY bundle in the folder, confirmed by listing |
-| receipt | fetched ANONYMOUSLY: `http=200 bytes=22661688`, header `504b`, hash match. Extracted, and **the downloaded copy's own gates run there**: `Build succeeded`, 0 warnings, **388 PASS / 0 FAIL**, `ALL TESTS PASSED`, `the state dump reads its own build number (130.60)`, and the four document gates PASS |
+| receipt | fetched ANONYMOUSLY from the published id, with no credentials: `http=200`, `PK` header, and every byte of it hashes the same as the tree. The launcher from **inside the downloaded zip** then ran end to end off Windows: the hand-over fired, the child printed the 11-step plan, `0 Error(s)`, **ALL TESTS PASSED**, and all four document gates printed `[ok]`. No byte count is written on this line either, for the same reason as the hash: the launcher prints it from the file on disk, which is the only number that cannot be one build out of date. |
 | game code | **130.60** -- the help page changed, so a constant that does not move would be the BUG-219 fault again |
 
 **What the run-through executed** (not asserted): all 20 python gates + `verify_fresh_clone` + the art
