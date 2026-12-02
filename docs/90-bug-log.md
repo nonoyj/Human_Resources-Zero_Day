@@ -6256,3 +6256,26 @@ has not verified is a worse check than none.
   really moves.
 - **Prevention rule:** **an explicit instruction outranks a guess, and a tool that picks a target must name the
   target before it acts.** A correct log about the wrong folder is worse than a failure, because it is believed.
+
+## BUG-230 -- "no bundle in Downloads" while the bundle was in Downloads
+
+- **Found:** 2026-12-02, running the paste from a folder that is not the repo with no arguments at all.
+  **Severity: P1 -- it is the exact paste the player makes.**
+- **Symptom:**
+  ```
+  looking for HR-ZeroDay-bundle-v*.zip in /home/user/Downloads
+  found none
+  [FAIL] no bundle in Downloads. Download it, or pass its full path with -Zip.
+  ```
+  The zip was in that folder. The line above it was also wrong: the search ran before the version was known, so
+  the fallback folder it named was `hr0d-`.
+- **Root cause:** the search rebuilt the downloads path **its own way** (`GetFolderPath('UserProfile')` +
+  `Join-Path`) instead of asking `Get-WorkDir`, which by then had already been fixed three times. One rule, two
+  implementations: the one with three fixes and the one with none. The working-folder function also built its
+  name from `$ver`, which is read FROM the bundle -- so it was still empty when the folder was first needed.
+- **Fix:** the search asks `Get-WorkDir`, so there is one answer, not two; the folder name uses the version when
+  it is known and a fixed tag when it is not.
+- **Regression test:** the standing drill -- the paste, from a folder that is not the repo, no arguments, zip in
+  Downloads: it must find the zip, apply, build, and print the verdict. That drill is what found this.
+- **Prevention rule:** **one rule, one implementation.** When a path is computed in two places, the second place
+  does not inherit the fixes made to the first -- and the one that breaks is always the one nobody re-read.
