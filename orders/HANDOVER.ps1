@@ -177,7 +177,10 @@ function Get-WorkDir($zipPath) {
     # BUG-228, FIRST CHOICE: the system temp. It is outside any checkout by definition, so a launcher run from
     # the repo can no longer leave its extraction inside the repo -- which is how one commit this evening carried
     # 1,509 extra files and a copy of its own history into the shipped artifact.
-    $d = Join-Path ([System.IO.Path]::GetTempPath()) ('hr0d-' + $ver)
+    # the version is read FROM the bundle, so this function is called before it is known -- the folder name must
+    # not be built from a variable that is still empty (that produced a folder called "hr0d-").
+    $tag = if ($ver) { $ver } else { 'work' }
+    $d = Join-Path ([System.IO.Path]::GetTempPath()) ('hr0d-' + $tag)
     $writable = $false
     try {
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
