@@ -90,8 +90,14 @@ def plan(manifest: dict):
         if not os.path.isfile(src):
             missing.append(sprite['source'])
             continue
-        if (os.path.isfile(dst) and sha16(dst) == sprite['sha256_16']
-                and os.path.isfile(rt) and sha16(rt) == sprite['sha256_16']):
+        # BUG-240b, found 2026-11-25 while adding two floors: this compared the published copies against the
+        # hash RECORDED IN THE MANIFEST, never against the source PNG. Re-run the painter and the manifest goes
+        # stale, so publish announced "129 already current", copied nothing, and left the Unity mirrors holding
+        # the previous painting -- the C# gate `Published_art_is_current` then failed with "size differs", which
+        # is what a stale copy looks like from Unity's side. Compare the file that is about to be copied.
+        fresh = sha16(src)
+        if (os.path.isfile(dst) and sha16(dst) == fresh
+                and os.path.isfile(rt) and sha16(rt) == fresh):
             same.append(sprite['assetPath'])
         else:
             to_copy.append((src, dst, sprite, rt))

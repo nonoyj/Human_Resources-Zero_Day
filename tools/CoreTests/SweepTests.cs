@@ -20,6 +20,194 @@ namespace HRZeroDay.Tests
             yield return CheckCauseNamesTheActualApplicant();
             yield return CheckCapsAndClamps();
             yield return CheckClosedDaySweepNeverNamesTomorrowsPeople();
+            // ---- A08 (v130.67): the floors follow the AIs, the database room, and the requests ----------
+            //  his words 2026-11-30: "The number of floors reflect how far have the AIs have gotten into the
+            //  company... including a database room which stores all the company data... The AIs may ask for
+            //  permissions for rooms, for file changes, etc."
+            yield return CheckTheBuildingGrowsWithTheAIs();
+            yield return CheckAWalkIsAPrefixOfTheBuilding();
+            yield return CheckTheDatabaseRoomOnlyNamesWhatWasDamaged();
+            yield return CheckARequestIsAnsweredOnceAndCostsOnce();
+            yield return CheckTheRequestsMatchTheDamage();
+            yield return CheckEveryNewFloorHasAPageAndABackground();
+        }
+
+
+        // ============================================================================================
+        // A08 (v130.67)
+        // ============================================================================================
+
+        /// <summary>
+        /// "the number of floors reflect how far the AIs have gotten into the company" -- a COUNT that reads
+        /// the run. Before this the floor list was a literal array of three, the same three every night, so the
+        /// building never grew and the sentence was decoration.
+        /// </summary>
+        private static string CheckTheBuildingGrowsWithTheAIs()
+        {
+            int prev = -1;
+            for (int c = 0; c <= 3; c++)
+            {
+                int n = Sweep.FloorCount(c);
+                if (n <= prev) return "FAIL  corruption " + c + " gives " + n + " floors, not more than " +
+                                      prev + " at " + (c - 1) + " -- the building must GROW with the machines";
+                prev = n;
+                if (Sweep.Floors(c).Count != n)
+                    return "FAIL  FloorCount says " + n + " but Floors() returned " + Sweep.Floors(c).Count;
+            }
+            if (Sweep.FloorCount(-5) != 1 || Sweep.FloorCount(99) != 5)
+                return "FAIL  the count is not clamped: -5 -> " + Sweep.FloorCount(-5) + ", 99 -> " + Sweep.FloorCount(99);
+            return "PASS  the building grows with the AIs: 0 -> 1 floor, 1 -> 2, 2 -> 4, 3 -> 5, clamped both ends";
+        }
+
+        /// <summary>
+        /// A walk must be a PREFIX of the full building: same order, starting at your own desk, ending where
+        /// the damage stops. This is the gate that would have caught the bug I wrote and deleted -- a list that
+        /// was cut AND then had its last floor renamed, so a two-floor walk could print a corridor labelled
+        /// LIFT.
+        /// </summary>
+        private static string CheckAWalkIsAPrefixOfTheBuilding()
+        {
+            var full = Sweep.Floors(3);
+            for (int c = 0; c <= 3; c++)
+            {
+                var walk = Sweep.Floors(c);
+                if (walk[0] != "desk") return "FAIL  a walk at corruption " + c + " starts on '" + walk[0] + "', not your desk";
+                for (int i = 0; i < walk.Count; i++)
+                    if (walk[i] != full[i])
+                        return "FAIL  corruption " + c + " walks " + string.Join(",", walk.ToArray()) +
+                               " -- that is not a prefix of " + string.Join(",", full.ToArray());
+            }
+            return "PASS  every walk is a prefix of the full building, and all of them start at your desk";
+        }
+
+        /// <summary>
+        /// "a database room which stores all the company data" -- and it may only name a record the RUN
+        /// damaged. A page that invents a record is a jump scare; every line here must trace to an artefact the
+        /// player could have opened on the desk.
+        /// </summary>
+        private static string CheckTheDatabaseRoomOnlyNamesWhatWasDamaged()
+        {
+            var clean = Sweep.AlteredRecords(new Dictionary<string, int> { { "id_card", 0 }, { "cover_letter", 0 } }, 3);
+            if (clean.Count != 0) return "FAIL  a clean desk produced " + clean.Count + " altered records -- the database room invented damage";
+
+            var some = Sweep.AlteredRecords(new Dictionary<string, int> { { "id_card", 1 }, { "cover_letter", 2 }, { "resume_row", 0 } }, 2);
+            if (some.Count != 2) return "FAIL  two damaged artefacts produced " + some.Count + " records";
+            if (some[0].Severity < some[1].Severity) return "FAIL  the records are not printed worst-first";
+            if (some[0].Table != "STAFF") return "FAIL  the id card did not resolve to the STAFF table, went to " + some[0].Table;
+            foreach (var r in some)
+                if (string.IsNullOrEmpty(r.Change)) return "FAIL  record " + r.Table + "/" + r.Key + " has no line to print";
+            // deterministic: the same input twice is the same page
+            var again = Sweep.AlteredRecords(new Dictionary<string, int> { { "cover_letter", 2 }, { "id_card", 1 } }, 2);
+            for (int i = 0; i < some.Count; i++)
+                if (some[i].Key != again[i].Key)
+                    return "FAIL  the record order depends on the order the dictionary was filled";
+            return "PASS  the database page names only what was damaged (" + some.Count + " record(s), worst first, same twice)";
+        }
+
+        /// <summary>
+        /// "The AIs may ask for permissions" -- and an answer is asked for ONCE. A double tap on the same
+        /// request must not cost the player twice (the BUG-021 class, in a new surface), and a request that has
+        /// not been answered is the only thing that can stop the walk.
+        /// </summary>
+        private static string CheckARequestIsAnsweredOnceAndCostsOnce()
+        {
+            var reqs = Sweep.Requests(3);
+            if (reqs.Count == 0) return "FAIL  a fully compromised building asks for nothing";
+            var r = reqs[0];
+            if (r.Request == null) return "FAIL  a request trace carries no Request to answer";
+            if (r.Allowed.HasValue) return "FAIL  a fresh request already has an answer";
+            if (!Sweep.Answer(r, false)) return "FAIL  the first answer was refused by the rule";
+            if (Sweep.Answer(r, true)) return "FAIL  a second answer was accepted -- a double tap would cost twice";
+            if (!r.Allowed.HasValue || r.Allowed.Value) return "FAIL  the first answer was not the one recorded";
+            int after = Sweep.ScoreAnswer(r);
+            if (Sweep.Answer(r, false)) return "FAIL  a third answer was accepted";
+            if (Sweep.ScoreAnswer(r) != after) return "FAIL  the score changed on a repeat answer";
+
+            // an observation is not a request: it has nothing to answer and costs nothing
+            var obs = Sweep.AfterShift(1, Hired(Archetype.SyntheticPolished))[0];
+            if (Sweep.Answer(obs, true)) return "FAIL  an observation accepted an answer";
+            if (Sweep.ScoreAnswer(obs) != 0) return "FAIL  an observation scored " + Sweep.ScoreAnswer(obs);
+            if (Sweep.Answer(null, true)) return "FAIL  a null trace accepted an answer";
+            return "PASS  a request is answered once, a repeat costs nothing, and an observation answers nothing";
+        }
+
+        /// <summary>
+        /// The requests must match the damage: none on a clean night, one per level, and the asymmetry the
+        /// design rests on -- allowing a false request (-2) is worse than refusing a genuine one (-1).
+        /// </summary>
+        private static string CheckTheRequestsMatchTheDamage()
+        {
+            if (Sweep.Requests(0).Count != 0) return "FAIL  a clean night asks the player for permissions";
+            if (Sweep.Requests(1).Count != 1) return "FAIL  corruption 1 produced " + Sweep.Requests(1).Count + " requests";
+            if (Sweep.Requests(2).Count != 2) return "FAIL  corruption 2 produced " + Sweep.Requests(2).Count + " requests";
+            if (Sweep.Requests(3).Count != 3) return "FAIL  corruption 3 produced " + Sweep.Requests(3).Count + " requests";
+            if (Sweep.Requests(-1).Count != 0) return "FAIL  a negative level produced requests";
+
+            bool sawGenuine = false, sawFalse = false;
+            for (int c = 1; c <= 3; c++)
+                foreach (var t in Sweep.Requests(c))
+                {
+                    if (t.Request == null) return "FAIL  " + t.Id + " carries no request";
+                    if (string.IsNullOrEmpty(t.Request.Ask)) return "FAIL  " + t.Id + " asks nothing";
+                    if (string.IsNullOrEmpty(t.Request.Room)) return "FAIL  " + t.Id + " names no room";
+                    if (string.IsNullOrEmpty(t.Request.Cost)) return "FAIL  " + t.Id + " has no cost line";
+                    if (t.Request.IsGenuine) sawGenuine = true; else sawFalse = true;
+                }
+            if (!sawGenuine) return "FAIL  no request is genuine, so 'always refuse' is the winning strategy";
+            if (!sawFalse) return "FAIL  no request is a machine's, so there is nothing to catch";
+
+            // the asymmetry, measured
+            var allowFalse = new SweepTrace { Request = new SweepRequest { IsGenuine = false }, Allowed = true };
+            var refuseTrue = new SweepTrace { Request = new SweepRequest { IsGenuine = true }, Allowed = false };
+            var allowTrue = new SweepTrace { Request = new SweepRequest { IsGenuine = true }, Allowed = true };
+            var refuseFalse = new SweepTrace { Request = new SweepRequest { IsGenuine = false }, Allowed = false };
+            if (Sweep.ScoreAnswer(allowFalse) >= Sweep.ScoreAnswer(refuseTrue))
+                return "FAIL  handing a room to a machine costs " + Sweep.ScoreAnswer(allowFalse) +
+                       ", refusing a colleague costs " + Sweep.ScoreAnswer(refuseTrue) + " -- the wrong way round";
+            if (Sweep.ScoreAnswer(allowTrue) <= 0 || Sweep.ScoreAnswer(refuseFalse) <= 0)
+                return "FAIL  answering a request correctly pays nothing";
+            return "PASS  requests follow the damage (0/1/2/3), every one names a room and a cost, and allowing a " +
+                   "false one (" + Sweep.ScoreAnswer(allowFalse) + ") is worse than refusing a genuine one (" +
+                   Sweep.ScoreAnswer(refuseTrue) + ")";
+        }
+
+        /// <summary>
+        /// Every floor the building can show must have a page AND a background the bundle actually ships. A
+        /// floor with no art is a black screen with text on it, which is how the walk would fail on a phone and
+        /// pass every test that only reads the copy.
+        /// </summary>
+        private static string CheckEveryNewFloorHasAPageAndABackground()
+        {
+            // BUILT THE WAY THE GAME BUILDS IT: `DeskBootstrap` calls `Sweep.ForClosedDay`, which carries the
+            // observations AND the permission requests. `AfterShift` alone has no request in it, so a walk built
+            // from it can never reach the server room -- measuring that rather than assuming it is what found
+            // this: floors=desk,corridor,database,server,lift produced pages desk(1),corridor(1),database(0),lift(1).
+            var roster = Hired(Archetype.SyntheticPolished, Archetype.SyntheticCloned, Archetype.SyntheticCollusion);
+            var traces = Sweep.ForClosedDay(3, roster, 3);
+            var pages = SweepScript.Build(traces, Sweep.Floors(3));
+            if (pages.Count < 1) return "FAIL  the fullest building produced no pages";
+            for (int i = 0; i < pages.Count; i++)
+            {
+                var p = pages[i];
+                if (string.IsNullOrEmpty(p.Heading)) return "FAIL  the " + p.Floor + " page has no heading";
+                if (p.BackgroundKey != "sweep/sweep_" + p.Floor + "_480x270")
+                    return "FAIL  the " + p.Floor + " page asks for '" + p.BackgroundKey + "'";
+            }
+            // the two floors he named must be reachable, and must be places rather than blank text
+            var full = SweepScript.Build(traces, Sweep.Floors(3));
+            var names = new List<string>();
+            foreach (var q in full) names.Add(q.Floor + "(" + q.Traces.Count + ")");
+            bool db = false, server = false;
+            foreach (var p in full) { if (p.Floor == "database") db = true; if (p.Floor == "server") server = true; }
+            if (!db) return "FAIL  the database room never becomes a page";
+            if (!server) return "FAIL  the server room never becomes a page";
+
+            // and the walk's floor ceiling and the rule's own list must not drift apart
+            if (SweepScript.FloorOrder.Length != Sweep.Floors(3).Count)
+                return "FAIL  SweepScript.FloorOrder has " + SweepScript.FloorOrder.Length + " floors but the rule " +
+                       "walks " + Sweep.Floors(3).Count + " -- a floor in one and not the other vanishes from a page";
+            return "PASS  every floor has a page and a background key, including the database and server rooms " +
+                   "(" + pages.Count + " page(s) on a full building)";
         }
 
         private static List<ApplicantRecord> Hired(params Archetype[] types)
@@ -135,12 +323,21 @@ namespace HRZeroDay.Tests
             // name from the roster it was NOT given.
             bool namedToday = false;
             foreach (var t in traces) if (t.Detail != null && t.Detail.Contains("TODAY PERSON")) namedToday = true;
-            var polishedOnly = Sweep.ForClosedDay(1, today, 1);
+            // v130.67: ForClosedDay now ALSO carries the permission requests (A08), so this asks for the
+            // OBSERVATIONS and checks the worst of them -- it is about who gets NAMED, which was and is the
+            // point of this test. Before this it asserted `Count == 1`, i.e. that the walk held nothing but the
+            // observation, which stopped being true the day a request walked into the same building.
+            var polishedOnly = Sweep.ForClosedDayTraces(1, today, 1);
             bool polishedNamed = polishedOnly.Count == 1 && polishedOnly[0].Detail != null &&
                                  polishedOnly[0].Detail.Contains("TODAY PERSON");
             if (!polishedNamed)
                 throw new Exception("severity 1 did not name the polished synthetic the player hired: " +
-                                    polishedOnly[0].Detail);
+                                    (polishedOnly.Count == 0 ? "(no observation at all)" : polishedOnly[0].Detail));
+            // and the walk as the game builds it still contains that named observation, plus its requests
+            var walk = Sweep.ForClosedDay(1, today, 1);
+            bool carried = false;
+            foreach (var t in walk) if (t.Detail != null && t.Detail.Contains("TODAY PERSON")) carried = true;
+            if (!carried) throw new Exception("the full walk lost the observation that names the hire");
             if (!namedToday && traces.Count > 0 && traces[traces.Count - 1].Detail != null &&
                 traces[traces.Count - 1].Detail.Contains("TOMORROW"))
                 throw new Exception("the walk borrowed tomorrow's name");
@@ -151,9 +348,16 @@ namespace HRZeroDay.Tests
             if (quiet[0].Detail != null && quiet[0].Detail.Contains("("))
                 throw new Exception("the quiet trace named somebody: " + quiet[0].Detail);
 
-            // a hire count larger than the severity cannot produce more pages than the severity allows
-            var many = Sweep.ForClosedDay(1, today, 3);
-            if (many.Count > 1) throw new Exception("severity 1 produced " + many.Count + " traces");
+            // a hire count larger than the severity cannot produce more OBSERVATIONS than the severity allows
+            // (v130.67: the requests are counted separately -- they are questions, not damage)
+            var many = Sweep.ForClosedDayTraces(1, today, 3);
+            if (many.Count > 1) throw new Exception("severity 1 produced " + many.Count + " observations");
+            var manyWalk = Sweep.ForClosedDay(1, today, 3);
+            int manyReq = 0;
+            foreach (var t in manyWalk) if (t.Request != null) manyReq++;
+            if (manyReq != Sweep.Requests(1).Count)
+                throw new Exception("the full walk carried " + manyReq + " requests, the rule says " +
+                                    Sweep.Requests(1).Count);
 
             return "PASS  the closed day's walk names only the people who were at the desk that day";
         }

@@ -29,8 +29,46 @@ namespace HRZeroDay.Core.Rules
         public string Title;              // one line, plain language
         public string Detail;             // the second line: what it means
         public int Severity;              // 1 deniable .. 3 unmistakable
-        public string Floor;              // which part of the office: desk / corridor / lift / server
+        public string Floor;              // which part of the office: desk / corridor / lift / server / database
         public string CauseArchetype;     // the synthetic whose hire put it there (null = always present)
+
+        // ---- A08 (v130.67): A TRACE THE PLAYER MUST ANSWER -------------------------------------------
+        /// <summary>
+        /// A PERMISSION REQUEST is a trace with a question attached: the AI asked for a room, a file, a
+        /// change, and somebody -- you, on the record -- says yes or no. `Request` is null on an ordinary
+        /// observation (a mug that moved has nothing to answer); when it is set the walk cannot move on
+        /// until the player has answered it.
+        /// </summary>
+        public SweepRequest Request;
+        /// <summary>The answer the player gave: null = unanswered, true = allowed, false = refused.</summary>
+        public bool? Allowed;
+    }
+
+    /// <summary>
+    /// What an AI asked for. Distinct from an observation: an observation is something that HAS happened and
+    /// you cannot change it; a request is something that has not happened YET, and your answer decides.
+    ///
+    /// THE THREE KINDS ARE THE PLAYER'S OWN WORDS (2026-11-30): *"The AIs may ask for permissions for rooms,
+    /// for file changes, etc."* -- a room, a file, an edit. Each carries the room it is about, so the page can
+    /// say WHERE, and that is the whole point of making them floors.
+    /// </summary>
+    public sealed class SweepRequest
+    {
+        public string Kind;        // room | file | change
+        public string Room;        // which floor it concerns: database / records / server / lift
+        public string Ask;         // one line, the request in the AI's own voice
+        public bool IsGenuine;     // true = the work really needed it; false = it did not
+        public string Cost;        // what a wrong answer prints, in the player's terms
+    }
+
+    /// <summary>One record that was actually altered on the shift, for the database room's page.</summary>
+    public sealed class AlteredRecord
+    {
+        public string Table;       // PAYROLL / STAFF / APPLICANTS
+        public string Key;         // the row
+        public string Field;       // which column was edited
+        public string Change;      // plain language
+        public int Severity;       // 1 deniable .. 3 unmistakable
     }
 
     public static class Sweep
@@ -94,6 +132,18 @@ namespace HRZeroDay.Core.Rules
         public static List<SweepTrace> ForClosedDay(int corruption, IList<ApplicantRecord> closedDayRoster,
                                                     int hiresToday)
         {
+            var walk = ForClosedDayTraces(corruption, closedDayRoster, hiresToday);
+            // A08 (v130.67): the machines that are still inside ask for things on the way out. Appended AFTER
+            // the observations, because the page reads as "here is the damage" then "and now it wants more" --
+            // and because the requests are the only traces the player can still change.
+            walk.AddRange(Requests(corruption));
+            return walk;
+        }
+
+        /// <summary>The observations only -- the traces nobody can answer any more.</summary>
+        public static List<SweepTrace> ForClosedDayTraces(int corruption, IList<ApplicantRecord> closedDayRoster,
+                                                          int hiresToday)
+        {
             var traces = new List<SweepTrace>();
             int level = corruption < 0 ? 0 : (corruption > 3 ? 3 : corruption);
             if (level == 0 || hiresToday <= 0)
@@ -113,6 +163,213 @@ namespace HRZeroDay.Core.Rules
                 traces.Add(WithCause(ByLevel[idx], closedDayRoster));
             }
             return traces;
+        }
+
+
+        // =====================================================================================
+        // A08 (v130.67): THE FLOORS FOLLOW THE AIS, THE DATABASE ROOM, AND THE REQUESTS
+        // =====================================================================================
+        //
+        // HIS WORDS (2026-11-30): *"The after shift routine walk in which the player conduct inspection through
+        // out the company building on the different floors including a database room which stores all the
+        // company data. The number of floors reflect how far have the AIs have gotten into the company... The
+        // AIs may ask for permissions for rooms, for file changes, etc."*
+        //
+        // Three separate claims in that sentence, and each is a rule rather than a drawing:
+        //   1. "the number of floors reflect how far the AIs have gotten" -- a COUNT, from the run, not a
+        //      constant. Before v130.67 the floor list was a literal array of three, always the same three.
+        //   2. "including a database room which stores all the company data" -- a page whose SUBJECT is the
+        //      records, and it may only name a record the run actually damaged.
+        //   3. "the AIs may ask for permissions" -- a trace you ANSWER, not just read.
+
+        /// <summary>
+        /// HOW MANY FLOORS THE WALK COVERS today. The building grows with the machines: one floor of damage
+        /// is a desk and a corridor, two adds the database room, three adds the server room and the lift.
+        ///
+        /// `corruption` is ShiftController.CorruptionLevel -- the count of AIs that got past the player and are
+        /// inside the building. That is literally "how far the AIs have gotten", which is what he asked the
+        /// number of floors to reflect. It reads the RUN, not the day: a day-5 shift in which you caught
+        /// everything is a walk around your own empty floor, and a day-3 shift with three hires is a building
+        /// you barely recognise. A day number would have been a schedule; this is a consequence.
+        /// </summary>
+        public static int FloorCount(int corruption)
+        {
+            int level = corruption < 0 ? 0 : (corruption > 3 ? 3 : corruption);
+            if (level <= 0) return 1;      // your own desk, and that is all
+            if (level == 1) return 2;      // + corridor
+            if (level == 2) return 4;      // + database, + server
+            return 5;                      // + lift
+        }
+
+        /// <summary>
+        /// THE FLOORS, IN WALKING ORDER, cut to <see cref="FloorCount"/>. The desk is always first, and a walk
+        /// is always a PREFIX of the full building -- you walk out of your own office and stop where the damage
+        /// stops. The database room sits before the server room because the data is what they came for and the
+        /// hardware is where they did it.
+        /// </summary>
+        public static List<string> Floors(int corruption)
+        {
+            // The order the building is walked in, longest first. A short walk is a PREFIX of this, so the
+            // player always walks out of their own office and into the building in the same direction; only
+            // how far they get changes.
+            //
+            // THE BUG THIS REPLACES (mine, caught before it shipped): the first version CUT the list and then
+            // force-replaced the last floor with "lift", and then special-cased two floors back to
+            // desk+corridor -- three rules fighting over one list, which would have produced a corridor
+            // labelled LIFT on some input. A prefix has no special cases, and it matches the sentence: a short
+            // walk ends early, it does not end somewhere else.
+            var full = new List<string> { "desk", "corridor", "database", "server", "lift" };
+            int n = FloorCount(corruption);
+            if (n > full.Count) n = full.Count;
+            if (n < 1) n = 1;
+            var cut = new List<string>();
+            for (int i = 0; i < n; i++) cut.Add(full[i]);
+            return cut;
+        }
+
+        /// <summary>
+        /// WHAT WAS ALTERED, from the run's own artefacts: one record per tell that actually reached a
+        /// document the player could have opened. Nothing is invented -- if the player hired nobody, this is an
+        /// empty list and the database page does not exist, because the building has nothing in it to show.
+        ///
+        /// `altered` maps an artefact on the desk (id_card, cover_letter, resume_row, metadata ...) to the
+        /// number of tells found on it. Those are the SAME tells the interview showed: the database room's
+        /// page is the same evidence, one floor later, which is what makes the walk a receipt instead of a
+        /// second game.
+        /// </summary>
+        public static List<AlteredRecord> AlteredRecords(IDictionary<string, int> altered, int corruption)
+        {
+            var list = new List<AlteredRecord>();
+            if (altered == null) return list;
+            int level = corruption < 0 ? 0 : (corruption > 3 ? 3 : corruption);
+            foreach (var pair in altered)
+            {
+                if (pair.Value <= 0) continue;                  // a clean document is not a trace
+                var rec = RecordFor(pair.Key, pair.Value, level);
+                if (rec != null) list.Add(rec);
+            }
+            // deterministic order: the worst first, then by table and key, so the page reads the same twice
+            list.Sort(delegate (AlteredRecord a, AlteredRecord b)
+            {
+                int c = b.Severity.CompareTo(a.Severity);
+                if (c != 0) return c;
+                c = string.CompareOrdinal(a.Table, b.Table);
+                if (c != 0) return c;
+                return string.CompareOrdinal(a.Key, b.Key);
+            });
+            return list;
+        }
+
+        /// <summary>
+        /// The record a given artefact lives in. THIS IS A TABLE, deliberately: the mapping from "the thing you
+        /// looked at on the desk" to "the row they edited in the building" is the whole joke of the database
+        /// room, so it is written down once and gated, not improvised per call.
+        /// </summary>
+        private static AlteredRecord RecordFor(string artifact, int tells, int level)
+        {
+            string a = artifact == null ? string.Empty : artifact.ToLowerInvariant();
+            if (a.Contains("id") || a.Contains("badge")) return new AlteredRecord {
+                Table = "STAFF", Key = "badge", Field = "PHOTO", Severity = 3,
+                Change = "The photo on file is not the face that came to the desk." };
+            if (a.Contains("letter")) return new AlteredRecord {
+                Table = "APPLICANTS", Key = "cover_letter", Field = "BODY", Severity = 2,
+                Change = "The letter was replaced after the interview, not before it." };
+            if (a.Contains("resume") || a.Contains("employer")) return new AlteredRecord {
+                Table = "EMPLOYMENT", Key = "employer", Field = "FOUNDED", Severity = 1,
+                Change = "The employer's founding year was edited to fit the story." };
+            if (a.Contains("meta") || a.Contains("file")) return new AlteredRecord {
+                Table = "RECORDS", Key = "file_metadata", Field = "AUTHOR", Severity = level >= 2 ? 2 : 1,
+                Change = "A record was written by an account that had already clocked out." };
+            return new AlteredRecord {
+                Table = "RECORDS", Key = a.Length == 0 ? "unknown" : a, Field = "ROW", Severity = 1,
+                Change = "One record was touched on this shift and not by you." };
+        }
+
+        /// <summary>
+        /// THE REQUESTS, one per machine that is still inside, and the answer is a decision with a cost on both
+        /// sides -- which is what separates this from a receipt. Refusing a request that was GENUINE costs you
+        /// the person who needed it (the work stops, and so does their trust in you). Allowing one that was
+        /// NOT hands over a room to a machine that asked for it politely.
+        ///
+        /// They are generated from the same corruption level as the floors, so on a day where nothing got
+        /// through there are no requests to answer -- an empty corridor does not ask you for anything.
+        /// </summary>
+        public static List<SweepTrace> Requests(int corruption)
+        {
+            var list = new List<SweepTrace>();
+            int level = corruption < 0 ? 0 : (corruption > 3 ? 3 : corruption);
+            if (level <= 0) return list;
+
+            // 1. A ROOM. The first thing anything asks for is more space.
+            list.Add(new SweepTrace {
+                Id = "req_room", Severity = 1, Floor = "corridor",
+                Title = "A request on the door panel: access to the records floor.",
+                Detail = "Filed at 00:41 by a badge that clocked out at 18:00.",
+                Request = new SweepRequest {
+                    Kind = "room", Room = "database", IsGenuine = false,
+                    Ask = "ALLOW THE RECORDS FLOOR. I AM ON AN EARLY SHIFT TOMORROW.",
+                    Cost = "THE RECORDS FLOOR STOOD OPEN ALL NIGHT." }
+            });
+
+            // 2. A FILE. The second is always a file, and whether it is genuine depends on the run: at
+            //    corruption 2 there really was a person who needed the payroll sheet, and they are the one you
+            //    will refuse if you say no to everything.
+            if (level >= 2)
+                list.Add(new SweepTrace {
+                    Id = "req_file", Severity = 2, Floor = "database",
+                    Title = "A request on the file server: read access to payroll.",
+                    Detail = "The account is in the roster for today. The hours are not.",
+                    Request = new SweepRequest {
+                        Kind = "file", Room = "database", IsGenuine = true,
+                        Ask = "READ ACCESS TO PAYROLL. THE SHEET WAS FILED UNDER THE WRONG MONTH.",
+                        Cost = "THE PERSON WHO ASKED NEEDED IT. THEY DID NOT ASK AGAIN." }
+                });
+
+            // 3. A CHANGE. The last one only exists when the building is fully compromised, and it is the one
+            //    that is unmistakably a machine: an edit request with no author.
+            if (level >= 3)
+                list.Add(new SweepTrace {
+                    Id = "req_change", Severity = 3, Floor = "server",
+                    Title = "An edit request on a live record: no author on it.",
+                    Detail = "Somebody wants one row changed, and wants it to look like the night shift did it.",
+                    Request = new SweepRequest {
+                        Kind = "change", Room = "server", IsGenuine = false,
+                        Ask = "CHANGE ONE ROW. IT IS ALREADY WRONG. YOU WOULD BE FIXING IT.",
+                        Cost = "THE ROW WAS NOT WRONG. IT WAS YOUR OWN APPLICANT LIST." }
+                });
+            return list;
+        }
+
+        /// <summary>
+        /// THE ANSWER, and it is the rule the whole feature rests on: an answer is only asked for once. A
+        /// second press on a request that has been answered does nothing, and returns false, so a page that
+        /// receives a double tap cannot cost the player twice -- the same class as BUG-021 (repeat taps that
+        /// counted twice) but in the new surface.
+        /// </summary>
+        public static bool Answer(SweepTrace trace, bool allow)
+        {
+            if (trace == null || trace.Request == null) return false;   // not a request: nothing to answer
+            if (trace.Allowed.HasValue) return false;                    // already answered: no double cost
+            trace.Allowed = allow;
+            return true;
+        }
+
+        /// <summary>
+        /// What one answer costs or pays, as a number the run can spend. Kept beside the answer so a page cannot
+        /// show one thing and the score count another.
+        ///
+        ///   right  (allow a genuine request / refuse a false one) -> +1 trust, the room stays yours
+        ///   wrong  (refuse a genuine one)                          -> -1 person: the work stops
+        ///   wrong  (allow a false one)                             -> -2: a room handed over
+        /// The asymmetry is deliberate: handing a room to a machine is worse than turning away a colleague,
+        /// because one is a mistake you can apologise for and the other is a foothold inside the building.
+        /// </summary>
+        public static int ScoreAnswer(SweepTrace trace)
+        {
+            if (trace == null || trace.Request == null || !trace.Allowed.HasValue) return 0;
+            bool correct = trace.Allowed.Value == trace.Request.IsGenuine;
+            if (correct) return 1;
+            return trace.Allowed.Value ? -2 : -1;
         }
 
         /// <summary>

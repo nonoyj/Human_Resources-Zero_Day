@@ -27,18 +27,46 @@ except ImportError:                                                   # pragma: 
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'kit', 'sweep')
 
-PALETTE = {
-    'void': (0x0b, 0x0e, 0x13), 'panel': (0x13, 0x19, 0x26), 'panel2': (0x1d, 0x27, 0x35),
-    'line': (0x2b, 0x3a, 0x4d), 'linehi': (0x3f, 0x55, 0x70), 'muted': (0x5d, 0x7e, 0xa1),
-    'textdim': (0xa9, 0xc7, 0xe4), 'text': (0xe6, 0xf1, 0xff), 'white': (0xff, 0xff, 0xff),
-    'signal': (0x18, 0xe0, 0xb0), 'signaldim': (0x0f, 0xa8, 0x8a), 'warn': (0xff, 0xd1, 0x66),
-    'orange': (0xff, 0x8a, 0x3d), 'danger': (0xff, 0x47, 0x57), 'dangerdim': (0xa1, 0x1a, 0x2b),
-    'synth': (0x7b, 0x61, 0xff), 'synthdim': (0xb3, 0x9d, 0xff), 'ok': (0x6e, 0xe7, 0xc8),
-    'paperdim': (0x8a, 0x6d, 0x3b), 'paper': (0xf2, 0xe8, 0xd5), 'ink': (0x2a, 0x21, 0x18),
-    'glow_teal': (0x0c, 0x3d, 0x38), 'glow_amber': (0x5c, 0x4a, 0x20), 'glow_red': (0x4a, 0x15, 0x20),
-}
+# ------------------------------------------------------------------------------------- THE PALETTE
+#
+# ONE PALETTE (v120, docs: tools/art/art_palette.py). This file used to carry its own 24-colour dict -- the
+# pre-v120 flat project colours -- while the floors on disk had been repainted onto the unified ramp palette.
+# The result was that running this generator SILENTLY REPAINTED five floors that nobody asked it to touch: the
+# committed desk was seven colours on palette.json and the regenerated one was eight, with `void` (#0b0e13) an
+# entry the palette does not have. Found on 2026-11-25 by diffing HEAD's own art against HEAD's own generator,
+# which did not match either -- so the art was right and the script had drifted.
+#
+# The keys below are unchanged, so not one line of drawing code moved. Only where the colours come FROM:
+# `art/kit/palette.json` -- the file that actually ships (publish_to_unity.py copies it to Resources/palette.json,
+# and MonitorScreenView tints from it at runtime) and the file the committed floors were painted with.
+from art_palette import PALETTE as _ONE_PALETTE        # noqa: E402  (one author, two names)
+
+# `void` is the one key that needs saying out loud. art_palette deliberately keeps `void` as the game's TRUE
+# black (#040507) and refuses to file it under a ramp; the committed sweep floors paint their background with
+# the frame's darkest ramp step, `wall_0` (#0e0e16). So the sweep's background is wall_0 -- named here rather
+# than reached by luck, and the ONLY difference between this table and the one-palette table.
+BACKGROUND = 'wall_0'
+
+SWEEP_KEYS = (
+    'void', 'panel', 'panel2', 'line', 'linehi', 'muted', 'textdim', 'text', 'white', 'signal',
+    'signaldim', 'warn', 'orange', 'danger', 'dangerdim', 'synth', 'synthdim', 'ok', 'paperdim',
+    'paper', 'ink', 'glow_teal', 'glow_amber', 'glow_red',
+)
+
+PALETTE = {'void': tuple(_ONE_PALETTE[BACKGROUND][:3])}
+for _k in SWEEP_KEYS:
+    if _k == 'void':
+        continue
+    if _k not in _ONE_PALETTE:
+        print('make_sweep: the one palette has no entry for "' + _k + '" -- the sweep would paint a colour '
+              'that is nowhere in palette.json. Refusing to draw.')
+        raise SystemExit(3)
+    PALETTE[_k] = tuple(_ONE_PALETTE[_k][:3])
 
 W, H = 480, 270
+
+FORCE = '--force' in sys.argv[1:]
+_FORCE = FORCE
 
 
 class Flat:
@@ -73,9 +101,29 @@ class Flat:
             for x in range(x0, x1 + 1):
                 self.put(x, y, a if (x + y) & 1 else b)
 
-    def save(self, name):
+    def save(self, name, force=_FORCE):
+        """Write the floor -- unless doing so would SILENTLY REPAINT art that is already approved.
+
+        THE GUARD, and why it is here (2026-11-25). The sweep's palette drifted from the rest of the game:
+        `desk` and `corridor` on disk are painted with the v120 ramp palette, while `lift`, `walker` and `keys`
+        still carry three pre-migration colours (`warn` #ffd166, `ink` #2e1c11, `signal` #18e0b0). Running this
+        generator used to rewrite all five without a word -- which is how the desk silently became an eight-colour
+        image with a `void` that is in no palette. A generator that can quietly restyle approved art is a
+        generator that will.
+
+        So: if the file exists and the pixels would CHANGE, the new image goes to `<name>.proposed.png` and the
+        run says so. Nothing on disk moves until someone looks at both and passes --force.
+        """
         os.makedirs(OUT, exist_ok=True)
         path = os.path.join(OUT, name)
+        if os.path.exists(path) and not force:
+            with Image.open(path) as old:
+                if old.mode != self.img.mode or old.size != self.img.size or old.tobytes() != self.img.tobytes():
+                    prop = path[:-4] + '.proposed.png'
+                    self.img.save(prop)
+                    print('  HELD  ' + name + ' -- repainting it would change pixels already approved.')
+                    print('        the new one is at ' + os.path.basename(prop) + '; compare the two, then re-run with --force to accept it.')
+                    return prop
         self.img.save(path)
         return path
 
@@ -222,6 +270,132 @@ def lift():
     return f.save('sweep_lift_480x270.png')
 
 
+# ---------------------------------------------------------------- A08 (v130.67): two more floors
+#
+# HIS SENTENCE: "conduct inspection through out the company building on the different floors including a
+# database room which stores all the company data". Two new places, drawn in the SAME Flat painter and from the
+# SAME palette as the corridor -- copy is a call (orders/01), so these reuse `Flat` and the corridor's own
+# vocabulary (panel wall, 1 px line, one lit shape per room) rather than inventing a second style.
+
+
+def database():
+    """The records room: the company's data, as a long bank of trays.
+
+    FIRST ATTEMPT, AND WHY IT WAS THROWN AWAY (kept here so nobody redraws it): I drew tall narrow cabinets
+    with framed panels, which is the CORRIDOR's door, to the pixel -- same width, same frame, same single lit
+    rectangle. Two floors the player cannot tell apart is not a floor, it is a wall. There was also a "hanging
+    sign" that floated in the middle of the room like a UI element pasted into the scene, and the open cabinet
+    was a saturated brown slab: a bright OBJECT, where the picture needs LIGHT inside something dark.
+
+    So the vocabulary changed, not the palette: this room is horizontal (trays), the corridor is vertical
+    (doors). The one light is a bay left open, and it is dim -- glow_amber at its lowest step, with the trays
+    still readable inside it, because a lit thing that loses its shape is a highlight, and he does not want
+    highlights.
+    """
+    f = Flat(W, H, 'void')
+    f.rect(0, 0, W - 1, 206, 'panel')
+    f.rect(0, 207, W - 1, 216, 'line')
+    f.rect(0, 217, W - 1, H - 1, 'panel2')
+    for x in range(0, W, 30):
+        f.rect(x, 0, x + 1, 26, 'panel2')
+    f.rect(0, 26, W - 1, 27, 'line')
+
+    # THE BANK: trays stacked horizontally across the whole wall -- read as data at a glance, and nothing like
+    # a door. Each tray is a dark slot with a lit front edge on its left, which is what a rack of drives looks
+    # like from the side.
+    top, bot = 54, 200
+    f.rect(8, top - 6, W - 9, top - 4, 'panel2')            # the bank's cap rail
+    f.frame(6, top - 8, W - 7, bot, 'line')
+    for i, y in enumerate(range(top, bot - 6, 9)):
+        f.rect(10, y, W - 11, y + 5, 'panel2')              # the tray
+        f.rect(10, y + 5, W - 11, y + 6, 'line')            # its shadow line
+        f.rect(14, y + 1, 18, y + 4, 'glow_teal')           # its activity light
+    # vertical dividers every 118 px, so the bank reads as bays rather than one endless strip
+    for x in range(8 + 118, W - 8, 118):
+        f.rect(x, top - 6, x + 2, bot, 'line')
+
+    # ONE BAY IS OPEN. The gap is dark, the light inside it is the lowest amber, and the trays are still drawn
+    # inside it so the thing in the light keeps its shape.
+    ox0, ox1 = 236, 300
+    f.rect(ox0, top - 4, ox1, bot - 1, 'void')
+    f.rect(ox0 + 2, top - 2, ox1 - 2, bot - 3, 'glow_amber')
+    for y in range(top + 2, bot - 8, 9):
+        f.rect(ox0 + 4, y, ox1 - 4, y + 4, 'panel2')
+        f.rect(ox0 + 4, y + 4, ox1 - 4, y + 5, 'line')
+        f.rect(ox0 + 6, y + 1, ox0 + 9, y + 3, 'warn')
+    f.frame(ox0, top - 4, ox1, bot - 1, 'line')
+    # the door of that bay, swung open toward the viewer: a thin dark plane, NOT a lit one
+    f.rect(ox1 + 2, top - 6, ox1 + 16, bot - 2, 'panel')
+    f.frame(ox1 + 2, top - 6, ox1 + 16, bot - 2, 'line')
+
+    # the room's plate, fixed to the wall with two brackets so it is IN the room and not floating over it
+    # filled with the WALL's own material, not true black: a black rectangle on a dark bank reads as a UI
+    # element pasted over the scene, which is the same mistake the first version made with a "hanging" sign.
+    px0, px1, py0, py1 = 352, 452, 62, 78
+    f.rect(px0, py0, px1, py1, 'panel')
+    f.frame(px0, py0, px1, py1, 'line')
+    f.rect(px0 + 6, py0 - 4, px0 + 10, py0 - 1, 'linehi')   # bracket
+    f.rect(px1 - 10, py0 - 4, px1 - 6, py0 - 1, 'linehi')   # bracket
+    f.rect(px0 + 6, py0 + 5, px0 + 12, py0 + 11, 'glow_teal')   # a tiny rack glyph, same shape as the bank
+    f.rect(px0 + 16, py0 + 4, px1 - 8, py0 + 6, 'muted')
+    f.rect(px0 + 16, py0 + 9, px1 - 20, py0 + 10, 'linehi')
+    f.rect(px0 + 16, py0 + 12, px1 - 30, py0 + 13, 'linehi')
+    return f.save('sweep_database_480x270.png')
+
+
+def server():
+    """The server room: hotter than the records, and one machine is face down.
+
+    The cabinets here are the OPPOSITE of the database's horizontal bank -- upright, dense with blades, each
+    blade carrying two status dots. Red is used once, dimly (`dangerdim`), because the room's job is to say
+    "something in here is wrong" and a bright red block would be a lamp, not a symptom.
+    """
+    f = Flat(W, H, 'void')
+    f.rect(0, 0, W - 1, 190, 'panel')
+    f.rect(0, 191, W - 1, 216, 'line')
+    f.rect(0, 217, W - 1, H - 1, 'panel2')
+    for x in range(0, W, 30):
+        f.rect(x, 0, x + 1, 26, 'panel2')
+    f.rect(0, 26, W - 1, 27, 'line')
+
+    # the cable tray, running the length of the room above the cabinets
+    f.rect(0, 34, 432, 40, 'panel2')
+    f.frame(0, 34, 432, 40, 'line')
+    for x in range(20, 432, 46):                            # the hangers
+        f.rect(x, 28, x + 1, 34, 'line')
+
+    for i, x in enumerate(range(18, 300, 92)):
+        f.rect(x, 56, x + 70, 190, 'panel2')
+        f.frame(x, 56, x + 70, 190, 'line')
+        for j in range(7):
+            yy = 64 + j * 18
+            f.rect(x + 5, yy, x + 65, yy + 13, 'panel')
+            f.frame(x + 5, yy, x + 65, yy + 13, 'line')
+            f.rect(x + 9, yy + 4, x + 12, yy + 6, 'glow_teal')
+            # ONE blade on the third cabinet reports a fault -- one dot, dim red, nothing else
+            hot = (i == 2 and j == 5)
+            f.rect(x + 15, yy + 4, x + 18, yy + 6, 'glow_red' if hot else 'glow_teal')
+            for k in range(3):                              # the vent slots, so it reads as a machine
+                f.rect(x + 30 + k * 8, yy + 4, x + 34 + k * 8, yy + 5, 'line')
+
+    # the machine that is face down on the floor, its status light still on
+    f.rect(318, 176, 402, 206, 'panel2')
+    f.frame(316, 174, 404, 207, 'line')
+    f.rect(324, 181, 396, 200, 'panel')
+    f.frame(324, 181, 396, 200, 'line')
+    for k in range(4):                                      # its vents, pointing the wrong way now
+        f.rect(330 + k * 16, 185, 338 + k * 16, 187, 'line')
+        f.rect(330 + k * 16, 191, 338 + k * 16, 193, 'line')
+    f.rect(388, 185, 391, 188, 'glow_red')                  # still lit. still wrong.
+
+    # the door out, and the corridor's own amber behind it -- the walk continues through here
+    f.rect(430, 60, 470, 206, 'void')
+    f.frame(428, 58, 472, 206, 'line')
+    f.rect(432, 62, 468, 206, 'glow_amber')
+    f.rect(432, 62, 468, 90, 'panel')                       # the top of the doorway is in shadow
+    return f.save('sweep_server_480x270.png')
+
+
 def walker():
     """You, at 16 px, back view, walking. Tiny on purpose: the room is the subject."""
     f = Flat(16, 24, 'void')
@@ -266,7 +440,7 @@ def keys():
 
 
 def main():
-    made = [desk(), corridor(), lift(), walker(), keys()]
+    made = [desk(), corridor(), database(), server(), lift(), walker(), keys()]
     for p in made:
         print('wrote', os.path.relpath(p, os.path.join(OUT, '..', '..', '..')))
     return 0

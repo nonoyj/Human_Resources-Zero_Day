@@ -26,6 +26,10 @@ namespace HRZeroDay.Core.Rules
         public string Heading;                   // the one line at the top of the page
         public List<string> Lines = new List<string>();   // wrapped body: the traces
         public bool IsLast;                      // the lift page ends the walk
+        /// <summary>A08 (v130.67): the traces this page PRINTS, in order, so a page can be asked whether it
+        /// still holds an unanswered permission request. A view that has to re-derive this from `Lines` is a
+        /// view that will one day disagree with the rule (BUG-232's class).</summary>
+        public List<SweepTrace> Traces = new List<SweepTrace>();
     }
 
     public static class SweepScript
@@ -103,26 +107,67 @@ namespace HRZeroDay.Core.Rules
         private const int MonitorGap = 2;        // letterGap
         private const int MonitorLineGap = 3;
 
-        /// <summary>Order the floors are walked in. The last floor always carries the worst trace.</summary>
-        public static readonly string[] FloorOrder = { "desk", "corridor", "lift" };
+        /// <summary>
+        /// Order the floors are walked in WHEN THE BUILDING IS FULL. The walk no longer uses this directly: the
+        /// count comes from `Sweep.Floors(corruption)` (A08, v130.67) because he asked for *"the number of floors
+        /// reflect how far the AIs have gotten"*. This array stays as the ceiling -- the longest walk possible
+        /// -- and `Build` cuts it. A gate asserts the two agree on length, so a floor added to one and not the
+        /// other fails the suite instead of vanishing from a page.
+        /// </summary>
+        public static readonly string[] FloorOrder = { "desk", "corridor", "database", "server", "lift" };
 
         /// <summary>Builds every page of the walk for a finished day. Never empty.</summary>
-        public static List<SweepPage> Build(IList<SweepTrace> traces)
+        public static List<SweepPage> Build(IList<SweepTrace> traces) { return Build(traces, null, -1); }
+
+        /// <summary>
+        /// Builds every page of the walk, on the floors this run has actually reached.
+        ///
+        /// `floors` is `Sweep.Floors(corruption)` -- the building the AIs have got into. Null means the full
+        /// five, which is what the tests and the editor preview use. The page list is never longer than the
+        /// building and never shorter than one page.
+        /// </summary>
+        public static List<SweepPage> Build(IList<SweepTrace> traces, IList<string> floors) { return Build(traces, floors, -1); }
+
+        /// <summary>
+        /// The full builder. `corruption` is the run's damage level, and it is passed rather than INFERRED from
+        /// the trace count: my first version guessed "the building is damaged if there is more than one trace",
+        /// and one hire is exactly one trace, so a one-hire walk silently lost its records page. A caller knows
+        /// the number; a builder that reconstructs it from a list is a builder with an opinion.
+        ///
+        /// -1 means "not told" -- the editor preview and the older tests -- and is treated as damaged when there
+        /// is any trace beyond the quiet one.
+        /// </summary>
+        public static List<SweepPage> Build(IList<SweepTrace> traces, IList<string> floors, int corruption)
         {
             var pages = new List<SweepPage>();
             if (traces == null || traces.Count == 0) traces = Sweep.AfterShift(0, null);
+            if (floors == null || floors.Count == 0) floors = FloorOrder;
 
             // group traces by floor, keeping author order, then walk the floors in order
-            for (int f = 0; f < FloorOrder.Length; f++)
+            for (int f = 0; f < floors.Count; f++)
             {
-                string floor = FloorOrder[f];
+                string floor = floors[f];
                 var here = new List<SweepTrace>();
                 for (int i = 0; i < traces.Count; i++)
                     if (traces[i] != null && traces[i].Floor == floor) here.Add(traces[i]);
 
-                // A floor with nothing on it is skipped -- except the floor the walk STARTS on, which
-                // always gets a page. A silent office starts at your own desk; that is the point.
-                if (here.Count == 0 && f > 0) continue;
+                // A floor with nothing on it is skipped -- except:
+                //   * the floor the walk STARTS on (f == 0): a silent office starts at your own desk;
+                //   * THE DATABASE ROOM (v130.67), which always has something to say: the records are the
+                //     company's data and the shift touched them. Its page is built from `Sweep.AlteredRecords`
+                //     by the caller, and a building that reaches this floor and printed no page for it was the
+                //     gate's first finding -- the room existed in `Sweep.Floors` and nowhere on screen.
+                //   * any floor carrying an unanswered permission request, because a request is a question
+                //     the player must see in order to answer it.
+                bool hasRequest = false;
+                for (int i = 0; i < here.Count; i++)
+                    if (here[i] != null && here[i].Request != null) { hasRequest = true; break; }
+                // The records floor prints only when the building has damage to show. A CLEAN night never
+                // reaches the walk in the game (`Sweep.HasSweep` is false), but if it is built anyway it is one
+                // quiet page at your own desk -- it must not tour a records room nothing was done to.
+                bool wrecked = corruption >= 0 ? corruption > 0 : traces.Count > 1;
+                bool damaged = floor == "database" && wrecked;
+                if (here.Count == 0 && f > 0 && !damaged && !hasRequest) continue;
 
                 var page = new SweepPage
                 {
@@ -130,6 +175,8 @@ namespace HRZeroDay.Core.Rules
                     BackgroundKey = "sweep/sweep_" + floor + "_480x270",
                     Heading = HeadingFor(floor)
                 };
+                // A08: the floor's own traces, so the view can ask which of them are still unanswered
+                for (int i = 0; i < here.Count; i++) page.Traces.Add(here[i]);
                 if (here.Count == 0)
                     page.Lines.AddRange(Wrap(traces[0].Title, Cols));
                 for (int i = 0; i < here.Count; i++)
@@ -157,6 +204,10 @@ namespace HRZeroDay.Core.Rules
             switch (floor)
             {
                 case "corridor": return "CORRIDOR - 00:14";
+                // A08 (v130.67): the two floors he named, and the database one says what it holds, because a
+                // room full of records that does not say RECORDS is just another corridor.
+                case "database": return "RECORDS - THE DATABASE";
+                case "server":   return "SERVER ROOM - 00:31";
                 case "lift":     return "LIFT - LOCKED IN";
                 default:         return "YOUR DESK - 00:06";
             }

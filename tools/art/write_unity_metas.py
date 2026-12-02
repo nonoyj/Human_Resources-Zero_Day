@@ -625,8 +625,12 @@ def main() -> int:
                 if os.path.isfile(meta_path):
                     already += 1
                     continue
-                missing.append(rel)
+                # BUG-240: `missing` means "there is a problem", and it is what decides the exit code. A .meta
+                # this run just WROTE is not a problem -- but it used to be counted as one, so every delivery
+                # that added art printed "FAIL write_unity_metas.py" while having done its job. Found 2026-11-25
+                # when the two new sweep floors were published and the gate went red for no reason at all.
                 if args.check:
+                    missing.append(rel)
                     continue
                 with open(meta_path, 'w', encoding='utf-8') as fh:
                     fh.write(audio_meta(unity_guid(rel)))
@@ -694,8 +698,8 @@ def main() -> int:
                     open(meta_path, 'w', encoding='utf-8').write(sprite_meta(guid, readable=True))
                     fixed_readable += 1
                 continue
-            missing.append(rel)
-            if args.check:
+            if args.check:                                  # BUG-240, the same false failure for a new PNG
+                missing.append(rel)
                 continue
             with open(meta_path, 'w', encoding='utf-8') as fh:
                 fh.write(texture_meta(unity_guid(rel)) if is_readable else sprite_meta(unity_guid(rel)))

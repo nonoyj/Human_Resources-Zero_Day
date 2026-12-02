@@ -24,7 +24,7 @@
     "menu": 9,
     "fx": 3,
     "fonts": 1,
-    "sweep": 5
+    "sweep": 7
   },
   "sprites": [
     {
@@ -3159,6 +3159,25 @@
       }
     },
     {
+      "source": "art/kit/sweep/sweep_database_480x270.png",
+      "assetPath": "Assets/Art/Kit/sweep/sweep_database_480x270.png",
+      "width": 480,
+      "height": 270,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "sweep",
+      "sha256_16": "785a16bb195ede68",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
       "source": "art/kit/sweep/sweep_desk_480x270.png",
       "assetPath": "Assets/Art/Kit/sweep/sweep_desk_480x270.png",
       "width": 480,
@@ -3205,6 +3224,25 @@
       "spriteMode": "Single",
       "kind": "sweep",
       "sha256_16": "1aac0a79affdfe02",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/sweep/sweep_server_480x270.png",
+      "assetPath": "Assets/Art/Kit/sweep/sweep_server_480x270.png",
+      "width": 480,
+      "height": 270,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "sweep",
+      "sha256_16": "eb7314f91e0c98b0",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",

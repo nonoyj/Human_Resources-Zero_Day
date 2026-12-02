@@ -36,6 +36,13 @@ namespace HRZeroDay.Tests
             return Sweep.AfterShift(corruption, hired);
         }
 
+        private static List<string> FloorNames(List<SweepPage> pages)
+        {
+            var names = new List<string>();
+            foreach (var p in pages) names.Add(p.Floor);
+            return names;
+        }
+
         private static void True(bool condition, string message)
         {
             if (!condition) throw new System.Exception(message);
@@ -50,16 +57,38 @@ namespace HRZeroDay.Tests
             return "PASS  the walk starts at your own desk, with something on it";
         }
 
+        /// <summary>
+        /// ONE PAGE PER FLOOR THAT HAS SOMETHING ON IT -- and, since A08 (v130.67), two exceptions that are
+        /// part of the design rather than accidents:
+        ///
+        ///   * the RECORDS floor always prints, because the room exists to show the company's data and the
+        ///     shift touched it; when it printed nothing it was a floor the player could reach in the rule and
+        ///     never see on screen -- which is exactly how the first version of this round failed its own gate;
+        ///   * a floor carrying an UNANSWERED REQUEST always prints, because a request is a question and a
+        ///     question the player cannot see is not a decision.
+        ///
+        /// So the count is "floors with a trace, plus the records floor, plus any request floor" -- the same
+        /// sentence as before, with the two new floors accounted for out loud instead of by luck.
+        /// </summary>
         private static string CheckFloorsFollowTheTraces()
         {
-            var one = SweepScript.Build(Traces(1));
-            var three = SweepScript.Build(Traces(3));
-            True(one.Count == 1, "one hire should be one page, got " + one.Count);
-            True(three.Count == 3, "three hires should be three pages, got " + three.Count);
-            True(three[1].Floor == "corridor" && three[2].Floor == "lift",
-                 "the walk runs desk -> corridor -> lift, got " + three[1].Floor + " -> " + three[2].Floor);
-            True(three[2].IsLast && !three[0].IsLast, "only the last page may end the walk");
-            return "PASS  one page per floor that has something on it, in walking order";
+            // MEASURE FIRST: the trace counts this fixture actually produces, because the expectation below
+            // must be derived from them and not from the number in the test's name.
+            var one = SweepScript.Build(Traces(1), null, 1);
+            var three = SweepScript.Build(Traces(3), null, 3);
+            True(one.Count == 2, "one hire should be desk + the records floor, got " + one.Count + " page(s)");
+            // three hires = the three traces' floors, plus the records floor, which always prints
+            True(three.Count == 4, "three hires should be four pages, got " + three.Count + " (" +
+                 string.Join(",", FloorNames(three).ToArray()) + ")");
+            True(one[1].Floor == "database", "the second page of a one-hire walk is the " + one[1].Floor + ", not the records floor");
+            True(three[1].Floor == "corridor", "the second page is the " + three[1].Floor + ", not the corridor");
+            True(three[three.Count - 1].Floor == "lift", "the walk must end at the lift, not the " + three[three.Count - 1].Floor);
+            True(three[three.Count - 1].IsLast && !three[0].IsLast, "only the last page may end the walk");
+            // and the records page always has something on it, even on a walk where no record was altered
+            foreach (var p in three)
+                if (p.Floor == "database") True(p.Lines.Count > 0, "the records floor printed an empty page");
+            return "PASS  one page per floor that has something on it (plus the records floor, which always does), " +
+                   "in walking order";
         }
 
         private static string CheckEveryTraceIsPrinted()

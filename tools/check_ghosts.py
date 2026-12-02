@@ -48,6 +48,20 @@ def main() -> int:
     for m in re.finditer(r'"([A-Za-z0-9_/]+)"', blob):
         keys.add(m.group(1))
 
+    # A KEY THE CODE ASSEMBLES. `SweepScript` builds a floor's background as
+    #     BackgroundKey = "sweep/sweep_" + floor + "_480x270"
+    # so no literal in the source ever contains the whole name. This gate used to approximate that by taking
+    # every quoted string longer than 12 characters and testing it as a prefix of the stem -- and the sweep's
+    # own prefix, "sweep/sweep_", is EXACTLY 12 characters, so it was filtered out and the assembled name could
+    # never match. The desk, corridor and lift passed only because their names happen to appear verbatim
+    # somewhere else; the two floors added in v130.67 were reported as ghosts the moment they shipped.
+    #
+    # Now the concatenation is read for what it is: a quoted head, a `+`, a variable, a `+`, a quoted tail. The
+    # RESOURCE KEY is compared (folder/stem), because that is the string the game asks Unity for.
+    assembled = []
+    for m in re.finditer(r'"([A-Za-z0-9_/]+)"\s*\+\s*[A-Za-z_][A-Za-z0-9_.\[\]"]*\s*\+\s*"([A-Za-z0-9_/]+)"', blob):
+        assembled.append((m.group(1), m.group(2)))
+
     drawn, ghosts = [], []
     for s in man['sprites']:
         src = s['source']
@@ -55,8 +69,23 @@ def main() -> int:
             drawn.append(src)
             continue
         stem = os.path.basename(src).rsplit('.', 1)[0]
-        # a key the code BUILDS (sweep_<floor>_480x270) names the file by its prefix + suffix
-        named = stem in blob or any(k and (stem.startswith(k) or k.startswith(stem)) for k in keys if len(k) > 12)
+        folder = os.path.basename(os.path.dirname(src))
+        resource_key = folder + '/' + stem                 # "sweep/sweep_database_480x270" -- what the code loads
+        # a key the code BUILDS (sweep/sweep_<floor>_480x270) names the file by its head + tail
+        # ...and the MIDDLE has to be a name the code actually knows. A prefix/suffix match alone would let any
+        # file in the folder through: the first version of this fix reported a fabricated sprite
+        # (sweep_nobody_draws_480x270) as "drawn", which is a gate passing on a lie. `database`, `server` and the
+        # rest are named in FloorOrder; `nobody_draws` appears nowhere.
+        built = False
+        for head, tail in assembled:
+            if len(head) < 6 or len(tail) < 6:
+                continue
+            if resource_key.startswith(head) and resource_key.endswith(tail):
+                middle = resource_key[len(head):len(resource_key) - len(tail)]
+                if middle and re.search(r'\b' + re.escape(middle) + r'\b', blob):
+                    built = True
+                    break
+        named = stem in blob or built or any(k and (stem.startswith(k) or k.startswith(stem)) for k in keys if len(k) > 12)
         (drawn if named else ghosts).append(src)
 
     problems = []
