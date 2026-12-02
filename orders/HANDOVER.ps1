@@ -133,7 +133,18 @@ if (-not $found) {
 if (-not $PSBoundParameters.ContainsKey('WorkingCopy')) {
     $WorkingCopy = (Resolve-Path -LiteralPath $found).Path
 }
-Write-Host "  repo: $WorkingCopy" -ForegroundColor DarkGray
+
+# BUG-229: A LAUNCHER THAT CHOOSES THE FOLDER MUST SAY WHICH FOLDER, OUT LOUD. Found by running this launcher from
+# a copy outside the target: it resolved to the folder ITS OWN COPY lived in, applied a full round there, and
+# printed a green verdict -- about a repo nobody meant. Every number in that log was true and the wrong project
+# was changed. So the folder is announced before anything is touched, in a colour that is not grey, and a
+# launcher that is not inside the folder it is about to change says so.
+Write-Host ""
+Write-Host "  the repo this run will change: $WorkingCopy" -ForegroundColor Cyan
+if ($PSCommandPath -and $PSCommandPath.IndexOf($WorkingCopy, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+    Write-Host "  [warn] this launcher is not inside that folder. If you meant a different HR-ZeroDay, stop this" -ForegroundColor Yellow
+    Write-Host "         run (Ctrl+C) and pass it:  -WorkingCopy 'C:\path\to\HR-ZeroDay'" -ForegroundColor Yellow
+}
 
 # ================================================================ WHAT THIS WILL CHECK
 #
