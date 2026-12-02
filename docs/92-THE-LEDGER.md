@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.67 -- 2026-11-25.
+**Last updated:** v130.68 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,45 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.68 -- THE FLOOR YOU COULD NOT SEE (his screenshot, and the blank floors behind it)
+
+**Two faults, both found by the round you played, both mine.**
+
+Your console, verbatim:
+
+```
+SweepView: floor art is not Read/Write Enabled, so the walk cannot use it.
+```
+
+That is the RECORDS room and the SERVER room coming up **blank**. `SweepView` blits a floor with
+`GetPixels32`, which throws on a texture that is not Read/Write Enabled. `write_unity_metas.py` marks sprites
+readable from a **hand-kept tuple of names**, and in v130.67 I named the three old floors and added two new
+ones -- so the authoring copy (`Assets/Art/Kit`) said readable while the runtime copy (`Assets/Resources/Art/Kit`,
+the one Unity actually loads) did not.
+
+The fix is not "add two names". The tuple is gone: **every** 480x270 room the sweep painter draws is readable,
+folder-wide, so a sixth floor is readable the day it is drawn. Both new floors are now Read/Write **and**
+uncompressed in the runtime mirror, and the `.meta` guids are unchanged, so Unity reimports in place.
+
+**The second fault was in your screenshot too.** It said `[WALK 3/3] ... RECORDS - THE DATABASE` on a day at
+level 2. The rule gives such a day four floors -- desk, corridor, records, **server** -- and the walk stopped at
+the records room. `SweepView` called `Build(traces)` with no floor list, and the builder drops floors with
+nothing on them; a request only lands in the server room at level 3. `DeskBootstrap` now passes the day's own
+damage level through, so a level-2 walk is 4 pages and a level-3 walk is 5 and clocks out at the lift.
+
+**Three gates now stand where the two faults were:**
+- `check_sweep_floors.py` reads the **runtime** copy's `.meta` and fails on a floor that is not Read/Write, on a
+  missing `.meta`, or on a floor with no per-platform override. Proved by putting the exact broken state back:
+  it reproduces your console line and names the fix.
+- `SweepTests.CheckTheServerRoomReachesTheScreen` asserts a level-2 day prints the server room and a level-3 day
+  reaches the lift. Proved by restoring the old skip rule: it fails with "the walk printed 3 page(s)" -- your
+  screenshot, as a test.
+- And one latent bug of the same shape, fixed while I was in there: `Build` overwrote a null floor list with the
+  full building before its skip rule asked whether it had been told one, so a walk could tour floors it was
+  never given.
+
+**Gates: 401 PASS, 0 FAIL.**
 
 ### v130.67 -- THE BUILDING GROWS (A08: the walk, the records room, and the requests)
 

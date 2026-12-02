@@ -121,10 +121,21 @@ namespace HRZeroDay.Game.Interaction
 
         // ---------------------------------------------------------------- play
         /// <summary>Starts the walk. False when there is nothing to walk (clean day) or no page yet.</summary>
-        public bool Open(List<SweepTrace> traces)
+        public bool Open(List<SweepTrace> traces) { return Open(traces, -1); }
+
+        /// <summary>
+        /// Starts the walk ON THE BUILDING THE DAY ACTUALLY HAS (v130.68, A08).
+        ///
+        /// `corruption` is the day's damage level, and it is what `Sweep.Floors` grows the building with. Without
+        /// it, `Build` is handed no floor list and infers one -- and floors with nothing on them are dropped, so a
+        /// day at level 2 walked [desk, corridor, records, lift] and the SERVER ROOM, the floor the machines have
+        /// reached, was never on screen. The rule said the walk visits it; the view could not. -1 still means "not
+        /// told" (the editor preview, and any caller with no day in hand), and the builder falls back as before.
+        /// </summary>
+        public bool Open(List<SweepTrace> traces, int corruption)
         {
             if (_root == null || traces == null || traces.Count == 0) return false;
-            _pages = SweepScript.Build(traces);
+            _pages = SweepScript.Build(traces, corruption >= 0 ? Sweep.Floors(corruption) : null, corruption);
             if (_pages == null || _pages.Count == 0) return false;
             _index = 0;
             _root.SetActive(true);

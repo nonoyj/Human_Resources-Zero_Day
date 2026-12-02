@@ -104,6 +104,33 @@ def main() -> int:
             if im.size != (480, 270):
                 problems.append('%s is %dx%d, not 480x270' % (os.path.basename(p), im.size[0], im.size[1]))
 
+    # ---- 1b. THE COPY UNITY LOADS MUST BE READ/WRITE (v130.68, BUG-241)
+    #
+    # This is the gate's own bug, from the round that shipped the two new floors. `SweepView` BLITS each
+    # floor with `GetPixels32`, so a floor that is not Read/Write Enabled throws, the view logs
+    #   "SweepView: floor art is not Read/Write Enabled, so the walk cannot use it."
+    # and returns null -- the floor comes up BLANK. `write_unity_metas.py` marked the AUTHORING copy readable
+    # and left the RUNTIME copy (Assets/Resources/Art/Kit -- the one Unity loads) alone, because the floors
+    # were named in a hand-kept tuple that stopped at three. Every earlier gate here passed: the picture
+    # existed, it was 480x270, it was on the palette. A gate that only looks at `art/kit` cannot see this.
+    runtime_dir = os.path.join(ROOT, 'unity', 'Assets', 'Resources', 'Art', 'Kit', 'sweep')
+    for f in rooms:
+        meta = os.path.join(runtime_dir, 'sweep_%s_480x270.png.meta' % f)
+        if not os.path.exists(meta):
+            problems.append('the %s ships in art/kit but there is no .meta in the runtime mirror (%s) -- Unity '
+                            'would import it with default settings and the walk would draw a blank floor'
+                            % (f, os.path.relpath(meta, ROOT)))
+            continue
+        text = open(meta, encoding='utf-8').read()
+        if 'isReadable: 1' not in text:
+            problems.append('the %s is NOT Read/Write Enabled in the copy Unity loads (%s). The walk blits this '
+                            'floor with GetPixels32, so it would come up BLANK with "floor art is not Read/Write '
+                            'Enabled" in the console. Fix: python tools/art/write_unity_metas.py'
+                            % (f, os.path.relpath(meta, ROOT)))
+        if 'platformSettings:' not in text:
+            problems.append('the %s has no per-platform texture override, so Unity block-compresses it and the '
+                            'light pass cannot find the palette in its pixels' % f)
+
     # ---- 2. on the palette
     allowed = palette_hexes()
     for f in rooms:

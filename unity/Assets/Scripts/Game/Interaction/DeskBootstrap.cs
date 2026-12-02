@@ -150,6 +150,8 @@ namespace HRZeroDay.Game.Interaction
         private bool _showingDaySummary;
         private bool _helpVisible;
         private System.Collections.Generic.List<SweepTrace> _sweepTraces;
+        /// <summary>The closed day's damage level, so the walk gets the building it grew (v130.68).</summary>
+        private int _sweepCorruption = -1;
         private string _sweepLine;                 // the summary's receipt, null on a clean day
 
         /// <summary>
@@ -602,7 +604,7 @@ namespace HRZeroDay.Game.Interaction
         {
             EnsureSweep();
             if (Walk == null) { _showingDaySummary = true; _summaryElapsed = 0f; return; }
-            if (!Walk.Open(_sweepTraces)) { _showingDaySummary = true; _summaryElapsed = 0f; return; }
+            if (!Walk.Open(_sweepTraces, _sweepCorruption)) { _showingDaySummary = true; _summaryElapsed = 0f; return; }
             CloseLetter();
             Presenter.Hide();
         }
@@ -943,6 +945,9 @@ namespace HRZeroDay.Game.Interaction
                     // were actually at the desk today.
                     _sweepTraces = Sweep.ForClosedDay(closedDay, _closedRoster,
                                                       LastDay == null ? 0 : LastDay.SyntheticsHired);
+                    // v130.68 (A08): the day's own damage level. Without it the view inferred a shorter
+                    // building and the server room -- the floor the machines had reached -- never appeared.
+                    _sweepCorruption = closedDay;
                     _sweepLine = SweepScript.SummaryLine(closedDay, _sweepTraces);
                     if (Sweep.HasSweep(closedDay) && Core.Rules.HudRules.WalkMayOpen(IncidentOpen)) StartSweep();
                     else

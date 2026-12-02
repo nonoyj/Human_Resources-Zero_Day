@@ -54,9 +54,18 @@ SOURCE = os.path.join(ROOT, 'unity', 'Assets', 'Art', 'Kit')       # where publi
 # fill (2026-11-27). The glyph atlas has always needed it.
 READABLE = (
     'fonts/monitor_font_5x7.png',
-    'sweep/sweep_desk_480x270.png',
-    'sweep/sweep_corridor_480x270.png',
-    'sweep/sweep_lift_480x270.png',
+    # THE WALK'S FLOORS -- THE WHOLE FOLDER, NOT A LIST OF NAMES (v130.68, BUG-241).
+    #
+    # In v130.67 I added the records room and the server room and named only the three old floors here, so
+    # `Art/Kit` (authoring) got `isReadable: 1` from somewhere else while `Resources/Art/Kit` (the copy Unity
+    # actually loads) did not. The player's console, on the round that shipped it:
+    #
+    #   SweepView: floor art is not Read/Write Enabled, so the walk cannot use it.
+    #
+    # -- and the walk's floors were blank. The comment below in this same file already says exactly this
+    # about the MENU: a hand-kept list drifts. So the sweep is not a list any more: every 480x270 room the
+    # painter draws is a floor the walk blits, and a sixth floor will be readable the day it is drawn.
+    'sweep/',
     # THE FRONT DOOR'S ROOM (v119.4, BUG-082). MenuView does not DRAW these eight sprites -- it BLITS them
     # into one 480x270 buffer with GetPixels32, lights that buffer, and draws the result. Read/Write off
     # means GetPixels32 throws, MenuView swallows the throw, and the room comes up empty: the menu's text
@@ -641,7 +650,19 @@ def main() -> int:
             path = os.path.join(dirpath, name)
             rel = os.path.relpath(path, os.path.join(ROOT, 'unity')).replace('\\', '/')
             meta_path = path + '.meta'
-            is_readable = rel.endswith(READABLE) or any(rel.endswith(r) for r in READABLE)
+            # A READABLE ENTRY IS EITHER A FILE OR A FOLDER, and the difference is the trailing slash. The
+            # first version of the folder rule was `rel.endswith('sweep/')`, which can never be true of a
+            # '.png' -- it would have looked right and changed nothing, which is the failure mode this whole
+            # bug is about. So a folder entry matches when the path CONTAINS '/<folder>/'.
+            is_readable = False
+            for _r in READABLE:
+                if _r.endswith('/'):
+                    if ('/' + _r) in rel.replace('\\', '/'):
+                        is_readable = True
+                        break
+                elif rel.endswith(_r):
+                    is_readable = True
+                    break
             if os.path.isfile(meta_path):
                 already += 1
                 text = open(meta_path, encoding='utf-8').read()

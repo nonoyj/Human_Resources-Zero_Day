@@ -141,7 +141,13 @@ namespace HRZeroDay.Core.Rules
         {
             var pages = new List<SweepPage>();
             if (traces == null || traces.Count == 0) traces = Sweep.AfterShift(0, null);
-            if (floors == null || floors.Count == 0) floors = FloorOrder;
+            // "NOT TOLD" MUST STAY TELLABLE (v130.68). These two lines used to overwrite a null floor list with
+            // the full `FloorOrder`, and the skip rule below then asked `floors != null` -- which could never be
+            // false, because it had just been replaced. So an EMPTY floor printed whether or not the caller had
+            // ever named the building, and a walk could tour floors it was never given. The fallback is kept as
+            // its own list so the skip rule can still tell the two cases apart.
+            bool toldTheBuilding = floors != null && floors.Count > 0;
+            if (!toldTheBuilding) floors = FloorOrder;
 
             // group traces by floor, keeping author order, then walk the floors in order
             for (int f = 0; f < floors.Count; f++)
@@ -162,12 +168,20 @@ namespace HRZeroDay.Core.Rules
                 bool hasRequest = false;
                 for (int i = 0; i < here.Count; i++)
                     if (here[i] != null && here[i].Request != null) { hasRequest = true; break; }
-                // The records floor prints only when the building has damage to show. A CLEAN night never
-                // reaches the walk in the game (`Sweep.HasSweep` is false), but if it is built anyway it is one
-                // quiet page at your own desk -- it must not tour a records room nothing was done to.
+                // A FLOOR IN THE BUILDING PRINTS (v130.68). This used to drop any floor above the desk with
+                // nothing on it, and the two floors A08 added are exactly the ones that can be empty: the
+                // records room when no record was altered, the server room until a request lands there at level
+                // 3. His own screenshot showed the cost -- a level-2 day printed "[WALK 3/3] RECORDS", the
+                // building stopped at the records floor, and the server room the machines had reached was never
+                // on screen. When the caller HAS the building (`floors` is not null) every floor it names gets
+                // its page: walking onto a floor and finding nothing wrong with it is a finding, not a gap.
+                //
+                // Without a floor list (the editor preview) the old inference stands, because there is nothing
+                // to be faithful to -- but a clean night is still one quiet page at your own desk, and still
+                // never tours a records room that nothing was done to.
                 bool wrecked = corruption >= 0 ? corruption > 0 : traces.Count > 1;
                 bool damaged = floor == "database" && wrecked;
-                if (here.Count == 0 && f > 0 && !damaged && !hasRequest) continue;
+                if (here.Count == 0 && f > 0 && !toldTheBuilding && !damaged && !hasRequest) continue;
 
                 var page = new SweepPage
                 {

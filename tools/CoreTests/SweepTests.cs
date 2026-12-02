@@ -30,6 +30,7 @@ namespace HRZeroDay.Tests
             yield return CheckARequestIsAnsweredOnceAndCostsOnce();
             yield return CheckTheRequestsMatchTheDamage();
             yield return CheckEveryNewFloorHasAPageAndABackground();
+            yield return CheckTheServerRoomReachesTheScreen();
         }
 
 
@@ -361,5 +362,66 @@ namespace HRZeroDay.Tests
 
             return "PASS  the closed day's walk names only the people who were at the desk that day";
         }
+
+        // ============================================================================================
+        // A08 (v130.68) -- the floor the player never saw
+        // ============================================================================================
+
+        /// <summary>
+        /// HIS OWN SCREENSHOT OF v130.67 WAS "[WALK 3/3] ... RECORDS - THE DATABASE". The rule says a day at
+        /// level 2 walks desk -> corridor -> records -> server -> lift; the walk he was shown ended at the
+        /// records floor. Cause: `SweepView` called `Build(traces)` with no floor list, and the builder drops
+        /// floors with nothing on them. A request trace lives in the server room only at level 3, so at level
+        /// 2 the room existed in `Sweep.Floors` and nowhere on screen.
+        ///
+        /// The fix is that the view is TOLD the building: `Build(traces, Sweep.Floors(corruption), corruption)`.
+        /// This asserts that, at the level of the builder the view now calls.
+        /// </summary>
+
+        private static string CheckTheServerRoomReachesTheScreen()
+        {
+            // WHAT THE RULE ACTUALLY SAYS (read from Sweep.FloorCount, not from my memory of it): the building is
+            // 5 floors at its fullest -- desk, corridor, records, server, lift -- and a day's damage decides how
+            // far up it you get to walk. Level 1 = desk+corridor, level 2 = +records +server, level 3 = +lift.
+            // The LIFT IS THE TOP OF THE BUILDING, not an exit every walk uses; a level-2 day does not reach it.
+            // My first version of this test asserted every level ended at the lift, and the rule said no.
+            var roster = Hired(Archetype.SyntheticPolished, Archetype.SyntheticCloned);
+
+            // level 2: the server room must be on screen, and the walk ends there
+            var l2 = SweepScript.Build(Sweep.ForClosedDay(2, roster, 2), Sweep.Floors(2), 2);
+            if (!HasFloor(l2, "server"))
+                throw new Exception("a level 2 day reached the server room in the rule and not on screen -- the walk " +
+                                    "printed " + l2.Count + " page(s)");
+            if (HasFloor(l2, "lift"))
+                throw new Exception("a level 2 day walked onto the lift; the rule puts the lift at level 3");
+            if (l2[l2.Count - 1].Floor != "server")
+                throw new Exception("a level 2 walk must end in the server room, not at the " + l2[l2.Count - 1].Floor);
+            if (!l2[l2.Count - 1].IsLast)
+                throw new Exception("the last page of a level 2 walk is not marked last -- SPACE would walk on for ever");
+
+            // level 3: the lift is reachable, and it is the page that clocks out
+            var l3 = SweepScript.Build(Sweep.ForClosedDay(3, roster, 2), Sweep.Floors(3), 3);
+            if (!HasFloor(l3, "lift"))
+                throw new Exception("a level 3 day never reached the lift, which is the top of the building");
+            if (l3[l3.Count - 1].Floor != "lift" || !l3[l3.Count - 1].IsLast)
+                throw new Exception("the lift must be the page that clocks out, and it was not last");
+
+            // the no-level fallback (the editor preview) still starts at the desk and makes sense
+            var preview = SweepScript.Build(Sweep.ForClosedDay(2, roster, 2));
+            if (preview.Count == 0 || preview[0].Floor != "desk")
+                throw new Exception("the no-level fallback no longer starts at the desk");
+
+            return "PASS  a level 2 day walks the records room and the server room and stops there (" + l2.Count +
+                   " pages); a level 3 day reaches the lift and clocks out (" + l3.Count + " pages)";
+        }
+
+        private static bool HasFloor(List<SweepPage> pages, string floor)
+        {
+            foreach (var p in pages) if (p.Floor == floor) return true;
+            return false;
+        }
+
+
+
     }
 }
