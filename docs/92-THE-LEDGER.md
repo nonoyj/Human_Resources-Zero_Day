@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.66 -- 2026-11-25.
+**Last updated:** v130.67 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,45 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.67 -- THE BUILDING GROWS (A08: the walk, the records room, and the requests)
+
+**Your sentence:** *"conduct inspection through out the company building on the different floors including a
+database room which stores all the company data"* -- and the three things inside it, now all rules with gates:
+
+| what you asked for | what it is in the code |
+|---|---|
+| the floors reflect how far the AIs got | `Sweep.FloorCount`: 0 -> your desk, 1 -> +corridor, 2 -> +records +server, 3 -> +lift. Clamped at both ends, and every walk is a PREFIX of the full building -- you never skip a floor and you never jump one |
+| a database room with all the company data | a fifth-floor... a room that always prints when the run did damage. It names only records the shift actually altered (staff badge photo, cover letter body, employer founding date, file author), worst first, from `Sweep.AlteredRecords` |
+| the AIs ask for permissions | `Sweep.Requests`: at level 1 a room (the records room), at 2 a file, at 3 a file CHANGE. Each carries a room, an ask and a cost, and each is marked genuine or not |
+
+**Answering them:** correct answer **+1**, allowing a false request **-2**, refusing a genuine one **-1**, and a
+request is answered **once** -- a double tap costs nothing. The asymmetry is the point: the machines are asking
+for access, and the expensive mistake is saying yes.
+
+**Three bugs found while building it, all of them older than this round:**
+
+1. **`make_sweep.py` painted with a pre-v120 colour table.** Running it silently repainted FIVE approved floors,
+   one of them with a `void` (#0b0e13) that is in no palette. It now reads the one palette, and `save()` refuses
+   to change approved art without `--force` -- it writes `.proposed.png` and says so. Desk and corridor went from
+   "close enough" to byte-identical to what ships.
+2. **`publish_to_unity.py` compared against the manifest's recorded hash, not the source PNG.** Repaint a file and
+   publish said "129 already current", copied nothing, and left the Unity mirror holding the previous painting --
+   in BOTH mirrors. Found because the C# gate `Published_art_is_current` failed with "size differs".
+3. **`check_ghosts` could not see a key the code assembles.** `"sweep/sweep_" + floor + "_480x270"`: the prefix is
+   exactly 12 characters and the gate filtered for `> 12`. The two new rooms were reported as ghosts the moment
+   they shipped. It now reads the concatenation, and the middle has to be a name the code knows -- proved by
+   planting a fabricated sprite, which the looser first fix wrongly accepted.
+
+Plus `write_unity_metas.py` exiting 1 on the `.meta` files it had just written.
+
+**New gate:** `tools/check_sweep_floors.py` -- every floor in `FloorOrder` has a 480x270 picture, every colour in
+every sweep floor is in the one palette, and the painter in the repo still draws what ships (into a temp dir; it
+never rewrites the art). It reports the lift, walker and keys as **APPROVED-BUT-STALE**: they still carry three
+pre-migration colours (`#ffd166`, `#2e1c11`, `#18e0b0`). That is your call, not mine -- I did not repaint them.
+
+**Gates: 400 PASS, 0 FAIL.** Six new rule tests, each proved able to fail by breaking its rule on purpose: floors
+that stop following the AIs, a second answer accepted, and a records page that invents damage all go red.
 
 ### v130.66 -- THE WINDOW IS THE LIGHT, NOT A SURFACE (his correction, measured)
 
