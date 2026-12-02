@@ -4,7 +4,7 @@ Asked for in the player's own words: *"the fixing of the overall art in order to
 are problems still after run through)"*. The row in `docs/95` called for *"a consistency sheet: one sheet showing
 every sprite at its drawn size, then a written list of the disagreements"*, and that is what this is.
 
-Sheet: `proof/A12-consistency-sheet.png`. Mug pair: `proof/A12-mug-drawn-vs-ghost.png`.
+Sheet: `proof/A12-consistency-sheet.png` (the desk bin beside the ghost bin). Mug pair: `proof/A12-mug-drawn-vs-ghost.png`. The desk itself, as drawn: `proof/A12-desk-as-drawn.png`.
 
 ## 1. What was measured, and how
 
