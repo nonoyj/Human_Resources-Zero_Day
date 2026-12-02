@@ -128,8 +128,8 @@ can never again leave its extraction inside the repo (that is where the 17 MB of
 |---|---|
 | bundle | `HR-ZeroDay-bundle-v130.63.zip` -- 1,509 entries, about 39.7 MB (the debt line below still stands) |
 | the command | **the one you just tried, unchanged** -- `orders\HANDOVER.ps1`. What changed is that it no longer matters which folder your terminal is in. |
-| and one more | **BUG-229**, found testing that fix: the new search put "where this launcher happens to live" before an explicit answer, so a test copy applied a whole round to the wrong repo and printed a green verdict. `$env:HR0D_ROOT` now wins, and the folder is announced in cyan before anything is touched. |
-| proof | the whole paste was run again on a copy of your disk one round behind: v130.60 -> v130.63, applied, `0 Error(s)`, **388 PASS**, four document gates `[ok]`, and the bundle's own launcher printed the final line |
+| proof | the launcher **taken out of the published zip** was run from a folder that is not your repo, with no arguments, on a copy of your disk one round behind: `the repo this run will change: /tmp/d9/repo`, found the zip in Downloads, applied, v130.60 -> v130.63, `Build succeeded`, **392 PASS**, four document gates `[ok]`, and the bundle's own launcher printed the final line |
+| and two more in the same drill | **BUG-229** -- the new repo search put "where this launcher happens to live" before an explicit answer, so a test copy applied a full round to the wrong folder and printed a green verdict; `$env:HR0D_ROOT` now wins and the folder is announced in cyan before anything is touched. **BUG-230** -- the zip *search* rebuilt the Downloads path its own way instead of asking the function that had been fixed three times, so it said "no bundle in Downloads" with the bundle in Downloads. One rule, now one implementation. |
 
 **v130.63 changes no game code.** It changes whether the round can be started at all.
 
