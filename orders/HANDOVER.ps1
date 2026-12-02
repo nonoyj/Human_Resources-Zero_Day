@@ -42,7 +42,9 @@ param(
     [Parameter(Position = 1)][string]$Zip,
     [Parameter(Position = 2)][string]$WorkingCopy = "$env:USERPROFILE\HR-ZeroDay",
     [Parameter(Position = 3)][switch]$Check,
-    [Parameter(Position = 4)][switch]$SkipApply
+    [Parameter(Position = 4)][switch]$SkipApply,
+    # BUG-221: set by this script when it hands over to the bundle's own copy. It is what stops the loop.
+    [switch]$Recreated
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,6 +74,7 @@ $PLAN = @(
     "the bundle's BuildVersion, read from the bundle itself",
     "history.bundle, history.branch, Apply-Bundle.ps1, bundle-manifest.sha256",
     "which build is on disk now, before anything is changed",
+    "THIS LAUNCHER re-created from the bundle, so the round is checked by its own copy (BUG-221)",
     "the apply, verified against the bundle's own manifest",
     "the code on disk calls itself the bundle's version (before any verdict)",
     "dotnet build exits 0 (before any test runs)",
@@ -184,6 +187,55 @@ if ($Check) {
     Step "check only -- nothing has been changed"
     Write-Host "  Run again without -Check to apply and test."
     exit 0
+}
+
+# ================================================================ 2b. RE-CREATE THIS FILE FROM THE BUNDLE
+#
+# BUG-221 (2026-12-02). BUG-220 was "the launcher that installs a round cannot test that round": the script you
+# run is the copy on your DISK, so the plan and the document gates added in v130.60 could not run during v130.60's
+# own install. Printing the plan made the omission VISIBLE; it did not make it go away. The only real fix is for
+# the launcher to replace ITSELF with the round's own copy and hand over to it.
+#
+# So: extract `orders/HANDOVER.ps1` out of the bundle we are about to install, and run THAT as a second process.
+# The second process sees $Zip and $WorkingCopy already provided, so it applies nothing twice -- it picks up at
+# "prove which build", which is exactly where the first process stopped.
+#
+# Every guard against a loop is here, deliberately:
+#   * it only happens when a bundle was actually supplied and the apply is going ahead;
+#   * the child is a DIFFERENT PATH from this file, or we would be running ourselves forever;
+#   * the child is launched with -Recreated, which skips this whole block on its side;
+#   * if the child cannot be extracted, it says so and carries on with the OLD steps rather than failing the round.
+$RecreatedScript = $null
+if (-not $Recreated -and -not $Check -and -not $SkipApply -and $Zip) {
+    Step "re-creating this launcher from the bundle, so the round is checked by its own copy"
+    $child = $null
+    try {
+        $za = [System.IO.Compression.ZipFile]::OpenRead($Zip)
+        try {
+            $entry = $za.GetEntry('HR-ZeroDay/orders/HANDOVER.ps1')
+            if ($entry) {
+                $child = Join-Path $env:TEMP ("hr0d-handover-" + $ver + ".ps1")
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $child, $true)
+            }
+        } finally { $za.Dispose() }
+    } catch { $child = $null }
+
+    if (-not $child -or -not (Test-Path -LiteralPath $child)) {
+        Warn "this bundle carries no orders/HANDOVER.ps1, so the old launcher carries on -- the round's own document gates will NOT run. Tell the agent."
+    } elseif ((Resolve-Path -LiteralPath $child).Path -eq (Resolve-Path -LiteralPath $PSCommandPath).Path) {
+        Warn "the re-created launcher is this same file -- carrying on in place rather than running myself twice."
+    } else {
+        OK "running the bundle's own launcher: $child"
+        Write-Host "  (it will not apply anything again; it picks up at 'prove which build')" -ForegroundColor DarkGray
+        & $child -Zip $Zip -WorkingCopy $WorkingCopy -SkipApply -Recreated
+        $childCode = $LASTEXITCODE
+        if ($childCode -eq 0) {
+            OK "the bundle's own launcher passed every gate, including the ones this copy does not know about."
+        } else {
+            Bad "the bundle's own launcher returned $childCode -- the FAIL lines above are the verdict on this round."
+        }
+        exit $childCode
+    }
 }
 
 # ================================================================ 3. APPLY

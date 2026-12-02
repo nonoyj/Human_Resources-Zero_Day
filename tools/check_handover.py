@@ -39,10 +39,13 @@ REQUIRED_GUARDS = [
     ("zip header check", "0x50"),
     ("build-exit check", "$LASTEXITCODE"),
     ("build-number proof", "BuildVersion"),
+    # BUG-221: printing the plan made the missing step visible; only re-creating the launcher from the bundle
+    # makes it GO AWAY. Without this, every round is checked by last round's script.
+    ("re-creates itself from the bundle", "-Recreated"),
 ]
 
 
-PLAN_ENTRIES = 8          # BUG-220: the plan must LIST the work, not merely mention a variable
+PLAN_ENTRIES = 10          # BUG-220: the plan must LIST the work, not merely mention a variable
 
 
 def plan_problem(src, problems):
@@ -105,7 +108,7 @@ def main():
         return 1
 
     print("PASS: exactly one deliverable (orders/HANDOVER.ps1), it reads its version from the bundle, "
-          "and all four guards are present and the plan is printed first")
+          "and all five guards are present and the plan is printed first")
     return 0
 
 
