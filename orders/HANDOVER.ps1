@@ -173,28 +173,6 @@ function OK  ($m) { Write-Host "  [ok]   $m" -ForegroundColor Green }
 function Bad ($m) { Write-Host "  [FAIL] $m" -ForegroundColor Red }
 function Warn($m) { Write-Host "  [warn] $m" -ForegroundColor Yellow }
 
-# ================================================================ 0. THE ZIP
-Step "the bundle"
-if ($Zip -and -not (Test-Path -LiteralPath $Zip)) {
-    # A JUNK ARGUMENT MUST NOT LOOK LIKE A MISSING FILE. If the value is not a .zip path, say so -- that is a
-    # launcher problem, not a download problem, and the two have very different fixes.
-    if ($Zip -notmatch '\.zip$') {
-        Bad "the arguments after -File were not understood."
-        Write-Host "  I received: $Zip"
-        Write-Host "  That is not a path to a .zip, so it is text pasted along with the command. Nothing is wrong"
-        Write-Host "  with your download. Run ONLY this, with no other lines in the same paste:"
-        Write-Host ""
-        Write-Host "      powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -ForegroundColor Cyan
-        exit 1
-    }
-    Bad "no bundle at $Zip"
-    exit 1
-}
-# BUG-223: OFF WINDOWS, 'UserProfile' IS EMPTY OR '/' -- and the WINDOWS probe still found the zip, because
-# Get-ChildItem on a missing path just returns nothing. Then Join-Path '<empty>' 'Downloads' produced the
-# literal '/Downloads' and the apply died with 'Access to the path /Downloads is denied'. The apply was correct
-# and was blamed for a path the launcher never checked. The target is now derived from the zip we are actually
-# installing and TESTED before it is used, so a working run cannot end on a folder that does not exist.
 function Get-WorkDir($zipPath) {
     # BUG-228, FIRST CHOICE: the system temp. It is outside any checkout by definition, so a launcher run from
     # the repo can no longer leave its extraction inside the repo -- which is how one commit this evening carried
@@ -232,10 +210,46 @@ function Get-WorkDir($zipPath) {
     return $d
 }
 
+# ================================================================ 0. THE ZIP
+Step "the bundle"
+if ($Zip -and -not (Test-Path -LiteralPath $Zip)) {
+    # A JUNK ARGUMENT MUST NOT LOOK LIKE A MISSING FILE. If the value is not a .zip path, say so -- that is a
+    # launcher problem, not a download problem, and the two have very different fixes.
+    if ($Zip -notmatch '\.zip$') {
+        Bad "the arguments after -File were not understood."
+        Write-Host "  I received: $Zip"
+        Write-Host "  That is not a path to a .zip, so it is text pasted along with the command. Nothing is wrong"
+        Write-Host "  with your download. Run ONLY this, with no other lines in the same paste:"
+        Write-Host ""
+        Write-Host "      powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -ForegroundColor Cyan
+        exit 1
+    }
+    Bad "no bundle at $Zip"
+    exit 1
+}
+# BUG-223: OFF WINDOWS, 'UserProfile' IS EMPTY OR '/' -- and the WINDOWS probe still found the zip, because
+# Get-ChildItem on a missing path just returns nothing. Then Join-Path '<empty>' 'Downloads' produced the
+# literal '/Downloads' and the apply died with 'Access to the path /Downloads is denied'. The apply was correct
+# and was blamed for a path the launcher never checked. The target is now derived from the zip we are actually
+# installing and TESTED before it is used, so a working run cannot end on a folder that does not exist.
+
 if (-not $Zip) {
-    $dl = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads'
-    Write-Host "  looking for HR-ZeroDay-bundle-v*.zip in $dl" -ForegroundColor DarkGray
-    $found = @(Get-ChildItem -Path $dl -Filter 'HR-ZeroDay-bundle-v*.zip' -ErrorAction SilentlyContinue)
+    # BUG-230: THE SEARCH MUST NOT DEPEND ON THE ENVIRONMENT. This rebuilt the Downloads path from the profile
+    # folder -- the BUG-222/223/227 fault a fourth time -- and off Windows GetFolderPath returns empty, so the
+    # launcher reported "no bundle in Downloads" while a bundle sat in the very folder Get-WorkDir had just
+    # proved. The path is now taken from the same function the apply uses, so there is one answer, not two.
+    $dl = Get-WorkDir $Zip
+    if (-not $dl) { Bad "no bundle given and no folder to look in. Pass the zip's full path with -Zip."; exit 1 }
+    # the profile's Downloads is what a person means by "Downloads"; the working folder is only a fallback
+    $dirs = @()
+    $u = [Environment]::GetFolderPath('UserProfile')
+    if ($u) { $dirs += (Join-Path $u 'Downloads') }
+    if ($dl) { $dirs += $dl }
+    $found = @()
+    foreach ($d in ($dirs | Select-Object -Unique)) {
+        Write-Host "  looking for HR-ZeroDay-bundle-v*.zip in $d" -ForegroundColor DarkGray
+        $found = @($found + @(Get-ChildItem -Path $d -Filter 'HR-ZeroDay-bundle-v*.zip' -ErrorAction SilentlyContinue))
+    }
     if ($found.Count -gt 0) {
         Write-Host "  found $($found.Count):" -ForegroundColor DarkGray
         foreach ($f in $found) { Write-Host "    $($f.Name)  $($f.Length) bytes" -ForegroundColor DarkGray }
