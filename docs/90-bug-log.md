@@ -6048,3 +6048,56 @@ has not verified is a worse check than none.
   `check_gate_runner.py` requires every `dotnet run` to sit behind a checked build.
 - **Prevention rule:** **a launcher may only report on the round it installed -- and it must say what it is going
   to check before checking it.** Silence is not a pass; a printed list makes silence impossible.
+
+---
+
+## BUG-221 -- the launcher that installs a round STILL cannot test that round
+
+- **Found:** 2026-12-02, at the start of tonight's session, by being asked for the v130.61 command and checking it
+  instead of pasting it. **Severity: P1 for the process -- every round is checked by the previous round's script.**
+- **Symptom:** v130.61 was built and published as "the launcher fix". But the launcher **on his disk** was still
+  v130.57's. Pasting `.\orders\HANDOVER.ps1` would have run the OLD file and applied the bundle's *project* files
+  -- which does replace `orders/HANDOVER.ps1` on disk -- while the process that was already running kept executing
+  its own old steps. **So the plan and the four document gates would not run in that paste either.** BUG-220's
+  "print the plan" made the omission visible; it did not remove it. Publishing a launcher that only takes effect
+  after the next round is not a fix, it is a delay.
+- **Root cause:** the launcher is the only program in the project that has to bootstrap itself, and it is the only
+  one that was never allowed to. Everything else arrives with the apply; the apply is what it is.
+- **Fix:** the first thing the launcher does once it has a bundle in hand is **extract `orders/HANDOVER.ps1` from
+  that bundle and hand over to it** in a second process, with `-Zip`, `-WorkingCopy`, `-SkipApply` and
+  `-Recreated` -- so the round is checked by its own copy and nothing is applied twice. Four guards against a loop
+  or a second apply: it only fires when a bundle was really supplied and the apply is going ahead; the child must
+  be a **different path** from this file; `-Recreated` skips the block on the child's side; and if extraction
+  fails it says so and carries on with the old steps rather than failing the round.
+- **Proven, not asserted:** on a Linux box, the new launcher against a real bundle printed
+  `re-creating this launcher from the bundle`, ran the child, and the child printed the plan, the 388-check suite
+  and all four document gates, ending
+  `[ok] the bundle's own launcher passed every gate, including the ones this copy does not know about.`
+- **Regression test:** `check_handover.py` now requires `-Recreated` (a fifth guard) and counts the plan's steps.
+- **Prevention rule:** **a program that installs the project must be able to replace itself from the artifact it
+  installs.** If a fix only takes effect on the next run, it is not a fix.
+
+## BUG-222 -- the launcher only worked on Windows, so it could never be tested
+
+- **Found:** 2026-12-02, by actually running the launcher outside Windows for the first time. **Severity: P2 in
+  effect, P1 in principle.**
+- **Symptom, two faults in one file:**
+  ```
+  Test-Path : Value cannot be null. (Parameter 'The provided Path argument was null or an empty collection.')
+  ```
+  `$env:TEMP` is empty on anything that is not Windows, so `Join-Path $env:TEMP ...` bound a null path and the
+  self-replacement silently failed -- it reported "this bundle carries no orders/HANDOVER.ps1" about a bundle that
+  carried it. And the build step passed `tools\\CoreTests` to `dotnet`, which Linux reads as one file name:
+  `'tools\\CoreTests' is not a valid project file.` The document gates had the same fault:
+  `can't open file '.../tools\\\\check_asks.py'`.
+- **Root cause:** three assumptions about the machine, none of them noticed because the file was only ever RUN on
+  his box -- and, before tonight, never run at all off Windows. This is the same class as BUG-214 (a launcher
+  failing silently and blaming the download): **a check that can only fail on someone else's machine is not a
+  check.**
+- **Fix:** `[System.IO.Path]::GetTempPath()` instead of `$env:TEMP`;
+  `[Environment]::GetFolderPath('UserProfile')` instead of `$env:USERPROFILE`; and every native path uses forward
+  slashes (`tools/CoreTests`, `tools/check_asks.py`), which Windows accepts and Unix requires.
+- **Regression test:** four mechanical patterns in `check_handover.py` (`PORTABILITY`), scanning **code only** so a
+  comment that names the bug does not trip it -- proven by putting `$env:TEMP` back and watching it fail.
+- **Prevention rule:** **every script in the project must run on the machine that tests it, not only on the
+  machine that receives it.** An untested launcher is an unverified launcher, whatever it prints.
