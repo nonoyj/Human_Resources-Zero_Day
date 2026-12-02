@@ -111,7 +111,11 @@ printing the plan only made that visible. **BUG-221**, fixed properly: the launc
 
 Running it outside Windows for the first time found **BUG-222**: `$env:TEMP` is empty there (the hand-over silently
 failed) and `tools\CoreTests` is one file name to `dotnet`. Both fixed, both gated by mechanical patterns that
-scan code only.
+scan code only. Three more came out of the same run before it was allowed near him: **BUG-223** (the working folder
+was `<profile>\Downloads`, which off Windows is the literal `/Downloads`), **BUG-224** (the hand-over started its
+child with `-SkipApply`, and the parent exits -- so nothing was ever applied) and **BUG-225** (the folder was then
+*checked with `Test-Path`*, which answers "does it exist", not "may it be written"). Each was found by running the
+paste, not by reading it.
 
 | | |
 |---|---|
