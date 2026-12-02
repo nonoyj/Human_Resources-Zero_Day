@@ -115,7 +115,7 @@ scan code only.
 
 | | |
 |---|---|
-| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **1,509 entries, about 21.6 MB**. The exact byte count moves by a few hundred with every rebuild, because this row is inside the zip; the launcher prints it from the file on disk. |
+| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **1,509 entries, about 38 MB** (see the debt line below). The exact byte count moves by a few hundred with every rebuild, because this row is inside the zip; the launcher prints it from the file on disk. |
 | sha256 | not written here: a file cannot carry its own hash (BUG-191). **The launcher prints it** when it opens the zip, from the file on disk, and it is the number to compare. |
 | Drive | **the one bundle in the folder.** A new round replaces the last one, so there is never a previous artifact left to pick by mistake. This row names no id on purpose: an id is only created by the upload that happens after this line is inside the zip (BUG-191, one level up from the hash), so the id in the round's message is the authority and the launcher prints name, bytes and sha256 from the file on disk. |
 | shape | the published zip was unpacked here and every python gate run **inside the unpacked copy**: the four document gates, bundle shape, handover, version, ASCII, one-source, hash literals, gate runner, both Apply-Bundle copies, the workspace budget, every project file, the duplicate locals, the assemblies and the scene bindings -- all PASS. The two gates that read git history (`verify_fresh_clone`, and the second half of `check_publish`) cannot run inside a zip, which carries no `.git` by design (BUG-191); they were run on the checkout the artifact was built from, and both PASS there. |
@@ -134,6 +134,8 @@ could not use, and the apply died on it again. The folder is now probed with a r
 of the repo, because a launcher run from the checkout had left its extraction inside it and the next bundle
 carried it: 3,017 entries instead of 1,509. Every one of tonight's five bugs was found by running the paste, and
 none of them by reading it.
+
+| debt | this round's artifact is **17 MB heavier than it should be.** One commit this evening carried the launcher's own extraction folder (`Downloads/hrd-130.62/`, 1,509 files including a 17 MB `history.bundle`), so that commit copies it again inside `history.bundle`. The files were removed in the next commit and the published archive does NOT contain them -- checked, 1,504 files and none of them from `Downloads`. Removing the copy that lives in history means rewriting history, which would change every commit id the player's disk currently holds, so **it is not being done tonight and not without his say-so.** It is a constant 17 MB, not a growing one. |
 
 **v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
 answer is always "this round's own script".
