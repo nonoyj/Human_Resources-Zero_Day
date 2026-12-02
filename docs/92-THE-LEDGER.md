@@ -711,6 +711,7 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
+| **v130.68 (the blank floors and the missing server room -- 401 gates)** | **41,025,401** | `e42e9f18958cc403da489862f2b72945d44df069dd118ccd7dc91a68ba0d106d` | `1Ogb7MGBCp83COeG9Do7OHv6UzpsIhNtH` |
 | **v130.67 (A08: the building grows, the records room, the requests -- 400 gates)** | **40,988,580** | `ebc926812a99427734bfd25f49695d0220c4f700d19a8ad62e8ff29d00bcae48` | `1PJc0GcduOnVzipiPSEOWDI3kIYVJyynT` |
 | **v130.55 (rev 10: the plate's own copy of the count, killed and gated)** | **6,442,890** | `ed927a84c75723c9013e1c87bcb38bb924e4c679966f0aadf9d633b320f6709f` | `1loYrmYL5EMou82RU-94IAW61qN-C7Qnk` |
 | v130.54 (rev 9: the mail painted in four inks, 7 new gates) | 6,385,668 | `c8e8568dd96d9dac282b34f0af53ac1f0167128536694c3c34b588033597559b` | `1Cpx5rpOh9RvSSiL8FTBTM2P5vwJaLD6i` |
