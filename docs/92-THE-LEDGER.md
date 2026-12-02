@@ -118,6 +118,7 @@ scan code only.
 | bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **1,509 entries, about 21.6 MB**. The exact byte count moves by a few hundred with every rebuild, because this row is inside the zip; the launcher prints it from the file on disk. |
 | sha256 | not written here: a file cannot carry its own hash (BUG-191). **The launcher prints it** when it opens the zip, from the file on disk, and it is the number to compare. |
 | Drive | `1LL234_Cz3ah5GIqHkQMtO6GY9LO9hJID` -- **the ONLY bundle in the folder** (v130.61 and its own first build were both deleted) |
+| drift | re-hashed the published zip's own manifest against the tree: **1,504 files, exactly one differs -- this ledger row**, which was written after the artifact was built. Nothing else drifted. |
 | receipt | fetched ANONYMOUSLY from that id, then extracted: `http=200 bytes=22683346`, header `504b`, sha256 match, 1,504 files against the tree, `Apply-Bundle` shape PASS. The launcher from **inside the downloaded zip** then ran end to end off Windows: the hand-over fired, the child printed the 11-step plan, the build gave `0 Error(s)`, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
 
 **v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
