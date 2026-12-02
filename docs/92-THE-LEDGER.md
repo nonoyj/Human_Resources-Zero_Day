@@ -102,6 +102,26 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
 
+### v130.62 -- THE LAUNCHER CAN NOW REPLACE ITSELF, and the whole project is checked off Windows for the first time
+
+Tonight's first task was "send the command for v130.61". Checking it instead of pasting it found that v130.61's
+"launcher fix" **would not have taken effect in that paste either** -- the launcher on disk is last round's, and
+printing the plan only made that visible. **BUG-221**, fixed properly: the launcher now extracts
+`orders/HANDOVER.ps1` **from the bundle** and hands over to it, so a round is checked by its own copy.
+
+Running it outside Windows for the first time found **BUG-222**: `$env:TEMP` is empty there (the hand-over silently
+failed) and `tools\\CoreTests` is one file name to `dotnet`. Both fixed, both gated by mechanical patterns that
+scan code only.
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **22,676,428 B**, 1,509 entries |
+| sha256 | `77a93f4bcb308c5bb232024d29b4f801ec6f3ed241f4439d70d452fa304cdaf4` |
+| receipt | the launcher itself, run end to end on Linux: the hand-over fired, the child printed the plan, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
+
+**v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
+answer is always "this round's own script".
+
 ### v130.61 -- BUG-220 closed, and it is the only open item before rest
 
 Your v130.60 run was green in every way that matters and its hash matched to the character. It also exposed the
