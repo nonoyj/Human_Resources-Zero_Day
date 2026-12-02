@@ -117,8 +117,8 @@ scan code only.
 |---|---|
 | bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **1,509 entries, about 21.6 MB**. The exact byte count moves by a few hundred with every rebuild, because this row is inside the zip; the launcher prints it from the file on disk. |
 | sha256 | not written here: a file cannot carry its own hash (BUG-191). **The launcher prints it** when it opens the zip, from the file on disk, and it is the number to compare. |
-| Drive | `1LL234_Cz3ah5GIqHkQMtO6GY9LO9hJID` -- **the ONLY bundle in the folder** (v130.61 and its own first build were both deleted) |
-| drift | re-hashed the published zip's own manifest against the tree: **1,504 files, exactly one differs -- this ledger row**, which was written after the artifact was built. Nothing else drifted. |
+| Drive | **the one bundle in the folder.** A new round replaces the last one, so there is never a previous artifact left to pick by mistake. This row names no id on purpose: an id is only created by the upload that happens after this line is inside the zip (BUG-191, one level up from the hash), so the id in the round's message is the authority and the launcher prints name, bytes and sha256 from the file on disk. |
+| drift | the manifest inside a built zip is re-hashed against the tree after the fact. The only file that can drift is **this one**, because the row recording a round is written after the artifact is built; in this round the check was run and found exactly that -- 1,504 files, one differs, this row. Nothing else drifted, and no number in this row can go stale. |
 | receipt | fetched ANONYMOUSLY from that id, then extracted: `http=200 bytes=22683346`, header `504b`, sha256 match, 1,504 files against the tree, `Apply-Bundle` shape PASS. The launcher from **inside the downloaded zip** then ran end to end off Windows: the hand-over fired, the child printed the 11-step plan, the build gave `0 Error(s)`, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
 
 **v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
@@ -136,7 +136,7 @@ than silence, and `check_handover.py` counts the plan's steps and fails if there
 |---|---|
 | bundle | `HR-ZeroDay-bundle-v130.61.zip` -- **22,667,327 B**, 1,503 files |
 | sha256 | `c97667b23726688e6a47323f93c3facf7f5f2879f1866ab7b0a5bff51b90283e` |
-| Drive | `18EQmscVBeYDDxtWoN3Rxfu6_qLLsV_aV` -- the ONLY bundle in the folder |
+| Drive | `18EQmscVBeYDDxtWoN3Rxfu6_qLLsV_aV` -- **superseded and deleted** when v130.62 was published; no copy survives |
 | receipt | fetched ANONYMOUSLY: `http=200 bytes=22667327`, header `504b`, hash match. Extracted; **the downloaded copy built (`0 Warning(s) 0 Error(s)`) and ran 388 PASS / 0 FAIL**, and the four document gates pass in it |
 
 **Not needed before you rest.** Nothing in v130.61 changes the game; it changes the thing that tells you what was
