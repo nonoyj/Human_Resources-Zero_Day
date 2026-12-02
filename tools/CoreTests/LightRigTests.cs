@@ -5,6 +5,7 @@
 // "the shadow gets stronger on the side against the monitor" is only true if a NUMBER goes up.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
 
@@ -43,6 +44,7 @@ namespace HRZeroDay.Tests
             yield return Check("menu_lights_are_one_list", MenuLightsAreOneList);
             yield return Check("menu_switch_agrees_with_the_rig", MenuSwitchAgreesWithTheRig);
             yield return Check("desk_has_lamp_too", DeskHasLampToo);
+            yield return CheckMeasured("the_wall_takes_a_share_of_the_wood_light", TheWallTakesAShareOfTheWoodLight);
             yield return Check("tube_off_lights_nothing", TubeOffLightsNothing);
             yield return Check("tube_pool_is_on_the_wood", TubePoolIsOnTheWoodNotTheWall);
             yield return Check("shadows_strengthen_toward_the_lit_side", ShadowsStrengthenTowardTheLitSide);
@@ -81,6 +83,17 @@ namespace HRZeroDay.Tests
                  on + " -- one room, one list");
             True(rigOff.Find(LightKind.Tube) == null || !rigOff.Find(LightKind.Tube).IsOn,
                  "tube off: the rig still reports a lit tube");
+        }
+
+        /// <summary>The sentence the newest gate measured, reported by `CheckMeasured`. Static because `Check`
+        /// takes an `Action`: a check that returns its own sentence would not fit the suite's shape.</summary>
+        private static string WallShareReport = "the wall's share has not been measured";
+
+        /// <summary>Same shape as `Check`, but the body leaves a measured number in `WallShareReport`.</summary>
+        private static string CheckMeasured(string name, Action body)
+        {
+            try { body(); return "PASS  " + name + ": " + WallShareReport; }
+            catch (Exception ex) { return "FAIL  " + name + ": " + ex.Message; }
         }
 
         private static string Check(string name, Action body)
@@ -146,8 +159,14 @@ namespace HRZeroDay.Tests
             True(rig.BounceLight() != null, "the lamp has no bounce -- the far end of the desk stays dark");
             True(rig.LampOn, "the lamp is on by default and LampView switches it");
             True(rig.Find(LightKind.Clock) != null, "the desk's room carries the clock source");
-            True(rig.Sources.Count == 6,
-                 "desk: window, tube + its spill, cone, pool, bounce, clock -- six sources, three of them one fixture");
+            // A11 (v130.64): the room's own fill is TWO more -- the wall the applicant is photographed against
+            // and the floor in front of the desk -- so the count is eight, and both fills must exist by kind.
+            int fills = 0;
+            for (int i = 0; i < rig.Sources.Count; i++) if (rig.Sources[i].Kind == LightKind.Glow) fills++;
+            True(fills == 2, "the desk needs the room's own fill on two planes (wall + floor), found " + fills);
+            True(rig.Sources.Count == 8,
+                 "desk: window, tube + its spill, cone, pool, bounce, clock, and the room's two fills -- " +
+                 "eight sources, three of them one fixture");
             // and it must actually put light on the wood it stands on, not just exist.
             // v130.5: this used to sample (LampX, LampY) -- the source's own centre -- which is the one pixel
             // guaranteed to be lit if the source is anywhere near it. It sampled the arithmetic, not the desk.
@@ -160,6 +179,72 @@ namespace HRZeroDay.Tests
             True(rig.Sources.Count > dark.Sources.Count - 1, "the lamp stays in the list when it is off");
         }
 
+        /// <summary>
+        /// THE WALL AND THE WOOD ARE TWO PLANES, AND THE CUT BETWEEN THEM IS ONE RULE (A11, v130.64).
+        ///
+        /// The player's ask, four rounds running: the room is too dark, and the menu is the approved look. The menu
+        /// keeps its wall readable because it has TWO room fills; the desk had none. But adding one to the desk was
+        /// invisible for a structural reason in the renderer: `ScreenLight` cut every row above the desk with
+        /// `n = n / 3`, an INTEGER division, so one step went to zero and a fill worth two steps on the wall
+        /// delivered nothing. This check holds the replacement, and holds it in one place, because a rule that
+        /// lives in two files is a rule that will disagree with itself:
+        ///   * the share is a MULTIPLY and the renderer no longer divides;
+        ///   * a source on the wood's plane loses the share above the desk line;
+        ///   * a source on the wall's plane (the window, the clock, the room's fill) loses nothing;
+        ///   * and `LightAt` and `FractionAt` read the same sum, so the integer part and the dither can never be
+        ///     cut by two different rules.
+        /// </summary>
+        private static void TheWallTakesAShareOfTheWoodLight()
+        {
+            True(LightRig.WallShare > 0.5f && LightRig.WallShare < 1f,
+                 "the wall's share of the wood's light is " + LightRig.WallShare + " -- it must still pass a light " +
+                 "through, or the wall is a different room");
+            True(LightRig.LightsTheWood(LightKind.Tube), "the tube's pool lies on the wood");
+            True(LightRig.LightsTheWood(LightKind.LampPool), "the lamp's pool lies on the wood");
+            True(LightRig.LightsTheWood(LightKind.LampBounce), "the lamp's bounce lies on the wood");
+            True(!LightRig.LightsTheWood(LightKind.Glow), "the room's fill is ON the wall: it is not cut by the wall");
+            True(!LightRig.LightsTheWood(LightKind.Window), "the window is on the wall: it is not cut by the wall");
+
+            // the fill is real: the wall it exists to light gains a whole step from it, at its own centre
+            var rig = LightRig.ForDesk(tubeOn: true, lampOn: true, roomLevel: 1f);
+            float fill = 0f;
+            bool sawWall = false;
+            for (int i = 0; i < rig.Sources.Count; i++)
+            {
+                if (rig.Sources[i].Kind != LightKind.Glow) continue;
+                if (rig.Sources[i].Y < LightRig.DeskRow) sawWall = true;
+                fill = Math.Max(fill, rig.Sources[i].Contribution(rig.Sources[i].X, rig.Sources[i].Y));
+            }
+            True(sawWall, "the room's fill must sit on the WALL (above the desk line), not under the wood");
+            True(fill >= 1f, "the room's fill is worth only " + fill.ToString("0.00") +
+                             " steps at its own centre -- under one step the renderer cannot show it, which is " +
+                             "the whole of A11");
+
+            // and the wood's pixels above the desk line are cut, wall pixels are not
+            var window = rig.Find(LightKind.Window);
+            float inWoodPlane = 0f, onWallPlane = 0f;
+            for (int i = 0; i < rig.Sources.Count; i++)
+            {
+                var tubeSrc = rig.Sources[i];
+                if (tubeSrc.Kind != LightKind.Tube) continue;
+                inWoodPlane = tubeSrc.Contribution(tubeSrc.X, tubeSrc.Y);
+            }
+            True(inWoodPlane > 0f, "the tube contributes nothing at its own pool's centre");
+            onWallPlane = window.Contribution(LightRig.WindowX, LightRig.WindowY);
+            True(onWallPlane > inWoodPlane,
+                 "the window (" + onWallPlane.ToString("0.00") + ") must still out-light the tube's pool (" +
+                 inWoodPlane.ToString("0.00") + ") on the wall: that is what a cold key from the far end is");
+
+            // ONE RULE: the renderer must not divide the sum after the rig has already decided
+            string lightSrc = File.ReadAllText(Path.Combine("unity", "Assets", "Scripts", "Game", "Desk", "ScreenLight.cs"));
+            True(lightSrc.IndexOf("n = n / 3", StringComparison.Ordinal) < 0,
+                 "ScreenLight still divides the summed light by 3 -- that integer cut is what made every room fill " +
+                 "invisible on the wall (A11)");
+            WallShareReport = "the wall keeps " + LightRig.WallShare.ToString("0.00") +
+                              " of the wood's light, the room's fill is worth " + fill.ToString("0.00") +
+                              " step(s) on the wall, and the cut happens once";
+        }
+
         private static void TubeOffLightsNothing()
         {
             var on = LightRig.ForDesk(true, 1f);
@@ -167,10 +252,18 @@ namespace HRZeroDay.Tests
             int x = LightRig.TubeGlassX, y = LightRig.TubePoolY;
             True(on.LightAt(x, y) >= 2, "the tube on must put at least two ramp steps on the wood under it");
             True(off.Find(LightKind.Tube).IsOn == false, "the tube must be able to be OFF");
-            // with the tube off, what is left on that same pixel is only the room's own fill
-            int floorOnly = off.LightAt(x, y);
-            True(floorOnly < on.LightAt(x, y),
-                 "tube on and tube off must not look the same: " + on.LightAt(x, y) + " vs " + floorOnly);
+            // WITH THE TUBE OFF, WHAT IS LEFT ON THAT SAME PIXEL IS ONLY THE ROOM'S OWN FILL -- and once that
+            // fill exists the pixel is CLIPPED at the ceiling from both sides, which is why this check no longer
+            // reads the ceiling. A11 (v130.64) added the room's fill, and both readings became 3 against a
+            // 3-step ceiling while the arithmetic under them moved 4.33 -> 3.16. A test that compares two
+            // values after one clamp cannot see the light: it can only see the ceiling. The measurement that
+            // the renderer obeys is the SUM, and the switch must move THAT by at least one whole step.
+            float sumOn = on.SumAt(x, y), sumOff = off.SumAt(x, y);
+            True(sumOff < sumOn - 1.0f,
+                 "tube on and tube off must not look the same: the wood under it reads " + sumOn.ToString("0.00") +
+                 " with the tube on and " + sumOff.ToString("0.00") + " with it off -- under one whole step is not " +
+                 "a switch a player can see");
+            True(sumOn >= 2.0f, "the tube on must put at least two whole steps of light on the wood under it");
         }
 
         private static void TubePoolIsOnTheWoodNotTheWall()

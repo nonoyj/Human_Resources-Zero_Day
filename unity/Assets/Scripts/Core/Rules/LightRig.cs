@@ -160,11 +160,72 @@ namespace HRZeroDay.Core.Rules
     {
         public const int CanvasW = 480;
         public const int CanvasH = 270;
-        /// <summary>Ramp steps of light. The palette's ramps are 4..5 long, so 3 is the honest maximum.</summary>
+        /// <summary>A11 (v130.64): a fader over the two SWITCHED sources (the tube and the lamp), so the room's
+        /// own fill can land on the wall while the wood comes into the menu's band. See TubeCoreStrength.</summary>
+        public const float KeyFader = 0.90f;
+
+        /// <summary>Ramp steps of light. The palette's ramps are 4..5 long, so 3 is the honest maximum.
+        /// A11's candidate B asked for 4; the player chose A, so the ceiling stays where it is and the room's
+        /// fill is added UNDER it. The cost of the choice: the wood's 2.00 pool sits at the ceiling, so the
+        /// filled wall can never out-brighten the wood until this number moves.</summary>
         public const int Levels = 3;
 
         /// <summary>The desk surface starts here (the wood's far edge). Shadows live below it.</summary>
         public const int DeskRow = 170;
+
+        /// <summary>
+        /// A row ABOVE the desk keeps this share of every light that is placed as if it were landing on the
+        /// wood (A11, v130.64).
+        ///
+        /// The renderer used to cut the wall with integer division -- `n = n / 3` -- which is a rule about
+        /// THIRDS, not about light: one step went to zero, three stayed three. So a fill worth two steps on the
+        /// wall delivered nothing, and the half of the frame the applicant sits in front of could not be moved
+        /// by any constant in this file. The player has said "too dark" every round since (A11/A37), and this
+        /// division is why every attempt was invisible.
+        ///
+        /// A share is a multiply, so a fill of 0.7 steps survives as 0.5 and the dither draws it. The tube's
+        /// pool is still projected onto the wood and not up the wall: what the tube loses is taken out of its
+        /// own strength below, where the argument for each number lives.
+        /// </summary>
+        public const float WallShare = 0.72f;
+
+        /// <summary>The three sources whose ellipses lie on the DESK's own plane -- the lamp's bounce, its
+        /// pool and the tube's pool. Their light is the wood's light, so above the desk line they are cut by
+        /// `WallShare`; everything else (the window, the clock, the room's fill) is already placed on the
+        /// wall's plane and is not cut at all. It is also why the fill can be as strong as the gate needs
+        /// (1.15 steps at its own centre) without the wood moving at all: the wood's share of it is what this
+        /// number costs, and that cost is already paid by the sources below.</summary>
+        public static bool LightsTheWood(LightKind kind)
+        {
+            return kind == LightKind.Tube || kind == LightKind.LampPool || kind == LightKind.LampBounce;
+        }
+
+        /// <summary>
+        /// The room's own fill, and the reason the wall read as black (A11, v130.64).
+        ///
+        /// The menu carries TWO Glow sources and the desk carried none: `Glow` was a kind the desk's rig never
+        /// instantiated, so between the window on the far left and the clock in the corner there was nothing
+        /// lifting the wall the applicant is photographed against. Measured on the twin: the menu's wall reads
+        /// 10.94% luma, the desk's 8.16% -- and the band the face occupies (rows 120..172) is 65% of pixels
+        /// under 3%. This is that fill: one wide, weak, always-on ellipse over the wall, and one over the floor
+        /// in front of the desk, so darkness has somewhere to come from other than an un-liftable colour.
+        /// </summary>
+        public const int GlowWallX = 240, GlowWallY = 140, GlowWallRx = 340, GlowWallRy = 112;
+        public const float GlowWallStrength = 1.10f;
+        /// <summary>
+        /// The wall fill's own centre is high on the wall and its bottom rim stops ABOVE the desk line (row
+        /// 168): a fill that crosses the wood is a fill that hides the tube being switched off. Its vertical
+        /// reach is therefore 112 rows from 140, i.e. 28..252 -- reached 250 in the first draft and made the
+        /// wood read the same with the tube on and off, which the suite caught (`tube_off_lights_nothing`).
+        /// A11: and a second fill on the FLOOR, kept in the rig so the room has somewhere for its bounce to be
+        /// switched off. It ships at zero for one measured reason: at any strength that reached the wood it
+        /// pushed the lamp's own pool to 3.93 steps against a 3-step ceiling, and the tube's switch on the wood
+        /// went from 2 steps to 1. The floor is therefore lit by the wood's own sources, which is what a desk
+        /// looks like, and this source stays named rather than deleted (a deleted name is a silent `Find`
+        /// returning null elsewhere -- BUG-087).
+        /// </summary>
+        public const int GlowFloorX = 240, GlowFloorY = 250, GlowFloorRx = 340, GlowFloorRy = 40;
+        public const float GlowFloorStrength = 0f;
 
         /// <summary>How many rows above a prop's foot its flat shadow may occupy.</summary>
         public const int ContactBand = 5;
@@ -181,10 +242,19 @@ namespace HRZeroDay.Core.Rules
         public const int TubeRx = 118, TubeRy = 50;
         /// <summary>The far-field wash: wide enough to reach BOTH ends of a 480 px desk, weak by design.</summary>
         public const int TubeSpillRx = 360, TubeSpillRy = 70;
-        public const float TubeSpillStrength = 0.25f;
-        /// <summary>v130.8: the tube's core. 1.5 + 0.8 spill pinned the desk at the 3-step ceiling with the
-        /// tube on, so the lamp's own +1.3 could never be seen. 1.05 + 0.25 spill keeps headroom.</summary>
-        public const float TubeCoreStrength = 1.05f;
+        public const float TubeSpillStrength = 0.25f * KeyFader;
+        /// <summary>
+        /// v130.8: the tube's core. 1.5 + 0.8 spill pinned the desk at the 3-step ceiling with the tube on, so
+        /// the lamp's own strength could never be seen. 1.05 + 0.25 keeps headroom.
+        ///
+        /// A11 (v130.64). The player chose the room-fill candidate, and a fill under a wood that is already at
+        /// the ceiling is a fill nobody can see: the wood measured 23.0% luma against the menu's 10.9%, with
+        /// 4.9% of the frame over 30% against the menu's 5.1% -- the highlights were not more, they were
+        /// CONCENTRATED. KeyFader scales the two SWITCHED sources so the room's fill can land on the wall while
+        /// the wood comes into the menu's own band. It is a fader, not a re-balance: the ratio between the
+        /// sources is untouched, and `LampOnProps` is re-measured in the suite.
+        /// </summary>
+        public const float TubeCoreStrength = 1.05f * KeyFader;
         /// <summary>The menu's tube core and bezel glow. Both a little stronger than the desk's, because the
         /// menu's glass is 228 px wide and the objects it must reach sit at its two ends.</summary>
         public const float MenuCoreStrength = 1.35f;
@@ -237,7 +307,7 @@ namespace HRZeroDay.Core.Rules
         /// <summary>The pool's strength: over one whole step at the mug (the far end) and under the 3-step
         /// ceiling at the near end, so switching the lamp is visible EVERYWHERE and the near end still reads
         /// brighter than the far one.</summary>
-        public const float LampPoolStrength = 2.00f;
+        public const float LampPoolStrength = 1.60f;
 
         // ---- v130.9: THE BOUNCE IS GONE, AND WHY --------------------------------------------------
         // v130.8 added a second wash (LampBounce at x230, 310 wide) to carry the lamp across the desk. Two
@@ -246,7 +316,7 @@ namespace HRZeroDay.Core.Rules
         // source is switched off by name rather than deleted (a deleted name is a silent `Find` returning
         // null somewhere else -- see BUG-087's notes on LightKind).
         public const int LampBounceX = 170, LampBounceY = 196, LampBounceRx = 300, LampBounceRy = 50;
-        public const float LampBounceStrength = 1.15f;
+        public const float LampBounceStrength = 1.15f * KeyFader;
 
         // clock (v130): the new wall clock, upper right of the wall, above the tube.
         public const int ClockX = 404, ClockY = 40, ClockRx = 54, ClockRy = 38;
@@ -424,6 +494,16 @@ namespace HRZeroDay.Core.Rules
             // stays in the list it has to do its job. One whole step, and the wall around it gains a step.
             rig.Sources.Add(new LightSource(LightKind.Clock, ClockX, ClockY, ClockRx, ClockRy,
                                             1.0f, -0.4f, 1f, true));
+            // THE ROOM'S OWN FILL (A11, v130.64). Always on, never switched: it is the answer to "the room
+            // behind the person is black", and it is the one source a night tint can still scale through
+            // `roomLevel` once A12 lands. Two planes, because a room has two: the wall the applicant is
+            // photographed against, and the floor in front of the desk.
+            rig.Sources.Add(new LightSource(LightKind.Glow, GlowWallX, GlowWallY,
+                                            GlowWallRx, GlowWallRy,
+                                            GlowWallStrength * roomLevel, 0f, 1f, true));
+            rig.Sources.Add(new LightSource(LightKind.Glow, GlowFloorX, GlowFloorY,
+                                            GlowFloorRx, GlowFloorRy,
+                                            GlowFloorStrength * roomLevel, 0f, -1f, true));
             return rig;
         }
 
@@ -435,8 +515,7 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public int LightAt(int px, int py)
         {
-            float sum = 0f;
-            for (int i = 0; i < Sources.Count; i++) sum += Sources[i].Contribution(px, py);
+            float sum = SumAt(px, py);
             if (sum <= 0f) return 0;
             int n = (int)sum;                       // floor: the integer part is solid light
             if (n > Levels) n = Levels;
@@ -450,10 +529,34 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public float FractionAt(int px, int py)
         {
-            float sum = 0f;
-            for (int i = 0; i < Sources.Count; i++) sum += Sources[i].Contribution(px, py);
+            float sum = SumAt(px, py);
             if (sum >= Levels) return 0f;
             return sum - (float)Math.Floor((double)sum);
+        }
+
+        /// <summary>
+        /// Every source's contribution at one pixel, WITH THE PLANE RULE APPLIED (A11, v130.64).
+        ///
+        /// This is the function `LightAt` and `FractionAt` both read, so a light can never be counted twice
+        /// with two different ideas of where the desk ends. A source that lies on the WOOD's plane loses
+        /// `WallShare` of itself above the desk line; a source placed on the wall's plane loses nothing. Before
+        /// this, `ScreenLight` applied one flat share to the SUM (`n / 3`) after every source had been added
+        /// together, which put the tube's pool on the wall and the window's key on the wood, both at the same
+        /// discount. The wall is not a darker copy of the desk; it is a different surface.
+        /// </summary>
+        public float SumAt(int px, int py)
+        {
+            float sum = 0f;
+            bool above = py < DeskRow + 2;
+            for (int i = 0; i < Sources.Count; i++)
+            {
+                var src = Sources[i];
+                float c = src.Contribution(px, py);
+                if (c <= 0f) continue;
+                if (above && LightsTheWood(src.Kind)) c *= WallShare;
+                sum += c;
+            }
+            return sum;
         }
 
         /// <summary>

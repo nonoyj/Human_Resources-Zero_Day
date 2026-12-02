@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.63 -- 2026-12-02.
+**Last updated:** v130.64 -- 2026-12-03.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,45 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.64 -- THE ROOM GETS ITS OWN LIGHT, AND THE WALL STOPS BEING A THIRD
+
+**This is a game change. The desk looks different: the wall behind the applicant is lit.**
+
+You chose candidate **A**, the room-fill one. It is in the rig, not in a picture:
+
+| | wall behind the person | p50 (the middle pixel) | the wood |
+|---|---|---|---|
+| the approved MENU | 10.94 % | 6.41 % | 10.94 % |
+| the desk before tonight | 8.09 % | 5.72 % | 20.05 % |
+| **the desk now** | **10.29 %** | **6.41 %** | **17.41 %** |
+
+Three changes, each with the number it moved:
+
+1. **The room's own fill** (`LightRig.GlowWall`, 1.10 steps at its centre, always on, scaled by `roomLevel`).
+   The desk rig had **no `Glow` source at all** -- that light kind existed only on the menu. Wall 8.09 -> 10.29.
+2. **One plane rule.** The renderer cut every row above the desk with `n = n / 3`: integer division, so one step
+   became zero and a fill worth two steps on the wall delivered nothing. The cut is now `LightRig.WallShare`
+   (0.72, a multiply, per source, where the sources are), read by `LightAt` and `FractionAt` alike. p50 -> 6.41,
+   which is the menu's own number.
+3. **A fader over the switched lights** (`KeyFader` 0.90, and the lamp's pool 2.00 -> 1.60) so the fill has room
+   instead of a wood already at the ceiling. Wood 20.05 -> 17.41. Both switches still land: the lamp +1 at the
+   mug, the tube +1 on the wood.
+
+**Also this round:**
+- the applicant is **not** baked, and the twin now agrees (the game has always skipped that layer, so the face is
+  drawn and never lit -- the twin was lifting him and flattering the picture);
+- a new gate, `the_wall_takes_a_share_of_the_wood_light`, which holds the share, the fill's strength, and the
+  absence of the integer cut in the renderer;
+- **BUG-232**: the twin's tube constants had been "corrected" from memory to 1.50/0.80 while the file ships
+  1.05/0.25, so the round's first set of numbers measured a desk brighter than the game's. Rebuilt from the file.
+
+| where | what |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.64.zip` |
+| proof | `proof/A11-menu-then-game.png` -- the approved menu beside the game's own rule, both at 480x270 |
+| gates | `ALL TESTS PASSED`, 389 PASS, and the new one prints its measurement |
+| untouched | the menu: `make_menu_composite.py` re-runs and `git diff art/kit/reference/` is **empty** -- zero differing bytes |
 
 ### v130.63 -- THE COMMAND COULD NOT BE STARTED. Now the launcher finds the repo itself.
 

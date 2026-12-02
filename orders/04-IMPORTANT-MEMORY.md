@@ -6,6 +6,18 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-03 (v130.64) -- "Where's the bundle or the powershell command? There's no clarity on last response"
+
+- **"Where's the bundle or the powershell command? There's no clarity on last response."** -> the round that
+  produced a measurement and a picture and **no address, no hash, no command**. A delivery is a thing he can RUN.
+  Every reply now carries, in "What I did", in this order: the link, the byte size, the sha256, the one line to
+  paste. This is BUG-231.
+- **"I choose A with the lighting"** -> the room-fill candidate, and it is now in the rig. **Do not re-open A11 as
+  a design question.** If he says it is still wrong, the next step is a narrower ask (the wall, or the wood), not
+  another candidate sheet.
+- **"Don't forget to check the must read files"** -> said every round; the walk of `orders/` + `docs/95`, `92`,
+  `98`, `99` is the FIRST thing in a round, not a step at the end.
+
 ## 2026-11-30 (v130.49) -- "some missing features that I asked for you to do but seems to be unrecorded"
 
 - **"The buttons in the letter and help tabs now works properly."** -> BUG-175 is closed by HIS confirmation, not

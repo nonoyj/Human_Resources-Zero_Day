@@ -63,11 +63,53 @@ PROPS = [(21, 26, 170, 30), (96, 63, 176, 29), (262, 84, 176, 20), (356, 14, 172
 LAMP_CONE = (444, 116, 66, 46, 0.90, -0.2, -1.0)   # decays UP the wall, by direction not by brightness
 LAMP_POOL = (390, 205, 120, 40, 2.00, -0.9, 1.0)
 LAMP_BOUNCE = (170, 196, 300, 50, 1.15, 0.0, 1.0)
-# the tube, unchanged since v130.8: core + one wider, weaker spill
-TUBE_CORE = (364, 194, 118, 50, 1.50, -0.3, 1.0)
-TUBE_SPILL = (364, 194, 360, 70, 0.80, -0.3, 1.0)
+# the tube, EXACTLY AS LightRig.cs HAS IT (v130.8: 1.05 core + 0.25 spill; the 1.50/0.80 pair is the value
+# v130.8 REPLACED). This line has now been wrong in both directions -- first stale at 206/24 legacy values, then
+# "corrected" from memory to 1.50/0.80 in v130.64 and used to measure a desk brighter than the game ships.
+TUBE_CORE = (364, 194, 118, 50, 1.05, -0.3, 1.0)
+TUBE_SPILL = (364, 194, 360, 70, 0.25, -0.3, 1.0)
 WINDOW = (52, 71, 116, 128, 1.95, 1.0, 0.35)
+# A11 (v130.64): THE ROOM'S OWN FILL, which the desk rig never had. The menu carries two Glow sources
+# (LampBounce mirrored onto the wood, and the monitor's wall glow) and that is why its WALL reads at 10.9 while
+# the desk's sits at 9.1. The desk's rig has none -- `Glow` is a kind the desk never instantiates -- so no
+# amount of key or pool can lift the wall rows. Shaped like a room fill: a wide, soft ellipse over the back
+# wall and a second on the floor, both always on, both scaled by roomLevel.
+GLOW_WALL = (240, 120, 330, 150, 1.45, 0.0, 1.0)
+GLOW_FLOOR = (240, 244, 340, 46, 1.30, 0.0, -1.0)
 CLOCK = (404, 40, 54, 38, 1.00, -0.4, 1.0)
+WALL_SHARE = 0.72   # LightRig.WallShare: the share a WOOD-plane source keeps above the desk line
+KEY_FADER = 0.90    # LightRig.KeyFader: a fader over the two switched sources (tube + lamp)
+GLOW_WALL = (240, 140, 340, 112, 1.10)   # LightRig.GlowWall* -- the room's fill on the wall, always on
+GLOW_FLOOR = (240, 250, 340, 40, 0.00)   # LightRig.GlowFloor* -- named, ships at zero (measured off)
+# WHICH PLANE A SOURCE LIVES ON (LightRig.LightsTheWood): the three that lie on the wood lose WALL_SHARE of
+# themselves above the desk's far edge; the window, the clock and the room's fill are already on the wall.
+WOOD_PLANE = ('bounce', 'tube', 'tube_spill', 'cone', 'pool')
+_CANDIDATES = {}
+
+
+def desk_sources(candidate):
+    """`LightRig.ForDesk`, to the digit: (x, y, rx, ry, strength, kind, needs).
+
+    `kind` is for the eye and the report; `needs` says whether a source is switched by the tube or the lamp.
+    The first block is the SHIPPED rig and is not a variable: window, lamp bounce, tube core, tube spill, lamp
+    cone, lamp pool, clock. Only what follows it differs between candidates.
+    """
+    shipped = [
+        (52, 71, 116, 128, 1.95, 'window', None),
+        (170, 196, 300, 50, 1.15 * KEY_FADER, 'bounce', 'lamp'),
+        (364, 194, 118, 50, 1.05 * KEY_FADER, 'tube', 'tube_level'),
+        (364, 194, 360, 70, 0.25 * KEY_FADER, 'tube_spill', 'tube'),
+        (444, 116, 66, 46, 0.90, 'cone', 'lamp'),
+        (390, 205, 120, 40, 1.60, 'pool', 'lamp'),
+        (404, 40, 54, 38, 1.00, 'clock', None),
+        (GLOW_WALL[0], GLOW_WALL[1], GLOW_WALL[2], GLOW_WALL[3], GLOW_WALL[4], 'glow_wall', None),
+        (GLOW_FLOOR[0], GLOW_FLOOR[1], GLOW_FLOOR[2], GLOW_FLOOR[3], GLOW_FLOOR[4], 'glow_floor', None),
+    ]
+    if candidate in _CANDIDATES:
+        return shipped + _CANDIDATES[candidate]
+    return shipped
+
+
 LEVELS = 3              # LightRig.Levels -- the renderer's ceiling. Stated here because it is the bug:
                         # every switch has to leave the desk BELOW 3 or a second light cannot be seen.
 
@@ -125,7 +167,7 @@ def steps_at(x, y, tube, lamp):
     return min(LEVELS, int(total))
 
 
-def apply(img: Image.Image, tube: float, lamp: float, dither=True) -> Image.Image:
+def apply(img: Image.Image, tube: float, lamp: float, dither=True, skip=None) -> Image.Image:
     """The offline twin of ScreenLight's bake, v130.9: N lights, one palette step each.
 
     `tube` and `lamp` are 0..1 levels (the two things the player can switch), not the old single `level`.
@@ -139,6 +181,8 @@ def apply(img: Image.Image, tube: float, lamp: float, dither=True) -> Image.Imag
     tube_on, lamp_on = tube >= 0.5, lamp >= 0.5
     for y in range(h):
         for x in range(w):
+            if skip is not None and skip[0] <= x < skip[2] and skip[1] <= y < skip[3]:
+                continue                      # the applicant: drawn, never lit
             n = steps_at(x, y, tube_on, lamp_on)
             # the fractional part is a 1-in-32 dither, exactly as the renderer draws it -- without it a
             # brightness under one whole step is invisible (BUG-053), which is how four rounds of "nothing
@@ -183,6 +227,23 @@ def apply(img: Image.Image, tube: float, lamp: float, dither=True) -> Image.Imag
     return out
 
 
+def applicant_rect(layout):
+    """The applicant's canvas rect (left, top, right, bottom), from the layout the game builds from."""
+    layers = layout['layers'] if isinstance(layout, dict) else layout.layers
+    for layer in layers:
+        get = layer.get if isinstance(layer, dict) else (lambda k, d=None: getattr(layer, k, d))
+        if get('id') != 'applicant':
+            continue
+        anchor = get('anchor'); w = get('w'); h = get('h')
+        if h is None:                       # the applicant layer carries no size: read the cell from the strip
+            img = Image.open(os.path.join(ROOT, get('sprite')))
+            cells = len(get('animator', {}).get('frames') or [1])
+            h = img.height // cells
+            w = img.width // cells
+        return (anchor[0], 270 - (anchor[1] + h), anchor[0] + w, 270 - anchor[1])
+    return None
+
+
 def lamp_report(tube: float, lamp: float) -> str:
     """The sentence the player has been asking for, in the same words the game's console now prints."""
     names = ('coffee', 'forms', 'keyboard', 'mouse')
@@ -215,6 +276,10 @@ def main() -> int:
                     help='extra uniform fill in ramp steps, the thing both candidates move')
     ap.add_argument('--tube-scale', type=float, default=1.0)
     ap.add_argument('--pool-scale', type=float, default=1.0)
+    ap.add_argument('--candidate', default='shipped',
+                    help='shipped | a1 (the room fill the desk never had)')
+    ap.add_argument('--glow', type=float, default=0.0,
+                    help='the room fill the desk rig never had (GlowWall + GlowFloor), always on')
     ap.add_argument('--cap', type=int, default=3, help='the renderer ceiling (LightRig.Levels); candidate 2 asks for 4')
     args = ap.parse_args()
     if args.state:                       # old spelling: one switch for the whole room
@@ -223,6 +288,10 @@ def main() -> int:
 
     _manifest, layout, by_path = load()
     base = render(layout, by_path, applicant=args.applicant)
+    # THE APPLICANT IS NOT BAKED (A11, v130.64). `ScreenLight.Bind` skips the layer by name -- "the applicant is
+    # ANIMATED: it must stay a sprite, so it is not part of the bake" -- and this preview used to lift him anyway,
+    # so the picture it showed was lighter than the game in exactly the band the round is about. The mask below is
+    # the layer's canvas rect from the same layout the game reads.
     flat = bytearray()
     for (r, g, b, a) in base.px:
         flat += bytes((r, g, b, a))
@@ -230,26 +299,50 @@ def main() -> int:
     tube = {'on': 1.0, 'idle': 0.45, 'off': 0.0}[args.tube]
     lamp = 1.0 if args.lamp == 'on' else 0.0
 
-    # A11: the frame is lit with the WALL rule the game ships, not with a flat pass over every row.
-    if (args.wall_share != 0.55 or args.no_room_fill or args.room_fill or args.cap != 3):
-        C = _contribution
+    # A11 (v130.64): THE TWIN IS THE RIG, NOT A SET OF FLAGS. Last round this file evaluated a hand-built
+    # expression behind a pile of flags, and `--cap 4` made the wall DARKER because the clamp was changed
+    # without the dither that reads it. That is a twin measuring itself. Now the source list below is built the
+    # same way `LightRig.ForDesk` builds it -- same kinds, same centres, same strengths, same order -- and the
+    # only things that can be varied are the two constants under test.
+    globals()['WALL_SHARE'] = args.wall_share
+    if True:
+        rig_sources = desk_sources(args.candidate)
         def _steps(x, y, tube_on, lamp_on):
-            total = C(WINDOW, x, y) + C(CLOCK, x, y) + C(LAMP_BOUNCE, x, y) * lamp_on
-            if not args.no_room_fill:
-                total += args.room_fill
-            if y < DESK_ROW + 2:
-                total *= args.wall_share
-            if tube_on:
-                total += (C(TUBE_CORE, x, y) + C(TUBE_SPILL, x, y)) * args.tube_scale
-            if lamp_on:
-                total += C(LAMP_CONE, x, y) + C(LAMP_POOL, x, y) * args.pool_scale
-            return 0 if total <= 0 else min(args.cap, int(total))
+            total = 0.0
+            for (cx, cy, rx, ry, strength, kind, needs) in rig_sources:
+                if strength <= 0.0:
+                    continue
+                if needs == 'tube' and not tube_on:
+                    continue
+                if needs == 'tube_level':
+                    if not tube_on:
+                        continue
+                    strength = strength * tube
+                if needs == 'lamp' and not lamp_on:
+                    continue
+                dx = (x - cx) / rx
+                dy = (y - cy) / ry
+                d = dx * dx + dy * dy
+                if d >= 1.0:
+                    continue
+                c = strength * (1.0 - d) ** 0.5
+                # THE PLANE RULE (LightRig.SumAt): a source lying on the wood's plane keeps only WALL_SHARE of
+                # itself above the desk's far edge. This is PER SOURCE and it happens BEFORE the sum -- the
+                # v130.63 renderer applied one integer `/3` to the summed total, which is why a fill worth two
+                # steps on the wall delivered nothing and nothing in the rig could move those rows.
+                if y < DESK_ROW + 2 and kind in WOOD_PLANE:
+                    c *= WALL_SHARE
+                total += c
+            if total <= 0.0:
+                return 0
+            return min(args.cap, int(total))
         globals()['steps_at'] = _steps
-    lit = apply(raw, tube, lamp)
+    skip = applicant_rect(layout)
+    lit = apply(raw, tube, lamp, skip=skip)
     print(lamp_report(tube, lamp))
     # THE PICTURE HAS TO ISOLATE THE SWITCH. A side-by-side of "the room" against "the room" proves nothing
     # -- that is the shape of every round where he said "still the same". So: no lamp, then lamp.
-    no_lamp = apply(raw, tube, 0.0)
+    no_lamp = apply(raw, tube, 0.0, skip=skip)
     sheet = Image.new('RGB', (raw.width, raw.height * 2 + 4), (255, 0, 255))
     sheet.paste(no_lamp, (0, 0))
     sheet.paste(lit, (0, raw.height + 4))

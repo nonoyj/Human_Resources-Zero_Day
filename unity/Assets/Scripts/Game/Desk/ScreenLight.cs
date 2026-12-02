@@ -414,7 +414,11 @@ namespace HRZeroDay.Game
                             int cx2 = part.x0 + x;
                             int n = rig.LightAt(cx2, canvasY);
                             float frac = rig.FractionAt(cx2, canvasY);
-                            if (!onDesk) { n = n / 3; frac *= 0.34f; }
+                            // A11 (v130.64): NO SECOND CUT FOR THE WALL. The desk's own share used to be
+                            // taken here as `n / 3` -- integer division, so one step became zero and a fill
+                            // worth two steps on the wall delivered nothing at all. Which sources belong to
+                            // the wood's plane is now the rig's business (`LightRig.SumAt`), decided once,
+                            // where the sources are, and read by both `LightAt` and `FractionAt`.
                             if (n > 0) Lift(part, i, n);
                             if (frac > 0.02f) Lift(part, i, frac);
                         }

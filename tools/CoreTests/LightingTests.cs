@@ -432,7 +432,12 @@ namespace HRZeroDay.Tests
             var targets = new Dictionary<LightKind, int[]>
             {
                 { LightKind.Lamp,   new[] { 366, 189 } },   // the mouse, at the fixture's foot
-                { LightKind.Glow,   new[] { 304, 186 } },   // the keyboard, on the wood the lamp pools over
+                // A11 (v130.64): `Glow` used to answer with the lamp's old bounce under the room fill's name.
+                // That source is `LampBounce` now, and the two `Glow` sources are the ROOM's: a wash on the
+                // wall and a floor fill that ships at zero. Its target is therefore the wall it exists to
+                // light, not the keyboard on the wood -- asking a wall wash to reach the wood tests the wrong
+                // surface and would have failed a correct rig.
+                { LightKind.Glow,   new[] { LightRig.GlowWallX, LightRig.GlowWallY } },   // the wall behind the person
                 { LightKind.Tube,   new[] { 300, 190 } },   // the wood in front of the glass
                 { LightKind.Clock,  new[] { LightRig.ClockX, LightRig.ClockY } },  // the clock's own face
             };

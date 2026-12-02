@@ -6306,3 +6306,40 @@ has not verified is a worse check than none.
 - **Prevention rule:** **a deliverable is a thing the player can run, not a thing the player can read.** And a
   number that is printed but never compared is a decoration: every printed hash must be compared to a named hash,
   or it is not evidence.
+
+## BUG-232 -- the twin was corrected from memory, and measured a desk the game does not have
+
+- **Found:** 2026-12-03, inside the A11 round, while reading `LightRig.cs` to implement the change the player
+  had just chosen. **Severity: P1 -- an entire round of measurements was taken on the wrong lamp.**
+- **Symptom:** `tools/comp/preview_screenlight.py` carried the tube at **1.50 core / 0.80 spill**. The file
+  ships **1.05 / 0.25**, and its own comment says 1.5/0.8 is the pair v130.8 *replaced* because it pinned the
+  desk at the ceiling. The twin was therefore brighter than the game everywhere, and the round's headline claim --
+  "the desk is not darker than the menu, it is harsher" -- was true of the twin and false of the game. Against the
+  file, the desk's wall is 8.09% against the menu's 10.94% and its p50 5.72 against 6.41: the player was right.
+- **Root cause:** the same class as BUG-231, one layer up. v130.64's first act was to "fix" the twin's constants,
+  and the fix was typed from memory of what the rig ought to contain rather than copied from the file with the
+  line quoted. A number under test must be READ, not recalled.
+- **Fix:** the twin's constants are the file's values, with the commit they came from named above them; the desk
+  was re-measured; the round's plan and its picture were rebuilt on the corrected numbers.
+- **Regression test:** the twin still prints the lamp's per-prop report on every run, and the suite's
+  `lamp ON gains N step(s)` line is the same measurement from the C# side -- two independent readings of the same
+  rig, which is what would have caught this in the first place if they had been compared.
+- **Prevention rule:** **a twin's constants are quoted from the file, with the line, in the same round.** If a
+  constant is "remembered", the number under it is a guess wearing a decimal point.
+
+## BUG-233 -- "disabling" the desk lamp turned the whole room black
+
+- **Found:** 2026-12-03, reading `LightRig.ForDesk` while implementing A11. **Severity: P1 -- the room the player
+  is looking at was being lit by a fixture he had switched off.**
+- **Symptom:** the rig's `Glow` source -- the fill that crosses the table and reaches the far mug -- was built with
+  `Level = lamp`. So with the lamp OFF the bleed that carries the lamp's light to the far end of the desk was
+  still on, and with it ON the table had two sources doing one job.
+- **Root cause:** the fixture has been THREE sources since v130.9 (cone, pool, bounce) and the fill was written as
+  the lamp's bounce before that split, then renamed `Glow` with the lamp's level still attached. It was a
+  mislabel, not a light -- and mislabels are what the word "Glow" was invented to stop.
+- **Fix:** the fill is the room's (`Glow`, no lamp level) and the fixture's own three sources carry `lampOn`.
+  Measured: with the lamp off the mug keeps 1 step from the room instead of the lamp's bleed.
+- **Regression test:** `desk_has_lamp_too` now counts the two room fills by kind, and
+  `every_light_lands_on_its_neighbours` samples the fill on the WALL it exists to light rather than on the wood.
+- **Prevention rule:** a source's `Level` is a statement about which SWITCH owns it. A name that says "room" and
+  a level that says "lamp" cannot both be right.
