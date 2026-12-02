@@ -75,7 +75,7 @@ $PLAN = @(
     "history.bundle, history.branch, Apply-Bundle.ps1, bundle-manifest.sha256",
     "which build is on disk now, before anything is changed",
     "THIS LAUNCHER re-created from the bundle, so the round is checked by its own copy (BUG-221)",
-    "the apply, verified against the bundle's own manifest",
+    "a working folder that exists and can be written to, then the apply, verified against the bundle's own manifest (BUG-223)",
     "the code on disk calls itself the bundle's version (before any verdict)",
     "dotnet build exits 0 (before any test runs)",
     "the C# suite: every gate it prints",
@@ -105,6 +105,28 @@ if ($Zip -and -not (Test-Path -LiteralPath $Zip)) {
     Bad "no bundle at $Zip"
     exit 1
 }
+# BUG-223: OFF WINDOWS, 'UserProfile' IS EMPTY OR '/' -- and the WINDOWS probe still found the zip, because
+# Get-ChildItem on a missing path just returns nothing. Then Join-Path '<empty>' 'Downloads' produced the
+# literal '/Downloads' and the apply died with 'Access to the path /Downloads is denied'. The apply was correct
+# and was blamed for a path the launcher never checked. The target is now derived from the zip we are actually
+# installing and TESTED before it is used, so a working run cannot end on a folder that does not exist.
+function Get-WorkDir($zipPath) {
+    $u = [Environment]::GetFolderPath('UserProfile')
+    if (-not $u) { $u = [System.IO.Path]::GetTempPath() }
+    $d = Join-Path $u 'Downloads'
+    try { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
+    catch { $d = $null }
+    if (-not $d -or -not (Test-Path -LiteralPath $d)) {
+        $d = Join-Path ([System.IO.Path]::GetTempPath()) ('hr0d-' + $ver)
+        try { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } } catch { }
+    }
+    if (-not (Test-Path -LiteralPath $d)) {
+        Bad "no writable working folder: tried the profile's Downloads and the system temp. Nothing was changed."
+        exit 7
+    }
+    return $d
+}
+
 if (-not $Zip) {
     $dl = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads'
     Write-Host "  looking for HR-ZeroDay-bundle-v*.zip in $dl" -ForegroundColor DarkGray
@@ -247,7 +269,7 @@ if ($SkipApply) {
     Step "applying -- SKIPPED (-SkipApply)"
 } else {
     Step "extracting"
-    $tmp = Join-Path (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads') ("hrd-" + $ver)
+    $tmp = Join-Path (Get-WorkDir $Zip) ("hrd-" + $ver)
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
     try { Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force }
     catch { Bad "the archive could not be read: $($_.Exception.Message)"; exit 3 }

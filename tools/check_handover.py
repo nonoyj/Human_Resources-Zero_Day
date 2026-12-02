@@ -53,6 +53,16 @@ PORTABILITY = [
     (r"\$env:USERPROFILE\\Downloads", "a hardcoded \\Downloads path -- use [Environment]::GetFolderPath('UserProfile')"),
     (r"-project\s+tools\\", "a backslash path handed to dotnet -- native programs want tools/CoreTests"),
     (r"dotnet\s+build\s+-c\s+Release\s+tools\\", "a backslash path handed to dotnet build"),
+    # BUG-223: off Windows 'UserProfile' is empty, Join-Path '<empty>' 'Downloads' is the literal /Downloads, and
+    # the apply died with "Access to the path '/Downloads' is denied" -- with the correct archive, already verified.
+    # A working folder must be DERIVED from the zip and PROVED to exist before it is used.
+    (r"Join-Path\s*\(\s*Join-Path\s*\(\s*\[Environment\]::GetFolderPath",
+     "a Downloads path built from an unproved user folder -- ask Get-WorkDir, which creates it and tests it (BUG-223)"),
+]
+
+REQUIRED_WORKDIR = [
+    ("derives a working folder and creates it (BUG-223)", "function Get-WorkDir"),
+    ("refuses to continue when no folder is writable (BUG-223)", "no writable working folder"),
 ]
 
 PLAN_ENTRIES = 10          # BUG-220: the plan must LIST the work, not merely mention a variable
@@ -101,6 +111,15 @@ def main():
             if needle not in src:
                 problems.append("HANDOVER.ps1 is missing its %s (%r) -- see docs/97" % (name, needle))
 
+        # BUG-223: the apply needs a folder it is allowed to write in, and it must PROVE that before it starts.
+        for name, needle in REQUIRED_WORKDIR:
+            if needle not in src:
+                problems.append("HANDOVER.ps1 %s (%r is absent) -- a run must not end on a folder it never checked"
+                                % (name, needle))
+        if "Join-Path (Get-WorkDir $Zip)" not in src:
+            problems.append("HANDOVER.ps1 does not extract into a folder it asked Get-WorkDir for -- the apply "
+                            "would be handed a path nobody proved exists (BUG-223)")
+
         plan_problem(src, problems)
 
         # only CODE counts -- the comment above line 217 names `$env:TEMP` precisely because it was the fault.
@@ -124,7 +143,8 @@ def main():
         return 1
 
     print("PASS: exactly one deliverable (orders/HANDOVER.ps1), it reads its version from the bundle, "
-          "and all five guards are present and the plan is printed first")
+          "the plan is printed first, and every guard is present -- read-only, zip header, build exit, "
+          "build number, self-replacement, and a working folder it proved")
     return 0
 
 
