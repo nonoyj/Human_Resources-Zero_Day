@@ -64,8 +64,8 @@ LAMP_CONE = (444, 116, 66, 46, 0.90, -0.2, -1.0)   # decays UP the wall, by dire
 LAMP_POOL = (390, 205, 120, 40, 2.00, -0.9, 1.0)
 LAMP_BOUNCE = (170, 196, 300, 50, 1.15, 0.0, 1.0)
 # the tube, unchanged since v130.8: core + one wider, weaker spill
-TUBE_CORE = (364, 194, 118, 50, 1.05, -0.3, 1.0)
-TUBE_SPILL = (364, 194, 360, 70, 0.25, -0.3, 1.0)
+TUBE_CORE = (364, 194, 118, 50, 1.50, -0.3, 1.0)
+TUBE_SPILL = (364, 194, 360, 70, 0.80, -0.3, 1.0)
 WINDOW = (52, 71, 116, 128, 1.95, 1.0, 0.35)
 CLOCK = (404, 40, 54, 38, 1.00, -0.4, 1.0)
 LEVELS = 3              # LightRig.Levels -- the renderer's ceiling. Stated here because it is the bug:
@@ -205,6 +205,17 @@ def main() -> int:
     ap.add_argument('--out', default='/tmp/tube.png')
     ap.add_argument('--applicant', default='human_solid_a')
     ap.add_argument('--once', action='store_true', help='skip the side-by-side sheet')
+    # A11 (v130.64): the light applied to the WHOLE frame from the wall's own row, capped at 3
+    # (`ScreenLight.WallRowsShare` and `LightRig.Levels`). Wall rows take 0.55 of the light, and the room's
+    # floor fill does NOT cross onto them -- so the picture can be asked what the numbers said was missing:
+    # rows 120..172, where the applicant sits, are the darkest fifth of the frame.
+    ap.add_argument('--wall-share', type=float, default=0.55)
+    ap.add_argument('--no-room-fill', action='store_true')
+    ap.add_argument('--room-fill', type=float, default=0.0,
+                    help='extra uniform fill in ramp steps, the thing both candidates move')
+    ap.add_argument('--tube-scale', type=float, default=1.0)
+    ap.add_argument('--pool-scale', type=float, default=1.0)
+    ap.add_argument('--cap', type=int, default=3, help='the renderer ceiling (LightRig.Levels); candidate 2 asks for 4')
     args = ap.parse_args()
     if args.state:                       # old spelling: one switch for the whole room
         args.tube = args.state
@@ -218,6 +229,22 @@ def main() -> int:
     raw = Image.frombytes('RGBA', (base.w, base.h), bytes(flat)).convert('RGB')
     tube = {'on': 1.0, 'idle': 0.45, 'off': 0.0}[args.tube]
     lamp = 1.0 if args.lamp == 'on' else 0.0
+
+    # A11: the frame is lit with the WALL rule the game ships, not with a flat pass over every row.
+    if (args.wall_share != 0.55 or args.no_room_fill or args.room_fill or args.cap != 3):
+        C = _contribution
+        def _steps(x, y, tube_on, lamp_on):
+            total = C(WINDOW, x, y) + C(CLOCK, x, y) + C(LAMP_BOUNCE, x, y) * lamp_on
+            if not args.no_room_fill:
+                total += args.room_fill
+            if y < DESK_ROW + 2:
+                total *= args.wall_share
+            if tube_on:
+                total += (C(TUBE_CORE, x, y) + C(TUBE_SPILL, x, y)) * args.tube_scale
+            if lamp_on:
+                total += C(LAMP_CONE, x, y) + C(LAMP_POOL, x, y) * args.pool_scale
+            return 0 if total <= 0 else min(args.cap, int(total))
+        globals()['steps_at'] = _steps
     lit = apply(raw, tube, lamp)
     print(lamp_report(tube, lamp))
     # THE PICTURE HAS TO ISOLATE THE SWITCH. A side-by-side of "the room" against "the room" proves nothing
