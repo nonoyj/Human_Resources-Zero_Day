@@ -116,6 +116,11 @@ def main():
             if needle not in src:
                 problems.append("HANDOVER.ps1 %s (%r is absent) -- a run must not end on a folder it never checked"
                                 % (name, needle))
+        # BUG-224: the parent hands over and EXITS, so a child started with -SkipApply means nothing is installed
+        # at all -- on a disk a round behind, the run ends on "the code on disk calls itself <old>".
+        if "-SkipApply -Recreated" in src:
+            problems.append("HANDOVER.ps1 starts the re-created launcher with -SkipApply -- the parent exits at the "
+                            "hand-over, so that combination installs nothing and the round never lands (BUG-224)")
         if "Join-Path (Get-WorkDir $Zip)" not in src:
             problems.append("HANDOVER.ps1 does not extract into a folder it asked Get-WorkDir for -- the apply "
                             "would be handed a path nobody proved exists (BUG-223)")

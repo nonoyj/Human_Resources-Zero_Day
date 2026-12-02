@@ -252,8 +252,12 @@ if (-not $Recreated -and -not $Check -and -not $SkipApply -and $Zip) {
         Warn "the re-created launcher is this same file -- carrying on in place rather than running myself twice."
     } else {
         OK "running the bundle's own launcher: $child"
-        Write-Host "  (it will not apply anything again; it picks up at 'prove which build')" -ForegroundColor DarkGray
-        & $child -Zip $Zip -WorkingCopy $WorkingCopy -SkipApply -Recreated
+        # BUG-224: THE HAND-OVER USED TO INSTALL NOTHING. The parent stopped at this block and exited, and the
+        # child was started with -SkipApply, so on a disk that was a round behind the run ended on
+        # "the code on disk calls itself 130.60, not 130.62" -- correct, and the round was never applied. The
+        # child is the one that must install: it is this round's launcher, it skips only the self-replacement.
+        Write-Host "  (this round's own copy does the apply, then the build and every gate)" -ForegroundColor DarkGray
+        & $child -Zip $Zip -WorkingCopy $WorkingCopy -Recreated
         $childCode = $LASTEXITCODE
         if ($childCode -eq 0) {
             OK "the bundle's own launcher passed every gate, including the ones this copy does not know about."
