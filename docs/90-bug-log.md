@@ -6235,3 +6235,24 @@ has not verified is a worse check than none.
 - **Prevention rule:** **a program that writes files must know whether the place it writes is inside the thing it
   is testing.** Scratch space goes outside the repository, always -- and "it worked" is not evidence that it
   worked in the right place.
+
+## BUG-229 -- it applied a whole round to the wrong folder, and every line of the log was true
+
+- **Found:** 2026-12-02, testing BUG-226's new repo-finding on a copy of the launcher that lived outside the
+  target repo. **Severity: P1 -- the worst shape a bug can take: a green verdict about the wrong thing.**
+- **Symptom:** the run resolved the working copy to the folder **its own copy of the launcher** was sitting in,
+  applied a full round there, printed `ALL TESTS PASSED, on v130.63`, and left the repo it was supposed to update
+  untouched at `130.60`. The folder line said `repo: /home/user` in grey, one line among forty, and it was
+  correct the whole time.
+- **Root cause:** the search order put "where this file happens to live" **before** the explicit answer. Testing
+  that from a copy therefore tested the copy. A guess outranked a statement, and the run had nothing to say about
+  which repo it had chosen until after it had chosen it.
+- **Fix:** `TEST-IS-REPO`/`Find-Repo` now checks `$env:HR0D_ROOT` **first**, then its own position, then the usual
+  install locations. The chosen folder is announced **before anything is touched**, in cyan, and if the launcher
+  is not inside the folder it is about to change it says so and prints how to redirect it.
+- **Regression test:** `check_handover.py` requires the announcement and the not-inside warning; proven by
+  replacing the announcement with the old grey line and watching the gate fail. The proof run itself is the
+  standing test: v130.60 -> v130.63 from a folder that is not the repo, with the explicit root, and the disk
+  really moves.
+- **Prevention rule:** **an explicit instruction outranks a guess, and a tool that picks a target must name the
+  target before it acts.** A correct log about the wrong folder is worse than a failure, because it is believed.

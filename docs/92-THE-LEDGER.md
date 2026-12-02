@@ -128,6 +128,7 @@ can never again leave its extraction inside the repo (that is where the 17 MB of
 |---|---|
 | bundle | `HR-ZeroDay-bundle-v130.63.zip` -- 1,509 entries, about 39.7 MB (the debt line below still stands) |
 | the command | **the one you just tried, unchanged** -- `orders\HANDOVER.ps1`. What changed is that it no longer matters which folder your terminal is in. |
+| and one more | **BUG-229**, found testing that fix: the new search put "where this launcher happens to live" before an explicit answer, so a test copy applied a whole round to the wrong repo and printed a green verdict. `$env:HR0D_ROOT` now wins, and the folder is announced in cyan before anything is touched. |
 | proof | the whole paste was run again on a copy of your disk one round behind: v130.60 -> v130.63, applied, `0 Error(s)`, **388 PASS**, four document gates `[ok]`, and the bundle's own launcher printed the final line |
 
 **v130.63 changes no game code.** It changes whether the round can be started at all.
