@@ -6216,3 +6216,22 @@ has not verified is a worse check than none.
   proven by removing the guard.
 - **Prevention rule:** **the failure path is code too, and it is the code most likely to run on a machine nobody
   tested.** Run the error branch on purpose.
+
+## BUG-228 -- the launcher worked, so it did not notice where it was working
+
+- **Found:** 2026-12-02, by counting the entries in a built bundle and getting 3,017 where 1,509 were expected.
+  **Severity: P2 -- nothing failed, and the artifact was 17 MB heavier than it should be.**
+- **Symptom:** `HR-ZeroDay-bundle-v130.62.zip` held its own extraction: `Downloads/hrd-130.62/`, 1,509 files,
+  including a 17 MB `history.bundle`. One commit this evening carried it, so from then on the shipped history
+  carries a copy of a bundle inside itself.
+- **Root cause:** the working folder was `<profile>\Downloads`, which is *inside the checkout* whenever the
+  launcher is run from the repo -- as the agent runs it, every round. The bundler packs the tracked tree, so an
+  untracked folder is invisible to it right up until someone commits with `git add -A`, which is what happened.
+- **Fix:** the working folder is the system temp, first choice -- outside any checkout by definition -- with the
+  profile folder as a fallback. `Downloads/` is also in `.gitignore` as a second line of defence.
+- **Regression test:** the gate requires the extraction to go through `Get-WorkDir`, and BUG-225's probe write is
+  still required; the entry count in the build output is the standing check on the artifact shape (1,509, not
+  3,017), and `check_bundle_shape.py` hashes every file against the manifest.
+- **Prevention rule:** **a program that writes files must know whether the place it writes is inside the thing it
+  is testing.** Scratch space goes outside the repository, always -- and "it worked" is not evidence that it
+  worked in the right place.

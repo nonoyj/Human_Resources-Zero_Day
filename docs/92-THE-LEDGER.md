@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.62 -- 2026-12-02.
+**Last updated:** v130.63 -- 2026-12-02.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,36 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.63 -- THE COMMAND COULD NOT BE STARTED. Now the launcher finds the repo itself.
+
+You pasted what I sent and got:
+
+```
+.\orders\HANDOVER.ps1 : The term '.\orders\HANDOVER.ps1' is not recognized as the name of a cmdlet, function,
+script file, or operable program.
+```
+
+That is my fault three times over, and it is the third round in a row where the reply opened with "from the repo
+folder" and left you to find it. **BUG-226:** a relative path is resolved against whatever folder the terminal is
+in, so a launcher that assumes the caller is standing in the repo cannot be started on a machine that is not.
+It now **finds the repo from its own position** (walking up for a real project marker), then tries
+`%USERPROFILE%\HR-ZeroDay`, `Documents`, `Desktop`, `Downloads`, and one folder down inside each. If it still
+cannot find it, it prints the folders it tried and the two lines that fix it, and stops.
+
+Two more came out of running that new failure path rather than trusting it. **BUG-227:** the cannot-find message
+itself threw a null-path error off Windows, because it printed candidates with `Join-Path $env:USERPROFILE` -- the
+BUG-222 fault, one level further out, in the message that exists to help. **BUG-228:** the launcher's working
+folder now lives in the system temp, which is outside any checkout by definition, so a launcher run from the repo
+can never again leave its extraction inside the repo (that is where the 17 MB of debt below came from).
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.63.zip` -- 1,509 entries, about 39.7 MB (the debt line below still stands) |
+| the command | **the one you just tried, unchanged** -- `orders\HANDOVER.ps1`. What changed is that it no longer matters which folder your terminal is in. |
+| proof | the whole paste was run again on a copy of your disk one round behind: v130.60 -> v130.63, applied, `0 Error(s)`, **388 PASS**, four document gates `[ok]`, and the bundle's own launcher printed the final line |
+
+**v130.63 changes no game code.** It changes whether the round can be started at all.
 
 ### v130.62 -- THE LAUNCHER CAN NOW REPLACE ITSELF, and the whole project is checked off Windows for the first time
 
