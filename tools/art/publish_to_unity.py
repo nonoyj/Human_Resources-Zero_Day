@@ -279,7 +279,10 @@ def main() -> int:
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(src, dst)
         os.makedirs(os.path.dirname(rt), exist_ok=True)
-        if not os.path.isfile(rt) or sha16(rt) != sprite['sha256_16']:
+        # ...and the same mistake once more, in the copy loop: this compared the runtime mirror against the
+        # manifest's recorded hash. After a repaint the manifest is stale, the mirror equals the OLD art, the
+        # comparison says "no change", and Unity keeps painting the previous picture. Ask the source.
+        if not os.path.isfile(rt) or sha16(rt) != sha16(src):
             shutil.copyfile(src, rt)
         published[sprite['assetPath']] = sprite['sha256_16']
         print(f'  copied {sprite["assetPath"]}')
