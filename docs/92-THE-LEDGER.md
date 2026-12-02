@@ -110,14 +110,14 @@ printing the plan only made that visible. **BUG-221**, fixed properly: the launc
 `orders/HANDOVER.ps1` **from the bundle** and hands over to it, so a round is checked by its own copy.
 
 Running it outside Windows for the first time found **BUG-222**: `$env:TEMP` is empty there (the hand-over silently
-failed) and `tools\\CoreTests` is one file name to `dotnet`. Both fixed, both gated by mechanical patterns that
+failed) and `tools\CoreTests` is one file name to `dotnet`. Both fixed, both gated by mechanical patterns that
 scan code only.
 
 | | |
 |---|---|
-| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **22,676,428 B**, 1,509 entries |
-| sha256 | `77a93f4bcb308c5bb232024d29b4f801ec6f3ed241f4439d70d452fa304cdaf4` |
-| receipt | the launcher itself, run end to end on Linux: the hand-over fired, the child printed the plan, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
+| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **22,682,647 B**, 1,509 entries |
+| sha256 | not written here: a file cannot carry its own hash (BUG-191). **The launcher prints it** when it opens the zip, from the file on disk, and it is the number to compare. |
+| receipt | the launcher itself, run end to end off Windows: the hand-over fired, the child printed the plan, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
 
 **v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
 answer is always "this round's own script".
