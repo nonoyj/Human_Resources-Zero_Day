@@ -1,0 +1,281 @@
+# 05 -- PHASES: where we are, what is left, and what must not be forgotten
+
+Always answer this, in this shape, in every reply.
+
+## THE BOARD -- all eight phases, every reply
+
+These are THE phases. There are eight of them and the player has never had more or fewer. Numbers like "P7.6"
+or "P8 step 11" that appear elsewhere are **steps inside a phase**, not new phases; printing the board as six
+rows (which I did on 2026-12-02) is a defect, and the player caught it.
+
+| # | Phase | Bar | State |
+|---|---|---|---|
+| P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[######....]` 6/10 | playable end to end; the letter is legible at 2x (v130.27), is **painted by the HUD** (v130.29, BUG-111) and **turns and closes by touch** (v130.29, BUG-114) |
+| P2 | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[#########.]` 9/10 | arc + 3 endings tested (v101); reason list still short |
+| P3 | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | **done v97** |
+| P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; spoken intro waits on BE2 |
+| P5 | **Replenish** -- art sweep, look, animation feel | `[########..]` 8/10 | **COMPLETE v119.7** (8 of its 8; the two cells are the two steps it never had -- see the step list below, which did not exist until v130.60) |
+| P6 | **Ship** -- Android build, QA matrix, store assets | `[##........]` 2/8 | started v119.6 |
+| P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20`; **the desk it lives on was blocked by BUG-107 until v130.26** |
+| P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/11 | **readable + answerable v130.23** (BUG-102), `docs/22` |
+
+`~55 %` behind us. The rest is breadth (audio, intro, ship), not new mechanics.
+
+## P8, step 11 of 11 -- the state of it after v130.24
+
+DONE: the six nights, three answers each, the clock, the Field Manual, the debrief, the teaching line, the cost of
+containing a person, the day summary's receipt line, the card on screen at the right size, and (v130.23) ONE
+painter for the whole frame plus a settlement screen the player has to read before the day can move.
+
+DONE IN v130.24: the desk prints the limit that ends a run (`HIRED n/3`), and the card names every key it answers
+to. The read of the player's day-4 report also proved the refusal strategy is survivable only to day 3 for a clean
+roster, which is a RULE working as designed, not a bug.
+
+LEFT IN P8: **step 11 -- the night's own sound and the teaching arc's ending.** The alarm has the phone's ring and
+the answer's cue; what it does not have is a distinct alarm bed, and `docs/20`'s 13 teaching lines are written but
+only one night's is reachable in a five-day run (by design: a clean run gets one incident).
+
+## P5 is CLOSED, so what is this round?
+
+**v129 is a P1/P2 round re-opened on purpose.** P5's art sweep approved the *menu*; the game room never
+inherited it. The player has now ruled that the game room must be the menu's room. So:
+
+- **v129 belongs to P1** (the desk is P1's subject), and it does not close P1.
+- P1's two remaining items are **audio hooks** and **the Android build handoff** -- both untouched by v129.
+
+## MOBILE -- the standing list (v130.29, opened by the player)
+
+The player: *"Don't forget this is a mobile game and implement mobile necessary features."* Order 09 H32 and
+the OWED list above record the same instruction reaching me twice. This is the list, kept here so it is never
+lost again:
+
+| # | Item | State |
+|---|---|---|
+| 1 | **every printed key has a tappable control** | [x] the letter's PREV / NEXT / CLOSE FILE (v130.29); the help page's CLOSE PAGE and A/D (v130.28) |
+| 2 | thumb-sized targets | [x] v130.32/33: five named tabs at 24x20, page controls 74x26 on one band, `HudRules.TapMin = 20` gated |
+| 3 | no hover-only affordance | [x] a tap commits, hover is decoration (PointerRules, v130.25) |
+| 4 | the desk must not need a keyboard for any verdict | [x] APPROVE / REJECT / CONTAIN are pads; keys are shortcuts |
+| 5 | safe area / notch | [ ] nothing accounts for a phone's cutout or gesture bar yet |
+| 6 | the Android build itself | [ ] P1 step 9, still the oldest untouched item |
+
+## P1 -- steps left
+
+1. [x] desk boots and plays
+2. [x] 9 hotspots that look clickable and respond where drawn
+3. [x] read-out, letter, stamp, day summary
+4. [x] after-hours walk on its own band
+5. [x] walk page placement (v97)
+6. [ ] stamp + reason loop teaches (the reason list is short)
+7. [x] 5-day run with an ending (v101)
+8. [ ] audio hooks
+9. [ ] Android build
+10. [ ] **the room is the menu's room** <- v129, this round
+
+## P5 -- steps, written down for the first time (v130.60)
+
+The board has claimed `8/8` since v119.7 with nothing behind it -- the audit in `docs/98` found two of the eight
+phases had no step list at all, and P5 is the one that is closed. The eight are reconstructed from v119's own
+round (art sweep, look, animation feel), so the claim can be counted from now on:
+
+1. [x] the room repainted in the menu's idiom (`office_M0`)
+2. [x] the desk, the props and the applicant rebuilt from the menu's own functions
+3. [x] the palette locked to one set of ramps (`make_applicants --check`, `make_menu_room --check`)
+4. [x] the applicant's 56 frames and both mirrors (`variety_frames_are_not_copies`)
+5. [x] the lamp and the monitor as lights, measured in ramp steps
+6. [x] the walk's pages composed and painted (`SweepScriptTests`, 7 pages)
+7. [x] the HUD standard: one control row, one exit, labels that fit (`orders/10`)
+8. [x] the look approved by the player, v119.7
+
+## P3 -- steps, written down for the first time (v130.60)
+
+Closed in v97 and never countable since. Ten, from that round:
+
+1. [x] the walk as its own band under the desk, not a screen swap
+2. [x] one page per floor that has something on it, in walking order
+3. [x] desk -> corridor -> lift, ending where the damage is
+4. [x] one trace per synthetic hired, escalating in severity
+5. [x] the trace names the person the player actually passed
+6. [x] a clean day is one quiet page, never an empty one
+7. [x] every trace printed on a page, every page within 21 rows of 64 columns
+8. [x] the key strip pages forward and clocks out at the lift
+9. [x] the caption band, the prompt and the key strip stack without overlapping
+10. [x] the day summary gets a receipt only when there is something to account for
+
+## P4 -- steps, written down for the first time (v130.60)
+
+`8/10` with nothing behind it until now. The eight built, the two open:
+
+1. [x] save and resume the run at any day boundary
+2. [x] a checksum that detects tampering
+3. [x] the three endings reachable and costed
+4. [x] the room's day -> dusk -> night tint (`Daylight`, `RoomLighting`)
+5. [x] seven audio cues, each >= 6 dB over the bed, mute exactly 0.0
+6. [x] the five-beat intro card, 15.5 s, skippable
+7. [x] resume lands on the same applicant with the same counters
+8. [x] a save refuses a newer version
+9. [ ] the **spoken** intro (waits on BE2)
+10. [ ] audio hooks on the letter, the stamp and the walk (P1 step 8 -- the same item, counted twice on purpose: it is the oldest untouched thing in the project)
+
+## P2 -- steps, written down for the first time (v130.60)
+
+`9/10` has been claimed since v101 with no list under it. The nine are the loop the round shipped and the tenth
+is the open one:
+
+1. [x] a five-day arc with a day summary
+2. [x] scoring with reasons (`ScoringService`)
+3. [x] trust, security and corruption as three separate numbers
+4. [x] three endings, each reachable and each tested
+5. [x] the hire limit (per day, 3) -- **inert by design**, `DefeatAtThreeHires` asserts it cannot fire (A03)
+6. [x] save and resume the run, with a checksum
+7. [x] seeded generation: same seed, same run, 200 seeds
+8. [x] the ledger (`RunLedger`) counting the run the player actually played
+9. [x] the day summary's four ordered beats
+10. [ ] **the reason list teaches** -- a right call for the wrong reason is not explained (A23)
+
+## P6 -- steps left (the player asks about these too)
+
+1. [x] live hires + security in the HUD
+2. [x] ALERTS popup explains the rating
+3. [ ] QA matrix on three screen shapes
+4. [ ] Android build + signing
+5. [ ] store assets (icon, 3 screenshots, short description)
+6. [ ] the consent screen (owed; see below)
+7. [ ] the Field Manual screen
+8. [ ] the endings set finished (3 built, 5 specified)
+
+## PENDING, PLANNED, AND NOT DROPPED
+
+| Item | Where it lives | When | What it needs |
+|---|---|---|---|
+| **Day/night cycle** | `RoomLighting` + `office_L0/L1/L2` | next art round after v129 | `office_M0` repainted in three shift stages, `ScreenLight` reading the clock instead of one fixed state, a gate that measures all three |
+| **Staff photo on the CRT** | `MonitorScreen` (text only today) | this round, as a spec item; the art follows the photo pass | 96x96 ID portrait sprite per applicant, cropped from the same sprite (`docs/08` #5), drawn on the glass beside the card text |
+| **Applicant portraits, 96x96, with artifacts** | `docs/00` 3.6, `docs/07` | with the photo pass | the synthetic tells must be *in* the portrait (asymmetry, blend seam, odd light) |
+| **Consent screen** | owed | before the ship build | the most important missing screen |
+| **Analytics** | owed, never emitted | ship | one event per decision |
+| **5 endings vs 3 built** | content | content owner | copy |
+| **Field Manual** | owed | P6 | teaches the tells |
+| **Flag panel 1.2a, stamp animation, emails screen, 12 day-events** | `docs/86` | staggered through P2/P6 | -- |
+| **The floor chevrons** | cosmetic, BUG-021 | next art round | the `spacing = max(16, TILE_W - ri)` dither |
+| **The 1 ERROR in the player's Unity status bar** | unknown | **now** | the player must paste it; nothing in the repo can guess it |
+| **The floor chevrons** (pale diagonal lines on the floor dither) | cosmetic | next art round | `spacing = max(16, TILE_W - ri)` in `floor_band` |
+
+## Cut, deliberately -- do not re-open
+
+Google Docs handoffs - Git LFS - portrait orientation - server backend for v1 - real-time shadows on the desk -
+player face customisation.
+
+## v130 -- what this round closed, and what it opened
+
+**Closed (each with a gate, not a promise):**
+
+| Item | Evidence |
+|---|---|
+| ~~the room is the menu's room~~ | the game room is `office_M0` + `desk_slab_M` + `desk/monitor_M` + the menu's lamp as `desk/lamp_M.png` |
+| **multiple lights, menu** | `LightRig.ForMenu` = 5 sources; the menu painter reads `MenuLayout.Lights()` = the same 5, held together by `menu_lights_are_one_list` |
+| **multiple lights, in-game** | `LightRig.ForDesk(tubeOn, lampOn, roomLevel)` = 5; `ScreenLight` no longer owns any coordinates |
+| **monitor lights the desk, sides, cup, keyboard, mouse** | measured: wood 0.19 -> 2.49 steps, coffee's monitor flank 0.01 -> 0.49 vs far 0.02 -> 0.34, keyboard right 0.34 -> 2.49, mouse 0.31 -> 2.56 |
+| **shadow strengthens on the monitor-facing side** | `ShadowSideAt` + `flanks_swap_when_the_tube_comes_on` |
+| **the wall clock tells the time** | `RoomClock` (08:40 -> 00:00) + `RoomClockView` on the face the room painted |
+| **varieties of the applicant** | 14 variants across 6 archetypes, seeded per applicant, stored on the record, 2 gates |
+| **a skin and hair palette that is not UI colours** | `skin` and `hair` ramps in `menu_palette`; `make_applicants --check` clean |
+| **the desk can always boot** | `HR//0D > Fix Applicant Frames` rebuilds missing frame PNGs inside the editor; `applicant_frames_on_disk` gate |
+| **the standing orders cannot vanish quietly** | `tools/check_orders.py`, wired into `Test-ArtPipeline.ps1` |
+
+**Opened / still open:**
+
+1. [ ] **the lamp is still UNTESTED by the player.** Written, gated, rendered -- not yet seen in their build.
+2. [ ] the desk's `L_marked` layer drew nothing in v129's render; in v130 it is gated as "grey means dead"
+       but the marked page is still unchecked on the player's box.
+3. [ ] **day -> dusk -> night paints** (3 backgrounds). Planned, not started. The rig takes `roomLevel` for
+       this and `RoomLighting.Apply` already consumes the stage index -- only the three paintings are missing.
+4. [ ] P1: audio hooks, Android build.
+5. [ ] P2: the reason list is still short.
+6. [ ] **the 1 ERROR in the player's status bar** -- we still have never seen its text. `gate-v130.log` is
+       what will finally show it.
+7. [ ] the menu room does not yet draw `menu/clock.png`: `MenuLayout.ClockX/ClockY` and `ClockLight()` exist
+       and are gated, but `BuildRoom()` has no `Blit("menu/clock", ...)` line yet. OWED, named here so it is
+       not lost.
+
+## P7 -- THE CONTAIN LOOP (opened v130.15, spec in `docs/20`)
+
+The player's own words: *"an option where the player could actually capture if the applicant is actually an
+AI, which is different from simply rejecting the application. If the player manages to capture the AI, it
+would decrease the amount of AI that applies for the work. Which means that we'll increase the difficulty."*
+
+`[#####.....]` **5 of 7 built in v130.16**, each with its gate quoting a measured number. Two left (7.6, 7.7)
+and they are the RAMP and the COPY, not the verdict:
+
+1. [x] `Decision.Contain` + the branch in `ScoringService.Evaluate` (its own `EvaluateContain`, so the
+       approve/reject economy cannot leak into it). Gates: `contain_needs_a_tell`,
+       `contain_pays_more_than_a_reject` -- **+6 against a reject's +4, measured**.
+2. [x] `HudId.Contain`, its own strip at `6,212 74x20` above the stamps (APPROVE and REJECT did not move),
+       drawn **grey and refusing** until a surface is opened. Gate:
+       `a_contain_pad_without_a_tell_refuses_the_click` -- it asserts BOTH that the pad is drawn while
+       dead and that `Hit()` does not return it.
+3. [x] the price is one `MetadataScan` charge out of the existing 2/day budget. Gate:
+       `a_contain_spends_a_scan` (the old `tool_budget_is_2_2_1` still passes unchanged).
+4. [x] `RunDay.SyntheticsContained` / `RunLedger.Contained` -- a contained synthetic is out of the run.
+       Gate: `a_contained_synthetic_never_applies_again` (**3 contains leave 9 of 12**).
+5. [x] `AlertKind.HumanContained` (5th kind, severity **4**, -10), `RunLedger.PeopleContained`, and the
+       verdict override that stops a run with a contained person ever reading "FIVE CLEAN DAYS". Gate:
+       `a_wrongful_contain_is_the_loudest_result`.
+6. [ ] `EvasionLevel` is **derived and gated** (0..3, counts only successful contains, never falls) but the
+       GENERATOR does not yet read it to bias which tells appear. Gate for the rest:
+       `level_3_can_produce_a_counterfeit_tell`.
+7. [ ] the teaching string table (`Teachings.cs`) and its line on the day summary. Gate:
+       `every_tell_family_has_a_debrief_line`.
+
+**What 7.6 still needs, exactly:** `ApplicantGenerator` chooses tells from `TellCatalog` by category. Level 3
+must be able to attach a tell of a category that does NOT match the applicant's truth -- a real human carrying
+one synthetic artifact -- and that is a generator change plus one invariant (`I5_humans_never_carry_hard_tells`
+must be narrowed to "level < 3", on purpose and in writing, not by loosening the test).
+
+**P7 does not close P1.** Audio hooks and the Android build are still the oldest untouched items on the board.
+
+## P8 -- THE NIGHT SHIFT (opened v130.17, spec in `docs/22`)
+
+The player: *"events where the AI tries to compromise the companies data and the player has to take proper
+response in order to mitigate it, the user is guided by the game on what to do and will give him puzzles to
+solve"* and *"I want to put consequences that will affect the game if the player compromised a real human."*
+
+`[#########.]` 9 of 10. THE NIGHT IS ON SCREEN: the card, the clock, the manual, the firing, the summary,
+and the reference line that stops answering. The only thing left is the player's own screenshot of it.
+
+1. [x] `IncidentRules` -- six nights, three answers each, one right / one half / one wrong, damage and copy.
+       Gates: `an_incident_offers_exactly_one_right_answer`, `the_right_answer_stops_all_of_it`,
+       `a_half_answer_lets_a_third_through`, `the_tempting_answers_are_the_wrong_ones`,
+       `an_ignored_alarm_is_worse_than_a_wrong_answer`, `every_kind_teaches_and_every_line_is_paintable`.
+2. [x] the pacing -- nothing before night 3, exactly one night in a clean run, every night on a corrupt floor,
+       seeded. Gate: `no_incident_before_the_third_night`.
+3. [x] the alarm object -- `HudId.Incident` at `386,236 88x26`, pointer + `Y`, live in the fixtures.
+       Gate: the HUD coverage pair now walks it (`every clickable object has a key`).
+4. [x] the human cost of a wrongful contain -- trust -6, references -4, floor -1 per person, permanent.
+       Gates: `containing_a_person_costs_the_rest_of_the_run`, `the_floor_never_forgives_two_in_the_same_night`.
+5. [x] `IncidentCard` -- the card. v130.18 put it at 152..256 x 42..222; **v130.19 made it a full-screen panel**
+       (10,10 460x250, a `panel` page inside a `warn` frame, 26 px rows at 2x, the ALARM plaque painted by the
+       card) after the player reported it unreadable and unclickable. Gates: `the_night_card_covers_neither_the_
+       glass_nor_the_person` (rewritten: the card covers the glass ON PURPOSE at night and the test now asserts
+       that), `three_rows_three_answers_and_one_key_each`, `every_answer_label_fits_its_row_and_is_paintable`,
+       `every_nights_copy_fits_the_card`, `every_control_on_the_night_card_answers_the_player`,
+       `the_night_and_the_ending_never_own_the_screen_together`, `the_greeting_stays_inside_its_own_chip`.
+6. [x] fire the alarm -- `Continue()` calls `BeginNight(closedDay)` before the walk; the night owns the screen
+       while it is up; the day summary prints the debrief, the teaching line and `RuinLine()`.
+7. [x] the 75 s clock and the `Tab` manual that costs 8 s, refused when the clock cannot pay.
+       Gate: `the_manual_costs_time_to_open_and_nothing_to_close`.
+8. [x] the consequence made visible -- `EvidenceLedger.ReferenceIsSilent` reads the run's ruin, so the reference
+       line really rings out for some applicants. Gate: `a_contained_person_dulls_the_reference_line`.
+9. [x] save/resume the run's human cost (`peopleContained`, `incidentCorruption`).
+       Gate: `save_round_trip_keeps_contained_people`.
+10. [ ] **The card, in the player's hands (v130.19).** It is legible and pressable by gate and by render, but
+        only his Play-mode screenshot says whether it reads as an alarm. If it does not, the fix is a number in
+        `HudRules` -- the gate reads the same numbers, so it follows automatically.
+11. [ ] **BUG-093's last mile**: the debrief panel is placed by the same function the gate measures and hangs at
+        258 y-up, but the player has not seen it in Play mode. The screenshot is the verdict.
+
+### And the wrap (orders/09 H32), which is now closed
+The player's "CONTAIN / ED" was a hard split, and the project had FIVE wraps that disagreed. `Core/Rules/TextWrap.cs`
+is now the only one: fits / moves down whole / marked with `~`, never cut. `SweepScript`, `IntroScriptRules`,
+`LetterView`, `IncidentCard` and `DeskEvidenceOverlay` all call it, and `every_surface_that_prints_shares_one_wrap`
+fails if anyone writes a sixth.
+
+**Nothing in P8 needs new art**, which is why it is worth doing before the next painting round.

@@ -1,0 +1,512 @@
+# 92 -- THE LEDGER: everything finished, everything open, everything next
+
+**What this file is.** You asked for *"a file in which you update at every end of a task... all finished parts
+on the game, implemented instructions, recommendations, suggestions, fixes, to fix, phases, steps in each
+phase, and to do."*
+
+This is that file. It is written to be **read top-down by a human**, not by an agent (the agent-facing version
+is `orders/05-phases.md`). It is updated **at the end of every round**, and every line says which of these it
+is:
+
+| Mark | Means |
+|---|---|
+| **DONE (seen)** | Built, gated, **and you looked at it and said it is right**. The only mark that closes an item. |
+| **DONE (gated)** | Built and a gate proves it. Nobody has looked at it yet. |
+| **BUILT, UNSEEN** | Code exists and compiles; no gate reads it and no eye has seen it. Weakest state. |
+| **BROKEN** | You reported it and it is not fixed yet. |
+| **FIXED (waiting on you)** | Fixed in the repo, needs one paste and one look from you to close. |
+| **NEXT** | Agreed, scheduled, not started. |
+| **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
+| **NOT DECIDED** | Needs your choice before it can be scheduled. |
+
+**Last updated:** v130.62 -- 2026-12-02.
+
+### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
+
+Four of five commits for sixty rounds produced no game. The delivery failed a new way every round while the game
+code was mostly right. These replace the habit that caused it:
+
+| rule | enforced by |
+|---|---|
+| **One deliverable.** `orders/HANDOVER.ps1`, version read from the bundle, `-Check` first. | `tools/check_handover.py` -- proven: it found all seven competing scripts |
+| **A round is finished when the DOWNLOADED copy passes**, not when my workspace compiles. | the receipt below; `tools/check_drive_public.py` for the URL |
+| **Publish, then claim.** Never the reverse. | `HANDOVER.ps1` reads the version from the zip, so a stale bundle cannot be described as current |
+| **Print the screen.** Any round changing a surface ships `proof/dumpmail` output. | it found BUG-205 with every gate green |
+
+### THE DELIVERY WORKS -- confirmed on his machine, 2026-12-01
+
+His run of v130.59, verbatim, in order:
+
+```
+[ok]   1492 file(s) match the bundle's manifest exactly -- the apply is complete
+[ok]   history adopted: main at 2ccd25b
+[ok]   HEAD 2ccd25b (453 commits)
+[ok]   the code on disk calls itself 130.57
+[ok]   build succeeded
+[ok]   ALL TESTS PASSED, on v130.57, which was proven present above.
+```
+
+**Seven rounds of delivery repair are closed by that.** Every guard fired correctly and in order: the zip was a zip,
+the manifest matched, the history was adopted, the build number was proven before any gate ran, and the verdict is
+attached to the artifact it describes.
+
+Two gates that mattered, from the same run:
+- `PASS  all 15 shipped addresses print whole, so no domain tail is lost to a layout`
+- `PASS  exactly 11 rows, no row over 25 columns, and the answer block starts where the reserve says it does`
+
+### v130.60 -- THE RUN-THROUGH: A11 measured, and three defects nothing was asking about
+
+**Not a feature round, and it found one thing that matters more than any feature.**
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.60.zip` -- **22,661,688 B**, 1,503 files |
+| sha256 | `6c21d36f36dce54cb780dd99cc67ab5d12ff260f1dcf9b663f87ebcc7ed081b9` |
+| Drive | `1IH-2oUmy_f47tH15gPttasFaMFw5b_MU` -- the ONLY bundle in the folder, confirmed by listing |
+| receipt | fetched ANONYMOUSLY from the published id, with no credentials: `http=200`, `PK` header, and every byte of it hashes the same as the tree. The launcher from **inside the downloaded zip** then ran end to end off Windows: the hand-over fired, the child printed the 11-step plan, `0 Error(s)`, **ALL TESTS PASSED**, and all four document gates printed `[ok]`. No byte count is written on this line either, for the same reason as the hash: the launcher prints it from the file on disk, which is the only number that cannot be one build out of date. |
+| game code | **130.60** -- the help page changed, so a constant that does not move would be the BUG-219 fault again |
+
+**What the run-through executed** (not asserted): all 20 python gates + `verify_fresh_clone` + the art
+generators' own checks + the 388-check suite + the offline light twin + a composite of the game's seven desk
+layers. Outputs are quoted in `docs/98`.
+
+**The finding the player will see: BUG-215.** The help page -- the one screen that exists to explain the desk --
+has said **"THERE IS NO EMAIL HERE. THE INBOX IS THE BOARD IN THE WALL BEHIND YOU."** since v130.28, and pointed
+at `TAB`, which opens ALERTS. The mail shipped in v130.51. Nine rounds of every gate green, because every gate
+asked whether the lines FIT, not whether they were TRUE. Fixed, and `help_copy_never_denies_a_feature_that_exists`
+now reads the page's claims; proven by planting a denial back in.
+
+**A11, measured at last.** `docs/95` said the lighting needed a screenshot. It did not -- the offline twin
+renders the game's own rule:
+
+| | mean | p25 | median | p75 | p90 |
+|---|---|---|---|---|---|
+| the desk, tube + lamp on | **10.9%** | 1.9% | 6.4% | 15.4% | 25.7% |
+| the menu (the approved look) | 9.9% | 3.2% | 6.4% | 11.2% | 20.7% |
+
+**The desk is brighter than the approved menu on average, and harsher: its bottom quartile is 1.9% against 3.2%,
+its floor band is 5.1%, and the light pass moves the props by +1/+1/+2/+2 steps.** So "raise the key" would have
+made it wrong. `proof/A11-two-rooms.png` is the two rooms side by side.
+
+**Three defects found by reading, not by a gate:** BUG-216 (a fourth hand-rolled word-wrap on the ending screen
+while the "one wrap" rule claimed to be single), BUG-217 (two different screens are both called FIELD MANUAL and
+neither teaches the tells), and BUG-218 (the bundler could not build a bundle -- a quoting bug from v130.56 that
+only a real PowerShell run could see).
+
+**Two new gates, both of which found real faults on their first run:** `tools/check_phase_board.py` (the board had
+five defects and four phases with no step list at all -- P2, P3, P4, P5 now have one) and
+`tools/check_asks_evidence.py` (a "DONE" row must cite a file that exists and a gate the suite really prints --
+it caught A08 citing a `SweepRules.cs` that has never existed).
+
+**And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
+`check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
+unterminated here-string.
+
+### v130.62 -- THE LAUNCHER CAN NOW REPLACE ITSELF, and the whole project is checked off Windows for the first time
+
+Tonight's first task was "send the command for v130.61". Checking it instead of pasting it found that v130.61's
+"launcher fix" **would not have taken effect in that paste either** -- the launcher on disk is last round's, and
+printing the plan only made that visible. **BUG-221**, fixed properly: the launcher now extracts
+`orders/HANDOVER.ps1` **from the bundle** and hands over to it, so a round is checked by its own copy.
+
+Running it outside Windows for the first time found **BUG-222**: `$env:TEMP` is empty there (the hand-over silently
+failed) and `tools\CoreTests` is one file name to `dotnet`. Both fixed, both gated by mechanical patterns that
+scan code only.
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.62.zip` -- **1,509 entries, about 21.6 MB**. The exact byte count moves by a few hundred with every rebuild, because this row is inside the zip; the launcher prints it from the file on disk. |
+| sha256 | not written here: a file cannot carry its own hash (BUG-191). **The launcher prints it** when it opens the zip, from the file on disk, and it is the number to compare. |
+| Drive | **the one bundle in the folder.** A new round replaces the last one, so there is never a previous artifact left to pick by mistake. This row names no id on purpose: an id is only created by the upload that happens after this line is inside the zip (BUG-191, one level up from the hash), so the id in the round's message is the authority and the launcher prints name, bytes and sha256 from the file on disk. |
+| shape | the published zip was unpacked here and every python gate run **inside the unpacked copy**: the four document gates, bundle shape, handover, version, ASCII, one-source, hash literals, gate runner, both Apply-Bundle copies, the workspace budget, every project file, the duplicate locals, the assemblies and the scene bindings -- all PASS. The two gates that read git history (`verify_fresh_clone`, and the second half of `check_publish`) cannot run inside a zip, which carries no `.git` by design (BUG-191); they were run on the checkout the artifact was built from, and both PASS there. |
+| drift | at hand-over time, the published zip's own manifest was re-hashed against the tree: **1,504 files, 0 differ.** (Earlier in the round, before the last rebuild, the same check found exactly one -- this row, written after the build. Nothing else has ever drifted.) |
+| receipt | fetched ANONYMOUSLY from the published id, with no credentials: `http=200 bytes=22685999`, `PK` header, sha256 match, and every file in it hashes the same as the tree. The launcher from **inside the downloaded zip** then ran end to end off Windows: the hand-over fired, the child printed the 11-step plan, `0 Error(s)`, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
+
+**v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
+answer is always "this round's own script".
+
+### v130.61 -- BUG-220 closed, and it is the only open item before rest
+
+Your v130.60 run was green in every way that matters and its hash matched to the character. It also exposed the
+last structural fault of the day: **the launcher that installs a round is the copy from the round before it**, so
+the four document gates added in v130.60 could not run in v130.60's own install. Fixed the way it should be --
+the launcher now **prints its ten-step plan before it runs**, so a missing step is a visible short list rather
+than silence, and `check_handover.py` counts the plan's steps and fails if there are fewer than eight.
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.61.zip` -- **22,667,327 B**, 1,503 files |
+| sha256 | `c97667b23726688e6a47323f93c3facf7f5f2879f1866ab7b0a5bff51b90283e` |
+| Drive | `18EQmscVBeYDDxtWoN3Rxfu6_qLLsV_aV` -- **superseded and deleted** when v130.62 was published; no copy survives |
+| receipt | fetched ANONYMOUSLY: `http=200 bytes=22667327`, header `504b`, hash match. Extracted; **the downloaded copy built (`0 Warning(s) 0 Error(s)`) and ran 388 PASS / 0 FAIL**, and the four document gates pass in it |
+
+**Not needed before you rest.** Nothing in v130.61 changes the game; it changes the thing that tells you what was
+checked. Your v130.60 is installed and green -- leave it there until the next round starts, and the first paste of
+tomorrow gets the plan-printing launcher and the document gates together.
+
+### v130.60 -- CONFIRMED ON HIS MACHINE, 2026-12-01 (the last run of the day)
+
+His output, verbatim, in order:
+
+```
+[ok]   it is a zip
+sha256 6c21d36f36dce54cb780dd99cc67ab5d12ff260f1dcf9b663f87ebcc7ed081b9
+[ok]   this bundle is v130.60
+[ok]   1503 file(s) match the bundle's manifest exactly -- the apply is complete
+[ok]   history adopted: main at a370577
+[ok]   HEAD a370577 (461 commits)
+[ok]   working tree clean -- files match HEAD exactly
+[ok]   the code on disk calls itself 130.60
+Build succeeded.  0 Warning(s)  0 Error(s)
+ALL TESTS PASSED
+[ok]   ALL TESTS PASSED, on v130.60, which was proven present above.
+```
+
+The hash he hashed matches the one on Drive to the character. **388 PASS, 0 FAIL**, and two of the round's fixes
+are visible in his own log:
+
+```
+PASS  no help line denies a feature that exists, and the page names the mail by the plate's own word ('INBOX')
+PASS  every_surface_that_prints_shares_one_wrap
+```
+
+**BUG-215 is closed on his machine** -- the help page no longer denies the mail -- and the reflection-based wrap
+gate (BUG-216) is live there too.
+
+**What his log does NOT contain, and why that is correct rather than a failure:** the four document gates. The
+launcher that ran was the copy on his **disk**, which was v130.57's (HEAD `2ccd25b`); the copy in the bundle has
+them, so his disk now has the new one (`orders/HANDOVER.ps1`, 12,732 B, carries them). **The launcher that applies
+a round cannot test that round** -- the next run will. That is now BUG-220.
+
+### v130.59 -- PUBLISHED, AND CHECKED AGAINST THE TREE AFTER UPLOAD
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.59.zip` -- 1,492 files |
+| sha256 | `d38bccf760226eff7685077bc75454b4eabf04571ffd69882efce874decebfd1` |
+| Drive | `1JPy4f2npu0j3b-_YITRsjqjJlSFawUki` -- the ONLY bundle on the drive, confirmed by listing |
+| game code | **v130.57 on the tube, and that was WRONG -- the tree had moved twice since 130.57 (the address wrap and the ~MORE cap). Corrected in v130.60: BUG-219 in `docs/90`. The bundle was sound; the number printed inside it was two rounds stale |
+| receipt | fetched anonymously `http=200, 22,476,786 B`, hash match; **the downloaded file was then run through `check_publish.py` against the tree: `PASS -- 1,492 files, none behind, none stale`**, extracted, and its gates run: `Build succeeded`, 0 warnings, `ALL TESTS PASSED` |
+
+v130.58 was published and was already correct, but `check_publish.py` was edited *after* the upload, so the
+archive no longer contained the gate that cleared it. **The same fault as BUG-211, one level down.** v130.59
+carries the final version of every file. This is the first round where the artifact was checked against the tree
+*after* it was on the drive.
+
+### v130.58 -- THE ARCHIVE IS THE TREE
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.58.zip` -- 1,492 files, and `check_publish.py` confirms the tree has exactly those 1,492 |
+| sha256 | `26050a40ca4df735941a98dec2f4419578a067ec622b51881f8b1c23e75fd539` |
+| Drive | `1sahH6NV8y4hxECWPplUzEL6S1cS3HmUB` (public, no discovery) -- the ONLY bundle, confirmed by listing |
+| receipt | fetched anonymously: `http=200 bytes=22472292`, `504b`, hash match. Extracted in a clean directory and **the gates were run there**: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`, `build number (130.57)` |
+| contains | `docs/97`, `orders/11-DO-NOT-DELETE.md`, `orders/HANDOVER.ps1`, `check_workspace.py`, `check_handover.py`, `check_publish.py` |
+
+v130.57 was published and verified, then five files were written afterwards and described as part of it (BUG-211).
+The version did not change because the game code did not; the tree did.
+
+### v130.57 -- FIRST VERIFIED DELIVERY
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.57.zip` -- 1,495 manifest entries, shape gate PASS |
+| sha256 | `1ee44b94eca457e4322dd1ca134e1a5a8ab480f1acc742794fbfdaff3c4b270c` |
+| Drive | `1xuB4-vfzRkh-NVpUwQ2MpQ04MnHPdMjL` (public, no discovery) |
+| **receipt** | fetched anonymously: `http=200 bytes=22513700`, header `504b`, hash match; **extracted in a clean directory and the gates run there: `Build succeeded`, 0 warnings, `ALL TESTS PASSED`, `build number (130.57)`** |
+
+**This is the first round in the session where the thing asserted and the thing delivered were proven identical.**
+Every previous "verified" was a claim about my copy.
+
+
+---
+
+## v130.56 -- 2026-12-01
+
+**Not a feature round. The round that found out why v130.55 never arrived, and what two of its gates could not see.**
+
+| | |
+|---|---|
+| bundle | `HR-ZeroDay-bundle-v130.56.zip` -- **22,473,963 B** (rebuilt with history.bundle; see BUG-202) |
+| sha256 | `b61a206a0a7f1d1d4b0e7ac07d347ef6a15a2766aec559a12fb6167c37abab99` (`unzip -t` clean) |
+| Drive | `1hcuY6wkYqVi1eLPt5_1BDDcTjvlbbgXe` -- made public, then verified by an ANONYMOUS fetch: 22,473,963 B, `PK` header, hash matches |
+| shape | `tools/check_bundle_shape.py`: 1,490 manifest entries, all present, all hashes match |
+| handover | `orders/109-v130.56-build-and-run.ps1` -- **no download, no apply, no git.** His files are already correct |
+
+**What v130.55 actually was, from his machine:** `Get-FileHash` returned `558E6596...7E333B8D` where the artifact
+was `ed927a84...20F6709F`; `Expand-Archive` said `End of Central Directory record could not be found`;
+`Apply-Bundle.ps1` was not found at the extracted path. A truncated download. **Nothing from v130.55 was ever
+applied**, so his `ALL TESTS PASSED` was true of his previous checkout -- proven by the `(130.51)` build number in
+that same output (BUG-200).
+
+**Fixed this round -- none of it was visible from the repo or from a green suite:**
+
+- **BUG-198** -- `BuildVersion` read `130.51` for five rounds. Now `130.56`, and `tools/check_build_version.py`
+  ties it to the version the ledger calls current. This is the only in-game claim of provenance, and it lied.
+- **BUG-199** -- the v130.54 mail surface deleted the `~MORE` marker, so mail longer than the 3-sheet cap simply
+  stopped. The gate against lost copy was green because it only asks about the 15 SHIPPED emails. Restored, and
+  gated with a 400-word body forced to the cap.
+- **BUG-200** -- recorded; the handover now verifies its own hash, because a hash printed for comparison by eye
+  is a step that can be skipped, and on 2026-12-01 it was.
+
+**BUG-202, the one that matters most.** His apply SUCCEEDED and was reported as a failure. `Apply-Bundle` verifies
+by asking git whether the tree matches HEAD; HEAD can only agree if it adopts the bundle's commit; it adopts from
+`history.bundle`, which `Build-Bundle.ps1` writes -- **and I had stopped running `Build-Bundle.ps1`**, hand-zipping
+with `--exclude=.git` since BUG-191. So the tree was dirty by construction and the error text recommended fixes that
+cannot work. Now verified against a manifest the bundle carries, and `history.bundle` ships again.
+
+**Carried forward, unchanged:** the address is still cut at 25 columns on the glass (`ADDR RECRUITMENT COMPAN~` in
+his screenshot). The tell lives in the domain tail, so that is a correctness fault. The fix is a wider glass, which
+moves the monitor rect -- its own round, and it is the next one.
+
+
+
+---
+
+## 1. WHERE WE ARE, IN ONE PARAGRAPH
+
+**The mail is on the monitor now, because you looked at it and said where it belonged.** Two sentences did it:
+*"when inbox is clicked, maybe we should make the monitor switch between inbox and applicant details"* and *"why
+does the page close when looking at another email, maybe the page itself should transition not overlap each
+other."* The first build of the email feature put the mail on a **sheet in front of the desk** -- a second paper
+surface, on top of the pad row, in a game where paper already means the letter. You saw the overlap; the fix was
+not to move the sheet but to **delete it**. The CRT already prints the applicant's card, so it now prints the mail
+too, and switches between the two: `MonitorScreenView.Mail` is the switch, `InboxGlass` is the painter, and
+`InboxPage.cs` is gone. The desk is never covered, the presenter is never hidden, and two gates assert the sheet
+stays gone.
+
+**The control row was fixed in the same pass**, because it could not hold three verdicts and two turns without
+touching: verdicts sit left (ALLOW 20, REFUSE 64, REPORT 114, ending 160) and screen controls right (CLOSE 268,
+PREV 312, NEXT 390, ending 464) -- a 108 px gap, measured by a gate at both answer states. The mail is still
+**not played**: eleven gates prove the arithmetic and the wiring, and no eye has seen it. That is the same thing I
+said last round and it is still true. What is different is that the surface is now the one you asked for, so the
+next paste is worth your time.
+
+---
+
+## 2. WHAT YOU REPORTED THIS ROUND -- AND WHAT EACH ONE ACTUALLY WAS
+
+| What you said | What it actually was | State |
+|---|---|---|
+| *"The buttons in the letter and help tabs now works properly"* | **BUG-175 is closed on your machine.** Six reports, one `return`, and your own sentence named the right half of the screen. | **DONE** |
+| *"I have noticed some missing features that I asked for you to do but seems to be unrecorded"* -- the emails, the walk with floors and a database room, the between-interview fork, the hinted-puzzle attacks | **BUG-177, mine.** Facts first: the emails are **written** (15 templates, validated, 5 malicious each with a legit twin and its own tell) and **nothing reads them**; the walk exists and **reports, it does not investigate**; there is no database room and no floor that reads how far the AIs got; the fork does not exist; the six attacks are **pick-one-of-three cards**, not puzzles. They were in `docs/86` (dated 2026-11-27, pointing at a superseded plan) and in no handover. | **RECORDED + GATED** -- `docs/95`, rows A07-A10, `tools/check_asks.py` |
+| *"the Letter and the help button DOES open the tabs, but the problem is the buttons IN them"* | **BUG-175, and you diagnosed it.** The pages opened twice each (`asked for letter x2 help x2` in your dump) and were shut by the same press. In `GameInputRouter.Update()` the pointer block sat **below** the keyboard block, and the page guards (`if (game.HelpVisible) ... return;`) returned every frame **before the mouse was read**. So the pad that OPENS a page worked (it is above the guards) and no pad INSIDE the page ever received a press. Moved the pointer above the guards; new gate `PagePadTests` asserts the ordering itself, plus 19 page controls across 4 sheets. | **FIXED (waiting on your press)** |
+| *"Kindly remove unnecessary files in the workspace storage"* | Done: build output, scratch probes, the previous round's zip and the tool caches cleared. The repo is **14 MB** excluding the toolchain; the shipped bundle is a single 21 MB zip. | **DONE** |
+| the dump said `version 130.45` on a v130.47 build | **BUG-176, mine.** A hardcoded version string in the diagnostic that three rounds of evidence were read through. One `BuildVersion` constant now, and a gate refuses a second literal. | **FIXED** |
+| *"The console is repeatedly spamming this"* | Two separate faults. **BUG-154:** a `Debug.LogError` inside `MenuView.Paint` (12 fps) and a re-printed bake report in `ScreenLight.Repaint`. Now `HrLog` -- first occurrence loud, the rest silent. **BUG-152** below is the *other* half of that same console. | **FIXED (waiting on you)** |
+| *"I can't hover or tap anything in the screen"* | **BUG-152.** `GameInputRouter.ToCanvas` began `var cam = Camera.main; if (cam == null) return -1;`. `Camera.main` means *the camera tagged `MainCamera`*, and this project never set the tag. Every pointer position became `-1` and every click was silently dropped. The room still drew, because the camera component itself was fine. | **FIXED (waiting on you)** |
+| *"There are no audio listeners in the scene"* | **BUG-154** (second half). The camera was created with `AddComponent<Camera>()` and no `AudioListener`. Added in `GameBoot.EnsureCamera()`; gated so any future camera must be tagged **and** heard. | **FIXED (waiting on you)** |
+| **`FAIL 361 of 370 sprite metas do not pin textureCompression: 0`** (your gate log) | **BUG-155.** `textureCompression: 0` at the top of a meta is the *default*, not the setting -- Unity 6 obeys a per-platform `platformSettings` list, and without one every sprite is block-compressed. Three early exits in `write_unity_metas.py` were also skipping 87 metas outright, so my `--check` reported PASS about files it had never read. Now **370 of 370** metas pin it, the gate asks for the platform list, and the two trees that were never walked are walked. | **FIXED** |
+| **`All compiler errors have to be fixed before you can enter playmode!` -- 25 errors** | **BUG-157.** I could not read your errors (the screenshot showed a successful setup), so I found the only compile-unit change in the round: v130.40 put `using UnityEditor.U2D.Sprites;` in the Editor assembly plus an asmdef reference to `Unity.2D.Sprite.Editor`. A package namespace in a `using` is a hard dependency on *your* editor. The slicer now reaches it **by reflection**; no `using`, no asmdef reference, and if the types are missing it logs one line instead of stopping your build. Two other hypotheses (a `noEngineReferences` mismatch, Unity's C# 9 vs the SDK's C# 12) were tested and **were not the cause** -- said plainly rather than quietly dropped. | **FIXED (unconfirmed without your error text -- `Write Diagnostics File` settles it)** |
+| **`Diagnostics.cs(44,19): error CS0103: CompilationPipeline does not exist`** (pasted as text) | **BUG-161.** Two faults, both mine. (a) `CompilationPipeline` lives in `UnityEditor.Compilation`, not `UnityEditor` -- one missing `using`. (b) The file was wrapped in `#if UNITY_EDITOR`, which my gate did not define, so **the gate compiled an empty file and passed it**. Fixed: fully qualified type, no guard, `UNITY_EDITOR` defined in the gate, a **new player-build compile pass**, and a rule that refuses a guard inside `Editor/`. | **FIXED** |
+| **`[HR//0D] art not imported at all`** (pasted as text) | **BUG-162.** The check asked `LoadAssetAtPath<TextureImporter>` -- an importer is NOT an asset, so it always returned null and told you to re-import art that was fine. It now asks whether the strip loads as a `Sprite` and is imported `Multiple`, which can answer both ways. | **FIXED** |
+| Six `CS2002: Source file ... specified multiple times` warnings | **BUG-164.** Six files listed individually *and* by a glob in the test project; each compiled twice. Harmless in output, unread for a round. | **FIXED** |
+| The `CS0618` warnings on `TextureImporter.spritesheet` | **BUG-153, and you caught a real one.** Unity 6 *removed* that property and keeps it only so old code compiles -- writing it does nothing. Last round's fix would have compiled, said "fixed", and sliced nothing. Now written through `ISpriteEditorDataProvider` in the new `SpriteSlicer.cs`, with a gate that refuses `.spritesheet =` anywhere. | **FIXED (waiting on you)** |
+| *"the left side of the screen the cursor is off to the right, the right side of the screen, the cursor is off to the left"* / *"The background tv screens and lamp is not"* / *"I can't seem to click anything in the letters button, the same with the help. The alerts close button does work."* | **BUG-166.** The camera letterboxes the canvas; the conversion used the whole window as the canvas (`mouse_x / width * 480`). Measured at 2000x900: the canvas is drawn 60 px in from each edge, so the conversion is off by +60 px at the left, 0 in the middle, -60 at the right. `FindAt` -- hover and press for the applicants' parts -- was the last hand-rolled copy and is now routed through the same function. ALERTS' CLOSE survived because the sideways stretch is gentlest at the canvas centre and that plaque is 46 px wide. The page gate could not see any of it: it converted a pad to a screen point and back through **the same proportion**, and all three of its windows were 16:9 or wider-than-canvas. Now `CanvasRectOnScreen` asks the camera, the page gate asks the **camera** as an independent witness, and 6 window shapes are tested including 2000x900 and 2560x1080. | **FIXED (waiting on your aim)** |
+| *"It feels wierd hovering like everything does not match my mouse location"* / *"Hovering goes up as I go down or vice versa"* | **BUG-165.** `ReadValue()` gives screen px with (0,0) at the **bottom-left, y up** -- the same origin as the canvas. `GameInputRouter` treated it as y-down and flipped it **twice** (`1f - y/h`, then `ReferenceHeight - p.Y`): a mirror about canvas y = 135. Four of five call sites did it; only the desk's hotspot path was y-up and correct. Hidden by the front door's rows living at y 92..148, almost mirror-invariant about 135 -- so rows hovered *scrambled* rather than reversed, while the lamp, keyboard and corner pads mirrored outright. Now one function (`ScreenToCanvas`, fed `ReadValue()` unchanged) plus one explicit `ScreenToCanvasTopDown`; exactly one `ReferenceHeight -` flip remains in the file. New gate `pointing_at_a_row_lights_that_same_row` goes red in four places when the old line is restored. | **FIXED (waiting on your hover)** |
+| *"URP Global Settings Asset has been created for you"* | Benign. Unity 6 creates it on first open of any URP project. Nothing to fix; do not delete it. | **NOT A BUG** |
+| *"the lamp in the menu can be clicked anywhere near it, not exactly in it"* | **BUG-168, measured.** `MenuLayout.InLamp` took the sprite's 56x132 box plus 2 px. The PNG's ink is `x 8..52, y 0..119`, and `Blit` puts PNG row 0 at canvas y 62 -- so the target reached **10 px of empty desk either side and 12 px below the base**. Now three rects measured off the ink (shade / pole / base); the pole is widened from its true 2 px to the base's own 18 px so it can be aimed at. A new gate reads the PNG's alpha and `MenuLayout`'s rects and refuses both a miss and an over-reach. | **FIXED (waiting on your tap)** |
+| *"the lamp is switching, but no renderer is bound to it ... Run HR//0D > Build Desk Scene"* | **BUG-169.** You ran it and nothing changed, because the scene was never the problem. `_sr` was a plain private field, so the scene was **saved with null in it**, and the only thing that ever set it (`DeskSceneBuilder.Bind`) runs while the scene is being BUILT. Plain `[SerializeField]` + a look-up on load, and the warning now names what is actually missing. | **FIXED (waiting on your Play)** |
+| *"the monitor is off"* | **BUG-169b**, the same null. The glass sprite, `_tex` and `_glass` are all created in `Initialise`, which only the builder calls -- so a loaded scene drew a lit bezel with no picture in it. `MonitorScreenView.EnsureGlass()` rebuilds the tube on the first `Bind` after load. | **FIXED (waiting on your eyes)** |
+| *"no text after APPROVE/REJECT"*, *"applicant hotspots dead"* | **BUG-169c**, the same null again. `DeskEvidenceOverlay.Repaint` begins `if (!_ready || _panel == null) return;` and `_panel` was set only by `Initialise`, from the builder. The click was **never** the problem: the verdict and the body-part callout both paint into that panel. `EnsureReady()` relinks it on the first paint. | **FIXED (needs your Play to confirm)** |
+| *"the pads inside LETTER / HELP do not respond"* -- reported **five times** | **BUG-173, and it was the clock, not the geometry.** A press released between **0.30 s and 0.45 s** did nothing at all: too slow to be a tap, too quick to be a hold. The two plates that die there are the two shortest on the screen (LETTER 74x16, HELP 46x12); the pads that always worked are 74x24 and 74x20. A probe this round proved the rect, the conversion and the drawing were all correct first, so the window is the only thing left. Fixed: the tap window now equals the hold threshold (no duration where a press is dropped), a 6 px hand-wobble is still the same press, and three `return`s that were eating the release no longer do. | **FIXED (waiting on your L / ? press)** |
+| *"In game monitor is now white screen"* | **BUG-170, mine, and one line.** v130.45's heal rebuilt the tube texture and sprite, then called `Repaint`, which begins `if (_glyphs == null || _tex == null) return;`. `_glyphs` is built only by `Initialise`, which only `Build Desk Scene` calls -- so the heal made an empty texture and painted nothing into it. An unwritten `Texture2D` is **white**. My own BUG-169 gate could not see it (`_glyphs` is an interface, not a renderer). Order is now sprite -> glyphs -> paint, `_bg` is serialized (it was another plain-field null, so a loaded scene had a transparent tube), and every new texture is pre-filled so a refused repaint still cannot show a blank sheet. | **FIXED (waiting on your Play)** |
+| *"Applicant does not shuffle on every approve and reject unless its a new day"* | **BUG-171, one word, and the worst bug found so far.** `Current` returned `PersonAt(Day)`; `Day` is 1-based and the roster is 0-based, so day 1 held `today[1]` -- the second person -- and the day's first applicant was never seen. All four interviews of a day were one face. `ArcTests` had the comment *"PersonAt(CurrentIndex), not Current"*: the test used the correct reader while the game called the broken one, and nothing called `Current`. Now `PersonAt(CurrentIndex)`, the helper reads `Current`, and `TheChairMovesOnEveryStamp` walks a whole day for 25 seeds. | **FIXED (waiting on your CONTINUE)** |
+| `MonitorScreen MISSING`, `rules say 0`, `0 of 9 hotspots` **in the dump you sent** | **BUG-172 -- my dump was wrong in three of its own lines.** It looked for the glass under `DeskRoot` (it is a child of `L_monitor`), asked `HudRules` with no run behind the model (the dump fires 4 s in, at the front door), and measured hotspots in canvas px against a world-unit function, then "verified" them with the router's conversion against itself. Corrected -- and the hotspot measurement now uses the **drawn** rect. A diagnostic is code and gets gated like code. | **FIXED** |
+| *"Still can't check the applicants faces ... a clipboard where if we click the applicants ID"* | **Understood, and deliberately not started.** It is a feature with rules behind it (which artifacts are evidence, what the letter carries, what a mismatch is worth), not a repair. I am not adding a system while the three screens under it are still being repaired. It goes top of the next round once the monitor, the shuffle and the two pages are confirmed on your machine. | **NOT STARTED (your call)** |
+
+---
+
+## 3. THE BLOCKER CHAIN -- WHY THIS TOOK SIX ROUNDS
+
+Worth reading once, because it is the reason every round felt like it fixed nothing. Each item hid the next:
+
+| # | Blocker | Found in | What it looked like from your side |
+|---|---|---|---|
+| 1 | `Fix Applicant Frames` forced `Single` import on the applicant strips | BUG-151 / v130.39 | "sprite not found" -- the error told you to run the very menu that broke it |
+| 2 | All 28 `.meta` files said `Single` while the manifest said `Multiple` | BUG-151 / v130.39 | identical: black Game view, "sprite not found" |
+| 3 | The editor-side slice write used a removed API, so it was a no-op | BUG-153 / v130.40 | green compile, four warnings, still no slices |
+| 4 | **No `MainCamera` tag -- the pointer never mapped to the canvas** | **BUG-152 / v130.40** | **the room draws, and nothing responds** |
+| 5 | **A press released between 0.30 s and 0.45 s was dropped entirely -- too slow to be a tap, too quick to be a hold** | **BUG-173 / v130.47** | **two plates in the corner dead, every pad beside them working** |
+
+| 6 | **The pointer block sat BELOW the page's key guards, so a page swallowed its own controls** | **BUG-175 / v130.48** | **the pages open, and nothing inside them answers** |
+
+Items 4, 5 and 6 are the same story three times: the room looked right, the pad looked right, and the fault was in
+the *input plumbing between the hand and the rule*. Item 5 had **a gate demanding it**; item 6 had **no gate that
+could see an ordering property at all**. The lesson that finally holds: when a control is reported dead and its
+geometry checks out, measure the CLOCK, then the ORDER OF STATEMENTS, then the PREMISE of the test -- in that
+order, before touching a coordinate.
+
+**The lesson, now in `orders/09-what-we-learned.md`:** *a screen that draws proves the renderer works and
+nothing else.* Every one of these four had a green gate at the time.
+
+---
+
+## 4. FIXES IN THIS ROUND (v130.48), WITH THE PROOF
+
+| Fix | Files | Proof |
+|---|---|---|
+| **The pads inside a page answer** (BUG-175) | `Game/Interaction/GameInputRouter.cs` | the pointer block moved **above** the keyboard block and the page guards. A page now owns the pointer and the keys on the same frame |
+| **The ordering itself is now a test** | `tools/CoreTests/PagePadTests.cs` | it reads `Update()`, strips comments, and requires the mouse sample to appear before the page's key guard. Negative control: moving the block back prints *"BUG-175 IS BACK ... line 260 vs 355"* |
+| **19 page controls across 4 sheets** | same file | every CLOSE / PREV / NEXT / flag tab answers at its own centre while its page is up, through the router's own press path, at your 881x382 window |
+| **The ends stay grey, never vanish** | same file | PREV dead on sheet one, NEXT dead on the last sheet, on both pages -- checked per sheet |
+| **The dump names its own build** (BUG-176) | `Interaction/RuntimeStateDump.cs` | one `BuildVersion` constant; the gate refuses a second `130.x` literal in code. It printed `130.45` on a v130.47 build |
+| **The pacing plan** | `docs/94-pacing-plan.md` | all twelve ideas integrated into one mechanic plus three new ones; each step has the gate that would prove it |
+| **The handover for whoever is next** | `docs/21-agent-handover.md` | rewritten: what is done, what is broken, every open request in your words, the architecture, the loop, and the eight mistakes a new agent will be tempted to make |
+
+**Round gates (v130.51, to be confirmed by your log):** CoreTests about **376 PASS** (338 at v130.49, +44 for
+v130.50's inbox, -15 for the deleted sheet, +11 for the glass); CompileCheck editor and player **0 / 0**;
+`check_asmdefs` 4/87, `check_asks` 31 rows / 24 open, `check_orders` 13, `check_ascii`, `check_scene_bindings`,
+**FreshClone PASS on 20f124d**. `check_powershell_syntax` is a FALLBACK balance check, never quoted as green.
+
+**Still from v130.49, unchanged:** CoreTests **338 PASS / ALL TESTS PASSED**; CompileCheck **editor 0 Warning(s) 0 Error(s)**;
+CompileCheck **player 0 Warning(s) 0 Error(s)**; ArtPipeline **OK, PARTIAL** (Pillow/numpy skip, as always);
+`check_asmdefs`, `check_scene_bindings`, `check_orders` (12), `check_ascii`, `check_powershell_syntax` all PASS.
+
+**Workspace cleaned**, as asked: build output, scratch probes, the previous round's zip, and the toolchain caches
+removed. Repo is **14 MB** excluding `.git` and the toolchain; one 21 MB bundle is the only artefact.
+
+---
+
+## 5. THE PHASES -- WHAT IS FINISHED IN EACH
+
+Eight phases, and there have only ever been eight. `[##........]` is 2 of 10 steps.
+
+| # | Phase | Bar | State | What is actually left |
+|---|---|---|---|---|
+| **P1** | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[########..]` 8/10 | **DONE (gated)** except two steps | step 8 audio hooks; step 9 Android build; **step 10 "the room is the menu's room" is done** |
+| **P2** | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[#########.]` 9/10 | **DONE (gated)** | the reason list under the stamp is short (3 reasons where the design wants 6) |
+| **P3** | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | **DONE (gated) v97** | nothing |
+| **P4** | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | **DONE (gated)** | the spoken intro waits on a voice actor (BE2 / ADR-009) |
+| **P5** | **Replenish** -- art sweep, look, animation feel | `[##########]` 8/8 | **DONE (seen)** -- you approved the menu | nothing, but the *game room* inherits it (done v130) |
+| **P6** | **Ship** -- Android build, QA matrix, store assets | `[###.......]` 3/8 | **started v119.6** | QA on 3 shapes, signing, store assets, consent screen, Field Manual, 2 more endings |
+| **P7** | **The contain loop** -- third verdict, shrinking pool, evasion ramp | `[#####.....]` 5/7 | **DONE (gated) v130.16** | the desk it lives on only became clickable this round |
+| **P8** | **The night shift** -- incidents, guided puzzles, cost of containing | `[#########.]` 9/10 | **DONE (gated) v130.23** | the night's own alarm bed; 12 of 13 teaching lines unreachable in a clean run |
+
+**About 60 % of the build is behind us. What is left is breadth (ship, audio, content), not new mechanics.**
+
+---
+
+## 6. WHAT IS BUILT, IN PLAIN LANGUAGE
+
+Read this as "what will be on screen when you press Play". Everything here is gated; the ones marked *(unseen)*
+have never been looked at by a human.
+
+**The front door** *(unseen -- this is what you are about to see)*
+- A dark office: a wall of six live CRT readouts cycling cybersecurity chatter, a window with city lights, a
+  server cabinet, a desk, a warm lamp.
+- Five rows on the main monitor: CONTINUE (only with a save) / NEW SHIFT / SETTINGS / CONSENT / CREDITS.
+- The lamp (**K** or click), the monitor stack (**M**), the main tube (**T**) each switch, and switching one
+  changes the light on the objects around it -- measured in steps of the palette's own ramps, not blended.
+- A five-beat intro card after START: 5 beats, 15.5 s, skippable.
+- Consent is a real screen with a real save field behind it; silence is a no.
+
+**The desk** *(unseen)*
+- 480x270, one pixel = one pixel, 7 layers, a person sitting across from you breathing in 4 frames.
+- 9 clickable artifacts on the body and the desk, each with a corner-bracket outline that lights on hover.
+- A CRT card on the monitor: day, name, trust bar, and the prompt that names the key.
+- The letter: a real 456x246 sheet, 28 columns by 11 rows, paginated, with five named flag tabs
+  (MON PRE TEM REF SIG), PREV / NEXT / CLOSE FILE on one control band.
+- The help page: two pages, "FINDING THINGS", closing on its own pad.
+- Three verdict pads: APPROVE / REJECT / CONTAIN (contain is drawn dead until you have opened a surface).
+- A shift clock 08:40 -> 00:00 that only advances with progress, and stops behind any full-screen page.
+- The room darkens day -> dusk -> night as the shift goes on, in stepped ramps.
+
+**The day**
+- 4/4/5/5/5 applicants over five days; 3 hires of a synthetic ends the run.
+- A stamp, a receipt, a day summary in four ordered beats.
+- The after-hours walk: one page per floor, traces that name the person you actually passed.
+- A night incident from day 3 (six written incidents, three answers each, one of which is right).
+- Three endings, costed in numbers, and a fifth-day arc that cannot run a sixth day.
+
+**Systems**
+- Seeded generation: 200 seeds of invariants, same seed = same run, no duplicate identities.
+- Save / resume at any day boundary, with a checksum that detects tampering.
+- Security rating: 5-cell bar before it is a number, 60/30/10 weights, bands at 70 and 40.
+- 9 sounds, 7 cues, each >= 6 dB over the bed, mute exactly 0.0.
+- Colour: one palette, 95 colours, 17 ramps, every printed pair above a 3.0 luma floor.
+
+---
+
+## 7. WHAT IS OWED BY YOU (nothing can close these without you)
+
+| What | Why it needs you | What to do |
+|---|---|---|
+| **Open the letter, then press CLOSE FILE** | BUG-175 is the fix for what you just described. It is proven by a gate that reproduces your own dump, but only your hand proves it on your machine. | Press **L**, then click **CLOSE FILE**. Then press **D** or click **NEXT** to turn the sheet. |
+| **Open help, press NEXT, then CLOSE** | Same fix, second page. Both pages lost their controls the same way. | Press **H**, click **NEXT**, click **CLOSE**. |
+| **Click a flag tab on the letter** | The five tabs (MON / PRE / TEM / REF / SIG) are part of the same bug class -- they are inside the page. | With the letter open, click any tab. It should tick and print its state. |
+| **If any of those still fail, send the dump** | It now prints `version 130.48` at the top. If it prints anything else, the bundle did not apply and nothing else in the file is evidence. | `HR//0D > Write Runtime State File (while playing)` |
+| **Decide the day sizes (ledger 9, or `docs/94-pacing-plan.md` part 5)** | Three hires a day cannot fire because no day has three synthetics. Four longer days (7,7,8,8 with 1,2,3,3) makes the rule real and shortens the arc from five screens to four. | Answer A / B / C / D in ledger section 9, or say "do the pacing plan". |
+| **Say which of the four to build first** | I have an order (emails -> walk/floors -> puzzles -> the fork) and the reasons are in `docs/95`. If you want a different one, say so now: three of the four share the same evidence vocabulary, so building them out of order costs a rewrite. | "emails first" / "lighting first" / your order |
+| **Send one screenshot of the desk as it looks today** | You say the lighting is too dark (A11). The menu is the approved look; the game room has the same rig and still reads dark. I can raise it blind, but the gate would only prove the numbers moved, not that it looks right. | Print Screen on the desk, mid-interview |
+| **Say go on the pacing plan** | I have written the design and the order and the gates. It is not built, because it is four rounds and it lands on generation code, which is where a change can make a fair applicant unfair. | "Start step 1" and it begins at `docs/94-pacing-plan.md` step 1. |
+
+## 8. MY RECOMMENDATIONS, IN ORDER (smallest first)
+
+1. **Press the pads. That is the whole round.** If CLOSE, PREV, NEXT and the flag tabs all answer, six rounds of
+   the same complaint are closed and the game has no known dead control for the first time.
+2. **Then decide the day sizes.** It is a one-line table and it makes your own hire rule real. Everything in the
+   pacing plan is worth less while a stated limit cannot fire.
+3. **Then step 4 of the pacing plan** -- the anti-speed-run bot. It is pure test code, it changes no behaviour,
+   and it is the measuring stick for every mechanic after it. Until it exists, "looking is rewarded" is a claim.
+4. **Then steps 1-3** (the stamp refuses until you look, the clock starts on inspection, a cold guess costs more).
+   One round, small, and together they are the reason to play carefully.
+5. **Nothing else new until you have played one full day.** That has been my recommendation for four rounds and
+   it is still the right one. The project has 338 green tests and one reported dead control per round, which is
+   the signature of a codebase tested against itself instead of against the player.
+
+## 9. THE OPEN QUESTION: the per-day budget currently cannot fire
+
+Your rule is three hires per day. The generator's day plans are **1, 1, 2, 2, 2** synthetics across day sizes of
+4, 4, 5, 5, 5 -- so **no day can ever reach three**, and the limit is decoration. Approving every synthetic you
+are shown is stopped by **trust**, not by the hire budget.
+
+**The options, smallest change first:**
+
+| Option | What changes | Effect |
+|---|---|---|
+| **A. Leave it** | nothing | The limit is a rule the player is told and never feels. The "too many hired" ending is unreachable. |
+| **B. Make the budget a hard wall** | one line | You *cannot* approve a third synthetic in one day; the APPROVE pad refuses and says why. The budget becomes a visible wall even if it is rarely hit. |
+| **C. Raise the late-day counts** | `RunGenerator` day plans | Day 4 and 5 carry three synthetics (day sizes 6 and 6). The budget becomes real and the arc gets harder in the shape you asked for. |
+| **D. B and C** | both | My recommendation. |
+
+I have **not** changed any of the content numbers, because day sizes and the number of synthetics are design
+decisions and the pacing question below is the same decision seen from a different side.
+
+---
+
+## 8. THE BUNDLE -- ONE FILE, AND WHERE IT IS
+
+| round | bytes | sha256 | Drive id |
+|---|---|---|---|
+| **v130.55 (rev 10: the plate's own copy of the count, killed and gated)** | **6,442,890** | `ed927a84c75723c9013e1c87bcb38bb924e4c679966f0aadf9d633b320f6709f` | `1loYrmYL5EMou82RU-94IAW61qN-C7Qnk` |
+| v130.54 (rev 9: the mail painted in four inks, 7 new gates) | 6,385,668 | `c8e8568dd96d9dac282b34f0af53ac1f0167128536694c3c34b588033597559b` | `1Cpx5rpOh9RvSSiL8FTBTM2P5vwJaLD6i` |
+| v130.53 (rev 8: the apply fixed, and the fix now reaches the copy that ships) | 6,371,077 | `c7b8104e252739d8321c360d297956361798f279a950c898e9ff0a29f1dbdf6e` | `1quxoa7O3GNQIQoDWorcIXyZOehoOvYPU` |
+| v130.52 (rev 7: the five failing gates fixed) | 6,363,171 | `9ae53bda...8beb7e3` | superseded -- the apply script crashed before printing its result (BUG-192) |
+| v130.51 (rev 6: COMPILES on his machine, 0 Errors) | 30,495,253 | `745914f28c5f1fdc7f531bcf1eae5724c7f01ffdaf2de5d14cc8cf3880f5b360` | `1RMqUG9-Rv8s1MVXYHq8seeIuo-NcGS3s` |
+| v130.51 (rev 4) | 29,954,675 | `394dafad...99045f` | superseded -- six compile errors, found by the player's first build |
+| v130.51 (rev 3) | 29,361,037 | `f14ce036...fe98f7` | superseded -- **the .csproj did not load**, so no test could run |
+| v130.51 (after BUG-180) | 29,142,517 | `7a7c6a68...8fdbf6` | superseded -- `function Git` recursed (BUG-181) |
+| v130.51 (after BUG-179) | 28,951,245 | `d9ae88ae...f7eb9` | superseded -- `git push` killed the block on stderr |
+| v130.51 (first upload) | 28,741,919 | `d0d48f13...0260f1` | superseded -- the scripts assumed Downloads |
+
+**THE PLATE IS CONFIRMED IN THE RIGHT PLACE** -- his screenshot of 2026-12-01 shows INBOX under ALERTS/HELP,
+top right, clear of the applicant. BUG-189 is closed by his eye, not by my arithmetic. The same screenshot
+showed `INBOX 0/2` on a day with two emails, which is BUG-197: the plate kept its own copy of the count.
+
+**A BUNDLE CANNOT CONTAIN ITS OWN HASH (BUG-191).** Until v130.52 the zip carried a copy of this repo's `.git`,
+so the artifact's hash changed with every commit -- including the commit that recorded the hash. Two rounds were
+spent re-uploading to chase it. The zip no longer carries `.git` (6.4 MB instead of 32 MB, and the apply script
+already skipped `.git` when copying), so the hash now depends only on the project files. This row is still written
+AFTER the artifact is built, so the copy of this file INSIDE the zip names the previous build's hash. The row you
+are reading is the authority; the hash is in the round's message and in the row below once the file is uploaded.
+
+**CORRECTED 2026-12-01 (v130.52).** The note below was the intention, not the record. A count of the folder found
+**46 bundles**, back to v130.8: only the immediately-superseded file had been deleted each round, so every round
+left the one before it behind. All 46 were deleted in this round and the folder now holds **one** file, checked by
+listing it (`Found 1 files`). The rule is now a step in the round, not a hope: upload the new one, delete every
+older one, list to confirm the count is 1, and write the count in this table.
+
+Older bundles are **deleted from Drive on purpose**, not left behind: a folder holding v130.47 through v130.51 is
+how a person downloads the wrong zip and reports a bug that was fixed two rounds ago. If a round is in this table
+and no longer on Drive, the round is superseded -- take the newest row. The workspace keeps exactly one zip.

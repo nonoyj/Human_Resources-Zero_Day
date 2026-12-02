@@ -1,0 +1,116 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compiles the real Unity core sources (no copy) so the test cannot drift from the game code. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>9.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>HRZeroDay.Tests</RootNamespace>
+    <AssemblyName>HRZeroDay.CoreTests</AssemblyName>
+    <NoWarn>CS0168;CS0219;CS8632</NoWarn>
+    
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="CornerPlateTests.cs" />
+    <Compile Include="PagePadTests.cs" />
+    <Compile Include="ManifestBridgeTests.cs" />
+    <Compile Include="RepoShapeTests.cs" />
+    <Compile Include="DaylightTests.cs" />
+    <Compile Include="SweepTests.cs" />
+    <Compile Include="SweepScriptTests.cs" />
+    <Compile Include="PageTransformTests.cs" />
+    <Compile Include="TextLayoutTests.cs" />
+    <Compile Include="HotspotReachTests.cs" />
+    <Compile Include="InteractionTests.cs" />
+    <!-- v130.40, BUG-152: the pointer path. "I can't hover or tap anything" was one null camera. -->
+    <Compile Include="InputPathTests.cs" />
+    <Compile Include="SaveResumeTests.cs" />
+    <Compile Include="ArcTests.cs" />
+    <Compile Include="ContainTests.cs" />
+    <Compile Include="IncidentTests.cs" />
+    <Compile Include="NightCardTests.cs" />
+    <Compile Include="AudioTests.cs" />
+    <Compile Include="MenuTests.cs" />
+    <Compile Include="LightingTests.cs" />
+    <Compile Include="LightRigTests.cs" />
+    <Compile Include="HudTests.cs" />
+    <Compile Include="DeskReadTests.cs" />
+    <Compile Include="SecurityTests.cs" />
+    <Compile Include="IntroTests.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Core/**/*.cs" />
+    <!-- The interaction layer is pure C#: the headless runner compiles the same files Unity uses. -->
+    <!-- v130.42: these six were listed BOTH here and by the Interaction/*.cs glob twelve lines down, which is
+         the CS2002 "Source file specified multiple times" the player saw six times in his gate log. Harmless in
+         output, but it means the test project compiled those files twice and nobody noticed for a round: the
+         glob below is the single source now, and a duplicate include is a warning worth hearing. -->
+    <Compile Include="../../unity/Assets/Scripts/Tests/GeneratorInvariantTests.cs" />
+    <!-- MonitorScreen lives in the Game assembly (it needs Color32 + the json layout), so the test
+         project compiles it directly. UnityStubs supplies the tiny Unity surface it uses. -->
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/MonitorScreen.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/MonitorScreenRaster.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/ScaledGlyphs.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/LetterView.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Interaction/*.cs" />
+    <!-- GameAudio is the one Game-assembly file the desk wires to; the headless runner compiles it so a
+         rename cannot quietly break the desk's audio hooks (v105). -->
+    <Compile Include="../../unity/Assets/Scripts/Game/Audio/*.cs" />
+    <!-- v130.40: HrLog. MenuView and ScreenLight print through it, and both are compiled here. -->
+    <Compile Include="../../unity/Assets/Scripts/Game/HrLog.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/EnterPlayMode.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Applicant/*.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/MonitorScreenView.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Layout/*.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/DeskSceneBuilder.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/RoomLighting.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/DeskLightDriver.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/ScreenLight.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/RoomClockView.cs" />
+    <!-- v130.31: the page compositor. The pixel gate that caught BUG-120 calls the game's own painter, and the
+         painter calls this; a compositor the headless runner cannot compile is a compositor no gate can trust. -->
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/PageSurface.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/IncidentCard.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/AlertsPanel.cs" />
+    <!-- v130.28: the help page is a painter like the alerts panel, so the headless runner compiles it and a
+         gate can prove it draws: the exact check that would have caught BUG-112 before it shipped. -->
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/HelpPage.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/LampView.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/PaletteLadder.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/ObjectPlate.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/InboxGlass.cs" />
+    <Compile Include="../UnityStubs/UnityStubs.cs" />
+    <!-- Package stubs live in their own file, included here and ONLY here: Unity never compiles
+         anything under tools/, so the engine stubs stay package-free (ASSEMBLY-RULES.md). -->
+    <Compile Include="../UnityStubs/InputSystemStubs.cs" />
+    <Compile Include="../UnityStubs/EditorAssemblyStubs.cs" />
+    <Compile Include="GameDataTests.cs" />
+    <Compile Include="MonitorScreenTests.cs" />
+    <Compile Include="MonitorScreenRasterTests.cs" />
+    <Compile Include="LetterViewTests.cs" />
+    <Compile Include="HelpPageTests.cs" />
+    <!-- v130.50, docs/95 row A07: the inbox. The RULE file is already compiled by the Core glob above, so
+         listing it again is CS2002, the duplicate include the player saw six of in v130.42. Only the gates are
+         added here, and the painter is listed with the other painters.
+         [v130.51] A dash pair inside this comment stopped MSBuild from loading the project at all: an XML
+         comment may not contain two hyphens in a row (MSB4025, line 95, position 104), and the
+         test runner could not start at all. Em dashes and comma-joined clauses from here on. -->
+    <Compile Include="InboxRulesTests.cs" />
+    <!-- v130.50: the loader's DECISION half (InboxLoader.Reject) and the content -> Resources mirror. The
+         Resources.LoadAll line is the model's one untestable call and it is a folder name; everything that
+         refuses a file is here. -->
+    <Compile Include="InboxLoaderTests.cs" />
+    <Compile Include="InboxGlassTests.cs" />
+    <Compile Include="MailScreenTests.cs" />
+    <!-- v130.32: the page gates. They paint the whole frame through GameHudObjects.PaintPage and drive the
+         router's own press path, because v130.31's gates asked the rules and the player's screenshots proved
+         the rules were not the question. -->
+    <Compile Include="PageTests.cs" />
+    <Compile Include="ScreenMetricsTests.cs" />
+    <Compile Include="PaperworkTests.cs" />
+  </ItemGroup>
+
+</Project>

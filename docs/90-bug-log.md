@@ -6101,3 +6101,55 @@ has not verified is a worse check than none.
   comment that names the bug does not trip it -- proven by putting `$env:TEMP` back and watching it fail.
 - **Prevention rule:** **every script in the project must run on the machine that tests it, not only on the
   machine that receives it.** An untested launcher is an unverified launcher, whatever it prints.
+
+## BUG-223 -- the launcher extracted into a folder that did not exist, and blamed the archive
+
+- **Found:** 2026-12-02, by running the hand-over as the player runs it -- a disk a round behind, the zip in
+  `~/Downloads`, no `-Zip`. **Severity: P1.** This is the path the player actually takes, and it failed.
+- **Symptom:**
+  ```
+  ==> extracting
+    [FAIL] the archive could not be read: Access to the path '/Downloads' is denied.
+  ```
+  The archive was fine: it had just been hashed, opened, and read for its `BuildVersion`.
+- **Root cause:** `Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads'`. Off Windows `UserProfile`
+  is empty, so the join produced the literal `/Downloads` -- a path at the filesystem root, which nobody may
+  write. The discovery probe above it did not catch this, because `Get-ChildItem` on a missing path returns
+  nothing rather than failing. Two smaller versions of the same mistake: the probe and the extract each built
+  the same folder separately, so proving one proved nothing about the other.
+- **Fix:** one function, `Get-WorkDir`, used by both. It takes the profile folder, falls back to the system temp
+  when that is empty, creates the folder if needed, and **tests it before returning** -- and if neither location
+  is writable it says so and stops with its own exit code rather than handing a failed path to the apply.
+- **Regression test:** `check_handover.py` gained two presence guards (the function, and the refusal message), one
+  rule that the extraction goes through `Join-Path (Get-WorkDir $Zip)`, and a fifth `PORTABILITY` pattern that
+  refuses a Downloads path built directly from an unproved user folder. Both were proven by planting the old
+  line back and watching the gate fail.
+- **Prevention rule:** **a path handed to another program is an assumption, and assumptions are tested, not
+  joined.** If a folder must exist for the run to succeed, create it and test it in one place, and prove it
+  before anything depends on it.
+
+## BUG-224 -- the hand-over installed nothing, so the round never landed
+
+- **Found:** 2026-12-02, one run after BUG-223 was fixed, on the same simulated disk. **Severity: P1 -- the
+  worst kind: the run looked like a failed install, and it was.**
+- **Symptom:**
+  ```
+  ==> applying -- SKIPPED (-SkipApply)
+  ==> proving which build is on disk -- before any gate result
+    [FAIL] the code on disk calls itself 130.60, not 130.62
+    [FAIL] refusing to run the gates: a verdict about the wrong code is worse than no verdict.
+  ```
+  Every line is TRUE, and every line is about a disk that nobody ever tried to update.
+- **Root cause:** BUG-221 made the launcher extract this round's copy and hand over to it. The parent then
+  **exited**, and the child was started with `-SkipApply` -- a leftover from the original design, where the
+  parent did the apply first. Once the order changed, the two halves each assumed the other had installed
+  something, and nothing installed anything. The build-number proof caught it, which is the only reason it was
+  not a silent no-op.
+- **Fix:** the child does the apply; it skips only the self-replacement (`-Recreated`). One rule: **exactly one
+  process in a hand-over installs the round, and it is the one that runs the gates.** The parent is a shim.
+- **Regression test:** `check_handover.py` fails if the launcher ever starts its child with
+  `-SkipApply -Recreated` together, with the failure text naming the consequence rather than the syntax.
+  Proven by planting exactly that combination and restoring it.
+- **Prevention rule:** **when two processes split a job, say which one does each half in the code, and make the
+  half that can be verified the one that does the work.** A skip flag inherited from an older design is a
+  silent no-op waiting to happen.

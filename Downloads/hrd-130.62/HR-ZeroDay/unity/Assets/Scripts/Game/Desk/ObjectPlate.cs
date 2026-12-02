@@ -1,0 +1,444 @@
+// HR//0D -- one renderer for every clickable object on screen: HUD plates, plaques, flag tabs, stamps.
+// Assembly: HRZeroDay.Game
+//
+// WHY ONE (v126)
+//     The menu draws its rows in MenuView, the HUD drew nothing but prose in GameHud, and the ALERTS
+//     popup drew its own box in DeskEvidenceOverlay. Three hand-written boxes is three chances to get the
+//     state colours wrong -- and the menu already did: a selected row was painted void-on-void for two
+//     rounds and read as static. So a plate is a RECT plus a STATE, drawn by this file, with the fill, ink
+//     and edge coming from HudRules (Core) where the tests can see them.
+//
+// WHAT A PLATE LOOKS LIKE (16-bit, palette-gated)
+//     A sunk 1 px border, a fill from the palette, a single bright edge on the top and left of a lit plate
+//     (a bevel, the way a 16-bit button caught the room's light), and the label in the game's own 5x7 font
+//     at 1x, centred. No rounded corners, no gradients, no drop shadow: this is a desk in a dark office, and
+//     the cheapest way to make a plate look glued on is to round it.
+//
+//     The glyphs come from the same atlas as the CRT and the menu, so a label on a stamp pad and the text
+//     on the monitor are the same typeface -- which is the point of the player's request P (the in-game look
+//     must be the menu's look). A plate is drawn at integer canvas pixels, so it never blurs.
+using System.Collections.Generic;
+using HRZeroDay.Core.Rules;
+using UnityEngine;
+
+namespace HRZeroDay.Game.Desk
+{
+    public static class ObjectPlate
+    {
+        /// <summary>
+        /// Draws one object into an RGBA canvas buffer (row 0 = top), lifted, using the palette keys that
+        /// HudRules returned for its state. `glyphs` paints the label. Returns the number of ink pixels so a
+        /// caller (or a test) can prove the plate is not empty -- an invisible button is a bug, not a style.
+        /// </summary>
+        public static int Draw(Color32[] buffer, int w, int h, HudObject o, IDictionary<string, Color32> palette,
+                               IGlyphSource glyphs, bool flagged = false, bool held = false)
+        {
+            if (buffer == null || o == null || palette == null) return 0;
+
+            string fillKey = IsFlag(o.Id) ? HudRules.FlagFillKey(flagged, o.State) : HudRules.FillKey(o.Id, o.State);
+            string inkKey = IsFlag(o.Id) ? HudRules.FlagInkKey(flagged, o.State) : HudRules.InkKey(o.Id, o.State);
+            string edgeKey = HudRules.EdgeKey(o.Id, o.State);
+
+            Color32 fill = Key(palette, fillKey);
+            Color32 ink = Key(palette, inkKey);
+            Color32 edge = Key(palette, edgeKey);
+            // v130.25 (UI pass): a dead pad's own border is `steel_2` now, so a disabled control is a visible
+            // object with dim words in it rather than a black hole with a black word in it.
+            Color32 sunk = Key(palette, o.State == HudState.Disabled ? "steel_2" : "void");
+
+            int painted = 0;
+
+            // ---- A FLAT CONTROL IS ITS OWN WORDS (v130.23). No fill, no border, no bevel: the manual's key
+            // is a line of type on the card's page, and a plate under it turns it into a fourth answer row.
+            if (o.Flat)
+            {
+                return DrawLabel(buffer, w, h, o, Key(palette, HudRules.InkKey(o.Id, o.State)), glyphs, false);
+            }
+
+            // ---- a HELD plate is drawn pressed IN (v130.25, BUG-105): see HudRules.DrawnHeld. One extra pixel of
+            // border all round, so hover (flush, lighter) and hold (inset, darkest-lit) are two different shapes
+            // rather than two nearby shades of cyan.
+            int inset = held ? 2 : 1;
+
+            // ---- the body: fill inside a 1 px sunk border
+            for (int y = o.Y + inset; y < o.Y + o.H - inset; y++)
+            {
+                for (int x = o.X + inset; x < o.X + o.W - inset; x++)
+                {
+                    int i = y * w + x;
+                    if (i < 0 || i >= buffer.Length) continue;
+                    buffer[i] = fill;
+                    painted++;
+                }
+            }
+
+            // ---- the border: sunk all round, with a lit bevel on the top and left of a live plate
+            for (int x = o.X; x < o.X + o.W; x++)
+            {
+                Plot(buffer, w, h, x, o.Y, sunk);
+                Plot(buffer, w, h, x, o.Y + o.H - 1, sunk);
+            }
+            for (int y = o.Y; y < o.Y + o.H; y++)
+            {
+                Plot(buffer, w, h, o.X, y, sunk);
+                Plot(buffer, w, h, o.X + o.W - 1, y, sunk);
+            }
+            if (o.State != HudState.Disabled)
+            {
+                for (int x = o.X + 1; x < o.X + o.W - 1; x++) Plot(buffer, w, h, x, o.Y + 1, edge);
+                for (int y = o.Y + 1; y < o.Y + o.H - 1; y++) Plot(buffer, w, h, o.X + 1, y, edge);
+            }
+
+            // ---- the label: one painter, one scale (see DrawLabel)
+            painted += DrawLabel(buffer, w, h, o, ink, glyphs, true);
+            // ---- a flag tab shows its own state as a tick, not as a colour only (rule 2: shape first)
+            if (IsFlag(o.Id) && flagged)
+            {
+                int tx = o.X + o.W - 5, ty = o.Y + 3;
+                for (int i = 0; i < 3; i++) Plot(buffer, w, h, tx + i, ty + i, ink);
+                for (int i = 0; i < 2; i++) Plot(buffer, w, h, tx - 1 - i, ty + 3 + i, ink);
+            }
+            return painted;
+        }
+
+        /// <summary>
+        /// ONE OBJECT'S WORDS (v130.23, BUG-102). Centred when the object is a plate; left-aligned when it is
+        /// flat type. The scale comes from the object, so the words and the rect they are centred in can never
+        /// disagree -- which is what the doubled, smeared answer rows were.
+        /// </summary>
+        private static int DrawLabel(Color32[] buffer, int w, int h, HudObject o, Color32 ink,
+                                     IGlyphSource glyphs, bool centre)
+        {
+            if (o == null || glyphs == null || string.IsNullOrEmpty(o.Label)) return 0;
+            int s = o.Scale;
+            // BUG-135: the STEP (pitch) and the GLYPH (cell) are two numbers and this loop needs both. Using the
+            // pitch for the glyph's own width painted the gutter columns too -- a phantom stroke one pixel right
+            // of every letter.
+            //
+            // ---- AND A PLATE'S LABEL STEPS AT THE RULES' OWN 6 px, not at the prose pitch. `HudRules.ControlRow`
+            // sizes every band from `BandFor()`: 6 px per character plus 5 px each side, which is where CLOSE
+            // FILE's 70 px comes from. A painter that steps at 7 prints 69 px of type in a 70 px plate -- the L of
+            // FILE matches the L of CLOSE and the label has no air. 6 is the number the band was measured for.
+            int pitch = HudRules.ControlRow.LabelPitch, cellW = MonitorScreen.GlyphW, ch = glyphs.CellH;
+            int cols = o.Label.Length;
+            int span = cols * pitch - (pitch - cellW);
+            int startX = centre ? o.X + (o.W - span * s) / 2 : o.X;
+            int startY = o.Y + (o.H - ch * s) / 2;
+            int painted = 0;
+            for (int c = 0; c < cols; c++)
+            {
+                char g = o.Label[c];
+                for (int gy = 0; gy < ch; gy++)
+                {
+                    for (int gx = 0; gx < cellW; gx++)
+                    {
+                        if (!glyphs.InkAt(g, gx, gy)) continue;
+                        // one glyph pixel becomes a scale x scale block: the 5x7 face never interpolates
+                        for (int sy = 0; sy < s; sy++)
+                            for (int sx = 0; sx < s; sx++)
+                            {
+                                Plot(buffer, w, h, startX + (c * pitch + gx) * s + sx, startY + gy * s + sy, ink);
+                                painted++;
+                            }
+                    }
+                }
+            }
+            return painted;
+        }
+
+        /// <summary>
+        /// A palette key -> its colour, with the failure made visible. A missing key paints magenta so a
+        /// screenshot shows the mistake instead of a plate quietly becoming the room's own colour (which is
+        /// how the void-on-void selected row survived two rounds).
+        /// </summary>
+        public static Color32 Key(IDictionary<string, Color32> palette, string key)
+        {
+            Color32 c;
+            if (palette != null && key != null && palette.TryGetValue(key, out c)) return c;
+            Debug.LogWarning("[HR//0D] palette key '" + key + "' is missing -- painting magenta so it shows");
+            return new Color32(255, 0, 255, 255);
+        }
+
+        public static bool IsFlag(HudId id)
+        {
+            return (int)id >= (int)HudId.Flag1 && (int)id <= (int)HudId.Flag5;
+        }
+
+        /// <summary>
+        /// ONE PIXEL, CLIPPED (v130.25). Public so the other painters that live in this namespace (the ALERTS
+        /// panel, the night's card) write pixels through the SAME clamp instead of each keeping a copy of it --
+        /// a plot with no bounds check is an exception inside a 60 fps loop, and a plot with somebody else's
+        /// bounds check is a pixel in the wrong place.
+        /// </summary>
+        public static bool Plot(Color32[] buffer, int w, int h, int x, int y, Color32 c)
+        {
+            if (buffer == null || x < 0 || y < 0 || x >= w || y >= h) return false;
+            buffer[y * w + x] = c;
+            return true;
+        }
+
+        /// <summary>
+        /// The shift plate and the security board are READINGS, not buttons: painted straight onto the
+        /// canvas with the room's ink, no plate, no border. They are the two things a player glances at, and
+        /// a glance should not have to step past a button's chrome to read it.
+        /// </summary>
+        public static int DrawReading(Color32[] buffer, int w, int h, int x, int top, string text,
+                                      IDictionary<string, Color32> palette, IGlyphSource glyphs, string inkKey, string shadowKey)
+        {
+            if (buffer == null || palette == null || glyphs == null || string.IsNullOrEmpty(text)) return 0;
+            Color32 ink = Key(palette, inkKey);
+            Color32 shadow = Key(palette, shadowKey);
+            // v130.4, BUG-040 -- "Texts are hardly visible."
+            //   The shadow used to be drawn ONLY under the ink, so it was a 1 px ring around a glyph drawn on
+            //   top of the dark 3D room, in a 5x7 font at 16 PPU. A shadow that appears nowhere except next to
+            //   its own ink does not separate that ink from the background; it draws a slightly darker outline
+            //   inside the same dark background. The shadow is now painted for the WHOLE CELL -- every pixel of
+            //   every character box -- before any ink, so each glyph sits on a dark tile that is 2-3 x its own
+            //   ink area. That is what makes a light 5x7 font legible over a photographic-ish room.
+            Color32 cellShadow = shadow;
+            if (cellShadow.r == ink.r && cellShadow.g == ink.g && cellShadow.b == ink.b)
+                cellShadow = new Color32(0, 0, 0, 255);        // a caller that passed the ink twice still reads
+            for (int c = 0; c < text.Length; c++)
+            {
+                // BUG-135: the shadow tile is the font's PITCH wide, not the glyph's cell. A tile that is 5 px
+                // on a 7 px pen leaves the gutter between two glyphs unshadowed, so `CLOSE` reads `CLQSE`
+                // (the L's foot and the O merge into a Q) on every plate in the game.
+                int cx0 = x + c * glyphs.Pitch;
+                for (int gy = 0; gy < glyphs.CellH; gy++)
+                {
+                    for (int gx = 0; gx < glyphs.CellW; gx++)
+                    {
+                        // the tile: one pixel of bleed on every side, so a glyph's edge pixel still has a dark
+                        // neighbour to sit against at game scale
+                        Plot(buffer, w, h, cx0 + gx, top + gy, cellShadow);
+                        if (gx == 0) Plot(buffer, w, h, cx0 - 1, top + gy, cellShadow);
+                        if (gy == 0) Plot(buffer, w, h, cx0 + gx, top - 1, cellShadow);
+                        if (gx == 0 && gy == 0) Plot(buffer, w, h, cx0 - 1, top - 1, cellShadow);
+                        // the gutter belongs to the tile as well, or the dark tile has a 2 px hole in it
+                        for (int k = glyphs.CellW; k < glyphs.Pitch; k++)
+                            Plot(buffer, w, h, cx0 + k, top + gy, cellShadow);
+                    }
+                }
+            }
+            int painted = 0;
+            for (int c = 0; c < text.Length; c++)
+            {
+                for (int gy = 0; gy < glyphs.CellH; gy++)
+                {
+                    for (int gx = 0; gx < glyphs.CellW; gx++)
+                    {
+                        if (!glyphs.InkAt(text[c], gx, gy)) continue;
+                        int px = x + c * glyphs.Pitch + gx;
+                        int py = top + gy;
+                        Plot(buffer, w, h, px, py, ink);
+                        painted++;
+                    }
+                }
+            }
+            return painted;
+        }
+
+        /// <summary>
+        /// One pip of the security board, as a solid block: 4x7 px, filled or hollow. This is the "shape
+        /// before number" rule made of pixels -- the glyph atlas has no block character, so five blocks are
+        /// DRAWN. A filled pip is a solid rectangle; an empty one is its 1 px outline, which reads as "a
+        /// slot" rather than as a gap.
+        /// </summary>
+        public static void DrawPip(Color32[] buffer, int w, int h, int x, int y, int pw, int ph,
+                                   bool filled, Color32 colour)
+        {
+            if (filled)
+            {
+                for (int iy = 0; iy < ph; iy++)
+                    for (int ix = 0; ix < pw; ix++)
+                        Plot(buffer, w, h, x + ix, y + iy, colour);
+                return;
+            }
+            for (int iy = 0; iy < ph; iy++)
+            {
+                Plot(buffer, w, h, x, y + iy, colour);
+                Plot(buffer, w, h, x + pw - 1, y + iy, colour);
+            }
+            for (int ix = 0; ix < pw; ix++)
+            {
+                Plot(buffer, w, h, x + ix, y, colour);
+                Plot(buffer, w, h, x + ix, y + ph - 1, colour);
+            }
+        }
+
+        /// <summary>
+        /// THE WHOLE HUD LAYER, in one call, shared by the live view and the offline dump. If these two ever
+        /// drew the HUD with separate code, the dump would stop being evidence -- and the dump is the only
+        /// thing between a change and the player's next screenshot. Returns the ink-pixel count.
+        /// </summary>
+        /// <summary>
+        /// THE OBJECT PLATES, and nothing else (v130.29). Split out of DrawHud because the letter is a
+        /// full-screen page painted into this same buffer, and its own pads have to be drawn AFTER it -- a
+        /// controls-first, content-second order is how a page ends up sitting on top of its own buttons.
+        /// </summary>
+        public static int DrawObjects(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,
+                                      IDictionary<string, Color32> palette, IGlyphSource glyphs)
+        {
+            if (buffer == null || m == null || objects == null) return 0;
+            int painted = 0;
+            for (int i = 0; i < objects.Count; i++)
+            {
+                var o = objects[i];
+                bool flagged = false;
+                if (IsFlag(o.Id))
+                {
+                    int idx = HudRules.IndexOf(o.Id);
+                    flagged = idx >= 0 && idx < 5 && m.Flagged[idx];
+                }
+                painted += Draw(buffer, w, h, o, palette, glyphs, flagged,
+                                HudRules.DrawnHeld(o.Id, o.State, m));
+            }
+            return painted;
+        }
+
+        public static int DrawHud(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,
+                                  IDictionary<string, Color32> palette, IGlyphSource glyphs)
+        {
+            if (buffer == null || m == null || objects == null) return 0;
+            int painted = 0;
+
+            // ---- THE ALERTS PANEL (v130.25). It used to be a CLOSE plaque and an empty corner: the model that
+            // builds the whole panel had a builder and NO painter and no caller, so the thing the player pressed
+            // ALERTS to read was never on the screen. It is drawn FIRST here -- under the desk objects, so its
+            // own CLOSE plaque (which is an object) lands on top of it -- and inside this one painter, so the
+            // offline dump shows exactly the pixels Unity paints.
+            if (m.AlertsOpen && m.SecurityPanel != null)
+                painted += AlertsPanel.Draw(buffer, w, h, m.SecurityPanel, palette, glyphs);
+
+            painted += DrawObjects(buffer, w, h, m, objects, palette, glyphs);
+
+            // ---- THE TRAY: SAID ONCE (v130.25, UI pass). The desk drew its readings twice -- `HIRED 1/3` in
+            // the top-left column and again on the security board, the same number in two places at two
+            // contrast levels, which reads as two different facts. The board keeps the number that ends a run
+            // (it is stamped there, and a run's end belongs next to the alarm it causes); the column keeps the
+            // day, the subject and the person. Said once, so a reading that disagrees with itself cannot happen.
+            // ---- the two READINGS: painted text, no plate, because they are not buttons
+            // v130.19: the night is a full-screen moment too. The card paints the run's own line on its page
+            // (IncidentCard draws TRUST/LOST/HIRED where the shift plate used to be), so the two readings that
+            // used to sit on the room are not drawn under it -- and, more to the point, they were being drawn
+            // through the card.
+            bool readings = !m.ShowingWalk && !m.ShowingEnding && !m.ShowingSummary && !m.ShowingDebrief
+                            && !m.LetterOpen && !m.AlertsOpen && !m.IncidentOpen;
+            if (readings)
+            {
+                // ---- THE GREETING (v130.19, BUG-098). One chip, its own fill, its own wrapped copy. The old
+                // pair of DrawReading calls printed the name and role across the top of the room with a per-cell
+                // shadow and no edge at all, which is how a long name ended up on top of the LETTER tab.
+                // v130.25 (BUG-104): THE CHIP IS GONE. Its DRAW call went with it this time -- last round left
+                // the call in place under a comment that said it was retired, and the render showed a 112 x 20
+                // panel still painting behind the two readings, its top edge at y 4 cutting the day line. The
+                // band below is now the only thing behind this column's type.
+                painted += DrawReadBand(buffer, w, h, palette, glyphs,
+                                        HudRules.DayHireLine(m), HudRules.PersonLine(m));
+                // ---- THE TWO READINGS (v130.25, BUG-104). There are exactly two rows above the LETTER plate
+                // and there were three lines fighting for them: the day, the hire count and the person, each
+                // printed on its own row, the third landing INSIDE the plate's top edge (the player's
+                // screenshot has "HIRED 2/3" cut through by it). The column is a budget, not a suggestion:
+                // row 1 carries the day, the subject and the limit; row 2 carries the person and the trust.
+                // v130.25 (UI pass): the day line was `paper_2` -- luma 0.32 on a 0.02 bed, a 0.30 gap, and at
+                // 16 pixels tall that is a reading the player has to lean in for. `textdim` is 0.76 on the same
+                // bed: the loudest thing in the column, which is what the day the run is on should be.
+                painted += DrawReading(buffer, w, h, HudRules.ReadX, HudRules.ReadY1,
+                                       HudRules.DayHireLine(m), palette, glyphs, "textdim", "void");
+                painted += DrawReading(buffer, w, h, HudRules.ReadX, HudRules.ReadY2,
+                                       HudRules.PersonLine(m), palette, glyphs, "white", "void");
+                // the high-water mark: at the limit the count itself goes to the alarm's colour, so the number
+                // that ends a run does not read like the two numbers beside it
+                if (m.Hired >= m.HireLimit)
+                    painted += DrawReading(buffer, w, h, HudRules.ReadX, HudRules.ReadY1,
+                                           HudRules.DayHireLine(m), palette, glyphs, "warn", "void");
+                // ...and the sentence, once, in the strip above the monitor
+                if (m.Hired >= m.HireLimit)
+                    painted += DrawReading(buffer, w, h, HudRules.LimitX, HudRules.LimitY,
+                                           HudRules.LimitLine, palette, glyphs, "warn", "void");
+                // the chip's own fill is gone from this row (it was the greeting's, and the greeting now owns
+                // the person's name on row 2), so nothing here paints a background behind the type
+                // the pips, under the band word: five blocks, filled by score
+                Color32 pip = Key(palette, "cyan_2");
+                for (int i = 0; i < HudRules.Pips; i++)
+                {
+                    int px, py, pw, ph;
+                    HudRules.PipRect(i, out px, out py, out pw, out ph);
+                    DrawPip(buffer, w, h, px, py, pw, ph, HudRules.PipFilled(m.Security, i), pip);
+                    painted += pw * ph;
+                }
+                // ---- THE BOARD'S BAND READING (v130.25, UI pass). This line was `paper_1` (luma 0.18) on the
+                // desk's own background (0.03): a 0.14 gap, where the bar for a 5x7 font at this size is 0.30.
+                // It was the least legible copy on the screen and it was the one place the hire count was said
+                // twice, in two columns, in two colours. `muted` is 0.47 against the same dark -- and the count
+                // is 13 cells of the board's 102 px, so it cannot grow into the ALERTS tab below it.
+                painted += DrawReading(buffer, w, h, HudRules.BoardX + 4, HudRules.BoardY + 23,
+                                       HudRules.BoardLine(m.Trust),
+                                       palette, glyphs, "muted", "void");
+            }
+            return painted;
+        }
+
+        /// <summary>
+        /// THE READING BAND (v130.25, BUG-104). Two rows of 5x7 type over a photographic-ish room, so the type
+        /// needs a backing of its own -- and it must be EXACTLY its own: the band starts one pixel above the
+        /// first cell and stops one pixel below the last, and its right edge is read off the longest line the
+        /// rules will ever print (`HudRules.ReadBandW`). Anything taller or wider is a panel, and a panel in
+        /// this corner is what the retired greeting chip was: it cut the day line in half at y 4 and ran 40 px
+        /// of empty fill out to x 118. Measured here: 13 cells = 65 px of type inside a 72 px band.
+        /// </summary>
+        public static int DrawReadBand(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette,
+                                       IGlyphSource glyphs, string row1, string row2)
+        {
+            if (buffer == null || palette == null) return 0;
+            Color32 fill = Key(palette, "void");
+            Color32 edge = Key(palette, "steel_1");
+            // the band hugs the type it is behind: as wide as the longer row, never wider (v130.25). A fixed
+            // width leaves a slab of empty black hanging off the end of the words, which is the "untidy" the
+            // player is complaining about, and a band narrower than its type is a reading with a black box
+            // through it.
+            int cells = System.Math.Max(row1 == null ? 0 : row1.Length, row2 == null ? 0 : row2.Length);
+            if (cells > HudRules.ReadCols) cells = HudRules.ReadCols;
+            int cw = glyphs == null ? 7 : glyphs.Pitch;   // the band hugs a PITCH-wide pen (BUG-135)
+            int x0 = HudRules.ReadX - 2, x1 = x0 + cells * cw + 3;
+            int y0 = HudRules.ReadY1 - 1, y1 = HudRules.ReadBottom - 2;      // ReadBottom is the plate's row
+            int painted = 0;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    // a lit edge on the top row only: a full box in this corner reads as a card, and this is a
+                    // strip of type, not a card
+                    Plot(buffer, w, h, x, y, y == y0 ? edge : fill);
+                    painted++;
+                }
+            return painted;
+        }
+
+        /// <summary>
+        /// A chip: a filled box with a lit top edge, no label, no action. Used by the greeting (v130.19) so the
+        /// copy printed on it has an edge to respect -- the same reason the night's card grew a page.
+        /// (v130.25: nothing calls this any more -- the reading band does. Kept because the night's card and the
+        /// manual are built from the same box, and deleting the painter is how the next person re-invents it.)
+        /// </summary>
+        public static int DrawChip(Color32[] buffer, int w, int h, int x, int top, int cw, int ch,
+                                   IDictionary<string, Color32> palette)
+        {
+            if (buffer == null || palette == null) return 0;
+            Color32 fill = Key(palette, "panel");
+            Color32 edge = Key(palette, "steel_2");
+            int painted = 0;
+            for (int yy = top; yy < top + ch; yy++)
+                for (int xx = x; xx < x + cw; xx++)
+                { Plot(buffer, w, h, xx, yy, yy == top ? edge : fill); painted++; }
+            return painted;
+        }
+
+        /// <summary>Centres a reading on an object's rect, for the labels that sit on a plate.</summary>
+        public static int CentredX(HudObject o, string text, IGlyphSource glyphs)
+        {
+            if (o == null || glyphs == null || string.IsNullOrEmpty(text)) return o == null ? 0 : o.X;
+            int span = text.Length * glyphs.Pitch - (glyphs.Pitch - glyphs.CellW);
+            return o.X + (o.W - span) / 2;
+        }
+    }
+}

@@ -122,6 +122,14 @@ scan code only.
 | drift | at hand-over time, the published zip's own manifest was re-hashed against the tree: **1,504 files, 0 differ.** (Earlier in the round, before the last rebuild, the same check found exactly one -- this row, written after the build. Nothing else has ever drifted.) |
 | receipt | fetched ANONYMOUSLY from the published id, with no credentials: `http=200 bytes=22685999`, `PK` header, sha256 match, and every file in it hashes the same as the tree. The launcher from **inside the downloaded zip** then ran end to end off Windows: the hand-over fired, the child printed the 11-step plan, `0 Error(s)`, **ALL TESTS PASSED**, and all four document gates printed `[ok]` |
 
+**Also found tonight, by running the paste instead of reading it: BUG-223 and BUG-224.** The launcher extracted
+into `<profile>\Downloads` -- which off Windows is the literal `/Downloads`, so the apply died with *access denied*
+on a correct archive -- and, once that was fixed, the hand-over installed **nothing**: the parent exited at the
+hand-over and the child had been started with `-SkipApply`, so the round never landed. Both are fixed and gated
+(`check_handover.py` now refuses an unproved working folder and refuses that combination), and the whole paste was
+then re-run on a simulated disk one round behind: v130.60 -> v130.62, applied, built `0 Error(s)`, 388 PASS, four
+document gates PASS.
+
 **v130.62 changes no game code.** It changes the thing that tells you what was checked, so that from tonight the
 answer is always "this round's own script".
 
