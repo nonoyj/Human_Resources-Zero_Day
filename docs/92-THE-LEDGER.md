@@ -138,7 +138,7 @@ between them, doors and the floor band exactly where the art puts them.
 - `TheLegendNamesKeysThatExist` -- now also requires `[TAB]`.
 - `TheHeadlineFitsThePanelInPixels` -- unchanged, still green.
 
-**430 gates PASS.**
+**427 gates PASS** (the runner's own count).
 
 ### v130.71 -- FIXING WHAT HE ACTUALLY SAW (four bugs, all mine, all measured)
 
