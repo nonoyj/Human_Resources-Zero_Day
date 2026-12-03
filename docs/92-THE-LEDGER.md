@@ -882,3 +882,8 @@ and no longer on Drive, the round is superseded -- take the newest row. The work
 `b1f8e0e4fcd63c4ffe36dfd88ac612736a1308f6f16b192f3a3abfd04e202ee0`, Drive
 `1Ux1fAXKqyl8Co-XlbKhU6DtVMj4Vw0aU` (v130.70 trashed). An anonymous client downloaded it back: 41,141,258 bytes,
 `PK` header, sha256 verified. A clean checkout of `7562062` verifies itself.
+
+**Shipped:** `HR-ZeroDay-bundle-v130.72.zip` -- 41,245,305 B, sha256
+`168ffe436703908ebb1f44dc8d358baf3ba56d7d0e5288b8a2e28b44a14353f9`, Drive
+`1d4rvFJ_NCPuA7bSgIyktRYk-SSlDWjYF` (v130.71 trashed). An anonymous client downloaded it back: 41,245,305 bytes,
+`PK` header, sha256 verified. A clean checkout of `57fb691` verifies itself.
