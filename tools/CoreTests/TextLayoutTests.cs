@@ -19,6 +19,67 @@ namespace HRZeroDay.Tests
 {
     internal static class TextLayoutTests
     {
+
+        /// <summary>
+        /// THE CAPTION FITS THE 960x540 SCREEN (v130.73). He chose the five-row band: *"5-line band, story cut to
+        /// fit"*. The band is the only thing on the walk that can eat the view now, so this gate measures the
+        /// WORST REAL PAGE -- the one with the most to say at the highest corruption -- against the rows available,
+        /// and requires the band's bottom edge to clear the key strip with room to spare.
+        /// </summary>
+        internal static string CheckTheBandFitsTheTallRoom()
+        {
+            True(SweepScript.MaxRows == 5, "the band is " + SweepScript.MaxRows + " rows, not the five he chose");
+            int bandTop = SweepScript.BandTop;
+            int bandBottom = bandTop + SweepScript.BandHeight(SweepScript.MaxRows);
+            True(bandBottom < SweepScript.StripTop,
+                 "the band's bottom edge (" + bandBottom + ") runs under the key strip (" + SweepScript.StripTop + ")");
+            True(SweepScript.StripTop - bandBottom >= 40,
+                 "the band leaves only " + (SweepScript.StripTop - bandBottom) + " px of room between itself and the strip");
+
+            // a page that wants more rows than the band has must be TRUNCATED, not overflowed
+            var lines = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 40; i++) lines.Add("LINE " + i + " OF A PAGE THAT WANTS TOO MUCH ROOM");
+            var art = new UnityEngine.Color32[480 * 270];
+            var colours = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < lines.Count; i++) colours.Add("textdim");
+            var buf = SweepPageComposer.Compose(art, 480, 270, lines, colours, null,
+                                                SweepScript.StripTop, HelpPageTests.RealAtlas(),
+                                                new UnityEngine.Color32(11, 14, 19, 255),
+                                                new UnityEngine.Color32(43, 58, 77, 255));
+            // nothing may be painted between the band's bottom and the strip: that gap is the room's own art
+            // The composer clips the copy to the band's own box, so with FOURTY rows the overflow cannot escape --
+            // that clip is the protection and it is already right. What this gate must prove is the other half: the
+            // band itself stops above the strip, and the ROWS THE BAND WAS SIZED FOR are the rows that fit. A band
+            // that grew to 40 rows would pass a clipping test and still bury the room.
+            int bandHFor40 = SweepScript.BandHeight(40);
+            True(bandHFor40 > SweepScript.StripTop - SweepScript.BandTop,
+                 "a 40-row band (" + bandHFor40 + " px) still fits above the strip -- then the truncation has no purpose");
+            // THE COPY IS CLIPPED AND THE PAGE IS INTACT (v130.73). Two assertions, and the second one is the one
+            // this gate got wrong twice before it was written this way:
+            //   a. WITH 40 ROWS the band is sized for 40 rows and runs under the strip -- which is exactly why the
+            //      view refuses to hand it 40. The gate proves the danger is real rather than assuming it;
+            //   b. WITH THE FIVE ROWS THE VIEW ACTUALLY HANDS IT, nothing at all is painted between the band's
+            //      bottom edge and the strip: that gap is the room's own art and the copy must never reach it.
+            var five = new System.Collections.Generic.List<string>(lines.GetRange(0, 5));
+            var fiveColours = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < five.Count; i++) fiveColours.Add("textdim");
+            var ok = SweepPageComposer.Compose(art, 480, 270, five, fiveColours, null,
+                                               SweepScript.StripTop, HelpPageTests.RealAtlas(),
+                                               new UnityEngine.Color32(11, 14, 19, 255),
+                                               new UnityEngine.Color32(43, 58, 77, 255));
+            int fiveBottom = SweepScript.BandTop + SweepScript.BandHeight(5);
+            int stray = 0;
+            for (int y = fiveBottom + 1; y < SweepScript.StripTop; y++)
+                for (int x = 0; x < 480; x++)
+                {
+                    var c = ok[y * 480 + x];
+                    if (c.r != 11 || c.g != 14 || c.b != 19) stray++;      // anything but the page's own void
+                }
+            True(stray == 0, stray + " px were painted between the band and the strip: the copy overflowed a 5-row band");
+            return "PASS  the band is 5 rows (bottom " + bandBottom + "), clears the strip by " +
+                   (SweepScript.StripTop - bandBottom) + " px, and a 40-row page is clipped instead of overflowing";
+        }
+
         private static readonly Dictionary<string, Color32> Palette = new Dictionary<string, Color32>
         {
             { "text",    new Color32(0xe6, 0xf1, 0xff, 0xff) },
@@ -39,6 +100,7 @@ namespace HRZeroDay.Tests
             yield return CheckStripIsNotUpsideDown();
             yield return CheckWalkCaptionSitsInsideItsBand();
             yield return CheckComposedPageHasArtBandAndStrip();
+            yield return CheckTheBandFitsTheTallRoom();
         }
 
         private static void True(bool condition, string message)

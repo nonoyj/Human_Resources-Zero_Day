@@ -32,7 +32,8 @@ internal static class DumpWalk
         var lineCol = new Color32(43, 58, 77, 255);
 
         // ---- the room, sampled through the camera, exactly as SweepView.ArtToRaster does
-        string artPath = Path.Combine("art", "kit", "sweep", "sweep_" + floorKey + "_960x270.png");
+        string artPath = Path.Combine("art", "kit", "sweep", "sweep_" + floorKey + "_960x540.png");
+        if (!File.Exists(artPath)) artPath = Path.Combine("art", "kit", "sweep", "sweep_" + floorKey + "_960x270.png");
         if (!File.Exists(artPath)) artPath = Path.Combine("art", "kit", "sweep", "sweep_" + floorKey + "_480x270.png");
         if (!File.Exists(artPath)) { Console.Error.WriteLine("no art at " + artPath); return 2; }
         var art = ReadPng(artPath);
@@ -40,9 +41,28 @@ internal static class DumpWalk
         for (int i = 0; i < room.Length; i++) room[i] = voidCol;
         int maxCam = Math.Max(0, art.w - W);
         if (camX > maxCam) camX = maxCam;
-        for (int y = 0; y < Math.Min(art.h, H); y++)
+        int camY = 0;                                  // the vertical window; standing on the floor it is 0
+        for (int y = 0; y < Math.Min(art.h - camY, H); y++)
             for (int x = 0; x < Math.Min(art.w - camX, W); x++)
-                room[y * W + x] = art.px[(y * art.w) + x + camX];
+                room[y * W + x] = art.px[((y + camY) * art.w) + x + camX];
+
+        // ---- THE LIGHT AROUND THE PLAYER, applied to the room exactly as SweepView.LightTheRoom does
+        var rampUp = PlayerLight.SweepLadder;   // the rules' own ladder: one author, as orders/01 demands
+        int feetX = W / 2, feetRow = WalkState.FloorRow;
+        int litPixels = 0;
+        for (int y = Math.Max(0, feetRow - PlayerLight.RadiusY); y <= Math.Min(H - 1, feetRow + PlayerLight.RadiusDown); y++)
+            for (int x = Math.Max(0, feetX - PlayerLight.RadiusX); x <= Math.Min(W - 1, feetX + PlayerLight.RadiusX); x++)
+            {
+                int steps = PlayerLight.OrderedStep(PlayerLight.LevelAt(x - feetX, feetRow - y), x, y);
+                if (steps <= 0) continue;
+                var c = room[y * W + x];
+                int packed = (c.r << 16) | (c.g << 8) | c.b;
+                int up = PlayerLight.Lift(packed, steps, rampUp);
+                if (up == packed) continue;
+                room[y * W + x] = new Color32((byte)((up >> 16) & 0xFF), (byte)((up >> 8) & 0xFF), (byte)(up & 0xFF), c.a);
+                litPixels++;
+            }
+        Console.WriteLine("light: " + litPixels + " px lifted, ladder " + rampUp.Count + " steps");
 
         // ---- the floor the rules would build, and the people on it
         var keys = new List<string> { "desk", floorKey };
@@ -56,9 +76,23 @@ internal static class DumpWalk
                                      new Color32(255, 209, 102, 255), voidCol);
 
         // ---- the page: caption band + strip, through the shipped composer
-        var bandLines = new List<string> { SweepScript.HeadingFor(floorKey), string.Empty,
-                                           "SOMEBODY IS STANDING AT THE FAR END. THEY ARE NOT LOOKING AT YOU." };
-        var bandColours = new List<string> { "warn", "text", "textdim" };
+        // THE CAPTION THE VIEW WOULD ACTUALLY HAND THE BAND (v130.73): page.Lines are already wrapped at
+        // SweepScript.Cols by SweepScript.Build, so this wraps the same way and then takes the five rows the view
+        // allows. A render that skips the wrapping shows copy bleeding past the band and blames the game for it.
+        var raw = new List<string>
+        {
+            "SOMEBODY IS STANDING AT THE FAR END AND THEY ARE NOT LOOKING AT YOU.",
+            "THE RECORDS ROOM WAS OPENED AT 00:12 BY A BADGE THAT CLOCKED OUT AT 22:40.",
+            "ONE CABLE TRAY IS NEW. IT RUNS PAST THE LIFT TO THE STAIRS.",
+            "NOTHING HERE IS BROKEN. SOMETHING HERE IS DIFFERENT.",
+        };
+        var body = new List<string>();
+        for (int i = 0; i < raw.Count && body.Count < SweepScript.MaxRows - 1; i++)
+            body.AddRange(SweepScript.Wrap(raw[i], SweepScript.Cols));
+        var bandLines = new List<string> { SweepScript.HeadingFor(floorKey) };
+        var bandColours = new List<string> { "warn" };
+        for (int i = 0; i < body.Count && bandLines.Count < SweepScript.MaxRows; i++)
+        { bandLines.Add(body[i]); bandColours.Add(i == 0 ? "text" : "textdim"); }
         var page = SweepPageComposer.Compose(room, W, H, bandLines, bandColours, null,
                                              SweepScript.StripTop, glyphs, voidCol, lineCol);
         string verb = walk.InReach != null ? walk.InReach.Verb : null;

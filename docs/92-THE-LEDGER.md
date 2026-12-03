@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.72 -- 2026-11-25.
+**Last updated:** v130.73 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,49 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.73 -- TERRARIA PROPORTION, A JUMP, AND THE LIGHT HE HAS BEEN ASKING FOR
+
+**He rested, then sent one instruction and one choice.** The instruction is the one that ends three rounds of the
+same complaint:
+
+> "As I said, we should op for terraria style walk instead and change the art used to suit what our needs want
+> because this is becoming bad and we'll get stuck here instead later on. Terraria style movement will be easier
+> for you as well."
+
+He also confirmed last round's install: HEAD `875fc83`, 1561 files, **tree matches HEAD exactly**.
+
+**THE ROOT CAUSE, stated once and for all: the rooms were never the right shape.**
+v130.70 rooms were 480x270 and the screen is 480x270 -- camera travel 0. v130.72 made them 960x270, which gave
+horizontal travel but a **letterbox**: one screen tall, no sky, nowhere to fall, nothing above you. Terraria's own
+canvas is 960x540 -- 16:9, twice 270. That proportion is the reason a small figure in a big space reads as a
+side-on walk instead of a postcard.
+
+| what he chose | what was built |
+|---|---|
+| **Full Terraria: 960x540 rooms** | four floors repainted at the same pixel density (`make_sweep_terraria.py`): the SHIPPED storey he approved is untouched in the top 270 px, and the half of the building that did not exist -- ceiling beams above, an undercroft of cable trays and plant below -- is new. The lift car stays 480x270, because a car is one screen. |
+| **5-line band, story cut to fit** | `SweepScript.MaxRows 20 -> 5`. The view hands the band heading + four rows; a page with more to say gets a final row that says so. A gate measures a real 5-row page and requires nothing at all painted between the band and the strip -- that gap is the room's art. |
+| **Stepped light in the existing palette** | `PlayerLight`: a 96x64 px pool in 2 integer steps, dithered through a 4x4 Bayer matrix between two neighbouring palette entries. Never a blend, never a colour the palette does not own -- and a gate requires **every value in its ladder to exist in palette.json**. |
+
+**Movement is Terraria's three things and no more:** constant walk speed, constant gravity (900 px/s²), a fixed jump
+impulse (300 px/s). Measured: **apex 48 px, landed in 38 frames at 60 fps**, no double jump, the ceiling stops you.
+
+**TWO MISTAKES THE RENDER CAUGHT THAT THE CODE DID NOT.** Both are in the file as warnings now, because both would
+have shipped:
+1. **A cyan disc.** My first ladder paired palette keys by NAME (`panel` -> `panel2` -> `line`), so a grey wall was
+   lifted into the teal line colour and the light painted a cyan pool across the corridor. 9,535 px of it.
+2. **Eight wrong hex values.** My second ladder was retyped by hand; eight of seventeen colours were wrong, because
+   `panel` is really `wall_1` and `line` is really `cyan_0`. The ladder is now built from **what the art actually
+   contains**, measured by reading the shipped PNGs and looking each colour up in palette.json.
+   ...and a third, smaller one: lifting the 1 px floor seam turned it into a spotlight. **A line is ink, not surface**
+   -- the light only brightens flat masses.
+
+**A HONEST FLAW I AM NOT HIDING:** the floor plate still sits where it was, row 217 of 540, so in a window standing
+on the floor most of the new undercroft is below the screen. The tall room is right, the undercroft exists, but you
+will not see much of it until the floor plate moves down or the window frames higher. That is the first thing in the
+next round, and the render (`walk_final.png`) shows it plainly.
+
+**432 gates PASS.**
 
 ### v130.72 -- THE SCREEN IS A WINDOW, AND THERE ARE PEOPLE ON THE FLOOR
 

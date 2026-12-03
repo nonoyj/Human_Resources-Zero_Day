@@ -6701,3 +6701,47 @@ claimed to fix it and did not, because I diagnosed the wrong fault.
 - **Prevention rule:** *if the walk takes a key away from the desk, the walk owes the player a way to see what that
   key showed.*
 
+## BUG-253 -- the rooms were the wrong SHAPE, which is why three rounds of code could not fix them
+
+**Found:** 2026-11-26, his instruction: *"we should op for terraria style walk instead and change the art used to
+suit what our needs want because this is becoming bad and we'll get stuck here instead later on."*
+
+- **What was wrong:** v130.70's rooms were 480x270 and the screen is 480x270 (**travel 0**); v130.72's were 960x270
+  (**a letterbox** -- one screen tall, no sky, nowhere to fall). Both were the wrong ASPECT for a side-on walk.
+  Terraria's own canvas is 960x540, 16:9, twice 270 -- the proportion is the mechanism, not the decoration.
+- **What fixed it:** `tools/art/make_sweep_terraria.py` paints four 960x540 floors at the SAME pixel density as the
+  art he approved. The shipped storey is untouched in the top 270 px; what is new is the ceiling above it and the
+  undercroft of cable trays and plant below. The lift car stays 480x270 because a car is one screen.
+- **Prevention rule:** *when the idea needs a different WORLD, do not spend rounds adjusting the CAMERA.* Three
+  rounds went to camera arithmetic on art that could not express the idea.
+
+## BUG-254 -- the light turned a grey wall cyan, and then eight of its colours were wrong
+
+**Found:** 2026-11-26, by rendering the light, twice.
+
+- **Fault 1:** the palette ladder paired keys by NAME, so the room's `panel` -> `panel2` -> `line` became a climb
+  into `line`'s teal. The light painted a **cyan disc** 9,535 px across a corridor.
+- **Fault 2:** the replacement ladder was retyped by hand from palette.json and **eight of seventeen values were
+  wrong** -- because what the art calls "panel" is `wall_1`, and what it calls "line" is `cyan_0`.
+- **Fault 3, smaller:** lifting the 1 px floor seam turned it into a bright line under the player -- a spotlight,
+  not a light.
+- **What fixed it:** the ladder is built from **what the art actually contains**, measured by reading the shipped
+  PNGs and looking each colour up in palette.json, and it deliberately excludes the 1 px seams. A gate now requires
+  every value in the ladder to exist in palette.json.
+- **Prevention rules:** *a table that copies colour values will drift -- read them.* And: *render the light before
+  believing it; both faults were invisible in the arithmetic and obvious in one look.*
+
+## BUG-255 -- the caption band would have eaten the room
+
+**Found:** 2026-11-26, while sizing the band for 960x540.
+
+- **What was wrong:** the band could carry **20 rows**, which at 480x270 was fine (the room was a postcard) and at
+  960x540 is the only thing left that can cover the view. He chose the tight option: *"5-line band, story cut to
+  fit"*.
+- **What fixed it:** `MaxRows 5`; the view hands the band heading + four rows and, when a page has more to say, the
+  last row says so rather than running under the strip.
+- **The gate, and what it taught:** my first version counted "non-black pixels below the band" and failed on the
+  page's own void fill; the second proved the wrong thing. It now asserts both halves of the real property: **with
+  five rows, nothing at all is painted between the band and the strip**, and a 40-row band *would* have run under
+  the strip -- so the truncation has a purpose rather than a superstition.
+

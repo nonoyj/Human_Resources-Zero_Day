@@ -30,6 +30,10 @@ namespace HRZeroDay.Tests
             r.Add(TheCameraIsTheThingThatMoves());
             r.Add(TheLegendNamesKeysThatExist());
             r.Add(SomebodyIsStandingOnTheFloor());
+            r.Add(TheFloorsAreTerrariaProportion());
+            r.Add(TheJumpGoesUpAndComesBackDown());
+            r.Add(TheCameraFollowsOnBothAxes());
+            r.Add(TheLightIsAPoolAroundThePlayer());
             return r;
         }
 
@@ -89,23 +93,32 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// HE ASKED FOR THE WALK "WHEN THEY WANT". There is no timer in WalkState at all -- no clock field, no
-        /// seconds, no deadline -- so nothing can move the player while they are looking around. This gate
-        /// proves it the only way it can be proved without reading a comment: it walks a path, stands still
-        /// across a hundred "frames of nothing", and requires the player to be exactly where they left them.
+        /// HE ASKED FOR THE WALK "WHEN THEY WANT" -- and TERRARIA MOVEMENT DID NOT BREAK THAT (v130.73).
+        ///
+        /// There is no timer in WalkState: nothing moves the player while they are looking around. The gate used to
+        /// prove it by forbidding any float at all, which was a good rule while the walk was discrete presses and
+        /// the wrong rule once he asked for gravity by name (*"we should op for terraria style walk"*). So the rule
+        /// is now the one that actually matters, and it is stronger, not weaker:
+        ///
+        ///   1. standing still, with nothing pressed, the walker does not move on either axis, across 100 ticks;
+        ///   2. physics only runs when it is TICKED -- there is no update loop in the rules layer, so a headless
+        ///      gate decides what a frame is;
+        ///   3. the walker cannot be moved by anything except a press or gravity.
         /// </summary>
         private static string WalkingIsThePlayersOwnPace()
         {
             var s = Build(5, 6);
             for (int i = 0; i < 5; i++) True(s.Step(WalkFace.Right), "step " + i + " refused on open floor");
             int parked = s.X;
-            for (int frame = 0; frame < 100; frame++) { /* nothing at all happens */ }
+            for (int frame = 0; frame < 100; frame++) s.Tick(1f / 60f, false, false, false);
             True(s.X == parked, "the walker drifted from x " + parked + " to x " + s.X + " with nobody pressing anything");
-            var t = typeof(WalkState);
-            foreach (var f in t.GetFields())
-                True(f.FieldType != typeof(float) || f.Name == "StepSeconds" || f.Name == "FloorRow",
-                     "WalkState has a float field '" + f.Name + "' -- a clock by any other name");
-            return "PASS  the walker holds position across 100 idle frames; the only clock in the walk is how long a STEP takes";
+            True(s.OnFloor && s.Air == 0f, "the walker left the floor (" + s.Air + " px up) with nobody pressing jump");
+
+            // no idle drift while standing on ANY floor, and physics does nothing at all with no delta
+            var before = s.X;
+            s.Tick(0f, true, false, false);
+            True(s.X == before, "a zero-length frame moved the walker: the body is not time-based, it is frame-based");
+            return "PASS  the walker holds position across 100 idle ticks and on the floor; physics runs only when ticked";
         }
 
         private static string TheWallsStopYou()
@@ -262,7 +275,7 @@ namespace HRZeroDay.Tests
                     True(s.FloorKeys[i] == keys[i], "floor " + i + " is '" + s.FloorKeys[i] + "', Sweep says '" + keys[i] + "'");
                     // the room's OWN width, not a fixed 480: the wide floors are 960 and the lift car is 480,
                     // and a key that names the wrong width points at art that is not there (v130.72, BUG-249).
-                    True(s.Floors[i].BackgroundKey == "sweep/sweep_" + keys[i] + "_" + s.Floors[i].RoomW + "x270",
+                    True(s.Floors[i].BackgroundKey == "sweep/sweep_" + keys[i] + "_" + s.Floors[i].RoomW + "x" + s.Floors[i].RoomH,
                          "floor " + i + " points at '" + s.Floors[i].BackgroundKey + "' for a " + s.Floors[i].RoomW + " px room");
                 }
             }
@@ -472,6 +485,191 @@ namespace HRZeroDay.Tests
         }
 
 
+
+        /// <summary>
+        /// THE FLOORS ARE 16:9, LIKE TERRARIA (v130.73). His instruction: *"we should op for terraria style walk
+        /// instead and change the art used to suit what our needs want"*.
+        ///
+        /// This is the gate that stops the next three rounds from being spent on the same complaint. The reason the
+        /// walk felt wrong three times running is arithmetic: a room as wide and as tall as the screen has no
+        /// journey in it. Terraria's own canvas is 960x540. This gate requires every walkable floor to be AT MOST
+        /// 16:9 and BIGGER than the screen on both axes, and it re-measures the ART THE PLAYER WILL SEE -- not the
+        /// constant -- so a 960x540 constant with 480x270 art behind it fails here.
+        /// </summary>
+        private static string TheFloorsAreTerrariaProportion()
+        {
+            var s = Build(4, 6);
+            var keys = new List<string> { "desk", "corridor", "database", "server" };
+            var wide = new WalkState();
+            wide.Build(keys, null, null);
+            var root = HRZeroDay.Tests.HelpPageTests.RepoRoot();
+            for (int i = 0; i < wide.FloorCount; i++)
+            {
+                var f = wide.Floors[i];
+                True(f.RoomW > WalkState.ScreenW, "floor '" + f.FloorKey + "' is " + f.RoomW + " px wide, no wider than the screen");
+                True(f.RoomH > WalkState.ScreenH, "floor '" + f.FloorKey + "' is " + f.RoomH + " px tall, no taller than the screen");
+                // 16:9, within a pixel of rounding
+                int lhs = f.RoomW * 9, rhs = f.RoomH * 16;
+                True(Math.Abs(lhs - rhs) <= 12, "floor '" + f.FloorKey + "' is " + f.RoomW + "x" + f.RoomH +
+                     ", which is not 16:9 (" + (f.RoomW / (double)f.RoomH).ToString("0.00") + ")");
+                // the art it names, measured on disk
+                var rel = f.BackgroundKey.Replace('/', '/') + ".png";
+                var path = System.IO.Path.Combine(root, "art/kit", rel);
+                True(System.IO.File.Exists(path), "floor '" + f.FloorKey + "' names art that is not on disk: " + path);
+                var size = PngSize(path);
+                True(size.Item1 == f.RoomW && size.Item2 == f.RoomH,
+                     "floor '" + f.FloorKey + "' says " + f.RoomW + "x" + f.RoomH + " but its art is " +
+                     size.Item1 + "x" + size.Item2);
+            }
+            // the lift is the one honest exception, and it says so
+            var liftOnly = new WalkState();
+            liftOnly.Build(new List<string> { "desk", "lift" }, null, null);
+            liftOnly.Climb(1);
+            True(liftOnly.Here.RoomW == WalkState.ScreenW && liftOnly.Here.RoomH <= WalkState.ScreenH,
+                 "the lift car is " + liftOnly.Here.RoomW + "x" + liftOnly.Here.RoomH + ": a car is one screen and it must stay one");
+            return "PASS  every walkable floor is 960x540 (16:9) with matching art on disk; the lift car stays one screen";
+        }
+
+        /// <summary>
+        /// THE JUMP: UP, APEX, DOWN, AND LANDED (v130.73). Driven through the rules' own integrator at 60 fps, which
+        /// is the only way a jump can be gated without an engine.
+        ///
+        /// The numbers that matter: a 96 px walker must clear its own hips (about 50 px) and must come back to
+        /// exactly the floor, never through it, and the jump must not be able to be held to fly.
+        /// </summary>
+        private static string TheJumpGoesUpAndComesBackDown()
+        {
+            var s = Build(4, 6);
+            s.Climb(1);
+            float peak = 0f;
+            int frames = 0;
+            True(s.OnFloor, "the walker did not start on the floor");
+            // one press, then hold nothing: an impulse, not a hold-to-fly
+            s.Tick(1f / 60f, false, false, true);
+            for (int i = 0; i < 600 && (!s.OnFloor || frames == 0); i++)
+            {
+                s.Tick(1f / 60f, false, false, false);
+                if (s.Air > peak) peak = s.Air;
+                frames++;
+            }
+            True(peak >= 40f, "the jump only reaches " + peak + " px: the walker cannot clear its own hips");
+            True(peak <= 90f, "the jump reaches " + peak + " px, more than its own height -- it would clip the ceiling");
+            True(s.OnFloor && s.Air == 0f, "the walker never landed: " + s.Air + " px up after " + frames + " frames");
+            True(frames > 20 && frames < 120, "the jump takes " + frames + " frames at 60 fps, which is not a jump");
+
+            // holding jump does not stack: a second press in mid-air is refused
+            s.Tick(1f / 60f, false, false, true);
+            float midAir = s.Air;
+            True(s.Jump() == false, "a second jump was allowed in mid-air");
+            True(s.Air >= midAir, "the refused second jump moved the walker downward mid-flight");
+            // and the ceiling stops them
+            for (int i = 0; i < 400; i++) s.Tick(1f / 60f, false, false, s.OnFloor);
+            True(s.FeetRow >= WalkState.CeilingRow, "the walker flew through the ceiling to row " + s.FeetRow);
+            return "PASS  the jump peaks at " + peak.ToString("0") + " px, lands in " + frames +
+                   " frames at 60 fps, cannot double-jump and cannot pass row " + WalkState.CeilingRow;
+        }
+
+        /// <summary>
+        /// THE CAMERA FOLLOWS ON BOTH AXES NOW (v130.73). v130.72's gate proved the horizontal one; at 960x540 there
+        /// is a second axis, and it is the one that makes a tall room feel tall.
+        ///
+        /// Required: the vertical window moves when the feet do, it stays inside the art, it does not drift while
+        /// the walker stands still, and the horizon (the room's own floor line) never leaves the top of the screen.
+        /// </summary>
+        private static string TheCameraFollowsOnBothAxes()
+        {
+            var s = Build(4, 6);
+            s.Climb(1);
+            True(s.CameraTravelY >= 0, "the vertical travel went negative");
+            int startY = s.CameraY;
+            for (int i = 0; i < 1000; i++) s.Tick(1f / 60f, false, false, false);
+            True(s.CameraY == startY, "the vertical camera drifted " + startY + " -> " + s.CameraY + " while the walker stood still");
+            // jumping moves the window, and it comes back to where it started
+            s.Tick(1f / 60f, false, false, true);
+            int moved = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                s.Tick(1f / 60f, false, false, false);
+                if (s.CameraY != startY) moved++;
+            }
+            True(moved > 0, "the vertical camera never moved during a jump");
+            True(s.CameraY == startY, "the vertical camera did not come back after the jump");
+            // and on a tall room the horizon sits where the eye wants it: the floor line low on the screen
+            True(s.ScreenFeetRow > 0 && s.ScreenFeetRow <= WalkState.ScreenH,
+                 "the walker's feet are off screen at row " + s.ScreenFeetRow);
+            return "PASS  the vertical window holds still standing (" + startY + "), follows for " + moved +
+                   " frames of a jump and returns; feet on screen row " + s.ScreenFeetRow;
+        }
+
+
+        /// <summary>
+        /// THE LIGHT AROUND THE PLAYER (v130.73, A40). He asked for this on 2026-11-25 in the same sentence as the
+        /// Terraria movement: *"...a lighting around the player and converse with people or AI in the building as
+        /// they roam around."* Two of the three arrived first. This is the third.
+        ///
+        /// What is gated is the SHAPE, because the shape is what he will see: the fullest light is where the
+        /// player stands, it fades to nothing at the rim, it is wider than it is tall (a person on a floor lights
+        /// the floor), it never lights the ceiling as strongly as the ground, and it is symmetric left to right --
+        /// a light that leans is a bug you cannot unsee.
+        /// </summary>
+        private static string TheLightIsAPoolAroundThePlayer()
+        {
+            // the centre is the brightest thing there is
+            int centre = PlayerLight.StepsAt(0, 0);
+            True(centre == PlayerLight.Steps, "the player is lit " + centre + " of " + PlayerLight.Steps + " steps: not the brightest point");
+
+            // the rim is nothing at all -- past it the room is exactly as it was drawn
+            True(PlayerLight.StepsAt(PlayerLight.RadiusX + 1, 0) == 0, "the light reaches past its own radius sideways");
+            True(PlayerLight.StepsAt(PlayerLight.RadiusX, 0) == 0 || PlayerLight.StepsAt(PlayerLight.RadiusX + 2, 0) == 0,
+                 "the light has no rim: it stops without fading");
+            True(PlayerLight.StepsAt(PlayerLight.RadiusX / 2, 0) > 0, "the light does not reach half its own radius");
+
+            // symmetric left/right, and never brighter below the feet than at them
+            for (int dx = 0; dx <= PlayerLight.RadiusX; dx++)
+            {
+                True(PlayerLight.StepsAt(dx, 0) == PlayerLight.StepsAt(-dx, 0),
+                     "the light leans: " + PlayerLight.StepsAt(-dx, 0) + " at -" + dx + ", " + PlayerLight.StepsAt(dx, 0) + " at +" + dx);
+                True(PlayerLight.StepsAt(0, -dx) <= PlayerLight.StepsAt(0, dx) || dx > PlayerLight.RadiusDown,
+                     "the light reaches further below the feet than above them at " + dx + " px");
+            }
+
+            // it fades monotonically outward: no ring, no band, no hole
+            int last = centre;
+            for (int dx = 0; dx <= PlayerLight.RadiusX; dx++)
+            {
+                int now = PlayerLight.StepsAt(dx, 0);
+                True(now <= last, "the light steps back UP at " + dx + " px (" + last + " -> " + now + "): that is a ring");
+                last = now;
+            }
+
+            // and it is a POOL, not the room: the lit share of a screen must stay a minority of it
+            int lit = 0, total = WalkState.ScreenW * WalkState.ScreenH;
+            for (int y = -PlayerLight.RadiusY; y <= PlayerLight.RadiusDown; y++)
+                for (int x = -PlayerLight.RadiusX; x <= PlayerLight.RadiusX; x++)
+                    if (PlayerLight.StepsAt(x, y) > 0) lit++;
+            int pct = lit * 100 / total;
+            True(pct > 3 && pct < 25, "the light covers " + pct + "% of the screen: it is not a pool around a person");
+
+            // ---- and it may only climb the palette's own colours. This is the gate that would have caught both
+            // mistakes: the cyan disc (a name-prefix ladder) and the eight wrong hexes (a retyped table).
+            var pal = new List<int>();
+            foreach (var e in HelpPageTests.RealPalette())
+                pal.Add((e.Value.r << 16) | (e.Value.g << 8) | e.Value.b);
+            int checkedPairs = 0;
+            foreach (var pair in PlayerLight.SweepLadder)
+            {
+                True(pal.Contains(pair.Key), "the light's ladder starts from 0x" + pair.Key.ToString("X6") +
+                     ", which is NOT a colour in palette.json -- the light would invent a shade");
+                True(pal.Contains(pair.Value), "the light's ladder lifts into 0x" + pair.Value.ToString("X6") +
+                     ", which is NOT a colour in palette.json");
+                checkedPairs++;
+            }
+            True(checkedPairs >= 10, "the light's ladder has only " + checkedPairs + " steps: most of the room cannot be lit");
+            return "PASS  the light is a pool of " + PlayerLight.Steps + " steps, widest at the feet, symmetric, " +
+                   "fading to zero at " + PlayerLight.RadiusX + " px, covering " + pct + "% of the screen, " +
+                   "climbing only the palette's own " + checkedPairs + " colours";
+        }
+
         private static string TheLegendNamesKeysThatExist()
         {
             string legend = SweepScript.HintLine();
@@ -497,6 +695,15 @@ namespace HRZeroDay.Tests
             // and the words that used to lie are gone
             True(!legend.Contains("SHIFT"), "the legend still promises SHIFT, which does nothing: " + legend);
             return "PASS  the legend '" + legend + "' names " + keys + " keys, every one answered, including the exit";
+        }
+
+        /// <summary>The width and height of a PNG, read from its IHDR -- no image library in the rules' own suite.</summary>
+        private static Tuple<int, int> PngSize(string path)
+        {
+            var bytes = System.IO.File.ReadAllBytes(path);
+            int w = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+            int h = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+            return Tuple.Create(w, h);
         }
 
         private static List<string> GlyphRows(string json, string ch)

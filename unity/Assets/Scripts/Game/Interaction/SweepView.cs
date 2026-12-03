@@ -110,6 +110,7 @@ namespace HRZeroDay.Game.Interaction
             _background.transform.localPosition = PageTransform.CanvasToWorld(SweepScript.PageW * 0.5f,
                                                                              SweepScript.PageH * 0.5f, Ppu);
 
+            BuildRampLadder();          // the light's ladder, built once beside the page it lights (v130.73)
             _root.SetActive(false);
             return true;
         }
@@ -186,11 +187,16 @@ namespace HRZeroDay.Game.Interaction
             // so the gate can measure it against the art, and it is applied here and nowhere else.
             float scale = Core.Rules.WalkState.WalkerScale;
             float cx = _place.ScreenX;
-            float cy = Core.Rules.WalkState.FloorRow - Core.Rules.WalkState.WalkerH * scale * 0.5f;
+            // ON THE FEET ROW, WHICH MOVES WHEN THEY JUMP (v130.73). Was FloorRow, a constant, so a jump could not
+            // have been drawn even if the rules had had one.
+            float cy = _place.ScreenFeetRow - Core.Rules.WalkState.WalkerH * scale * 0.5f;
             _walkerLayer.transform.localPosition = PageTransform.CanvasToWorld(cx, cy, Ppu);
             float sx = _place.Face == Core.Rules.WalkFace.Left ? -scale : scale;
             _walkerLayer.transform.localScale = new Vector3(sx, scale, 1f);
         }
+
+        /// <summary>The row that says the page had more to say than the band can hold (v130.73).</summary>
+        private const string MORE = "... SEE THE DESK LOG FOR THE REST";
 
         private float _fadeT = -1f;   // <0 = no fade running
 
@@ -201,6 +207,19 @@ namespace HRZeroDay.Game.Interaction
             {
                 _saidFor += Time.unscaledDeltaTime;
                 if (_saidFor >= SaidSeconds) { _saidFor = -1f; _said = null; RepaintHere(); }
+            }
+            // ---- THE WALK MOVES BY ITSELF NOW (v130.73). Terraria movement means gravity and a jump, and gravity
+            // is the one thing in this game that happens without a keypress -- so the view owns the clock and the
+            // RULES own the integration. A repaint is issued only when the position actually changed, so a walker
+            // standing still costs nothing and never flickers.
+            if (IsOpen && _place != null)
+            {
+                var kb = UnityEngine.InputSystem.Keyboard.current;
+                bool left = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed);
+                bool right = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
+                bool jump = kb != null && (kb.spaceKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame);
+                bool moved = _place.Tick(Time.unscaledDeltaTime, left, right, jump);
+                if (moved) RepaintHere();
             }
             PlaceWalker();
             if (_fade == null) return;
@@ -412,11 +431,26 @@ namespace HRZeroDay.Game.Interaction
                 Debug.LogError("SweepView: no glyph source -- the walk will show its art but no copy. " +
                                "MonitorScreenView.Load failed; check Resources/fonts/monitor_font_5x7.");
 
-            var bandLines = new List<string> { page.Heading, string.Empty };
-            var bandColours = new List<string> { "warn", "text" };
-            for (int i = 0; i < page.Lines.Count && bandLines.Count < MaxRows; i++)
+            // THE CAPTION IS FIVE ROWS NOW (v130.73). At 480x270 the band could take 20 rows because the room
+            // behind it was a postcard; with the room at 960x540 the band is the only thing left that can eat the
+            // view, and he chose the tight option deliberately ("5-line band, story cut to fit"). So the band takes
+            // heading + as many rows as fit, and when the page has more to say than the band can hold, the LAST row
+            // says so instead of the text running under the strip: a truncated caption that admits it is honest; a
+            // caption painted over the room is the fault this project has already fixed twice.
+            int maxRows = SweepScript.MaxRows;
+            var bandLines = new List<string> { page.Heading };
+            var bandColours = new List<string> { "warn" };
+            int want = page.Lines.Count;
+            int room = maxRows - 1;                                  // heading takes one row
+            bool cut = want > room;
+            for (int i = 0; i < want && bandLines.Count < maxRows - (cut ? 1 : 0); i++)
             {
                 bandLines.Add(page.Lines[i]);
+                bandColours.Add(i == 0 ? "text" : "textdim");
+            }
+            if (cut)
+            {
+                bandLines.Add(MORE);
                 bandColours.Add("textdim");
             }
 
@@ -425,7 +459,13 @@ namespace HRZeroDay.Game.Interaction
             // and the walker holds the centre of the screen. The caption band and key strip are drawn AFTER the
             // sample, so the words are never dragged along by the camera.
             int camX = _place != null ? _place.CameraOrigin : 0;
-            var artPixels = ArtToRaster(art, W, H, void_, camX);
+            int camY = _place != null ? _place.CameraY : 0;
+            var artPixels = ArtToRaster(art, W, H, void_, camX, camY);
+
+            // THE LIGHT AROUND THE PLAYER (v130.73). Applied to the ROOM and only the room, before the caption
+            // band and the strip are painted, so the words never darken or brighten with the view. Integer steps
+            // along each colour's own ramp: no blend, no new colour, the 20-palette promise holds.
+            if (_place != null) LightTheRoom(artPixels, W, H, _place.ScreenX, _place.ScreenFeetRow);
 
             var buf = SweepPageComposer.Compose(artPixels, W, H, bandLines, bandColours,
                                                 null, SweepScript.StripTop, _glyphs, void_, line_);
@@ -490,7 +530,7 @@ namespace HRZeroDay.Game.Interaction
         /// room can be wider, so this copies columns camX..camX+W-1 instead of 0..W-1. That single offset is the
         /// whole camera: there is no second texture, no scrolling layer and no second coordinate space.
         /// </summary>
-        private static Color32[] ArtToRaster(Sprite art, int W, int H, Color32 fill, int camX = 0)
+        private static Color32[] ArtToRaster(Sprite art, int W, int H, Color32 fill, int camX = 0, int camY = 0)
         {
             if (art == null || art.texture == null) return null;
             var tex = art.texture;
@@ -513,9 +553,15 @@ namespace HRZeroDay.Game.Interaction
                 int maxCam = Mathf.Max(0, rw - W);
                 if (camX < 0) camX = 0;
                 if (camX > maxCam) camX = maxCam;
+                // THE VERTICAL WINDOW (v130.73): the room is 540 rows and the page is 270, so row y of the page
+                // comes from room row camY + y. Clamped to the art for the same reason the horizontal one is.
+                int maxCamY = Mathf.Max(0, rh - H);
+                if (camY < 0) camY = 0;
+                if (camY > maxCamY) camY = maxCamY;
+                copy = Mathf.Min(rh - camY, H);
                 for (int y = 0; y < copy; y++)
                 {
-                    int srcRow = (ry + rh - 1 - y) * tw + rx + camX;   // flip: PNG row y comes from the TOP
+                    int srcRow = (ry + rh - 1 - (y + camY)) * tw + rx + camX;   // flip: PNG row comes from the TOP
                     int dst = y * W;
                     for (int x = 0; x < Mathf.Min(rw - camX, W); x++) buf[dst + x] = px[srcRow + x];
                 }
@@ -527,6 +573,122 @@ namespace HRZeroDay.Game.Interaction
                                e.Message + "). The page will draw without its room.");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// THE LIGHT AROUND THE PLAYER, stepped along each colour's own ramp (v130.73).
+        ///
+        /// The pool's SHAPE is PlayerLight's (rules layer, headless, gated). This method only applies it: for every
+        /// page pixel inside the ellipse it asks the palette which colour is one step brighter, and paints that.
+        /// A colour with no brighter neighbour in the palette is left alone, so the light cannot invent a shade --
+        /// which is the difference between this and a blur.
+        /// </summary>
+        private void LightTheRoom(Color32[] buf, int W, int H, int feetX, int feetRow)
+        {
+            if (buf == null || _rampUp == null) return;
+            int x0 = Mathf.Max(0, feetX - Core.Rules.PlayerLight.RadiusX);
+            int x1 = Mathf.Min(W - 1, feetX + Core.Rules.PlayerLight.RadiusX);
+            int y0 = Mathf.Max(0, feetRow - Core.Rules.PlayerLight.RadiusY);
+            int y1 = Mathf.Min(H - 1, feetRow + Core.Rules.PlayerLight.RadiusDown);
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    // the level is continuous and the STEP is dithered, so the falloff reads as a ramp instead of
+                    // two hard rings -- the palette's own way of drawing a gradient (v130.73)
+                    float level = Core.Rules.PlayerLight.LevelAt(x - feetX, feetRow - y);
+                    int steps = Core.Rules.PlayerLight.OrderedStep(level, x, y);
+                    if (steps <= 0) continue;
+                    int i = y * W + x;
+                    var c = buf[i];
+                    int packed = (c.r << 16) | (c.g << 8) | c.b;
+                    int lit = Core.Rules.PlayerLight.Lift(packed, steps, _rampUp);
+                    if (lit == packed) continue;
+                    buf[i] = new Color32((byte)((lit >> 16) & 0xFF), (byte)((lit >> 8) & 0xFF), (byte)(lit & 0xFF), c.a);
+                }
+            }
+        }
+
+        /// <summary>
+        /// THE PALETTE'S LADDER: every colour in palette.json mapped to the next one UP its own ramp.
+        ///
+        /// THE RAMPS ARE IN THE KEY NAMES (v130.73). `palette.json` is a flat list of 95 colours and does not carry
+        /// a `ramps` table, but every ramp is spelled out in the names -- `wall_0..wall_3`, `steel_0..steel_3`,
+        /// `amber_0..amber_4`, `floor_0..floor_4` -- authored dark to light by `tools/art/art_palette.py`, which is
+        /// the one author of the palette. So the ladder is built from that ordering rather than from arithmetic on
+        /// colour values: this game never computes a colour, it only ever looks one up (orders/01, docs/06).
+        ///
+        /// A colour whose name carries no ramp index (warn, paper, void...) has no brighter neighbour and is left
+        /// alone by the light, which is the correct behaviour: a light must not invent a shade.
+        /// </summary>
+        private static Dictionary<int, int> _rampUp;
+
+        private void BuildRampLadder()
+        {
+            if (_rampUp != null) return;
+            _rampUp = new Dictionary<int, int>();
+            var text = Resources.Load<TextAsset>("palette");
+            if (text == null)
+            {
+                Debug.LogError("SweepView: no palette.json in Resources, so the walk cannot light anything. " +
+                               "Run python tools/art/publish_to_unity.py");
+                return;
+            }
+            // parse the flat [{"key":..., "value":{"r","g","b","a"}}, ...] by hand: Core's rules have no JSON
+            // dependency and this view must not add one for one array.
+            var byKey = new Dictionary<string, int>();
+            int at = 0;
+            while ((at = text.text.IndexOf("\"key\"", at)) >= 0)
+            {
+                int q1 = text.text.IndexOf('"', at + 5);
+                int q2 = q1 < 0 ? -1 : text.text.IndexOf('"', q1 + 1);
+                if (q1 < 0 || q2 < 0) break;
+                string key = text.text.Substring(q1 + 1, q2 - q1 - 1);
+                int r = ReadIntAfter(text.text, "\"r\"", q2), g = ReadIntAfter(text.text, "\"g\"", q2),
+                    b = ReadIntAfter(text.text, "\"b\"", q2);
+                if (r >= 0 && g >= 0 && b >= 0) byKey[key] = (r << 16) | (g << 8) | b;
+                at = q2 + 1;
+            }
+            // group by ramp name and ladder each group
+            var groups = new Dictionary<string, List<KeyValuePair<int, int>>>();   // ramp -> (index, packed)
+            foreach (var e in byKey)
+            {
+                int us = e.Key.LastIndexOf('_');
+                if (us <= 0 || us == e.Key.Length - 1) continue;
+                int idx;
+                if (!int.TryParse(e.Key.Substring(us + 1), out idx)) continue;
+                string ramp = e.Key.Substring(0, us);
+                if (!groups.ContainsKey(ramp)) groups[ramp] = new List<KeyValuePair<int, int>>();
+                groups[ramp].Add(new KeyValuePair<int, int>(idx, e.Value));
+            }
+            int links = 0;
+            foreach (var g in groups)
+            {
+                g.Value.Sort((x, y) => x.Key.CompareTo(y.Key));
+                for (int i = 0; i + 1 < g.Value.Count; i++)
+                {
+                    int lo = g.Value[i].Value, hi = g.Value[i + 1].Value;
+                    if (lo == hi || _rampUp.ContainsKey(lo)) continue;
+                    _rampUp[lo] = hi;
+                    links++;
+                }
+            }
+            Debug.Log("SweepView: the light's palette ladder has " + links + " steps across " + groups.Count + " ramps");
+        }
+
+        /// <summary>The integer value of `"r": 34` in the text, searching forward from `from`. -1 when absent.</summary>
+        private static int ReadIntAfter(string text, string field, int from)
+        {
+            int at = text.IndexOf(field, from);
+            if (at < 0) return -1;
+            int colon = text.IndexOf(':', at);
+            if (colon < 0) return -1;
+            int i = colon + 1;
+            while (i < text.Length && (text[i] == ' ' || text[i] == '\t' || text[i] == '\n' || text[i] == '\r')) i++;
+            int start = i;
+            while (i < text.Length && char.IsDigit(text[i])) i++;
+            int v;
+            return i > start && int.TryParse(text.Substring(start, i - start), out v) ? v : -1;
         }
 
         private void OnDestroy()

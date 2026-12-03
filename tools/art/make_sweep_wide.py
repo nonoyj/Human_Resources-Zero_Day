@@ -42,8 +42,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_sweep import Flat, PALETTE                                    # noqa: E402  (one painter, one palette)
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'kit', 'sweep')
-H = 270
-WIDE = 960          # two screens. 480 on screen, 480 of building off it.
+# TERRARIA PROPORTION (v130.73). It was 960x270 -- two screens wide and ONE screen tall, a letterbox postcard
+# of a corridor. He asked for Terraria style explicitly: *"we should op for terraria style walk instead and change
+# the art used to suit what our needs want"*. Terraria's own internal canvas is 960x540 -- 16:9, TWICE as tall as
+# it is at 270. So the rooms are 960x540 and drawn at the SAME pixel density as before: the room got bigger, the
+# player did not, which is what makes a small figure in a tall space read as Terraria instead of a zoomed photo.
+H = 540
+WIDE = 960          # two screens wide at the old 480x270 scale, and now two screens tall
 FORCE = '--force' in sys.argv[1:]
 
 

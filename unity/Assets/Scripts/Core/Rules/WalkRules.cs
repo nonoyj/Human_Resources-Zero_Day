@@ -81,6 +81,8 @@ namespace HRZeroDay.Core.Rules
         /// and pretending otherwise would be a corridor painted to look like a lift.
         /// </summary>
         public int RoomW = 480;   // one screen by default; the wide floors set 960 in Build()
+        /// <summary>The room's height in pixels (v130.73). The lift car is 270 -- one screen, no sky.</summary>
+        public int RoomH = 270;
         public int StartX;
         public int MinX, MaxX;               // the walkable span: the wall to the wall, measured in the art
         public readonly List<WalkAnchor> Anchors = new List<WalkAnchor>();
@@ -157,6 +159,55 @@ namespace HRZeroDay.Core.Rules
         /// [2] pixel-art cameras must snap to the pixel grid or render at native resolution.
         /// </summary>
         public const int ScreenW = 480;
+        /// <summary>THE SCREEN IS 480x270 AND THE ROOM IS 960x540 (v130.73). The window is the phone; the room is
+        /// the building. Both axes travel now, which is the whole of the difference between the postcard the walk
+        /// used to be and a side-on platform view.</summary>
+        public const int ScreenH = 270;
+        public const int RoomH = 540;
+
+        // ---- TERRARIA MOVEMENT (v130.73). His instruction, in his words: *"we should op for terraria style walk
+        // instead and change the art used to suit what our needs want"*. Terraria's feel is three things and no
+        // more: you accelerate rather than teleport, gravity is constant, and the jump is a fixed impulse you can
+        // steer. Numbers below are in canvas px and px/s, chosen against the art: a 96 px walker should clear its
+        // own height with a little to spare, and the corridor's 44 px chairs are the smallest ledge a jump must
+        // not get stuck on.
+        public const float WalkSpeed = 96f;        // px/s while a direction is held (1.5 walker-widths a second)
+        public const float Gravity = 900f;         // px/s^2
+        public const float JumpSpeed = 300f;       // px/s upward impulse -> apex ~50 px, ~1 walker leg
+
+        /// <summary>THE WALKER'S Y, measured UP from the floor: 0 means standing on it. `FeetRow` is the row the
+        /// feet are on, which is `FloorRow` minus however high the jump is.</summary>
+        public const int CeilingRow = 54;          // the lowest a jump can reach: under the room's beams
+
+        /// <summary>
+        /// THE VERTICAL WINDOW (v130.73). Same clamp as the horizontal one, in room rows: the window follows the
+        /// feet, keeping them 3/4 of the way down the screen so there is more room revealed ABOVE than below --
+        /// which is the whole point of standing on a floor in a tall room.
+        ///
+        /// While standing still the window does not move at all: `Air` is 0, the target row is constant, and a
+        /// camera that drifts on a still player is nausea. A jump moves it only once the feet leave the
+        /// dead band.
+        /// </summary>
+        public int CameraY
+        {
+            get
+            {
+                var f = Here;
+                if (f == null) return 0;
+                int travel = f.RoomH - ScreenH;
+                if (travel <= 0) return 0;
+                int want = FeetRow - (ScreenH * 3) / 4;
+                if (want < 0) want = 0;
+                if (want > travel) want = travel;
+                return want;
+            }
+        }
+
+        /// <summary>How far the window CAN travel up and down on this floor: 0 on the lift, 270 on a 960x540 room.</summary>
+        public int CameraTravelY { get { var f = Here; return f == null ? 0 : Math.Max(0, f.RoomH - ScreenH); } }
+
+        /// <summary>The walker's feet as the player sees them, after the camera took its window.</summary>
+        public int ScreenFeetRow { get { return FeetRow - CameraY; } }
 
         /// <summary>How far this floor's window has travelled from its left wall. 0 at the left end.</summary>
         public int CameraX
@@ -192,6 +243,65 @@ namespace HRZeroDay.Core.Rules
         public int Floor;
         public int X;
         public WalkFace Face;
+
+        /// <summary>Vertical speed, px/s, POSITIVE IS UP (v130.73). Zero while standing.</summary>
+        public float VY;
+        /// <summary>How far above the floor the walker is, in px, >= 0. Grows on a jump, falls under gravity.</summary>
+        public float Air;
+
+        /// <summary>The row the feet are on, in room pixels, top-down. Standing: FloorRow.</summary>
+        public int FeetRow { get { return FloorRow - (int)System.Math.Round(Air); } }
+        public bool OnFloor { get { return Air <= 0.01f; } }
+
+        /// <summary>
+        /// ONE TICK OF PHYSICS (v130.73). Called every frame by the view with the frame's delta; the rules own the
+        /// integration so a headless gate can drive a whole jump without an engine -- which is the only way a jump
+        /// can be gated at all.
+        ///
+        /// Returns true when the walker's POSITION changed, so the caller repaints only when there is something to
+        /// repaint and never plays a footstep for a frame that did not move.
+        /// </summary>
+        public bool Tick(float dt, bool holdingLeft, bool holdingRight, bool jumpPressed)
+        {
+            if (dt <= 0f) return false;
+            if (dt > 0.1f) dt = 0.1f;                 // a stalled frame must not teleport anybody through the floor
+            bool moved = false;
+
+            // horizontal: constant speed while held, no inertia. Terraria has inertia; a walk through an office
+            // at 3 a.m. does not, and a slide would make the step sound a lie.
+            var f = Here;
+            if (f != null && (holdingLeft ^ holdingRight))
+            {
+                int before = X;
+                int dir = holdingRight ? 1 : -1;
+                X += (int)System.Math.Round(dir * WalkSpeed * dt);
+                if (X < f.MinX) X = f.MinX;
+                if (X > f.MaxX) X = f.MaxX;
+                Face = dir > 0 ? WalkFace.Right : WalkFace.Left;
+                if (X != before) moved = true;
+            }
+
+            // vertical: the jump, then gravity, then the floor and the ceiling
+            if (jumpPressed && OnFloor) { VY = JumpSpeed; moved = true; }
+            if (!OnFloor || VY > 0f)
+            {
+                VY -= Gravity * dt;
+                Air += VY * dt;
+                float maxAir = FloorRow - CeilingRow;
+                if (Air > maxAir) { Air = maxAir; if (VY > 0f) VY = 0f; }   // the beams stop you, not the sky
+                if (Air <= 0f) { Air = 0f; VY = 0f; }                        // landing
+                moved = true;
+            }
+            return moved;
+        }
+
+        /// <summary>Jump, as one press: true when it started.</summary>
+        public bool Jump()
+        {
+            if (!OnFloor) return false;
+            VY = JumpSpeed;
+            return true;
+        }
 
         private List<string> _keys = new List<string>();
         private List<WalkFloor> _floors = new List<WalkFloor>();
@@ -236,24 +346,27 @@ namespace HRZeroDay.Core.Rules
                 // fails on art that is very much in use. A literal cannot be misread.
                 switch (key)
                 {
+                    // TERRARIA PROPORTION (v130.73): 960x540, drawn at the same pixel density as the art he
+                    // approved -- the ROOM got bigger, the player did not. The lift car stays 480x270: a car is
+                    // one screen, and it is the one room with no sky above it.
                     case "desk":
-                        f.RoomW = 960; f.MinX = 24; f.MaxX = 936; f.StartX = 40;
-                        f.BackgroundKey = "sweep/sweep_desk_960x270"; break;
+                        f.RoomW = 960; f.RoomH = 540; f.MinX = 24; f.MaxX = 936; f.StartX = 40;
+                        f.BackgroundKey = "sweep/sweep_desk_960x540"; break;
                     case "lift":
-                        f.RoomW = 480; f.MinX = 20; f.MaxX = 460; f.StartX = 28;
+                        f.RoomW = 480; f.RoomH = 270; f.MinX = 20; f.MaxX = 460; f.StartX = 28;
                         f.BackgroundKey = "sweep/sweep_lift_480x270"; break;
                     case "corridor":
-                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 32;
-                        f.BackgroundKey = "sweep/sweep_corridor_960x270"; break;
+                        f.RoomW = 960; f.RoomH = 540; f.MinX = 20; f.MaxX = 940; f.StartX = 32;
+                        f.BackgroundKey = "sweep/sweep_corridor_960x540"; break;
                     case "database":
-                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
-                        f.BackgroundKey = "sweep/sweep_database_960x270"; break;
+                        f.RoomW = 960; f.RoomH = 540; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_database_960x540"; break;
                     case "server":
-                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
-                        f.BackgroundKey = "sweep/sweep_server_960x270"; break;
+                        f.RoomW = 960; f.RoomH = 540; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_server_960x540"; break;
                     default:
-                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
-                        f.BackgroundKey = "sweep/sweep_corridor_960x270"; break;
+                        f.RoomW = 960; f.RoomH = 540; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_corridor_960x540"; break;
                 }
                 if (i > 0) f.StartX = f.MinX;              // you arrive at the near wall, not in the middle
                 _floors.Add(f);
@@ -378,6 +491,7 @@ namespace HRZeroDay.Core.Rules
             var f = _floors[Floor];
             X = delta > 0 ? f.MinX : f.MaxX;
             Face = delta > 0 ? WalkFace.Right : WalkFace.Left;
+            Air = 0f; VY = 0f;                        // you arrive standing, never mid-air (v130.73)
             return true;
         }
 

@@ -92,7 +92,17 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static int BandH { get { return BandHeight(MaxRows); } }
 
-        public const int MaxRows = 20;
+        /// <summary>
+        /// HOW MANY LINES A PAGE MAY CARRY (v130.73: 20 -> 5).
+        ///
+        /// At 480x270 the band was free to take 20 rows because the room behind it was a postcard. With the room
+        /// at 960x540 the band is the only thing left that can eat the view, and he chose the tight option
+        /// deliberately: *"5-line band, story cut to fit"*. Five rows is 320 characters -- enough for two traces
+        /// with a detail line each, which is what a floor's page actually carries. Anything longer is now wrapped
+        /// and TRUNCATED at the band, and `TextLayoutTests` fails if a real page overflows instead of letting it
+        /// paint over the room.
+        /// </summary>
+        public const int MaxRows = 5;
 
         public static int Cols
         {
