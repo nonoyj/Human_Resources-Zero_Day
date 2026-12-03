@@ -745,7 +745,7 @@ decisions and the pacing question below is the same decision seen from a differe
 
 | round | bytes | sha256 | Drive id |
 |---|---|---|---|
-| **v130.69 (A10+39: fifteen a day, the words explained, BUG-240/242 -- 410 gates)** | **41,060,791** | `d1e7c757865fa3efd06224c01f249387e97c86552540a6c658a567f1ea4b7720` | `1Bg2BKE-0fxW1WoS7cSHwUoqrXlE0FqO-` |
+| **v130.69 (A10+39: fifteen a day, the words explained, BUG-240/241/242 -- 410 gates)** | **41,066,322** | `025dd5899c953486789744513be09b82514cab62b316bd12daed19bba7054324` | `1wlLROAcuFJSaidtIge-QY03Bt2MKgt24` |
 | **v130.68 (the blank floors and the missing server room -- 401 gates)** | **41,025,401** | `e42e9f18958cc403da489862f2b72945d44df069dd118ccd7dc91a68ba0d106d` | `1Ogb7MGBCp83COeG9Do7OHv6UzpsIhNtH` |
 | **v130.67 (A08: the building grows, the records room, the requests -- 400 gates)** | **40,988,580** | `ebc926812a99427734bfd25f49695d0220c4f700d19a8ad62e8ff29d00bcae48` | `1PJc0GcduOnVzipiPSEOWDI3kIYVJyynT` |
 | **v130.55 (rev 10: the plate's own copy of the count, killed and gated)** | **6,442,890** | `ed927a84c75723c9013e1c87bcb38bb924e4c679966f0aadf9d633b320f6709f` | `1loYrmYL5EMou82RU-94IAW61qN-C7Qnk` |
