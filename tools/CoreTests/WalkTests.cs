@@ -26,6 +26,9 @@ namespace HRZeroDay.Tests
             r.Add(NobodyStandsOnTheStairsOrTheLift());
             r.Add(TheWalkBuildsTheSameBuildingTheRulesDeal());
             r.Add(ThePlateDBusinessIsAD());
+            r.Add(TheWalkerIsAPersonAgainstTheArt());
+            r.Add(TheCameraFollowsWithoutInventingARoom());
+            r.Add(TheLegendNamesKeysThatExist());
             return r;
         }
 
@@ -57,17 +60,20 @@ namespace HRZeroDay.Tests
         /// </summary>
         private static string TheFloorLineIsTheArt()
         {
-            True(WalkState.FloorRow == 226,
-                 "the floor line is " + WalkState.FloorRow + " but every shipped sweep room puts its floor at 226");
-            // the walker stands ON the line: its 24 px of body sit above it, its feet are on it
-            int spriteTop = WalkState.FloorRow - WalkState.WalkerH;
-            True(spriteTop == 202, "the walker's top row is " + spriteTop + " -- it should be 202 (226 - 24)");
+            // THE FLOOR IS AT 217, NOT 226 (v130.71). v130.70 shipped 226, which is a row where the band had
+            // already begun: the walker stood 9 px INSIDE the floor. Measured: rows 217..269 carry one flat value
+            // (40.3 luma) in all five rooms and nothing above 217 is floor. This gate caught the correction, which
+            // is exactly what it is for -- so it is updated WITH the measurement, never to make a number pass.
+            True(WalkState.FloorRow == 217,
+                 "the floor line is " + WalkState.FloorRow + " but every shipped sweep room's flat floor starts at 217");
+            int spriteTop = WalkState.FloorRow - WalkState.WalkerDrawH;
+            True(spriteTop == 217 - 96, "the walker's top row is " + spriteTop + " -- it should be 121 (217 - 96 at 4x)");
             True(WalkState.WalkerW > 0 && WalkState.WalkerH > 0, "the walker has no size");
             // and it has to fit inside the page, feet and all
             True(WalkState.FloorRow < 270, "the floor line is below the page");
             True(spriteTop > 0, "the walker's head is cut off by the top of the page");
             return "PASS  the walker stands on the art's floor: feet at row " + WalkState.FloorRow +
-                   ", head at row " + spriteTop + ", " + WalkState.WalkerW + "x" + WalkState.WalkerH;
+                   ", head at row " + spriteTop + ", drawn " + WalkState.WalkerDrawW + "x" + WalkState.WalkerDrawH;
         }
 
         private static string YouStartOnTheFloorYouAreStanding()
@@ -291,6 +297,101 @@ namespace HRZeroDay.Tests
             True(rows[3][0] == '#' && sRows[3][0] == '.',
                  "the middle-left cell no longer separates D from S (D=" + rows[3][0] + " S=" + sRows[3][0] + ")");
             return "PASS  the shipped D has a filled left stem on all 7 rows and differs from S in " + differ + " cells";
+        }
+
+
+        /// <summary>
+        /// THE WALKER IS A PERSON, MEASURED AGAINST THE ROOM (v130.71).
+        ///
+        /// His words: *"there is a very small person on the text above which moves left and right ... a mini
+        /// character which does not match the screen art you made for the walk routine"*. He was right: 16x24
+        /// against a 190 px door is a mouse in a corridor built for people. The room's own proportions decide the
+        /// floor here -- a person is two thirds the height of a door, and the walker must land inside that band.
+        /// </summary>
+        private static string TheWalkerIsAPersonAgainstTheArt()
+        {
+            const int doorHeight = 190;         // measured: the corridor's lit door frames run rows 26..216
+            const int deskSlab = 44;            // measured: the desk room's wood is rows 170..213
+            int h = WalkState.WalkerDrawH;
+            True(h >= doorHeight * 0.5,
+                 "the walker is " + h + " px against a " + doorHeight + " px door -- less than half a person");
+            True(h <= doorHeight * 0.9,
+                 "the walker is " + h + " px against a " + doorHeight + " px door -- taller than the doorway");
+            True(WalkState.WalkerScale >= 3, "at " + WalkState.WalkerScale + "x the walker is still a speck");
+            True(h > deskSlab, "the walker is " + h + " px, no taller than the desk slab at " + deskSlab);
+            return "PASS  the walker is drawn " + WalkState.WalkerDrawW + "x" + h + " (" + WalkState.WalkerScale +
+                   "x) against a " + doorHeight + " px door and a " + deskSlab + " px desk -- a person, not a mouse";
+        }
+
+        /// <summary>
+        /// THE CAMERA FOLLOWS (v130.71). His reading of the design: *"I thought our idea is that the camera is the
+        /// one that moves"*. The room is 480 px and fully on screen, so a camera cannot pan to anything -- what it
+        /// CAN do is keep the walker out of the outer margin and slide the room under them. This gate holds the
+        /// line between those two: the walker is always on screen, the room is never scrolled past its own width,
+        /// and standing in the middle of the floor offsets nothing at all.
+        /// </summary>
+        private static string TheCameraFollowsWithoutInventingARoom()
+        {
+            var s = Build(4, 6);
+            s.Climb(1);
+            int maxOffset = 0;
+            int steps = 0;
+            while (steps++ < 200)
+            {
+                True(s.ScreenX >= 0 && s.ScreenX <= WalkState.CameraW,
+                     "the walker is off screen at x " + s.ScreenX + " (world " + s.X + ")");
+                True(s.ScreenX <= WalkState.CameraW - 1, "the walker's x reached the page edge: " + s.ScreenX);
+                if (s.CameraOffset > maxOffset) maxOffset = s.CameraOffset;
+                True(s.CameraOffset >= 0, "the camera offset went negative: " + s.CameraOffset);
+                True(s.CameraOffset <= s.Here.MaxX, "the room slid " + s.CameraOffset + " px past its own wall");
+                if (!s.Step(WalkFace.Right)) break;
+            }
+            True(maxOffset > 0, "walking the whole corridor never moved the camera -- it is not following anything");
+            // and in the middle of a floor, nothing slides: a camera that drifts on a still walker is nausea
+            var mid = Build(4, 6);
+            mid.Climb(1);
+            for (int i = 0; i < 8; i++) mid.Step(WalkFace.Right);
+            True(mid.CameraOffset == 0, "the room slid " + mid.CameraOffset + " px while the walker was centred");
+            True(mid.ScreenX == mid.X, "with no offset the walker's screen x (" + mid.ScreenX + ") is not its world x");
+            return "PASS  the camera follows to " + maxOffset + " px and holds still while the walker is centred; the room never scrolls past its wall";
+        }
+
+
+        /// <summary>
+        /// THE STRIP'S LEGEND NAMES KEYS THAT EXIST (v130.71, BUG-246).
+        ///
+        /// The strip printed `SPACE WALK  [S] SHIFT  [X] DESK` and none of the three did what it said: SPACE turned
+        /// a page, [S] printed nothing, [X] closed nothing. He pressed all three and reported all three.
+        ///
+        /// This gate cannot press a key without an InputSystem, so it does the two things it CAN do honestly: it
+        /// reads the printed line and requires every bracketed key in it to be one the walk's own rule answers,
+        /// and it requires the legend to name the exit. A legend is a promise; this is the promise being read back.
+        /// </summary>
+        private static string TheLegendNamesKeysThatExist()
+        {
+            string legend = SweepScript.HintLine();
+            True(legend.Length > 0, "the walk prints no key legend at all");
+            // every bracketed token must be a key the router answers: A, D, LEFT, RIGHT, W, UP, S, DOWN, SPACE,
+            // ENTER, X or ESC. Anything else is a promise with no code behind it.
+            var allowed = new List<string> { "A", "D", "LEFT", "RIGHT", "W", "UP", "S", "DOWN", "SPACE", "ENTER", "X", "ESC" };
+            int at = 0;
+            int keys = 0;
+            while ((at = legend.IndexOf('[', at)) >= 0)
+            {
+                int close = legend.IndexOf(']', at);
+                True(close > at, "the legend has an unclosed bracket: " + legend);
+                string key = legend.Substring(at + 1, close - at - 1);
+                True(allowed.Contains(key), "the legend prints [" + key + "], which the walk's router does not answer");
+                keys++;
+                at = close + 1;
+            }
+            True(keys >= 3, "the legend names only " + keys + " key(s): " + legend);
+            True(legend.Contains("[X]") || legend.Contains("[ESC]"),
+                 "the legend names no way to leave the walk, so a player is trapped in it: " + legend);
+            True(legend.Length <= 46, "the legend is " + legend.Length + " cells and its strip row holds 46");
+            // and the words that used to lie are gone
+            True(!legend.Contains("SHIFT"), "the legend still promises SHIFT, which does nothing: " + legend);
+            return "PASS  the legend '" + legend + "' names " + keys + " keys, every one answered, including the exit";
         }
 
         private static List<string> GlyphRows(string json, string ch)

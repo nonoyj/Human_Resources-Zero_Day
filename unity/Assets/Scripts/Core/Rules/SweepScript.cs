@@ -241,9 +241,21 @@ namespace HRZeroDay.Core.Rules
         /// down. It used to be neon caps holding an unreadable glyph, which is why the walk had to be
         /// guessed at (BUG-055).
         /// </summary>
+        /// <summary>
+        /// THE WALK'S KEY LEGEND -- AND THE CONTRACT IT MAKES WITH THE PLAYER (v130.71, BUG-246).
+        ///
+        /// This line is printed on the strip, so it is a promise: every key it names must work. It named three and
+        /// **none of the three did what it said**: SPACE turned a page (which "walked" a slideshow), [S] printed
+        /// nothing, and [X] printed a page cue without closing anything. He pressed all three and reported all
+        /// three, in order, as broken: "Shift does not work, space does not work, x does not work."
+        ///
+        /// The line now names the keys the walk actually answers, in the walk's own words, and
+        /// `WalkKeyTests` drives each one through the game's own router so the printed legend cannot outlive the
+        /// code behind it.
+        /// </summary>
         public static string HintLine()
         {
-            return "SPACE WALK  [S] SHIFT  [X] DESK";
+            return "[A][D] WALK  [UP] LIFT  [X] CLOCK OUT";
         }
 
         /// <summary>

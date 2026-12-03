@@ -108,7 +108,7 @@ namespace HRZeroDay.Tests
         private static string CheckTextPanelDrawsEveryGlyphBox()
         {
             var glyphs = RealAtlas();
-            var lines = new List<string> { "SOMETHING ON THE DESK", "SPACE WALK  [S] SHIFT  [X] DESK" };
+            var lines = new List<string> { "SOMETHING ON THE DESK", SweepScript.HintLine() };
             var colours = new List<string> { "warn", "textdim" };
             var buf = TextPanel.Paint(176, 69, lines, colours, glyphs, Fill["panel"], Fill["line"]);
 
@@ -219,7 +219,7 @@ namespace HRZeroDay.Tests
             var page = SweepPageComposer.Compose(art, w, h, bandLines, bandColours, null,
                                                  SweepScript.StripTop, glyphs, voidInk, lineInk);
             SweepPageComposer.ComposeStrip(page, w, h,
-                SweepScript.StripRows("[WALK 1/3]   [SPACE] WALK ON", "SPACE WALK  [S] SHIFT  [X] DESK"),
+                SweepScript.StripRows("[WALK 1/3]   [SPACE] WALK ON", SweepScript.HintLine()),
                 glyphs, voidInk, lineInk, SweepScript.StripTop);
 
             True(page.Length == w * h, "the composed page is not page-sized");

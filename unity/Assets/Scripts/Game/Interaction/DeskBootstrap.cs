@@ -655,6 +655,31 @@ namespace HRZeroDay.Game.Interaction
             return true;
         }
 
+        /// <summary>
+        /// STEP BACK, one press (v130.71). [S]/[DOWN]. There is no floor below your own, so this is a step
+        /// backwards on the floor you are on -- and on a screen it is the walker's other foot, not a descent.
+        /// </summary>
+        public bool SweepStepBack()
+        {
+            if (!ShowingSweep) return false;
+            Walk.StepWalker(-1);
+            return true;
+        }
+
+        /// <summary>
+        /// CLOCK OUT: the walk's only exit (v130.71, BUG-246). [X] or ESC.
+        ///
+        /// Before this the walk had no keyboard exit at all: [X] printed a page cue over a page that stayed up, and
+        /// ESC did the same, so the only way out of a walk was to press SPACE once per floor and hope. Clocks out
+        /// the same way the last floor does, so the day summary, the night and the save all follow the one path.
+        /// </summary>
+        public bool SweepClockOut()
+        {
+            if (!ShowingSweep) return false;
+            Walk.ClockOut();
+            return true;
+        }
+
         /// <summary>LOOK AROUND: turns the walker. It never moves them -- see WalkRules.WalkState.Look.</summary>
         public bool SweepLook(int dir)
         {

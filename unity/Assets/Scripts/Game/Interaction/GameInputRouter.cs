@@ -400,18 +400,28 @@ namespace HRZeroDay.Game.Interaction
             // round, and a player who never touches an arrow key, both still finish the walk instead of sticking.
             if (game.ShowingSweep && kb != null)
             {
+                // THE LEGEND ON THE STRIP IS A PROMISE (v130.71, BUG-246). It used to print
+                // `SPACE WALK  [S] SHIFT  [X] DESK` and NONE of the three did what it said: SPACE turned a page,
+                // [S] printed nothing, [X] printed a page cue and closed nothing. He pressed all three and
+                // reported all three. Each key below is one the game actually answers, and it is named on the
+                // strip in `SweepScript.HintLine()` -- the same words, because the gate drives this router.
+                //
+                //   [A]/[LEFT]  walk left          [D]/[RIGHT] walk right
+                //   [W]/[UP]    use what is in reach: talk, watch, lift, stairs, fire door
+                //   [S]/[DOWN]  step back the way you came (a look back, never off the floor)
+                //   SPACE/ENTER same as UP, kept because it is the key every earlier round trained him to press
+                //   [X] / ESC   clock out. This is the ONLY way to end the walk, and it now exists.
                 if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
                 { game.SweepStep(-1); return; }
                 if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
                 { game.SweepStep(1); return; }
-                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame)
+                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame ||
+                    kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
                 { game.SweepAct(); return; }
                 if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
-                { game.SweepStep(-1); return; }          // no floors below the one you are on: it is a look back
-                if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                { game.SweepAct(); return; }
-                if (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame)
-                { game.CuePage(); return; }        // there is nothing to edit on a receipt
+                { game.SweepStepBack(); return; }
+                if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+                { game.SweepClockOut(); return; }
                 game.CueStep();
                 return;
             }

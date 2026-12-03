@@ -181,11 +181,15 @@ namespace HRZeroDay.Game.Interaction
             if (sprite == null) { _walkerLayer.enabled = false; return; }
             if (_walkerLayer.sprite != sprite) _walkerLayer.sprite = sprite;
             _walkerLayer.enabled = IsOpen;
-            float cx = _place.X;
-            float cy = Core.Rules.WalkState.FloorRow - Core.Rules.WalkState.WalkerH * 0.5f;
+            // DRAWN AT THE RULE'S SCALE, NOT AT 1x (v130.71). 16x24 against a 190 px door was a mouse in a
+            // corridor built for people; 4x is 64x96 and reads as a person. The scale is a CONSTANT in WalkRules
+            // so the gate can measure it against the art, and it is applied here and nowhere else.
+            float scale = Core.Rules.WalkState.WalkerScale;
+            float cx = _place.ScreenX;
+            float cy = Core.Rules.WalkState.FloorRow - Core.Rules.WalkState.WalkerH * scale * 0.5f;
             _walkerLayer.transform.localPosition = PageTransform.CanvasToWorld(cx, cy, Ppu);
-            float sx = _place.Face == Core.Rules.WalkFace.Left ? -1f : 1f;
-            _walkerLayer.transform.localScale = new Vector3(sx, 1f, 1f);
+            float sx = _place.Face == Core.Rules.WalkFace.Left ? -scale : scale;
+            _walkerLayer.transform.localScale = new Vector3(sx, scale, 1f);
         }
 
         private float _fadeT = -1f;   // <0 = no fade running
@@ -220,6 +224,16 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!IsOpen) return;
             if (_game != null) _game.CueStep();      // a footstep per floor: the walk is the only movement in the game
+            // WITH A PLACE BUILT, THE PAGE FOLLOWS THE PLACE, NEVER THE OTHER WAY ROUND (v130.71). This used to
+            // increment the PAGE and leave the walker standing where they were, so after two SPACEs the strip read
+            // [WALK 3/3] while the player had not moved a pixel -- the same "pages, not a place" fault he reported
+            // from the other side. Advance now steps through the building the way SPACE always claimed to.
+            if (_place != null)
+            {
+                if (_place.Floor + 1 < _pages.Count) { _place.Climb(1); KeepIndexWithPlace(); Show(); return; }
+                ClockOut();
+                return;
+            }
             if (_index + 1 < _pages.Count) { _index++; Show(); return; }
             Close();
             if (_game != null) _game.OnSweepFinished();
@@ -276,6 +290,19 @@ namespace HRZeroDay.Game.Interaction
             }
             RepaintHere();
             return kind;
+        }
+
+        /// <summary>
+        /// CLOCK OUT (v130.71, BUG-246). The same close-and-report the last floor's page turn did, exposed as its
+        /// own verb because [X] and ESC mean "I am done" -- and a player who means "I am done" must not have to
+        /// walk to the end of the building to say so.
+        /// </summary>
+        public void ClockOut()
+        {
+            if (!IsOpen) return;
+            if (_game != null) _game.CuePage();
+            Close();
+            if (_game != null) _game.OnSweepFinished();
         }
 
         /// <summary>
@@ -373,10 +400,15 @@ namespace HRZeroDay.Game.Interaction
                 bandColours.Add("textdim");
             }
 
+            // THE ROOM SLIDES UNDER THE WALKER (v130.71). `CameraOffset` is the rule's, not the painter's: the page
+            // art is drawn shifted left by that many pixels, and the caption and strip are drawn AFTER it on top,
+            // so the words never slide with the room.
+            int camX = _place != null ? _place.CameraOffset : 0;
             var artPixels = ArtToRaster(art, W, H, void_);
 
             var buf = SweepPageComposer.Compose(artPixels, W, H, bandLines, bandColours,
                                                 null, SweepScript.StripTop, _glyphs, void_, line_);
+            if (camX > 0) SlideRows(buf, W, H, camX, void_);
 
             // ---- the strip: two rows Core publishes, painted into the page buffer ----------------------
             // Line 1: the page prompt (signal ink -- the only UI on the page).
@@ -412,6 +444,26 @@ namespace HRZeroDay.Game.Interaction
                 Debug.LogError("SweepView: the composed page for '" + page.Floor + "' is a single flat colour " +
                                "(" + first.r + "," + first.g + "," + first.b + "). Art=" + (art != null) +
                                " glyphs=" + (_glyphs != null));
+        }
+
+        /// <summary>
+        /// SLIDE THE ROOM LEFT BY `camX` PIXELS (v130.71).
+        ///
+        /// Only the ROOM slides: this runs on the composed buffer BEFORE the caption band and the key strip are
+        /// painted, so the walk's words stay still while the corridor moves under the player. The rows below the
+        /// caption band are refilled with the page's own void first, so the left edge never shows the last column
+        /// of the room wrapped around.
+        /// </summary>
+        private static void SlideRows(Color32[] buf, int w, int h, int camX, Color32 fill)
+        {
+            if (buf == null || camX <= 0 || camX >= w) return;
+            int last = SweepScript.StripTop - 1;      // everything above the key strip may slide
+            for (int y = 0; y < last && y < h; y++)
+            {
+                int row = y * w;
+                for (int x = 0; x < w; x++)
+                    buf[row + x] = (x + camX < w) ? buf[row + x + camX] : fill;
+            }
         }
 
         /// <summary>The floor art as a top-down raster. Null on failure -- the composer fills the page.</summary>

@@ -6557,3 +6557,80 @@ made `WalkTests` throw -- and the runner printed a trace and stopped. No other g
 - **Prevention rule:** **a test runner's job is a complete answer, not the first exception.** Isolation is not
   leniency: it is the difference between "something broke" and "here is everything else."
 
+## BUG-245 -- the alert panel's headline ran out of the panel, because I counted 5 px for a 7 px letter
+
+**Found:** 2026-11-25, in his screenshot of v130.70: `SECURITY 47 SHAK` with the panel's amber frame cutting
+through the Y.
+
+- **What was wrong:** `AlertsPanel.Cells` was `(W - PadX*2 - 4) / 5` -- five pixels per character. A 5x7 glyph is
+  five pixels of INK and then a two-pixel GAP, so a character advances **7 px**: the panel holds 28 characters, not
+  the 38 the arithmetic believed. Every "the line fits" number in that file was over-counting by 34%.
+- **What that cost, measured:** the headline is drawn at **2x**, so its pitch is 14 px. `SECURITY 12 BREACHED` is 20
+  characters = **280 px**; the panel's inner width is **198 px**. It was running 82 px out of the frame at the
+  worst rating, and 70+ px at the rating he happened to be on.
+- **The fix is not a smaller type.** The panel now prints the **number** at 2x (`SECURITY 47`, 154 px worst case
+  over every rating 0..100) and the **band word** at 1x on the line under it, in the same warm ink. The words are
+  the band rule's own -- STABLE / SHAKY / BREACHED -- so nothing new is being said, only re-laid-out.
+- **The gate:** `SecurityTests.TheHeadlineFitsThePanelInPixels` walks every rating 0..100, measures the big line at
+  its real 2x pitch against `AlertsPanel.InnerW`, and fails with both numbers. Proven by planting the old
+  whole-line-at-2x: `FAIL ... 'SECURITY 28 BREACHED' is 280 px, and the panel's inner width is 198 px` -- his
+  screenshot, reproduced by the gate.
+- **Prevention rule:** **a width in characters is a width in PITCH, and a pitch is not a cell.** `Cells` now
+  divides by 7 and says why. Any surface that measures in cells must divide by the same number the painter advances.
+
+## BUG-246 -- the walk's legend promised three keys and none of them worked
+
+**Found:** 2026-11-25, by him, in one line: *"Shift does not work, space does not work, x does not work."*
+
+The strip printed `SPACE WALK  [S] SHIFT  [X] DESK`. Checked against the code:
+
+| printed | what it did |
+|---|---|
+| `SPACE WALK` | turned a PAGE and left the walker standing -- pages, not a place |
+| `[S] SHIFT` | printed nothing at all; there was no SHIFT branch |
+| `[X] DESK` | printed a page cue and closed nothing. **The walk had no keyboard exit** |
+
+- **Fix:** the legend now reads `[A][D] WALK  [UP] LIFT  [X] CLOCK OUT`, and every one of those is a branch in
+  the router: A/LEFT and D/RIGHT step, W/UP/SPACE/ENTER use what is in reach, S/DOWN steps back, X/ESC clock out
+  through the same `OnSweepFinished` path the last floor used. `SweepView.Advance` now follows the PLACE instead of
+  the page index, so SPACE can no longer report `[WALK 3/3]` while the player has not moved.
+- **The gate:** `WalkTests.TheLegendNamesKeysThatExist` reads the printed line, requires every bracketed token to be
+  a key the router answers, requires an exit, and fails on the word SHIFT. Proven by restoring the old legend:
+  `FAIL the legend names only 2 key(s)`.
+- **Prevention rule:** **the strip is a contract, not decoration.** A key printed on screen is a test case; if it
+  cannot be driven, it cannot be printed.
+
+## BUG-247 -- the walker was a mouse in a corridor built for people
+
+**Found:** 2026-11-25, by him: *"there is a very small person on the text above which moves left and right ... a mini
+character which does not match the screen art you made for the walk routine."*
+
+- **What was wrong:** the walker was drawn at **1x, 16x24**, on a floor whose doors are **190 px** tall. The render
+  settles it: at 1x the character is 8% of a door. My own gate passed because it checked the walker against the
+  PAGE, not against the room.
+- **Second fault in the same place:** the floor row was **226**; the rooms' flat lit floor begins at **217**. The
+  walker was standing 9 px inside the floor it was supposed to stand on.
+- **Fix:** `WalkState.WalkerScale = 4` -- 64x96, hip-height against a 190 px door and taller than the 44 px desk
+  slab. `FloorRow = 217`, measured from the art. The gates now measure the walker against the DOOR and the DESK,
+  not against the page.
+- **Prevention rule:** **a sprite's size is a fact about the room it stands in.** Any scale must be asserted
+  against a measured object in that room -- a door, a desk, a person -- never against the canvas.
+
+## BUG-248 -- "I thought the camera was the one that moves", and it was
+
+**Found:** 2026-11-25, his reading of the design against what shipped.
+
+- **What he expected:** a camera that follows the player through the building; buttons on a phone that move the
+  view.
+- **What he got:** a sprite sliding left and right across five still paintings.
+- **What is actually possible, measured:** the rooms are **480 px wide and entirely on screen**. There is no wider
+  corridor to pan to -- panning would scroll a static painting past itself. What a camera CAN do here, and now
+  does, is **keep the walker out of the outer 96 px and slide the room under them** when they would cross it
+  (`WalkState.CameraOffset`, `ScreenX`), with the caption band and key strip painted AFTER the slide so the words
+  never move. In the middle of a floor the offset is exactly 0.
+- **The gate:** `WalkTests.TheCameraFollowsWithoutInventingARoom` requires the walker to stay on screen across a
+  whole floor walked end to end, the room never to slide past its own wall, and the offset to be zero while the
+  walker is centred. Proven values: follows to **76 px** on the corridor.
+- **Prevention rule:** **when the art cannot do what the idea needs, say so with a measurement and build the
+  nearest honest thing** -- do not ship a smaller version of the idea and call it the idea.
+

@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game.Desk;
 
 namespace HRZeroDay.Tests
 {
@@ -14,6 +15,8 @@ namespace HRZeroDay.Tests
     {
         public static IEnumerable<string> RunAll()
         {
+            yield return TheHeadlineFitsThePanelInPixels();
+
             yield return CheckAFreshCompanyStartsAtSeventy();
             yield return CheckTheWeightsAreTheDecidedOnes();
             yield return CheckTheRatingOnlyFallsWhenItShould();
@@ -119,6 +122,48 @@ namespace HRZeroDay.Tests
                         throw new Exception("the panel line '" + text + "' has lowercase, which the atlas cannot paint");
             }
             return "PASS  alerts print loudest first, never more than three, and every line is paintable";
+        }
+
+
+        /// <summary>
+        /// THE HEADLINE FITS THE PANEL, MEASURED IN PIXELS (v130.71, BUG-245).
+        ///
+        /// He sent a screenshot of `SECURITY 47 SHAK` running out of the alert panel with the amber frame cutting
+        /// through the Y. The panel is 214 px; `SECURITY 12 BREACHED` at 2x is 280 px. Nothing in the suite had ever
+        /// measured the headline against the panel -- every test above is about what the numbers SAY.
+        ///
+        /// This gate walks every reachable rating the panel can print and requires the big line, at its real 2x
+        /// pitch, to end inside the frame. It fails on the loop arithmetic that shipped in v130.46 and it fails if
+        /// a future rating word is long enough to break the layout, which is the only way to keep this from
+        /// coming back a third time.
+        /// </summary>
+        private static string TheHeadlineFitsThePanelInPixels()
+        {
+            int worst = 0, worstRating = -1;
+            for (int rating = 0; rating <= 100; rating++)
+            {
+                var m = SecurityPanel.Build(rating, 0, 0, null);
+                int cells = AlertsPanel.HeadlineValue(m).Length;
+                int px = cells * 2 * 7;          // the atlas pitch at the headline's 2x scale
+                if (px > worst) { worst = px; worstRating = rating; }
+                True(px <= AlertsPanel.InnerW,
+                     "at rating " + rating + " the headline '" + AlertsPanel.HeadlineValue(m) + "' is " + px +
+                     " px, and the panel's inner width is " + AlertsPanel.InnerW + " px -- the frame would cut it");
+                True(AlertsPanel.HeadlineValue(m).Length > 0, "rating " + rating + " prints no number at all");
+            }
+            // the band word is still SAID, just at 1x underneath -- the fix must not cost the player the word
+            // the rating is COMPUTED from trust/corruption/hires, never passed in: ask for the state, then read
+            // the number and the word the panel actually derived for it.
+            var shaky = SecurityPanel.Build(60, 1, 1, null);
+            True(AlertsPanel.HeadlineBandWord(shaky).Length > 0,
+                 "the band word is missing: the big line lost it and nothing printed it below");
+            True(AlertsPanel.HeadlineValue(shaky).Contains(shaky.Rating.ToString()),
+                 "the big line lost the rating itself: '" + AlertsPanel.HeadlineValue(shaky) + "' for rating " + shaky.Rating);
+            True(AlertsPanel.HeadlineBandWord(shaky) == shaky.Band,
+                 "the word printed under the number is not the band the model derived: '" +
+                 AlertsPanel.HeadlineBandWord(shaky) + "' vs '" + shaky.Band + "'");
+            return "PASS  every rating's headline fits the panel in pixels (widest " + worst + " px of " +
+                   AlertsPanel.InnerW + " at rating " + worstRating + "), and the band word prints under it";
         }
 
         private static void True(bool condition, string message)

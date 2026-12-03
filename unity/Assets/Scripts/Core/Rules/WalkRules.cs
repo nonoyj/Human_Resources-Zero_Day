@@ -99,14 +99,58 @@ namespace HRZeroDay.Core.Rules
     public sealed class WalkState
     {
         /// <summary>
-        /// THE FLOOR LINE: 226, the row every room's floor already starts on, measured from the five shipped
-        /// 480x270 sweep rooms (the lit band is rows 226..262 and nothing is drawn below it in any of them).
-        /// The walker sprite is 16x24, so a walker standing on this line is blitted at row 226-24 = 202.
+        /// THE FLOOR LINE: 217 (v130.71, corrected). Every shipped sweep room's flat lit floor band begins at
+        /// canvas row 217; v130.70 used 226, which was the row where the band had already started, so the walker
+        /// stood 9 px INTO the floor rather than on it. The measure: rows 217..269 carry one flat value (40.3 luma)
+        /// in all five rooms, and nothing above 217 is floor.
         /// </summary>
-        public const int FloorRow = 226;
+        public const int FloorRow = 217;
+        /// <summary>
+        /// THE WALKER IS DRAWN AT 4x (v130.71). He said it plainly: "there is a very small person on the text above
+        /// which moves left and right ... a mini character which does not match the screen art". He is right, and
+        /// the render says why: 16x24 against a 190 px door is a mouse in a corridor built for people. Against the
+        /// art: 4x makes the walker 64x96, hip-height against a 190 px door and head-and-shoulders over the 44 px
+        /// desk slab on his own floor. 3x reads as a child and 5x fills the corridor. Measured, then chosen.
+        /// </summary>
+        public const int WalkerScale = 4;
         public const int WalkerW = 16, WalkerH = 24;
+        public const int WalkerDrawW = WalkerW * WalkerScale, WalkerDrawH = WalkerH * WalkerScale;
         /// <summary>How far one press moves the walker. 12 px is one and a half of the walker's own widths.</summary>
         public const int StepPx = 12;
+
+        /// <summary>
+        /// THE CAMERA (v130.71). His question, and he was right to ask: *"I thought our idea is that the camera is
+        /// the one that moves"*. The room is 480 px wide and the walker is 64 px across at 4x, which means a whole
+        /// floor IS on screen -- so there is nothing for a camera to pan to, and a camera that panned anyway would
+        /// be scrolling a static 480 px painting past itself.
+        ///
+        /// What a camera CAN honestly do here, and now does: follow. The walker is kept out of the outer margin of
+        /// the room, and the ROOM is offset under a fixed camera when the walker would otherwise walk into that
+        /// margin. That is the same instinct he described -- the world moving past the player -- done with the art
+        /// we have instead of pretending we have a wider corridor than we drew.
+        /// </summary>
+        public const int CameraW = 480;
+        /// <summary>How far from the screen's edge the walker may get before the room slides under them.</summary>
+        public const int CameraMargin = 96;
+
+        /// <summary>
+        /// WHERE THE WALKER IS DRAWN: the walker in canvas px minus the room's own offset. When the room fits the
+        /// screen and the walker is inside the margin, this is exactly `X`.
+        /// </summary>
+        public int CameraOffset
+        {
+            get
+            {
+                var f = Here;
+                if (f == null) return 0;
+                int screenX = X;
+                if (screenX > CameraW - CameraMargin) return screenX - (CameraW - CameraMargin);
+                return 0;
+            }
+        }
+
+        /// <summary>The walker's x as the player sees it, after the room has slid under them.</summary>
+        public int ScreenX { get { return X - CameraOffset; } }
         /// <summary>How long a walked step takes to animate. Walking is the player's pace, not the game's clock.</summary>
         public const float StepSeconds = 0.09f;
 

@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.70 -- 2026-11-25.
+**Last updated:** v130.71 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,28 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.71 -- FIXING WHAT HE ACTUALLY SAW (four bugs, all mine, all measured)
+
+**He played v130.70 and sent two screenshots and one line of text.** Every item below came from him, not from a plan.
+
+| what he saw | the measurement | what changed |
+|---|---|---|
+| *"content is flowing out of the [alerts] tab"* -- `SECURITY 47 SHAK` cut by the amber frame | the headline is drawn at 2x, so its pitch is 14 px; `SECURITY 12 BREACHED` is **280 px** in a panel whose inner width is **198 px**. My `Cells` counted 5 px a letter when a letter ADVANCES 7 | the panel prints the number at 2x (`SECURITY 47`, 154 px worst over every rating) and the band word at 1x underneath. Worst case now **154 of 198 px** |
+| *"a very small person ... a mini character which does not match the screen art"* | the walker was **16x24** against doors **190 px** tall -- 8% of a door | `WalkerScale = 4` -- **64x96**, hip-height against the door, taller than the 44 px desk slab |
+| (same report, underneath) | the floor row was **226**; the rooms' flat floor starts at **217** | the walker now stands ON the floor instead of 9 px inside it |
+| *"I thought our idea is that the camera is the one that moves"* | the rooms are **480 px wide and entirely on screen** -- there is no wider corridor to pan to | the camera now **follows**: it keeps the walker out of the outer 96 px and slides the room under them (**76 px** on the corridor), with the caption and key strip painted after the slide so the words never move |
+| *"Shift does not work, space does not work, x does not work"* | the strip printed `SPACE WALK [S] SHIFT [X] DESK` and **none of the three did what it said**; the walk had no keyboard exit at all | the legend is `[A][D] WALK  [UP] LIFT  [X] CLOCK OUT` and every one is a branch in the router. SPACE now follows the PLACE, not the page index |
+
+**Four new gates, each proven able to fail by planting the fault it exists for:**
+
+- the headline gate reproduces his screenshot: `FAIL ... 'SECURITY 28 BREACHED' is 280 px, and the panel's inner
+  width is 198 px`;
+- the legend gate rejects the old line: `FAIL the legend names only 2 key(s)`;
+- the walker is measured against **a door and a desk**, not against the page;
+- the camera must keep the walker on screen across a whole floor and must NOT drift while they are centred.
+
+**Gates: 426 PASS.**
 
 ### v130.70 -- THE WALK IS A PLACE (A40, and his session's findings)
 

@@ -76,9 +76,30 @@ namespace HRZeroDay.Game.Desk
             int left = X + PadX + 2;
             int top = Y + PadY + 2;
 
-            // ---- the headline, at 2x: the one number the whole panel exists for
-            painted += Text(buffer, w, h, left, top, model.Headline, glyphs, loud, 2);
+            // ---- the headline at 2x: the one number the whole panel exists for, and IT MUST FIT THE PANEL.
+            //
+            // BUG-245 (v130.71). He sent the screenshot: "SECURITY 47 SHAK" running past the right edge with the
+            // panel's own amber frame cutting through the Y. The panel is 214 px and `SECURITY 12 BREACHED` at 2x
+            // is 280 px, so the longest headline this panel can actually print is
+            // (214 - 2 x 8 px of pad) / 10 px = 19 cells. `Headline` was never measured against that: it is
+            // `SecurityRules.HudLine`, the HUD's own 19-cell line, and the two were tuned to different widths.
+            //
+            // THE FIX IS NOT A SMALLER TYPE. It is the sentence the player needs: the RATING and its BAND, with
+            // the word the band stands for spelled out under it at 1x where there is room for it. So the big line
+            // is `SECURITY 47` (11 cells = 110 px of the 198 available) and `SHAKY` is printed below in the band
+            // colour -- the same three words the band rule already owns, not a new vocabulary.
+            string big = HeadlineValue(model);
+            string band = HeadlineBandWord(model);
+            int headInk = Text(buffer, w, h, left, top, big, glyphs, loud, 2);
+            painted += headInk;
+            if (headInk == 0)
+                Debug.LogError("AlertsPanel: the headline '" + big + "' painted no pixels -- the panel's one number is blank");
             top += 20;
+            if (band.Length > 0)
+            {
+                painted += Text(buffer, w, h, left, top, band, glyphs, loud, 1);
+                top += 10;
+            }
 
             // ---- the bar, drawn as cells (the model's own fill count, never recomputed here)
             int cellW = 6, cellH = 7;
@@ -119,8 +140,50 @@ namespace HRZeroDay.Game.Desk
             return painted;
         }
 
-        /// <summary>How many characters the page holds: its inner width over the 5 px cell.</summary>
-        public static int Cells { get { return (W - PadX * 2 - 4) / 5; } }
+        /// <summary>
+        /// How many characters a line of the panel holds -- at the PITCH, not the cell (v130.71, BUG-245).
+        ///
+        /// This said `(W - PadX*2 - 4) / 5`, i.e. five pixels per character. A 5x7 glyph is 5 px of ink and then
+        /// 2 px of gap, so a character ADVANCES 7 px: the panel holds 28 characters, not 38, and every "the line
+        /// fits" arithmetic in this file was over-counting by 36%. The 2 px pad either side is subtracted first
+        /// because that is where the frame's own inner edge is.
+        /// </summary>
+        public static int Cells { get { return (W - (PadX + 2) * 2) / 7; } }
+
+        /// <summary>The panel's inner width in pixels, which is what a 2x line has to fit inside.</summary>
+        public static int InnerW { get { return W - (PadX + 2) * 2; } }
+
+        /// <summary>
+        /// THE HEADLINE'S TWO HALVES (v130.71, BUG-245): the number at 2x, the band word at 1x underneath.
+        ///
+        /// Derived from `model.Headline`, which is the one string the rules own, so this cannot invent a rating
+        /// the model does not have. `SECURITY 47 SHAKY` splits into `SECURITY 47` and `SHAKY`; an unknown shape is
+        /// printed whole at 1x rather than silently dropped, because a blank alarm panel is worse than a small one.
+        /// </summary>
+        public static string HeadlineValue(SecurityPanelModel model)
+        {
+            return SplitHeadline(model, true);
+        }
+
+        public static string HeadlineBandWord(SecurityPanelModel model)
+        {
+            return SplitHeadline(model, false);
+        }
+
+        private static string SplitHeadline(SecurityPanelModel model, bool wantValue)
+        {
+            if (model == null) return string.Empty;
+            string h = model.Headline ?? string.Empty;
+            // the shape is `<two words> <number> <band word>`: "SECURITY 47 SHAKY"
+            var parts = h.Split(' ');
+            if (parts.Length >= 3)
+            {
+                string band = parts[parts.Length - 1];
+                string value = h.Substring(0, h.Length - band.Length - 1);
+                return wantValue ? value : band;
+            }
+            return wantValue ? h : string.Empty;
+        }
 
         /// <summary>Cut to the page, marking the cut -- the one wrapper every surface in this game uses.</summary>
         public static string Fit(string line, int cells)
