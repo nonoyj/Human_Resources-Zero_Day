@@ -134,15 +134,38 @@ namespace HRZeroDay.Tests
             return "PASS  a clean day is one quiet page at the desk";
         }
 
+        /// <summary>
+        /// THE STRIP'S TOP ROW TELLS THE TRUTH ABOUT SPACE (v130.72, BUG-251).
+        ///
+        /// He pressed SPACE twice across two rounds and reported "space does not work" both times. It was bound
+        /// both times: SPACE performs whatever is IN REACH, and with nothing in reach it correctly does nothing.
+        /// The row read `[SPACE] WALK ON`, so the strip promised a page turn that no longer existed and said
+        /// nothing at all about the 90% of the floor where SPACE does nothing. A silent key reads as a broken key.
+        ///
+        /// This gate holds the new contract: with something in reach the row NAMES the verb; with nothing in reach
+        /// it SAYS SO in words; and the word WALK ON -- the old promise -- cannot come back.
+        /// </summary>
         private static string CheckKeyLineFollowsThePage()
         {
             var pages = SweepScript.Build(Traces(2));
-            var first = SweepScript.KeyLine(pages[0], 0, pages.Count);
-            var last = SweepScript.KeyLine(pages[pages.Count - 1], pages.Count - 1, pages.Count);
-            True(first.Contains("WALK ON"), "a middle page does not offer to walk on: " + first);
-            True(last.Contains("CLOCK OUT"), "the last page does not clock out: " + last);
-            True(first.Contains("1/" + pages.Count), "the key strip does not say where you are: " + first);
-            return "PASS  the key strip pages forward and clocks out at the lift";
+            var empty = SweepScript.KeyLine(0, pages.Count, null);
+            var talk = SweepScript.KeyLine(0, pages.Count, "TALK");
+            var lift = SweepScript.KeyLine(pages.Count - 1, pages.Count, "TAKE THE LIFT");
+
+            True(empty.Contains("NOTHING IN REACH"),
+                 "with nothing in reach the strip still promises a key that will do nothing: '" + empty + "'");
+            True(!empty.Contains("WALK ON"),
+                 "the strip has gone back to promising [SPACE] WALK ON, which turns a page that no longer exists");
+            True(talk.Contains("[SPACE] TALK"), "with a person in reach the strip does not name the verb: '" + talk + "'");
+            True(lift.Contains("[SPACE] TAKE THE LIFT"), "at the lift the strip does not name the lift: '" + lift + "'");
+            True(talk.Contains("1/" + pages.Count), "the strip does not say where you are: '" + talk + "'");
+            // the verb is the RULES' word, never a second vocabulary invented on the strip
+            var s = new HRZeroDay.Core.Rules.WalkState();
+            s.Build(HRZeroDay.Core.Rules.Sweep.Floors(4), null, null);
+            s.Climb(1);
+            True(s.Here.Anchors.Count > 0, "the corridor above the desk has nothing on it to name");
+            return "PASS  the strip names the ACTION verb when something is in reach ('" + talk +
+                   "') and says NOTHING IN REACH when it is not ('" + empty + "')";
         }
 
         private static string CheckReceiptIsSilentOnACleanDay()

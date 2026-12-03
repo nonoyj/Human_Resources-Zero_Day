@@ -27,8 +27,9 @@ namespace HRZeroDay.Tests
             r.Add(TheWalkBuildsTheSameBuildingTheRulesDeal());
             r.Add(ThePlateDBusinessIsAD());
             r.Add(TheWalkerIsAPersonAgainstTheArt());
-            r.Add(TheCameraFollowsWithoutInventingARoom());
+            r.Add(TheCameraIsTheThingThatMoves());
             r.Add(TheLegendNamesKeysThatExist());
+            r.Add(SomebodyIsStandingOnTheFloor());
             return r;
         }
 
@@ -259,8 +260,10 @@ namespace HRZeroDay.Tests
                 for (int i = 0; i < keys.Count; i++)
                 {
                     True(s.FloorKeys[i] == keys[i], "floor " + i + " is '" + s.FloorKeys[i] + "', Sweep says '" + keys[i] + "'");
-                    True(s.Floors[i].BackgroundKey == "sweep/sweep_" + keys[i] + "_480x270",
-                         "floor " + i + " points at '" + s.Floors[i].BackgroundKey + "'");
+                    // the room's OWN width, not a fixed 480: the wide floors are 960 and the lift car is 480,
+                    // and a key that names the wrong width points at art that is not there (v130.72, BUG-249).
+                    True(s.Floors[i].BackgroundKey == "sweep/sweep_" + keys[i] + "_" + s.Floors[i].RoomW + "x270",
+                         "floor " + i + " points at '" + s.Floors[i].BackgroundKey + "' for a " + s.Floors[i].RoomW + " px room");
                 }
             }
             return "PASS  the walk builds exactly the floors Sweep deals, at every corruption level, with the right art";
@@ -324,38 +327,81 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// THE CAMERA FOLLOWS (v130.71). His reading of the design: *"I thought our idea is that the camera is the
-        /// one that moves"*. The room is 480 px and fully on screen, so a camera cannot pan to anything -- what it
-        /// CAN do is keep the walker out of the outer margin and slide the room under them. This gate holds the
-        /// line between those two: the walker is always on screen, the room is never scrolled past its own width,
-        /// and standing in the middle of the floor offsets nothing at all.
+        /// THE CAMERA IS THE THING THAT MOVES (v130.72, BUG-249). His words, twice:
+        ///
+        ///   "I thought our idea is that the camera is the one that moves ... I thought our player could walk
+        ///    and look around."   "I said it should be the player's camera that's supposed to move, not a
+        ///    character on the screen."
+        ///
+        /// v130.71 answered that with a nudge across a room exactly as wide as the screen, and he rejected it, so
+        /// this gate asserts the property he actually described, in numbers:
+        ///
+        ///   1. every floor he can walk is WIDER THAN THE SCREEN -- a camera with nothing to travel over is not a
+        ///      camera, it is a caption;
+        ///   2. the view's window travels, and travels BOTH ways;
+        ///   3. while the view is travelling, THE PERSON DOES NOT MOVE ON SCREEN: screen x holds still and world x
+        ///      changes. That is the whole difference between a camera and a sprite sliding about;
+        ///   4. at a wall the clamp takes over, so the window never shows anything outside the art.
         /// </summary>
-        private static string TheCameraFollowsWithoutInventingARoom()
+        private static string TheCameraIsTheThingThatMoves()
         {
             var s = Build(4, 6);
-            s.Climb(1);
-            int maxOffset = 0;
-            int steps = 0;
-            while (steps++ < 200)
-            {
-                True(s.ScreenX >= 0 && s.ScreenX <= WalkState.CameraW,
-                     "the walker is off screen at x " + s.ScreenX + " (world " + s.X + ")");
-                True(s.ScreenX <= WalkState.CameraW - 1, "the walker's x reached the page edge: " + s.ScreenX);
-                if (s.CameraOffset > maxOffset) maxOffset = s.CameraOffset;
-                True(s.CameraOffset >= 0, "the camera offset went negative: " + s.CameraOffset);
-                True(s.CameraOffset <= s.Here.MaxX, "the room slid " + s.CameraOffset + " px past its own wall");
-                if (!s.Step(WalkFace.Right)) break;
-            }
-            True(maxOffset > 0, "walking the whole corridor never moved the camera -- it is not following anything");
-            // and in the middle of a floor, nothing slides: a camera that drifts on a still walker is nausea
-            var mid = Build(4, 6);
-            mid.Climb(1);
-            for (int i = 0; i < 8; i++) mid.Step(WalkFace.Right);
-            True(mid.CameraOffset == 0, "the room slid " + mid.CameraOffset + " px while the walker was centred");
-            True(mid.ScreenX == mid.X, "with no offset the walker's screen x (" + mid.ScreenX + ") is not its world x");
-            return "PASS  the camera follows to " + maxOffset + " px and holds still while the walker is centred; the room never scrolls past its wall";
-        }
+            s.Climb(1);                                   // the corridor, off your own floor
+            True(s.Here.RoomW > WalkState.ScreenW,
+                 "the corridor is " + s.Here.RoomW + " px and the screen is " + WalkState.ScreenW +
+                 ": a whole floor fits the screen, so there is nothing for a camera to travel over");
+            True(s.CameraTravel > 0, "the camera has nowhere to go on the corridor");
 
+            // ---- 3. walk right: the window moves, the person stays put on screen
+            // Start counting only once the window is OFF the near wall. While the clamp holds the window at 0
+            // the walker must walk toward the screen's edge -- that is the clamp doing its job, and a gate that
+            // counted those steps would be demanding the room scroll past its own wall.
+            while (s.CameraX == 0 && s.Step(WalkFace.Right)) { }
+            int startCam = s.CameraX;
+            int startScreen = s.ScreenX;
+            int heldStill = 0, movedView = 0;
+            for (int i = 0; i < 40 && s.Step(WalkFace.Right); i++)
+            {
+                if (s.CameraX != startCam) movedView++;
+                // ...and only while the window is free of BOTH clamps. Past the far clamp the walker is meant to
+                // walk the last 220 px to the screen's edge, because the art has ended and the camera must not
+                // show what is outside it. Asserting there would be demanding the impossible.
+                if (s.CameraX > 0 && s.CameraX < s.CameraTravel)
+                {
+                True(s.ScreenX == startScreen,
+                     "step " + i + " put the walker at screen x " + s.ScreenX + " instead of holding " + startScreen +
+                     ": that is the sprite sliding across a still screen, which is the fault he reported");
+                heldStill++;
+                }
+            }
+            True(movedView > 10, "walking right moved the camera only " + movedView + " times in 40 steps");
+            True(heldStill > 10, "the walker slid across a still screen (" + heldStill +
+                                 " of 40 steps held the screen x): that is the sprite-moving fault he reported");
+
+            // ---- 2. and it travels the other way
+            int rightCam = s.CameraX;
+            for (int i = 0; i < 40; i++) s.Step(WalkFace.Left);
+            True(s.CameraX < rightCam, "the camera did not travel back left (" + rightCam + " -> " + s.CameraX + ")");
+
+            // ---- 4. the clamp: the window is always inside the art, and it does reach both ends
+            for (int i = 0; i < 400; i++) s.Step(WalkFace.Right);
+            True(s.CameraX == s.CameraTravel,
+                 "at the far wall the window stopped at " + s.CameraX + " of " + s.CameraTravel);
+            True(s.ScreenX >= 0 && s.ScreenX < WalkState.ScreenW,
+                 "at the far wall the walker is off screen at " + s.ScreenX);
+            for (int i = 0; i < 400; i++) s.Step(WalkFace.Left);
+            True(s.CameraX == 0, "at the near wall the window is at " + s.CameraX + ", not 0");
+
+            // ---- the one-screen room is honest about being one screen (the lift car)
+            var lift = new WalkState();
+            var keys = new List<string> { "desk", "lift" };
+            lift.Build(keys, null, null);
+            lift.Climb(1);
+            True(lift.Here.RoomW == WalkState.ScreenW, "the lift car is " + lift.Here.RoomW + " px, not one screen");
+            True(lift.CameraTravel == 0, "the lift car claims a camera travel of " + lift.CameraTravel);
+            return "PASS  the camera travels " + s.CameraTravel + " px across the corridor, both ways, holding the walker " +
+                   "still on screen for " + heldStill + " of 40 steps, and stops at both walls";
+        }
 
         /// <summary>
         /// THE STRIP'S LEGEND NAMES KEYS THAT EXIST (v130.71, BUG-246).
@@ -367,13 +413,72 @@ namespace HRZeroDay.Tests
         /// reads the printed line and requires every bracketed key in it to be one the walk's own rule answers,
         /// and it requires the legend to name the exit. A legend is a promise; this is the promise being read back.
         /// </summary>
+
+        /// <summary>
+        /// SOMEONE IS STANDING ON THE FLOOR (v130.72, BUG-250). His words: "There's also no alerts, nor one person
+        /// standing on the floor."
+        ///
+        /// The rules placed people on every floor above his and nothing drew them, so the player was told they
+        /// were in reach of somebody who was not on the screen. This gate PAINTS: it draws the anchor layer into a
+        /// buffer exactly as the view does and requires ink where the rules put a person, at the floor row, and
+        /// requires that ink to MOVE when the camera moves and to DISAPPEAR when the camera looks elsewhere.
+        /// </summary>
+        private static string SomebodyIsStandingOnTheFloor()
+        {
+            var s = Build(4, 6);
+            s.Climb(1);
+            var floor = s.Here;
+            WalkAnchor person = null;
+            for (int i = 0; i < floor.Anchors.Count; i++)
+                if (floor.Anchors[i].Kind == WalkAnchorKind.Person) { person = floor.Anchors[i]; break; }
+            True(person != null, "the corridor above the desk has nobody on it to draw");
+
+            int W = WalkState.ScreenW, H = 270;
+            var ink = new UnityEngine.Color32(169, 199, 228, 255);
+            var dim = new UnityEngine.Color32(43, 58, 77, 255);
+            var warm = new UnityEngine.Color32(255, 209, 102, 255);
+            var cold = new UnityEngine.Color32(11, 14, 19, 255);
+
+            // ---- 1. with the camera on them, there is ink standing on the floor at their x
+            int camX = person.X - W / 2;
+            var buf = new UnityEngine.Color32[W * H];
+            int drawn = HRZeroDay.Game.Interaction.SweepPeople.Draw(buf, W, H, floor, camX, ink, dim, warm, cold);
+            True(drawn > 1, "the anchor layer drew " + drawn + " thing(s) on a floor with " + floor.Anchors.Count);
+
+            int sx = person.X - camX;
+            int columnInk = 0;
+            for (int y = 0; y < H; y++)
+                for (int x = sx - 8; x <= sx + 8; x++)
+                    if (x >= 0 && x < W && buf[y * W + x].a != 0) columnInk++;
+            True(columnInk > 200, "a person is at x " + person.X + " and only " + columnInk + " px were painted there");
+
+            // ---- 2. their feet are on the floor, not floating and not buried
+            int lowest = -1;
+            for (int y = H - 1; y >= 0; y--)
+                for (int x = sx - 8; x <= sx + 8; x++)
+                    if (x >= 0 && x < W && buf[y * W + x].a != 0 && lowest < 0) lowest = y;
+            True(lowest == WalkState.FloorRow - 1 || lowest == WalkState.FloorRow,
+                 "the person's feet are on row " + lowest + ", and the floor is row " + WalkState.FloorRow);
+
+            // ---- 3. and when the camera looks elsewhere, they are off screen rather than clamped into the wall
+            var away = new UnityEngine.Color32[W * H];
+            int drawnAway = HRZeroDay.Game.Interaction.SweepPeople.Draw(away, W, H, floor, floor.RoomW - W, ink, dim, warm, cold);
+            int atWall = 0;
+            for (int y = 0; y < H; y++)
+                if (away[y * W].a != 0) atWall++;
+            True(atWall == 0, "with the camera at the far wall " + atWall + " rows have ink in column 0: somebody was clamped into the wall");
+            return "PASS  " + drawn + " thing(s) drawn on the corridor, the person at x " + person.X + " stands with their feet on row " +
+                   WalkState.FloorRow + ", and nobody is clamped into a wall (" + drawnAway + " drawn at the far wall)";
+        }
+
+
         private static string TheLegendNamesKeysThatExist()
         {
             string legend = SweepScript.HintLine();
             True(legend.Length > 0, "the walk prints no key legend at all");
             // every bracketed token must be a key the router answers: A, D, LEFT, RIGHT, W, UP, S, DOWN, SPACE,
             // ENTER, X or ESC. Anything else is a promise with no code behind it.
-            var allowed = new List<string> { "A", "D", "LEFT", "RIGHT", "W", "UP", "S", "DOWN", "SPACE", "ENTER", "X", "ESC" };
+            var allowed = new List<string> { "A", "D", "LEFT", "RIGHT", "W", "UP", "S", "DOWN", "SPACE", "ENTER", "X", "ESC", "TAB" };
             int at = 0;
             int keys = 0;
             while ((at = legend.IndexOf('[', at)) >= 0)

@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="DumpWalk.cs" />
     <Compile Include="CornerPlateTests.cs" />
     <Compile Include="PagePadTests.cs" />
     <Compile Include="ManifestBridgeTests.cs" />

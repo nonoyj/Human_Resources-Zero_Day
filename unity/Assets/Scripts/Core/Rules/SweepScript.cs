@@ -227,12 +227,53 @@ namespace HRZeroDay.Core.Rules
             }
         }
 
-        /// <summary>The key strip line: the only non-diegetic UI in the game (docs/16 section 6).</summary>
+        /// <summary>
+        /// THE STRIP'S TOP ROW: WHERE YOU ARE, AND WHAT SPACE WOULD DO IF YOU PRESSED IT NOW (v130.72, BUG-251).
+        ///
+        /// It used to read `[WALK 1/4]   [SPACE] WALK ON`, and he pressed SPACE and reported "space still does not
+        /// work" -- twice, across two rounds. He was right both times, and not because the key was unbound: SPACE
+        /// does what is IN REACH (talk, watch, take the lift, go down, leave), and when nothing is in reach it
+        /// correctly does nothing. The strip never said that. A key that is silent at the place you are standing
+        /// is indistinguishable from a broken key, and the player is the last person who should have to work out
+        /// which one it is.
+        ///
+        /// So the top row now names the verb BEFORE the press. `verb` comes from the rules
+        /// (`WalkAnchor.Verb` -- TALK / WATCH / TAKE THE LIFT / GO DOWN / OUT THE FIRE DOOR); when nothing is in
+        /// reach it says so in words instead of promising a page turn that no longer exists.
+        /// </summary>
+        public static string KeyLine(int index, int count, string verb)
+        {
+            string where = "[WALK " + (index + 1) + "/" + count + "]";
+            if (!string.IsNullOrEmpty(verb)) return where + "   [SPACE] " + verb;
+            return where + "   NOTHING IN REACH - WALK TO SOMETHING";
+        }
+
+        /// <summary>Kept for the layout gates that only need the row to exist at a size.</summary>
         public static string KeyLine(SweepPage page, int index, int count)
         {
-            bool last = page != null && page.IsLast;
-            string keys = last ? "[SPACE] CLOCK OUT" : "[SPACE] WALK ON";
-            return "[WALK " + (index + 1) + "/" + count + "]   " + keys;
+            return KeyLine(index, count, page != null && page.IsLast ? "CLOCK OUT" : null);
+        }
+
+        /// <summary>
+        /// THE BOARD, IN WORDS, ON THE STRIP (v130.72, BUG-252).
+        ///
+        /// He walked a floor and said "there's also no alerts". TAB opens the ALERTS panel at the desk and did
+        /// nothing at all on the walk, because the walk swallows every key before the desk sees it -- deliberately,
+        /// so a page turn cannot advance the day. The cost of that decision was a screen where the security state
+        /// could not be read, on the one screen where the security state is the whole point of being there.
+        ///
+        /// The fix is the smallest one that keeps the walk's rule intact: TAB does not open a panel over the page
+        /// (a second painter over a composed page is how two coordinate spaces get invented), it PRINTS the board
+        /// on the strip, in the board's own words, and returns. The strip has two rows of 46 cells; this returns
+        /// one line that is measured against that, not hoped into it.
+        /// </summary>
+        public static string BoardLine(string headline, int alerts)
+        {
+            string s = string.IsNullOrEmpty(headline) ? "SECURITY UNKNOWN" : headline.Trim();
+            if (alerts > 0) s += "  " + alerts + (alerts == 1 ? " ALERT" : " ALERTS");
+            const int Max = 46;
+            if (s.Length > Max) s = s.Substring(0, Max);
+            return s;
         }
 
         /// <summary>
@@ -255,7 +296,11 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static string HintLine()
         {
-            return "[A][D] WALK  [UP] LIFT  [X] CLOCK OUT";
+            // v130.72: [TAB] BOARD is on this line because he pressed TAB during the walk and got nothing --
+            // the ALERTS board was unreachable from the one screen where the security state is the reason you
+            // are walking. Every key printed here is driven by a branch in GameInputRouter and read back by
+            // WalkTests.TheLegendNamesKeysThatExist.
+            return "[A][D] WALK  [UP] ACT  [TAB] BOARD  [X] OUT";
         }
 
         /// <summary>

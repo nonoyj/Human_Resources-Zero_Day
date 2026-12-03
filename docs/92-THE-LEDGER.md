@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.71 -- 2026-11-25.
+**Last updated:** v130.72 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,44 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.72 -- THE SCREEN IS A WINDOW, AND THERE ARE PEOPLE ON THE FLOOR
+
+**He installed v130.71, ran it, and said the same thing a third time.** Three complaints, and the first one is
+the one that matters: he was right in v130.70, right in v130.71, and right again now.
+
+> "The walk seems wrong, only a character moving left to right in the screen and changing text when w is clicked.
+> Space still does not work. I said it should be the player's camera that's supposed to move, not a character on
+> the screen. There's also no alerts, nor one person standing on the floor."
+
+**ROOT CAUSE OF ALL THREE, AND IT WAS IN THE ART.** Every sweep floor is 480x270 and the screen is 480x270, so a
+whole floor was already on screen. There was nothing for a camera to travel across. v130.71 "solved" that by
+sliding a one-screen painting under a one-screen window -- a nudge he could see through immediately, correctly.
+
+| what he said | the measurement | what changed |
+|---|---|---|
+| *"only a character moving left to right"* / *"it should be the player's camera that's supposed to move"* | the corridor is **480 px and the screen is 480 px**: camera travel = **0** | the floors are **960 px** (`make_sweep_wide.py`), the screen is a **window** into them, and the camera centres the player: **480 px of travel** on the corridor, both ways. The walker holds screen x through **39 of 40 steps** while world x changes -- that is the difference between a camera and a sprite sliding. |
+| *"space still does not work"* | SPACE was **bound both rounds**. It performs what is IN REACH; with nothing in reach it correctly did nothing, and the strip said `[SPACE] WALK ON` -- a promise of a page turn that no longer existed | the wait is over: the strip's top row now names the verb before the press -- `[SPACE] TALK`, `[SPACE] TAKE THE LIFT`, `[SPACE] GO DOWN` -- and when there is nothing in reach it says `NOTHING IN REACH - WALK TO SOMETHING`. The old `WALK ON` cannot come back: a gate fails on the string. |
+| *"there's also no ... one person standing on the floor"* | `WalkState` placed people, lifts, stairs and doors on every floor; **nothing drew them.** The player was told they were in reach of somebody who was not on the screen | `SweepPeople` paints every anchor through the camera, at the player's own height (**96 px, the same as the walker**), feet on row **217**, with a machine's only tell a lit eye-strip. A gate paints the layer and measures the ink. |
+| *"no alerts"* | TAB opens the ALERTS board at the desk and did **nothing** on the walk, because the walk swallows every key first | `[TAB] BOARD` prints the security line and the day's alert count **on the strip** -- the smallest fix that keeps the walk's own rule intact, with no second painter over the composed page. |
+
+**The render settles it, because it is the game's own painter.** `dotnet run --project tools/CoreTests -- --dump-walk
+out.png corridor 180` calls `SweepPageComposer`, `SweepPeople` and `SweepScript` -- the same three things
+`SweepView` calls at runtime -- and writes the buffer. Two people at x 180 and x 420 in the window, a machine
+between them, doors and the floor band exactly where the art puts them.
+
+**Five gates, one per fault, each proven able to fail:**
+- `TheCameraIsTheThingThatMoves` -- requires every floor to be wider than the screen, the view to travel both ways,
+  screen x to hold still while it travels, and the window to stop at both walls. It failed twice while being
+  written, both times because MY setup was wrong (I counted steps at the wall, where the clamp is meant to let the
+  walker approach the screen edge) -- the gate was corrected to the property, never the property to the gate.
+- `SomebodyIsStandingOnTheFloor` -- paints the anchor layer and requires ink at the rules' x, feet on row 217, and
+  **no ink clamped into column 0** when the camera looks elsewhere.
+- `CheckKeyLineFollowsThePage` -- rewritten. It used to assert `WALK ON`, i.e. it was guarding the lie he pressed.
+- `TheLegendNamesKeysThatExist` -- now also requires `[TAB]`.
+- `TheHeadlineFitsThePanelInPixels` -- unchanged, still green.
+
+**426 -> 430 gates PASS.**
 
 ### v130.71 -- FIXING WHAT HE ACTUALLY SAW (four bugs, all mine, all measured)
 

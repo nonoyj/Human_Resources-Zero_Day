@@ -70,7 +70,17 @@ namespace HRZeroDay.Core.Rules
     public sealed class WalkFloor
     {
         public string FloorKey;              // desk / corridor / database / server / lift
-        public string BackgroundKey;         // Resources/Art/Kit/sweep/sweep_<key>_480x270
+        public string BackgroundKey;         // Resources/Art/Kit/sweep/sweep_<key>_<RoomW>x270
+        /// <summary>
+        /// HOW WIDE THIS FLOOR IS IN PIXELS -- and it is WIDER THAN THE SCREEN (v130.72, BUG-249).
+        ///
+        /// This is the number that was missing, and its absence is why he said the walk "has a character on the
+        /// screen" instead of a camera: every room was 480 px and the screen is 480 px, so a whole floor fitted
+        /// and a camera had nothing to travel over. The floors are 960 now -- two screens -- and the screen is a
+        /// WINDOW into them. The lift is the one exception and it is 480 on purpose: a lift car IS one screen,
+        /// and pretending otherwise would be a corridor painted to look like a lift.
+        /// </summary>
+        public int RoomW = 480;   // one screen by default; the wide floors set 960 in Build()
         public int StartX;
         public int MinX, MaxX;               // the walkable span: the wall to the wall, measured in the art
         public readonly List<WalkAnchor> Anchors = new List<WalkAnchor>();
@@ -119,38 +129,63 @@ namespace HRZeroDay.Core.Rules
         public const int StepPx = 12;
 
         /// <summary>
-        /// THE CAMERA (v130.71). His question, and he was right to ask: *"I thought our idea is that the camera is
-        /// the one that moves"*. The room is 480 px wide and the walker is 64 px across at 4x, which means a whole
-        /// floor IS on screen -- so there is nothing for a camera to pan to, and a camera that panned anyway would
-        /// be scrolling a static 480 px painting past itself.
+        /// THE SCREEN IS A WINDOW INTO THE FLOOR (v130.72, BUG-249). This is the fix for the thing he asked for
+        /// three times and that v130.71 answered with a nudge:
         ///
-        /// What a camera CAN honestly do here, and now does: follow. The walker is kept out of the outer margin of
-        /// the room, and the ROOM is offset under a fixed camera when the walker would otherwise walk into that
-        /// margin. That is the same instinct he described -- the world moving past the player -- done with the art
-        /// we have instead of pretending we have a wider corridor than we drew.
+        ///   "I thought our idea is that the camera is the one that moves ... I thought our player could walk
+        ///    and look around."   "I said it should be the player's camera that's supposed to move, not a
+        ///    character on the screen."
+        ///
+        /// A camera needs somewhere to travel. The old floors were 480 px and the screen is 480 px, so there was
+        /// nowhere -- and no amount of code can pan a painting that is exactly as wide as its own frame. The
+        /// floors are 960 px now (`make_sweep_wide.py`), so:
+        ///
+        ///     CameraX  = clamp(X - ScreenW/2, 0, RoomW - ScreenW)
+        ///     ScreenX  = X - CameraX
+        ///
+        /// The camera CENTRES the player and is clamped to the room, which is the standard follow used by every
+        /// side-on game since the genre existed [1]. While the player is away from both walls, X changes and
+        /// ScreenX stays put: the room moves under them, exactly as he described. At a wall the clamp takes over
+        /// and the player walks toward the edge of the screen instead, which is what stops a camera showing the
+        /// black outside the art.
+        ///
+        /// Deliberately NOT eased. A walk in this game is discrete steps on a repaint-per-step view, and a
+        /// smooth camera that lands between pixels makes pixel art shimmer [2]. Whole-pixel snapping is the
+        /// correct choice here, not a compromise.
+        ///
+        /// [1] dead zone / follow / clamp: the three-part rig in every 2D camera reference.
+        /// [2] pixel-art cameras must snap to the pixel grid or render at native resolution.
         /// </summary>
-        public const int CameraW = 480;
-        /// <summary>How far from the screen's edge the walker may get before the room slides under them.</summary>
-        public const int CameraMargin = 96;
+        public const int ScreenW = 480;
 
-        /// <summary>
-        /// WHERE THE WALKER IS DRAWN: the walker in canvas px minus the room's own offset. When the room fits the
-        /// screen and the walker is inside the margin, this is exactly `X`.
-        /// </summary>
-        public int CameraOffset
+        /// <summary>How far this floor's window has travelled from its left wall. 0 at the left end.</summary>
+        public int CameraX
         {
             get
             {
                 var f = Here;
                 if (f == null) return 0;
-                int screenX = X;
-                if (screenX > CameraW - CameraMargin) return screenX - (CameraW - CameraMargin);
-                return 0;
+                int travel = f.RoomW - ScreenW;
+                if (travel <= 0) return 0;                       // a one-screen room (the lift) never pans
+                int want = X - ScreenW / 2;
+                if (want < 0) want = 0;
+                if (want > travel) want = travel;
+                return want;
             }
         }
 
-        /// <summary>The walker's x as the player sees it, after the room has slid under them.</summary>
-        public int ScreenX { get { return X - CameraOffset; } }
+        /// <summary>How far the camera CAN travel on this floor: 0 on the lift, 480 in the corridor.</summary>
+        public int CameraTravel { get { var f = Here; return f == null ? 0 : Math.Max(0, f.RoomW - ScreenW); } }
+
+        /// <summary>The walker's x as the player sees it, after the camera has taken its window.</summary>
+        public int ScreenX { get { return X - CameraX; } }
+
+        /// <summary>
+        /// WHERE THE WINDOW IS, for a painter that needs to know before it draws: the camera's x on this floor,
+        /// clamped so the window is always inside the art. Same number as `CameraX`; named for the view.
+        /// </summary>
+        public int CameraOrigin { get { return CameraX; } }
+
         /// <summary>How long a walked step takes to animate. Walking is the player's pace, not the game's clock.</summary>
         public const float StepSeconds = 0.09f;
 
@@ -193,11 +228,32 @@ namespace HRZeroDay.Core.Rules
                 f.BackgroundKey = "sweep/sweep_" + key + "_480x270";
                 // THE WALKABLE SPAN, per room, measured in the shipped art: the desk room is yours and is
                 // short; the corridor and the two machine rooms run the full width behind their side walls.
+                // THE SPANS ARE THE ART'S, and the art is 960 wide now except the lift car. The near wall is
+                // 20 px in (the skirting line), the far wall 940 -- the window's own margin at each end.
+                // The RESOURCE KEY is written out in full per floor rather than assembled from the width,
+                // because `tools/check_ghosts.py` reads this file to decide which shipped sprites are drawn and
+                // which are ghosts. An assembled key looks to that gate like nothing names the file, and the build
+                // fails on art that is very much in use. A literal cannot be misread.
                 switch (key)
                 {
-                    case "desk":     f.MinX = 24; f.MaxX = 356; f.StartX = 40; break;
-                    case "corridor": f.MinX = 20; f.MaxX = 460; f.StartX = 32; break;
-                    default:         f.MinX = 20; f.MaxX = 460; f.StartX = 28; break;
+                    case "desk":
+                        f.RoomW = 960; f.MinX = 24; f.MaxX = 936; f.StartX = 40;
+                        f.BackgroundKey = "sweep/sweep_desk_960x270"; break;
+                    case "lift":
+                        f.RoomW = 480; f.MinX = 20; f.MaxX = 460; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_lift_480x270"; break;
+                    case "corridor":
+                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 32;
+                        f.BackgroundKey = "sweep/sweep_corridor_960x270"; break;
+                    case "database":
+                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_database_960x270"; break;
+                    case "server":
+                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_server_960x270"; break;
+                    default:
+                        f.RoomW = 960; f.MinX = 20; f.MaxX = 940; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_corridor_960x270"; break;
                 }
                 if (i > 0) f.StartX = f.MinX;              // you arrive at the near wall, not in the middle
                 _floors.Add(f);

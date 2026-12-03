@@ -306,6 +306,26 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
+        /// READ THE BOARD (v130.72, BUG-252). The strip prints the security line for a few seconds. Null-safe at
+        /// every step: a missing session prints that the board is unreadable rather than printing nothing.
+        /// </summary>
+        public void ReadBoard()
+        {
+            if (!IsOpen) return;
+            string headline = "SECURITY UNREADABLE";
+            int alerts = 0;
+            if (_game != null)
+            {
+                var m = _game.SecurityPanelModel();
+                if (m != null) { headline = m.Headline; alerts = m.Alerts == null ? 0 : m.Alerts.Count; }
+            }
+            _said = Core.Rules.SweepScript.BoardLine(headline, alerts);
+            _saidFor = 0f;
+            if (_game != null) _game.CuePage();
+            RepaintHere();
+        }
+
+        /// <summary>
         /// LOOK AROUND (his question). The room is 480 px wide and the whole floor is already on screen, so a
         /// "look" here is the walker turning -- the strip says which shoulder the player is looking over, and the
         /// walker sprite is mirrored. What it does NOT do is move the player, which is what makes it a look.
@@ -400,15 +420,30 @@ namespace HRZeroDay.Game.Interaction
                 bandColours.Add("textdim");
             }
 
-            // THE ROOM SLIDES UNDER THE WALKER (v130.71). `CameraOffset` is the rule's, not the painter's: the page
-            // art is drawn shifted left by that many pixels, and the caption and strip are drawn AFTER it on top,
-            // so the words never slide with the room.
-            int camX = _place != null ? _place.CameraOffset : 0;
-            var artPixels = ArtToRaster(art, W, H, void_);
+            // THE SCREEN IS A WINDOW INTO THE FLOOR (v130.72, BUG-249). `CameraOrigin` is the rule's number, not
+            // the painter's: the page samples its 480 px out of the room at that x, so walking moves the WINDOW
+            // and the walker holds the centre of the screen. The caption band and key strip are drawn AFTER the
+            // sample, so the words are never dragged along by the camera.
+            int camX = _place != null ? _place.CameraOrigin : 0;
+            var artPixels = ArtToRaster(art, W, H, void_, camX);
 
             var buf = SweepPageComposer.Compose(artPixels, W, H, bandLines, bandColours,
                                                 null, SweepScript.StripTop, _glyphs, void_, line_);
-            if (camX > 0) SlideRows(buf, W, H, camX, void_);
+
+            // WHO IS STANDING IN THE ROOM (v130.72, BUG-250). "There's also no ... one person standing on the
+            // floor." The rules placed people on every floor above yours and nothing drew them, so the player was
+            // told they were in reach of somebody who was not on the screen. Painted over the room and under the
+            // caption band, at the room's own floor row, through the camera's window.
+            if (_place != null && _place.Here != null)
+            {
+                int people = SweepPeople.Draw(buf, W, H, _place.Here, camX,
+                                              Colour("text", new Color32(169, 199, 228, 255)),
+                                              Colour("textdim", new Color32(43, 58, 77, 255)),
+                                              Colour("warn", new Color32(255, 209, 102, 255)),
+                                              Colour("void", new Color32(11, 14, 19, 255)));
+                if (people > 0 && _place.Here.Anchors.Count > 0)
+                    Debug.Log("SweepView: floor '" + _place.FloorKey + "' has " + people + " thing(s) drawn on it");
+            }
 
             // ---- the strip: two rows Core publishes, painted into the page buffer ----------------------
             // Line 1: the page prompt (signal ink -- the only UI on the page).
@@ -418,7 +453,9 @@ namespace HRZeroDay.Game.Interaction
             // "YOU WATCH <NAME> FOR A WHILE". Without it, talking to somebody in the corridor and pressing ACTION on
             // a wall are the same experience, which is how a control reads as broken.
             string second = _said != null ? _said : SweepScript.HintLine();
-            var keyRows = SweepScript.StripRows(SweepScript.KeyLine(page, _index, _pages.Count), second);
+            // the verb the ACTION key would perform from where the player is standing, or null (v130.72)
+            string inReach = _place != null && _place.InReach != null ? _place.InReach.Verb : null;
+            var keyRows = SweepScript.StripRows(SweepScript.KeyLine(_index, _pages.Count, inReach), second);
             int stripInk = SweepPageComposer.ComposeStrip(buf, W, H, keyRows, _glyphs, void_, line_,
                                                           SweepScript.StripTop);
             if (stripInk == 0)
@@ -447,27 +484,13 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
-        /// SLIDE THE ROOM LEFT BY `camX` PIXELS (v130.71).
+        /// THE FLOOR ART AS A TOP-DOWN RASTER, SAMPLED THROUGH THE CAMERA (v130.72, BUG-249).
         ///
-        /// Only the ROOM slides: this runs on the composed buffer BEFORE the caption band and the key strip are
-        /// painted, so the walk's words stay still while the corridor moves under the player. The rows below the
-        /// caption band are refilled with the page's own void first, so the left edge never shows the last column
-        /// of the room wrapped around.
+        /// `camX` is how far the window has travelled into the room. The page is always W x H (one screen); the
+        /// room can be wider, so this copies columns camX..camX+W-1 instead of 0..W-1. That single offset is the
+        /// whole camera: there is no second texture, no scrolling layer and no second coordinate space.
         /// </summary>
-        private static void SlideRows(Color32[] buf, int w, int h, int camX, Color32 fill)
-        {
-            if (buf == null || camX <= 0 || camX >= w) return;
-            int last = SweepScript.StripTop - 1;      // everything above the key strip may slide
-            for (int y = 0; y < last && y < h; y++)
-            {
-                int row = y * w;
-                for (int x = 0; x < w; x++)
-                    buf[row + x] = (x + camX < w) ? buf[row + x + camX] : fill;
-            }
-        }
-
-        /// <summary>The floor art as a top-down raster. Null on failure -- the composer fills the page.</summary>
-        private static Color32[] ArtToRaster(Sprite art, int W, int H, Color32 fill)
+        private static Color32[] ArtToRaster(Sprite art, int W, int H, Color32 fill, int camX = 0)
         {
             if (art == null || art.texture == null) return null;
             var tex = art.texture;
@@ -486,11 +509,15 @@ namespace HRZeroDay.Game.Interaction
                 var buf = new Color32[W * H];
                 for (int i = 0; i < buf.Length; i++) buf[i] = fill;
                 int copy = Mathf.Min(rh, H);
+                // the window: never past the room's right edge, so the page cannot show black packing
+                int maxCam = Mathf.Max(0, rw - W);
+                if (camX < 0) camX = 0;
+                if (camX > maxCam) camX = maxCam;
                 for (int y = 0; y < copy; y++)
                 {
-                    int srcRow = (ry + rh - 1 - y) * tw + rx;   // flip: PNG row y comes from the TOP
+                    int srcRow = (ry + rh - 1 - y) * tw + rx + camX;   // flip: PNG row y comes from the TOP
                     int dst = y * W;
-                    for (int x = 0; x < Mathf.Min(rw, W); x++) buf[dst + x] = px[srcRow + x];
+                    for (int x = 0; x < Mathf.Min(rw - camX, W); x++) buf[dst + x] = px[srcRow + x];
                 }
                 return buf;
             }

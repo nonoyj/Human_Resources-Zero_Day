@@ -6634,3 +6634,70 @@ character which does not match the screen art you made for the walk routine."*
 - **Prevention rule:** **when the art cannot do what the idea needs, say so with a measurement and build the
   nearest honest thing** -- do not ship a smaller version of the idea and call it the idea.
 
+## BUG-249 -- "I said it should be the player's camera that's supposed to move": the rooms were one screen wide
+
+**Found:** 2026-11-25, his third report of the same thing, after two rounds of me answering it badly.
+
+> *"The walk seems wrong, only a character moving left to right in the screen... I said it should be the player's
+> camera that's supposed to move, not a character on the screen."*
+
+- **What was wrong, and it was not the code:** every sweep room was **480x270** and the screen is **480x270**, so a
+  whole floor fitted the screen and the camera had **0 px** of travel. v130.71 tried to satisfy the request by
+  sliding that one-screen painting under a one-screen window. It was a nudge, and he could see it was a nudge.
+- **What fixed it:** the floors are **960 px -- two screens** (`tools/art/make_sweep_wide.py`, which CALLS
+  `make_sweep.py`'s own `Flat` painter and palette rather than inventing a second style). The screen is now a
+  WINDOW: `CameraX = clamp(X - ScreenW/2, 0, RoomW - ScreenW)`. Travel on the corridor: **480 px**, both ways.
+- **The property that makes it a camera and not a sprite:** while the window is free of both walls, walking moves
+  **world x** and holds **screen x**. The gate counts it: **39 of 40 steps** held the walker's screen position.
+- **The lift stays 480.** A lift car IS one screen wide. Pretending otherwise would be a corridor painted to look
+  like a lift, and the gate asserts the car's travel is exactly 0 so nobody "fixes" it later.
+- **Prevention rule:** *when the art cannot express the idea, the art is what has to change -- say so with the
+  measurement instead of shipping a smaller version of the idea.* Two rounds were spent coding around a canvas
+  that was simply too small.
+
+## BUG-250 -- nobody was standing on the floor, and nothing had ever drawn anybody
+
+**Found:** 2026-11-25, in the same message: *"There's also no ... one person standing on the floor."*
+
+- **What was wrong:** `WalkState.BuildAnchors` placed people, lifts, stairs and fire doors on every floor, and
+  `WalkAnchor.Verb` gave each one a word (TALK / WATCH / TAKE THE LIFT / GO DOWN). The strip printed that word when
+  the player reached them. **Nothing drew them.** The player was told they were in reach of somebody who was not on
+  the screen -- the same class of fault as a printed key that does not answer.
+- **What fixed it:** `SweepPeople`, a painter that reads `WalkFloor.Anchors` and draws each one through the camera
+  at **the player's own height (96 px)**, feet on row 217, with a machine's only tell a lit eye-strip.
+- **Second fault caught in my own first draft:** I drew people 60 px tall next to a 96 px player -- the "mini
+  character" fault again, just aimed at somebody else. The figure is now every dimension as a FRACTION of
+  `WalkState.WalkerDrawH`, so `WalkerScale` moves the whole cast together and the two cannot drift apart again.
+- **Prevention rule:** *a place you can talk to is a place you can see.* Any rule that gives an object a verb owes
+  the painter a shape, and a gate should paint the layer and measure the ink.
+
+## BUG-251 -- SPACE was bound both times, and silent; the strip promised a page that no longer existed
+
+**Found:** 2026-11-25, his second report: *"Space still does not work."* The second "still" is the tell: v130.71
+claimed to fix it and did not, because I diagnosed the wrong fault.
+
+- **What was wrong:** SPACE **was** bound, in both rounds. It performs whatever is IN REACH. Standing in an empty
+  corridor it correctly did nothing -- and the strip's top row read `[SPACE] WALK ON`, which promised a page turn
+  that no longer existed. He did the reasonable thing: pressed it, nothing happened, reported a dead key.
+- **What fixed it:** the top row names the verb **before** the press, from the rules' own vocabulary:
+  `[SPACE] TALK` / `[SPACE] TAKE THE LIFT` / `[SPACE] GO DOWN`, and `NOTHING IN REACH - WALK TO SOMETHING` when
+  there is nothing there. A key that is silent at the place you stand is indistinguishable from a broken key, and
+  the player is the last person who should have to work out which one it is.
+- **The gate that had to be rewritten:** `CheckKeyLineFollowsThePage` asserted `WALK ON` -- it was guarding the lie.
+  It now fails on `WALK ON` and requires the verb.
+- **Also removed:** the router cued a footstep for any unhandled key, i.e. a sound claiming the player moved when
+  they had not.
+
+## BUG-252 -- the ALERTS board could not be read from the one screen where it is the reason you are there
+
+**Found:** 2026-11-25, in the same message: *"There's also no alerts."*
+
+- **What was wrong:** TAB opens the ALERTS panel at the desk. On the walk, the walk swallows every key before the
+  desk sees it (deliberately, v130.21, so a page turn cannot advance the day). The cost of that decision was a
+  screen where the security state could not be read at all.
+- **What fixed it:** `[TAB] BOARD` prints the security line and the day's alert count **on the strip**. Not a panel
+  over the composed page -- a second painter over a composed page is how two coordinate spaces get invented, and
+  this project has already paid for that lesson twice.
+- **Prevention rule:** *if the walk takes a key away from the desk, the walk owes the player a way to see what that
+  key showed.*
+

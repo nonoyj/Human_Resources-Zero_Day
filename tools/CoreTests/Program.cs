@@ -16,6 +16,11 @@ internal static class Program
     private static int Main(string[] args)
     {
 
+        // RENDER THE WALK THROUGH THE GAME'S OWN PAINTERS (v130.72). Not a gate: a tool, so the answer to
+        // "what does the walk look like" is a file the painter produced rather than a drawing of my belief.
+        if (args.Length > 0 && args[0] == "--dump-walk")
+            return DumpWalk.Run(args);
+
         if (args.Length > 0 && int.TryParse(args[0], out int seeds))
             return Soak(seeds);
 

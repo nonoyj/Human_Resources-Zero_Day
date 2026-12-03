@@ -667,6 +667,17 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
+        /// READ THE BOARD, from the walk (v130.72, BUG-252). [TAB]. Prints the security line on the strip; it does
+        /// not open a panel, because a panel over a composed page is a second painter over the same pixels.
+        /// </summary>
+        public bool SweepReadBoard()
+        {
+            if (!ShowingSweep) return false;
+            Walk.ReadBoard();
+            return true;
+        }
+
+        /// <summary>
         /// CLOCK OUT: the walk's only exit (v130.71, BUG-246). [X] or ESC.
         ///
         /// Before this the walk had no keyboard exit at all: [X] printed a page cue over a page that stayed up, and

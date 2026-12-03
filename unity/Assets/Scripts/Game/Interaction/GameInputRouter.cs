@@ -420,9 +420,14 @@ namespace HRZeroDay.Game.Interaction
                 { game.SweepAct(); return; }
                 if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
                 { game.SweepStepBack(); return; }
+                // [TAB] READS THE BOARD WITHOUT LEAVING THE WALK (v130.72, BUG-252). It prints the security line
+                // on the strip instead of opening a panel over the page.
+                if (kb.tabKey.wasPressedThisFrame)
+                { game.SweepReadBoard(); return; }
                 if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
                 { game.SweepClockOut(); return; }
-                game.CueStep();
+                // ANY OTHER KEY IS SILENT ON PURPOSE (v130.72). This used to cue a footstep for a key that did
+                // nothing, which is a sound claiming the player moved when they did not.
                 return;
             }
 
