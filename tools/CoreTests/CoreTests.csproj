@@ -23,6 +23,13 @@
     <Compile Include="DaylightTests.cs" />
     <Compile Include="SweepTests.cs" />
     <Compile Include="PuzzleTests.cs" />
+    <Compile Include="WalkTests.cs" />
+    <!-- v130.70: the gate that proves the plate's D is a D reads the SHIPPED atlas, so the atlas is copied into
+         the test output rather than a copy of it being kept anywhere. A gate that reads a fixture agrees with the
+         fixture, not with the game. -->
+    <None Include="../../art/kit/fonts/monitor_font_5x7.json" Link="font_5x7.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <Compile Include="SweepScriptTests.cs" />
     <Compile Include="PageTransformTests.cs" />
     <Compile Include="TextLayoutTests.cs" />

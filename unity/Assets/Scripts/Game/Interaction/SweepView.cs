@@ -37,8 +37,21 @@ namespace HRZeroDay.Game.Interaction
         private List<SweepPage> _pages;
         private int _index;
 
+        // ---- v130.70 (A40): THE WALK IS A PLACE, NOT A DECK OF PAGES ----------------------------------
+        // `_place` is where the player is; `_said` is the last thing their own press answered, which is printed on
+        // the strip in place of the hint line for a few seconds. A press that says nothing is a press a player
+        // reports as broken, so every verb writes here.
+        private Core.Rules.WalkState _place;
+        private string _said;
+        private float _saidFor = -1f;
+        private const float SaidSeconds = 2.4f;
+
+        /// <summary>Where the player is standing. Never null once a walk has opened.</summary>
+        public Core.Rules.WalkState Place { get { return _place; } }
+
         private GameObject _root;
         private SpriteRenderer _background;
+        private SpriteRenderer _walkerLayer;
         private SpriteRenderer _fade;
         private IGlyphSource _glyphs;
         private int _cols;
@@ -77,6 +90,9 @@ namespace HRZeroDay.Game.Interaction
             // the room like a dropped shutter and the caption sat in the wrong half of its bar. A page is
             // a page: one texture, one draw, nothing to misalign.
             _background = NewLayer("Page", 180);
+            // THE WALKER (v130.70, A40): its own layer above the page and below the fade, so a step repaints one
+            // small sprite instead of compositing the whole room. Feet on the floor line; the rule owns the x.
+            _walkerLayer = NewLayer("Walker", 190);
             _fade = NewLayer("Fade", 210);          // a black card over everything while a page changes
             _fade.sprite = SolidSprite(new Color32(255, 255, 255, 255));
             _fade.color = new Color(0f, 0f, 0f, 0f);
@@ -138,6 +154,7 @@ namespace HRZeroDay.Game.Interaction
             _pages = SweepScript.Build(traces, corruption >= 0 ? Sweep.Floors(corruption) : null, corruption);
             if (_pages == null || _pages.Count == 0) return false;
             _index = 0;
+            BuildPlace(corruption);
             _root.SetActive(true);
             Show();
             if (_game != null) _game.CuePage();     // the shift's paperwork is picked up
@@ -149,10 +166,39 @@ namespace HRZeroDay.Game.Interaction
             if (_root != null) _root.SetActive(false);
         }
 
+        /// <summary>
+        /// PUT THE WALKER WHERE THE RULE SAYS IT IS (v130.70, A40).
+        ///
+        /// The y is the ART's business: `WalkState.FloorRow` is 226 because every shipped room's floor starts
+        /// there, and the sprite's 24 px of body stand on it. The x is the rule's, in canvas px, so a press of the
+        /// right arrow moves the walker exactly `StepPx` and nothing has to convert twice. The sprite is flipped by
+        /// its own localScale when the player faces left, which is the whole of the "look around" animation.
+        /// </summary>
+        private void PlaceWalker()
+        {
+            if (_walkerLayer == null || _place == null) return;
+            var sprite = WalkerSprite();
+            if (sprite == null) { _walkerLayer.enabled = false; return; }
+            if (_walkerLayer.sprite != sprite) _walkerLayer.sprite = sprite;
+            _walkerLayer.enabled = IsOpen;
+            float cx = _place.X;
+            float cy = Core.Rules.WalkState.FloorRow - Core.Rules.WalkState.WalkerH * 0.5f;
+            _walkerLayer.transform.localPosition = PageTransform.CanvasToWorld(cx, cy, Ppu);
+            float sx = _place.Face == Core.Rules.WalkFace.Left ? -1f : 1f;
+            _walkerLayer.transform.localScale = new Vector3(sx, 1f, 1f);
+        }
+
         private float _fadeT = -1f;   // <0 = no fade running
 
         private void Update()
         {
+            // the strip's answer line fades back to the hint
+            if (_saidFor >= 0f)
+            {
+                _saidFor += Time.unscaledDeltaTime;
+                if (_saidFor >= SaidSeconds) { _saidFor = -1f; _said = null; RepaintHere(); }
+            }
+            PlaceWalker();
             if (_fade == null) return;
             if (_fadeT >= 0f)
             {
@@ -177,6 +223,102 @@ namespace HRZeroDay.Game.Interaction
             if (_index + 1 < _pages.Count) { _index++; Show(); return; }
             Close();
             if (_game != null) _game.OnSweepFinished();
+        }
+
+        /// <summary>
+        /// BUILD WHERE THE PLAYER IS, from the SAME floor list and the SAME day the pages were built from.
+        ///
+        /// The people standing upstairs are the day's own roster, and a name is marked as a machine when the trace
+        /// list says that name hired one. That marking is the whole point of the WATCH verb: walking into somebody
+        /// is a second look at a face you already stamped, never a free verdict -- the rule only says what is
+        /// standing there, and the player still has to decide what it means.
+        /// </summary>
+        private void BuildPlace(int corruption)
+        {
+            var keys = new List<string>();
+            for (int i = 0; i < _pages.Count; i++) keys.Add(_pages[i].Floor);
+            // The roster comes from the CLOSED day (DeskBootstrap publishes it), because the walk may only put
+            // somebody in a corridor who was actually at the desk today. Missing data is not a reason to invent a
+            // person: with no roster the building simply has nobody in it, and the room still walks.
+            var names = _game != null ? _game.SweepRosterNames : null;
+            if (names == null) names = new List<string>();
+            var machines = _game != null ? _game.SweepRosterIsMachine : null;
+            if (machines == null) machines = new List<bool>();
+            _place = new Core.Rules.WalkState();
+            _place.Build(keys, names, machines);
+            _said = null;
+            _saidFor = -1f;
+        }
+
+        /// <summary>LEFT/RIGHT: one step. The page is repainted so the walker moves on screen, not just in the rule.</summary>
+        public bool StepWalker(int dir)
+        {
+            if (_place == null || _pages == null) return false;
+            var face = dir < 0 ? Core.Rules.WalkFace.Left : Core.Rules.WalkFace.Right;
+            if (!_place.Step(face)) return false;
+            KeepIndexWithPlace();
+            RepaintHere();
+            return true;
+        }
+
+        /// <summary>ACTION: talk, watch, take the lift, go down, out. Returns the kind, for the caller's cue.</summary>
+        public Core.Rules.WalkAnchorKind? ActHere()
+        {
+            if (_place == null) return null;
+            string said;
+            var kind = _place.Act(out said);
+            _said = said;
+            _saidFor = 0f;
+            if (kind == Core.Rules.WalkAnchorKind.Lift || kind == Core.Rules.WalkAnchorKind.Stairs)
+            {
+                KeepIndexWithPlace();
+                if (_game != null) _game.CueStep();
+            }
+            RepaintHere();
+            return kind;
+        }
+
+        /// <summary>
+        /// LOOK AROUND (his question). The room is 480 px wide and the whole floor is already on screen, so a
+        /// "look" here is the walker turning -- the strip says which shoulder the player is looking over, and the
+        /// walker sprite is mirrored. What it does NOT do is move the player, which is what makes it a look.
+        /// </summary>
+        public void LookAround(int dir)
+        {
+            if (_place == null) return;
+            _place.Look(dir < 0 ? Core.Rules.WalkFace.Left : Core.Rules.WalkFace.Right);
+            RepaintHere();
+        }
+
+        /// <summary>The floor index follows the place, so the caption and the room and the walker agree.</summary>
+        private void KeepIndexWithPlace()
+        {
+            if (_place == null) return;
+            if (_place.Floor >= 0 && _place.Floor < _pages.Count) _index = _place.Floor;
+        }
+
+        /// <summary>Repaint the current page -- the cheap path, no fade, because a step is not a page change.</summary>
+        private void RepaintHere()
+        {
+            if (_index < 0 || _pages == null || _index >= _pages.Count) return;
+            var sprite = Resources.Load<Sprite>("Art/Kit/" + _pages[_index].BackgroundKey);
+            if (sprite == null) return;
+            Repaint(_pages[_index], sprite);
+        }
+
+        /// <summary>The walker's own sprite, loaded once. Null when the art is missing -- reported, never guessed.</summary>
+        private Sprite _walker;
+
+        private Sprite WalkerSprite()
+        {
+            if (_walker == null)
+            {
+                _walker = Resources.Load<Sprite>("Art/Kit/sweep/sweep_walker_16x24");
+                if (_walker == null)
+                    Debug.LogError("SweepView: no walker sprite at Resources/Art/Kit/sweep/sweep_walker_16x24 -- " +
+                                   "the player will walk an empty room. Run python tools/art/publish_to_unity.py");
+            }
+            return _walker;
         }
 
         private void Show()
@@ -239,8 +381,12 @@ namespace HRZeroDay.Game.Interaction
             // ---- the strip: two rows Core publishes, painted into the page buffer ----------------------
             // Line 1: the page prompt (signal ink -- the only UI on the page).
             // Line 2: the player's key line, quiet enough not to compete with it.
-            var keyRows = SweepScript.StripRows(SweepScript.KeyLine(page, _index, _pages.Count),
-                                                SweepScript.HintLine());
+            // THE STRIP SPEAKS FOR THE PLAYER'S OWN PRESS (v130.70). Row 1 is the walk's prompt; row 2 is either
+            // the key legend or, for a couple of seconds after a press, what that press DID -- "FLOOR 3 OF 5",
+            // "YOU WATCH <NAME> FOR A WHILE". Without it, talking to somebody in the corridor and pressing ACTION on
+            // a wall are the same experience, which is how a control reads as broken.
+            string second = _said != null ? _said : SweepScript.HintLine();
+            var keyRows = SweepScript.StripRows(SweepScript.KeyLine(page, _index, _pages.Count), second);
             int stripInk = SweepPageComposer.ComposeStrip(buf, W, H, keyRows, _glyphs, void_, line_,
                                                           SweepScript.StripTop);
             if (stripInk == 0)

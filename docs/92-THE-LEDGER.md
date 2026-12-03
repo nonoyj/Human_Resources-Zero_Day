@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.69 -- 2026-11-25.
+**Last updated:** v130.70 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,43 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.70 -- THE WALK IS A PLACE (A40, and his session's findings)
+
+**His two questions, and his five reports from playing v130.69.**
+
+*"during routine walk, can we allow the player to walk or to use the elevation when they want?"* and *"can the player
+look around?"*
+
+**The lift is somewhere you stand, not a page you turn.** Left and right move the walker 12 px a press; the walls
+stop them; the lift sits at the far end of every floor above your own and answers only inside 18 px -- measured:
+it answers at 3 px and refuses at 19. ACTION talks to a person, watches a machine, takes the lift, goes down, or
+leaves by the fire door on your own floor. There is no clock in the walk at all, which is what "when they want"
+means, and a gate walks a path, then sits still for 100 frames and requires the player not to have drifted.
+
+**Looking around.** The room is 480 px wide and the whole floor is already on screen, so looking is the walker
+turning -- the strip says which shoulder, the sprite mirrors, and the position does not change. A gate asserts
+exactly that, because a "look" that moved the player would be a teleport with a nicer name.
+
+**The side view was NOT needed.** Measured before choosing: all five sweep rooms are 480x270 and share one floor
+line at canvas row 226, nothing drawn below it in any room, and `sweep_walker` is 16x24. The walker's feet are on
+that line and its head 24 px above it. The Terraria fallback stays on the shelf.
+
+**His five reports, each answered in code:**
+
+| he said | what it was | what happened |
+|---|---|---|
+| *"It starts on 51?"* | the plate reads `D1/5 S1/15`; the D is correct in a 5x7 cell | not repainted, **gated**: the shipped atlas must keep a filled left stem on all 7 rows and 11 cells of difference from S |
+| *"day 4 and not a single puzzle"* | `PuzzleRules` had no caller in the game | A10's row now carries his sentence. The wiring is the next round |
+| *"contain is unclickable even if I have read the letter"* | true and deliberate: the pad waits on `EvidenceOpen`, and nothing had ever said so | the desk now prints `EYES OR HANDS: CONTAIN LOCKED` (29 cells, 145 px, clear of the board at x372) exactly while the pad is dead, with a gate that couples the words to the rule |
+| *"inbox does not add... consequences"* | real: no carry-over, no price for unread mail | recorded as A41; not built |
+| *"nothing was clickable in the walk"* (previous rounds) | the walk took one key | now six, and a touch third-split |
+
+**Also fixed, and it mattered:** a gate that threw used to end the whole run, printing a stack trace and nothing
+else. Every suite is now isolated, so one real fault reports itself and the other 421 gates still answer. Proven by
+moving the floor line 6 px: one FAIL, 3 counted failures, and the rest of the run printed.
+
+**Gates: 421 PASS** (11 walk gates + the CONTAIN sentence gate + the suite-isolation fix).
 
 ### v130.69 -- FIFTEEN PEOPLE A DAY, AND THE WORDS EXPLAINED (A10 + A39)
 

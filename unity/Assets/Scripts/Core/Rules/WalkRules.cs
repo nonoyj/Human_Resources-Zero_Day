@@ -1,0 +1,292 @@
+// HR//0D -- THE WALK IS A PLACE (v130.70, A40). Pure C#: no UnityEngine references.
+// Owner: Agent (rules layer). Every number here is measured from the shipped art, not chosen to look tidy.
+using System;
+using System.Collections.Generic;
+
+namespace HRZeroDay.Core.Rules
+{
+    /// <summary>
+    /// WHERE THE FEET ARE. The after-shift walk used to be a slideshow: SPACE turned a page, and the player's
+    /// only motion was from one caption to the next. His words, 2026-11-25: *"during routine walk, can we allow
+    /// the player to walk or to use the elevation when they want?"* and then *"can the player look around?"*
+    ///
+    /// This class is the answer, and it is deliberately PURE: the view reads it, the arrow keys write it, and a
+    /// headless gate can drive a whole building through it without an engine. It holds no clock -- walking is
+    /// the player's own pace, which is the whole point of the request.
+    ///
+    /// COORDINATES. `X` is the walker's feet in canvas pixels, left to right, 0..479, the same space the floor
+    /// art is drawn in. The floor line is a constant here because it is a property of the ART: every room's
+    /// floor band was measured at canvas rows 226..262, with nothing drawn below it in any room.
+    /// </summary>
+    public enum WalkFace
+    {
+        Left = -1,
+        Right = 1
+    }
+
+    /// <summary>What is at a place on the floor. Nothing here is drawn yet -- it is where the rule says a thing IS.</summary>
+    public enum WalkAnchorKind
+    {
+        Person,     // somebody to talk to: a real employee, or one of the machines wearing a face
+        Lift,       // the elevation: stands at the right end of every floor but your own
+        Stairs,     // the way back down, from any floor that is not the ground
+        Door        // the fire door out: the only way to end the walk without the lift
+    }
+
+    /// <summary>
+    /// ONE THING STANDING ON A FLOOR. `X` is where its feet are; `Reach` is how close the walker has to be
+    /// before it can be used, in canvas px. Talking and using the lift are the same interaction with a
+    /// different word on the strip, so they share one type.
+    /// </summary>
+    public sealed class WalkAnchor
+    {
+        public WalkAnchorKind Kind;
+        public int X;
+        public int Reach = 18;
+        public string Name;      // a person's name, or the floor's label for a door/lift
+        public bool IsMachine;   // only ever true for a Person
+
+        public WalkAnchor(WalkAnchorKind kind, int x, string name)
+        {
+            Kind = kind; X = x; Name = name;
+        }
+
+        public string Verb
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case WalkAnchorKind.Person: return IsMachine ? "WATCH" : "TALK";
+                    case WalkAnchorKind.Lift: return "TAKE THE LIFT";
+                    case WalkAnchorKind.Stairs: return "GO DOWN";
+                    default: return "OUT THE FIRE DOOR";
+                }
+            }
+        }
+    }
+
+    /// <summary>ONE FLOOR, as a place: where you start, where you may go, and what is standing there.</summary>
+    public sealed class WalkFloor
+    {
+        public string FloorKey;              // desk / corridor / database / server / lift
+        public string BackgroundKey;         // Resources/Art/Kit/sweep/sweep_<key>_480x270
+        public int StartX;
+        public int MinX, MaxX;               // the walkable span: the wall to the wall, measured in the art
+        public readonly List<WalkAnchor> Anchors = new List<WalkAnchor>();
+
+        public WalkAnchor Nearest(int x)
+        {
+            WalkAnchor best = null;
+            int bestD = int.MaxValue;
+            for (int i = 0; i < Anchors.Count; i++)
+            {
+                int d = Math.Abs(Anchors[i].X - x);
+                if (d <= Anchors[i].Reach && d < bestD) { bestD = d; best = Anchors[i]; }
+            }
+            return best;
+        }
+    }
+
+    /// <summary>
+    /// THE PLAYER'S PLACE IN THE BUILDING, and the only class that moves them.
+    ///
+    /// It is a stack-free, saveable description of "where am I": floor index, X, which way I am facing. Every
+    /// verb returns what happened so the caller can cue a sound or leave the strip alone, and NOTHING moves the
+    /// player except a call into this class -- there is no teleport, no timer and no page turn that quietly
+    /// relocates them, because a player who was never moved cannot be lost.
+    /// </summary>
+    public sealed class WalkState
+    {
+        /// <summary>
+        /// THE FLOOR LINE: 226, the row every room's floor already starts on, measured from the five shipped
+        /// 480x270 sweep rooms (the lit band is rows 226..262 and nothing is drawn below it in any of them).
+        /// The walker sprite is 16x24, so a walker standing on this line is blitted at row 226-24 = 202.
+        /// </summary>
+        public const int FloorRow = 226;
+        public const int WalkerW = 16, WalkerH = 24;
+        /// <summary>How far one press moves the walker. 12 px is one and a half of the walker's own widths.</summary>
+        public const int StepPx = 12;
+        /// <summary>How long a walked step takes to animate. Walking is the player's pace, not the game's clock.</summary>
+        public const float StepSeconds = 0.09f;
+
+        public int Floor;
+        public int X;
+        public WalkFace Face;
+
+        private List<string> _keys = new List<string>();
+        private List<WalkFloor> _floors = new List<WalkFloor>();
+
+        public WalkState() { Face = WalkFace.Right; }
+
+        public IList<string> FloorKeys { get { return _keys; } }
+        public IList<WalkFloor> Floors { get { return _floors; } }
+        public WalkFloor Here { get { return Floor >= 0 && Floor < _floors.Count ? _floors[Floor] : null; } }
+        public string FloorKey { get { return Floor >= 0 && Floor < _keys.Count ? _keys[Floor] : null; } }
+        public int FloorCount { get { return _floors.Count; } }
+        public bool AtTop { get { return Floor >= _floors.Count - 1; } }
+        public bool AtBottom { get { return Floor <= 0; } }
+
+        /// <summary>
+        /// BUILD THE BUILDING. `floorKeys` is `Sweep.Floors(corruption)` -- the same prefix of the same list
+        /// the pages are built from, so the walk can never offer a floor the damage does not reach.
+        ///
+        /// `names` is the day's roster, in the order the player met them; a name is placed on a floor so the
+        /// building has somebody in it. `machines` marks which of those names hired a machine -- the walk's
+        /// WATCH verb exists so that walking into somebody is a second chance to notice, never a free answer.
+        /// </summary>
+        public void Build(IList<string> floorKeys, IList<string> names, IList<bool> machines)
+        {
+            _keys = new List<string>();
+            _floors = new List<WalkFloor>();
+            if (floorKeys == null) return;
+
+            for (int i = 0; i < floorKeys.Count; i++)
+            {
+                var key = floorKeys[i];
+                var f = new WalkFloor();
+                f.FloorKey = key;
+                f.BackgroundKey = "sweep/sweep_" + key + "_480x270";
+                // THE WALKABLE SPAN, per room, measured in the shipped art: the desk room is yours and is
+                // short; the corridor and the two machine rooms run the full width behind their side walls.
+                switch (key)
+                {
+                    case "desk":     f.MinX = 24; f.MaxX = 356; f.StartX = 40; break;
+                    case "corridor": f.MinX = 20; f.MaxX = 460; f.StartX = 32; break;
+                    default:         f.MinX = 20; f.MaxX = 460; f.StartX = 28; break;
+                }
+                if (i > 0) f.StartX = f.MinX;              // you arrive at the near wall, not in the middle
+                _floors.Add(f);
+                _keys.Add(key);
+            }
+
+            BuildAnchors(names, machines);
+
+            Floor = 0;
+            X = _floors.Count > 0 ? _floors[0].StartX : 0;
+            Face = WalkFace.Right;
+        }
+
+        /// <summary>
+        /// WHAT IS STANDING WHERE. The lift is at the right end of every floor that is not your own; the fire
+        /// door is at the right end of yours. The stairs back down sit at the LEFT end of every floor above
+        /// the ground. People are spread across the floors above your own, in the order you met them, never on
+        /// top of a lift or a door and never overlapping each other.
+        /// </summary>
+        private void BuildAnchors(IList<string> names, IList<bool> machines)
+        {
+            for (int i = 0; i < _floors.Count; i++)
+            {
+                var f = _floors[i];
+                if (i == 0)
+                {
+                    f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Door, f.MaxX - 6, "FIRE DOOR"));
+                }
+                else
+                {
+                    f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Lift, f.MaxX - 8, "LIFT"));
+                    // the lift is a lift on the top floor and a stairs-down on the way there: both are the
+                    // same edge of the building, and the walker uses whichever the floor has.
+                    f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Stairs, f.MinX + 8, "STAIRS DOWN"));
+                }
+            }
+
+            if (names == null || names.Count == 0) return;
+            // people live on the floors above your own. If the building has only your floor there is nobody
+            // to meet, which is correct: a clean run walks its own empty office.
+            int inhabited = _floors.Count - 1;
+            if (inhabited <= 0) return;
+
+            int perFloor = (names.Count + inhabited - 1) / inhabited;
+            int taken = 0;
+            for (int i = 1; i < _floors.Count && taken < names.Count; i++)
+            {
+                var f = _floors[i];
+                // the span between the two ends, with a margin so nothing stands on the stairs or the lift
+                int lo = f.MinX + 40, hi = f.MaxX - 40;
+                int slots = Math.Min(perFloor, names.Count - taken);
+                for (int s = 0; s < slots; s++)
+                {
+                    int x = slots == 1 ? (lo + hi) / 2 : lo + (hi - lo) * s / (slots - 1);
+                    var a = new WalkAnchor(WalkAnchorKind.Person, x, names[taken]);
+                    a.IsMachine = machines != null && taken < machines.Count && machines[taken];
+                    f.Anchors.Add(a);
+                    taken++;
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- the verbs
+        // Each returns true when it CHANGED something. A press that does not change anything is not an event:
+        // the caller plays no footstep, because a footstep with no step is a lie about where the player is.
+
+        /// <summary>One step left or right. Stops at the wall rather than walking through it.</summary>
+        public bool Step(WalkFace dir)
+        {
+            var f = Here;
+            if (f == null) return false;
+            Face = dir;
+            int want = X + (dir == WalkFace.Right ? StepPx : -StepPx);
+            if (want < f.MinX) want = f.MinX;
+            if (want > f.MaxX) want = f.MaxX;
+            if (want == X) return false;
+            X = want;
+            return true;
+        }
+
+        /// <summary>What the player could press ACTION on right now, or null.</summary>
+        public WalkAnchor InReach { get { var f = Here; return f == null ? null : f.Nearest(X); } }
+
+        /// <summary>
+        /// THE ACTION KEY: talk, watch, take the lift, go down, or leave. Only a lift, a stairs and a door
+        /// change FLOOR, and only from inside their own reach -- so the elevation is a place you walk to,
+        /// which is exactly what he asked for.
+        /// </summary>
+        public WalkAnchorKind? Act(out string result)
+        {
+            result = null;
+            var a = InReach;
+            if (a == null) return null;
+            switch (a.Kind)
+            {
+                case WalkAnchorKind.Person:
+                    result = a.IsMachine ? "YOU WATCH " + a.Name + " FOR A WHILE. NOTHING IT DOES COMES IN A PAIR." 
+                                         : a.Name + " SAYS THEY ARE FINE. THEY MEAN IT.";
+                    break;
+                case WalkAnchorKind.Lift:
+                case WalkAnchorKind.Stairs:
+                    Climb(a.Kind == WalkAnchorKind.Lift ? 1 : -1);
+                    result = "FLOOR " + (Floor + 1) + " OF " + _floors.Count;
+                    break;
+                case WalkAnchorKind.Door:
+                    result = "THE STAIRS OUT. THE WALK IS OVER.";
+                    break;
+            }
+            return a.Kind;
+        }
+
+        /// <summary>
+        /// CHANGE FLOOR, and land where a person coming out of a lift actually lands: at the near wall, facing
+        /// into the room. The lift is at the right end, the stairs at the left, so the two directions land you
+        /// on the side you arrived from instead of at the same spot every time.
+        /// </summary>
+        public bool Climb(int delta)
+        {
+            int want = Floor + delta;
+            if (want < 0 || want >= _floors.Count) return false;
+            Floor = want;
+            var f = _floors[Floor];
+            X = delta > 0 ? f.MinX : f.MaxX;
+            Face = delta > 0 ? WalkFace.Right : WalkFace.Left;
+            return true;
+        }
+
+        /// <summary>
+        /// LOOK AROUND (his question, 2026-11-25). The walk is a side view: the camera does not turn, so looking
+        /// is what you can do from where you stand -- and the honest answer is that at 480x270 a whole floor is
+        /// already on screen, 460 px of it. What a look MUST NOT do is move the player, so `Face` is the only
+        /// thing this touches, and the caller paints the same room from the other shoulder.
+        /// </summary>
+        public WalkFace Look(WalkFace dir) { Face = dir; return Face; }
+    }
+}

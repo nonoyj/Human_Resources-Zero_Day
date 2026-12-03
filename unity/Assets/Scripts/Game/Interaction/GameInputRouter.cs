@@ -391,13 +391,26 @@ namespace HRZeroDay.Game.Interaction
             // anything on the walk, and every other key fell through to A/S/C/L on the desk behind a page that
             // covers it. A screen that swallows a key silently is indistinguishable from a game that has crashed.
             // Now every key the walk can see is either a page turn or a receipt, and it never reaches the desk.
+            // v130.70 (A40): THE WALK IS A PLACE NOW, AND THESE ARE ITS KEYS.
+            //
+            // LEFT / RIGHT walk. UP takes the lift when you are standing at it, and does nothing anywhere else --
+            // the strip says so, which is why a press at a wall is not a dead key. DOWN goes back the way you came.
+            // E (or SPACE) is ACTION: talk, watch, take the lift, out the fire door. ESC keeps its old job of
+            // clocking out, and SPACE keeps its old job of turning a page -- so a save made mid-walk before this
+            // round, and a player who never touches an arrow key, both still finish the walk instead of sticking.
             if (game.ShowingSweep && kb != null)
             {
-                if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
-                    kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
-                { game.SweepAdvance(); return; }
-                if (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame ||
-                    kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
+                if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
+                { game.SweepStep(-1); return; }
+                if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
+                { game.SweepStep(1); return; }
+                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame)
+                { game.SweepAct(); return; }
+                if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
+                { game.SweepStep(-1); return; }          // no floors below the one you are on: it is a look back
+                if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+                { game.SweepAct(); return; }
+                if (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame)
                 { game.CuePage(); return; }        // there is nothing to edit on a receipt
                 game.CueStep();
                 return;
@@ -780,7 +793,19 @@ namespace HRZeroDay.Game.Interaction
                 HudClick(screenPoint);
                 return;
             }
-            if (bootstrap != null && bootstrap.ShowingSweep) { bootstrap.SweepAdvance(); return; }
+            // THE WALK ON A TOUCH SCREEN (v130.70, A40). A player with no arrow keys must still be able to walk,
+            // so a press is read by WHERE it lands: the left third of the page steps left, the right third steps
+            // right, and the middle is ACTION -- which is talk, watch, lift or out, depending on what is in reach.
+            // The split is in the same canvas space the walker's own x lives in, so the third a player presses is
+            // the third they are walking towards.
+            if (bootstrap != null && bootstrap.ShowingSweep)
+            {
+                var wp = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
+                if (wp.X < 160f)      { bootstrap.SweepStep(-1); return; }
+                if (wp.X > 320f)      { bootstrap.SweepStep(1);  return; }
+                bootstrap.SweepAct();
+                return;
+            }
 
             // ---- A PRESS THAT IS SWALLOWED HERE IS A PRESS THE PLAYER MADE FOR NOTHING (v130.47, BUG-173).
             //

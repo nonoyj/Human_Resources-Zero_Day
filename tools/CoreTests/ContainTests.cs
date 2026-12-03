@@ -33,6 +33,44 @@ namespace HRZeroDay.Tests
             yield return EvasionRisesOnlyOnASuccessfulContain();
             yield return ContainingAPersonCostsTheRestOfTheRun();
             yield return TheFloorNeverForgivesTwoInTheSameNight();
+            yield return TheDeadPadSaysWhyItIsDead();
+        }
+
+        /// <summary>
+        /// THE DESK SAYS WHAT OPENS THE CONTAIN PAD (v130.70).
+        ///
+        /// His report: *"contain is unclickable even if I have read the letter and check alerts"*. Every rule in this
+        /// file was already green when he wrote that -- the pad really was meant to be dead -- and nothing on the
+        /// desk had ever told him reading the paperwork is not looking at the person. So this gate couples the words
+        /// to the rule: the sentence is owed EXACTLY while the pad is dead, it names the surfaces that open it, and
+        /// it stops the moment the pad lights. A sentence that outlives its condition is the same class of fault as
+        /// a pad that never lights.
+        /// </summary>
+        private static string TheDeadPadSaysWhyItIsDead()
+        {
+            var dead = new HudModel();
+            True(HudRules.Available(HudId.Contain, dead) == false, "a fresh desk thinks CONTAIN is live");
+            True(HudRules.SaysWhyContainIsLocked(dead), "the pad is dead and the desk says nothing about why");
+            True(HudRules.ContainLockedLine.Contains("EYES") && HudRules.ContainLockedLine.Contains("HANDS"),
+                 "the sentence does not name the surfaces that open it: " + HudRules.ContainLockedLine);
+            True(HudRules.ContainLockedLine.Length <= HudRules.ReadCols + 8,
+                 "the sentence is " + HudRules.ContainLockedLine.Length + " cells, wider than its strip");
+
+            var looked = new HudModel { EvidenceOpen = true };
+            True(HudRules.Available(HudId.Contain, looked), "with evidence open the pad is still dead");
+            True(!HudRules.SaysWhyContainIsLocked(looked),
+                 "the pad is live and the desk still explains why it is not");
+
+            True(!HudRules.SaysWhyContainIsLocked(new HudModel { LetterOpen = true }),
+                 "the sentence prints under an open letter");
+            True(!HudRules.SaysWhyContainIsLocked(new HudModel { InboxOpen = true }),
+                 "the sentence prints under the mail");
+            True(!HudRules.SaysWhyContainIsLocked(new HudModel { HelpVisible = true }),
+                 "the sentence prints under the help page");
+            True(!HudRules.SaysWhyContainIsLocked(new HudModel { StampedToday = true }),
+                 "the sentence outlives the stamp");
+            return "PASS  the dead CONTAIN pad is explained in " + HudRules.ContainLockedLine.Length +
+                   " cells ('" + HudRules.ContainLockedLine + "'), and the words leave exactly when the pad lights";
         }
 
         private static void True(bool condition, string message)

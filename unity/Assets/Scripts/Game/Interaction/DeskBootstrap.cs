@@ -609,12 +609,97 @@ namespace HRZeroDay.Game.Interaction
             Presenter.Hide();
         }
 
-        /// <summary>SPACE while the walk is on screen. Returns true when the press was consumed.</summary>
+        /// <summary>
+        /// SPACE while the walk is on screen.
+        ///
+        /// v130.70 (A40): SPACE used to be the ONLY verb -- it turned the page and the walk was a slideshow. It is
+        /// still the same key, and it still does the same thing when the player is standing at the fire door or at
+        /// a lift. What changed is that the pages are now a PLACE the player walks: `Walk.State`, below, is where
+        /// the player is, and this method asks it whether the press was used before falling back to a page turn.
+        /// That fallback is deliberate -- an existing save mid-walk, or a keyboard whose arrow keys the router
+        /// never sees, must still be able to finish the walk rather than be stranded in it.
+        /// </summary>
         public bool SweepAdvance()
         {
             if (!ShowingSweep) return false;
             Walk.Advance();
             return true;
+        }
+
+        // ---------------------------------------------------------------- v130.70, A40: WALKING
+        //
+        // His words: "during routine walk, can we allow the player to walk or to use the elevation when they
+        // want?" and then "can the player look around?". `SweepView.Walk` holds a WalkState -- a floor index, an
+        // X in canvas px, a facing. These four methods are the whole interface between the keys and that place;
+        // every one of them refuses when the walk is not on screen, so no key can move a player who is at a desk.
+
+        /// <summary>One step left or right. False when the wall was already there.</summary>
+        public bool SweepStep(int dir)
+        {
+            if (!ShowingSweep) return false;
+            bool moved = Walk.StepWalker(dir);
+            if (moved) Cue(Sfx.Step);              // a footstep ONLY when a foot moved
+            return true;                            // the key is consumed either way: the walk owns every key
+        }
+
+        /// <summary>
+        /// ACTION: talk, watch, take the lift, go down, or leave the building.
+        ///
+        /// The lift is a PLACE. Standing anywhere else on the floor and pressing this says so on the strip instead
+        /// of teleporting, which is the difference he asked for -- "when they want" means where they are, too.
+        /// </summary>
+        public bool SweepAct()
+        {
+            if (!ShowingSweep) return false;
+            Walk.ActHere();
+            return true;
+        }
+
+        /// <summary>LOOK AROUND: turns the walker. It never moves them -- see WalkRules.WalkState.Look.</summary>
+        public bool SweepLook(int dir)
+        {
+            if (!ShowingSweep) return false;
+            Walk.LookAround(dir);
+            return true;
+        }
+
+        /// <summary>Where the player is in the walk, for the view and for the state dump. Null when not walking.</summary>
+        public Core.Rules.WalkState WalkPlace { get { return ShowingSweep ? Walk.Place : null; } }
+
+        /// <summary>
+        /// WHO WAS IN THE BUILDING TONIGHT, from the CLOSED day's roster (v130.70, A40).
+        ///
+        /// The walk may only put somebody in a corridor if they were actually at the desk today -- the same rule
+        /// the traces obey, and for the same reason: a face the player never met is not a receipt, it is a stranger
+        /// to be suspicious of, which would make the walk a second game. Read from `_closedRoster`, which is the
+        /// day that has just ended, not `Session.Shift.Today`, which is already tomorrow.
+        /// </summary>
+        public System.Collections.Generic.List<string> SweepRosterNames
+        {
+            get
+            {
+                var names = new System.Collections.Generic.List<string>();
+                if (_closedRoster == null) return names;
+                for (int i = 0; i < _closedRoster.Count; i++) names.Add(_closedRoster[i].fullName);
+                return names;
+            }
+        }
+
+        /// <summary>
+        /// Which of those people put a MACHINE in your chair. The walk uses it to put the word WATCH on somebody
+        /// instead of TALK -- a second look at a face, never a verdict: the rule says what is standing there, and
+        /// the player still decides what it means.
+        /// </summary>
+        public System.Collections.Generic.List<bool> SweepRosterIsMachine
+        {
+            get
+            {
+                var flags = new System.Collections.Generic.List<bool>();
+                if (_closedRoster == null) return flags;
+                for (int i = 0; i < _closedRoster.Count; i++)
+                    flags.Add(_closedRoster[i].IsSynthetic);
+                return flags;
+            }
         }
 
         public void ToggleLetter()

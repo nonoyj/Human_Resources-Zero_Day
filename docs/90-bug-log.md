@@ -6521,3 +6521,39 @@ which sprites are current, so a wrong hash in the manifest is a published librar
 - **Prevention rule:** a round that RE-RENDERS art regenerates the manifest in the same commit, and
   `Test-ArtPipeline.ps1` is run before the bundle is built, not after the player reports it. A hash that is one
   round behind is a document that is lying about a picture -- the same class as BUG-237, one file deeper.
+
+## BUG-243 -- the dead pad explained nothing, so a working rule read as a broken button
+
+**Found:** 2026-11-25, by him, after playing v130.69: *"I also have noticed that contain is unclickable even if I
+have read the letter and check alerts"*.
+
+- **What was wrong:** nothing in the rule. `HudRules.Available(Contain)` requires `m.EvidenceOpen`, which is
+  `OpenedSurfaces > 0 || FoundCount > 0`, and the only writers are the evidence tools and the hotspots on the
+  applicant. Reading the letter, opening ALERTS and answering mail all seal nothing -- deliberately, because a
+  contain is a claim about a person you have to have looked at.
+- **What was actually broken:** the desk had never said any of that. A grey pad with no sentence beside it is
+  indistinguishable from a pad that does not work, and his report is the correct reading of the screen.
+- **Fix:** `HudRules.ContainLockedLine` -- `EYES OR HANDS: CONTAIN LOCKED` -- printed in the quiet strip above the
+  monitor on the row under the hire warning, ONLY while the pad is dead and no page owns the frame. Measured: 29
+  cells = 145 px from x150, right edge x295, clear of the security board at x372 by 77 px.
+- **The gate that matters:** `ContainTests.TheDeadPadSaysWhyItIsDead` couples the sentence to the condition in both
+  directions -- owed while dead, gone the instant it is live, and silent under a letter, the mail, the help page or
+  after the stamp. A sentence that outlives its condition is the same class of fault as a pad that never lights.
+- **Prevention rule:** **a disabled control must say what would enable it, on the desk, in the player's own sight.**
+  "Drawn grey" is a state, not an explanation.
+
+## BUG-244 -- one gate that threw silenced the other 421, and the run printed a stack trace
+
+**Found:** 2026-11-25, while proving this round's new floor-line gate could fail. Moving the constant from 226 to 220
+made `WalkTests` throw -- and the runner printed a trace and stopped. No other gate ran.
+
+- **What was wrong:** every suite was called bare in `Program.Main`, so the first `throw` ended the process. A gate
+  that throws has already proved something is wrong; what it must not also do is hide the 400 gates that would have
+  told us what is still fine.
+- **Fix:** each suite runs inside `Run(...)`, which turns an exception into one `FAIL a gate threw instead of
+  answering: <its own words>` line plus its location, and continues. Exit code unchanged: any FAIL is a failed run.
+- **Verified:** with the floor line moved, the run prints `FAIL a gate threw...`, `FAIL at ...WalkTests.cs:line 60`,
+  `3 TEST(S) FAILED`, and 410 PASS lines -- 421 gates accounted for instead of a trace.
+- **Prevention rule:** **a test runner's job is a complete answer, not the first exception.** Isolation is not
+  leniency: it is the difference between "something broke" and "here is everything else."
+

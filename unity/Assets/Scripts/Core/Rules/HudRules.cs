@@ -1445,6 +1445,35 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public const int LimitX = 150, LimitY = 8;
 
+        /// <summary>
+        /// WHAT OPENS THE CONTAIN PAD, SAID ON THE DESK (v130.70).
+        ///
+        /// He reported: *"contain is unclickable even if I have read the letter and check alerts"*. The rule is
+        /// right and deliberate -- you cannot claim somebody is a machine you have not looked at -- but it had
+        /// never been SAID anywhere. Reading the paperwork is not looking at the person: the letter, the ALERTS
+        /// panel and the INBOX all seal nothing. What opens the pad is the evidence tools (reference, background)
+        /// or any hotspot on the applicant -- the hairline, the ear, the hands, the badge, the cast shadow, the jaw,
+        /// or the eyes.
+        ///
+        /// It is printed ONLY while the pad is dead, which is the moment it is needed and the only moment it can be
+        /// true. MEASURED: 29 cells = 145 px from x150, so its right edge is x295 -- clear of the security board at
+        /// x372 by 77 px, and its row (y18) is the one under the hire warning's (y8), both inside the quiet strip
+        /// above the monitor. The gate measures the string; this comment is not what makes it true.
+        /// </summary>
+        public const string ContainLockedLine = "EYES OR HANDS: CONTAIN LOCKED";
+        /// <summary>Where that sentence goes: the same quiet strip as the hire warning, one row down.</summary>
+        public const int ContainHintX = 150, ContainHintY = 18;
+
+        /// <summary>Is the container sentence owed right now? Dead pad, nobody stamped yet, nothing owning the frame.</summary>
+        public static bool SaysWhyContainIsLocked(HudModel m)
+        {
+            if (m == null) return false;
+            if (m.EvidenceOpen) return false;                       // the pad is live: nothing to explain
+            if (m.StampedToday || m.ShowingDebrief || m.ShowingSummary || m.ShowingEnding) return false;
+            if (m.IncidentOpen || m.LetterOpen || m.HelpVisible || m.InboxOpen) return false;  // a page owns the frame
+            return true;
+        }
+
         public static bool AtHireLimit(HudModel m)
         {
             if (m == null) return false;

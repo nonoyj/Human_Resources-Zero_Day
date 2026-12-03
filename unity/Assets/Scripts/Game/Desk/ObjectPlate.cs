@@ -356,6 +356,14 @@ namespace HRZeroDay.Game.Desk
                 if (m.Hired >= m.HireLimit)
                     painted += DrawReading(buffer, w, h, HudRules.LimitX, HudRules.LimitY,
                                            HudRules.LimitLine, palette, glyphs, "warn", "void");
+                // ---- WHY CONTAIN IS DEAD, SAID WHERE THE PAD IS (v130.70) --------------------------------
+                // He reported the pad as broken: "contain is unclickable even if I have read the letter and check
+                // alerts". He had read the paperwork; he had not looked at the PERSON, and nothing had ever told
+                // him those were different things. The sentence is printed only while the pad is dead, on the row
+                // under the hire warning, in the quiet strip that is already clear of the monitor and the board.
+                if (HudRules.SaysWhyContainIsLocked(m))
+                    painted += DrawReading(buffer, w, h, HudRules.ContainHintX, HudRules.ContainHintY,
+                                           HudRules.ContainLockedLine, palette, glyphs, "textdim", "void");
                 // the chip's own fill is gone from this row (it was the greeting's, and the greeting now owns
                 // the person's name on row 2), so nothing here paints a background behind the type
                 // the pips, under the band word: five blocks, filled by score
