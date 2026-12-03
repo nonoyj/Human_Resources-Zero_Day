@@ -839,3 +839,8 @@ older one, list to confirm the count is 1, and write the count in this table.
 Older bundles are **deleted from Drive on purpose**, not left behind: a folder holding v130.47 through v130.51 is
 how a person downloads the wrong zip and reports a bug that was fixed two rounds ago. If a round is in this table
 and no longer on Drive, the round is superseded -- take the newest row. The workspace keeps exactly one zip.
+
+**Shipped:** `HR-ZeroDay-bundle-v130.71.zip` -- 41,141,258 B, sha256
+`b1f8e0e4fcd63c4ffe36dfd88ac612736a1308f6f16b192f3a3abfd04e202ee0`, Drive
+`1Ux1fAXKqyl8Co-XlbKhU6DtVMj4Vw0aU` (v130.70 trashed). An anonymous client downloaded it back: 41,141,258 bytes,
+`PK` header, sha256 verified. A clean checkout of `7562062` verifies itself.
