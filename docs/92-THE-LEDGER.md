@@ -127,6 +127,12 @@ ends the run at the 13th stamp. The refuse-everyone gate looked for proof of tha
 mid-shift death never prints. Both now read what the player reads: a truthful stamp for the first, and every
 stamp's trust for the second.
 
+**The reading budget was measured against a day that no longer exists.** The top-left column is 21 cells and the
+gate only ever asked for a five-person day. It now walks every state a fifteen-person day can reach. The widest
+line the desk can draw is `D1/5 S10/15 HIRED 0/3` = **21 cells of 21** -- it fits to the cell, and is left unpadded
+because that is what the measurement says (BUG-241, including the part where I nearly patched a string nothing
+draws).
+
 **Also this round: BUG-240.** The shipped v130.68's manifest named two different hashes for the two sweep rooms
 than the PNGs it shipped. Corrected, and `publish_to_unity.py` with it.
 

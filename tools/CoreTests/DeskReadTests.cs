@@ -76,6 +76,11 @@ namespace HRZeroDay.Tests
             {
                 new HudModel(),
                 new HudModel { Day = 5, DayCount = 5, Subject = 5, SubjectCount = 5, Hired = 3, HireLimit = 3 },
+                // THE WIDEST STATE THE GAME CAN NOW REACH (v130.69). The gate only ever measured a five-person
+                // day, which is why it was green on the round that made a day fifteen -- the tenth applicant's
+                // line came back 22 cells in a 21-cell column. A reading gate that measures yesterday's day is
+                // measuring nothing; every (subject, count) pair is walked below instead of one hand-picked row.
+                new HudModel { Day = 5, DayCount = 5, Subject = 15, SubjectCount = 15, Hired = 3, HireLimit = 3 },
                 new HudModel { Day = 1, Subject = 1, SubjectCount = 1, Hired = 0, HireLimit = 3,
                                Name = "ENRIQUE GALLARDO", Trust = 100 },
                 new HudModel { Name = "WOLFGANG AMADEUS MOZART-OKONKWO", Trust = 0 },
@@ -90,6 +95,20 @@ namespace HRZeroDay.Tests
                          "'" + line + "' is " + line.Length + " cells, and the column is " + HudRules.ReadCols);
                 }
             }
+            // ...and EVERY position in a fifteen-person day, not one chosen row (v130.69). This is the loop that
+            // would have caught the 22-cell line: it asks the plate for all of them rather than the worst one I
+            // happened to think of.
+            for (int day = 1; day <= 5; day++)
+                for (int who = 1; who <= 15; who++)
+                    for (int hired = 0; hired <= 3; hired++)
+                    {
+                        var m = new HudModel { Day = day, DayCount = 5, Subject = who, SubjectCount = 15,
+                                               Hired = hired, HireLimit = 3, Name = "MIRA VOSS", Trust = 88 };
+                        foreach (var line in new[] { HudRules.DayHireLine(m), HudRules.PersonLine(m) })
+                            True(line.Length <= HudRules.ReadCols,
+                                 "'" + line + "' is " + line.Length + " cells on day " + day + " applicant " + who +
+                                 ", and the column is " + HudRules.ReadCols);
+                    }
             // the long name is CUT, not dropped, and the cut is marked with the screen's own marker
             var longName = HudRules.PersonLine(new HudModel { Name = "WOLFGANG AMADEUS MOZART-OKONKWO", Trust = 62 });
             True(longName.Contains("~"), "the longest name is overrun without a marker: " + longName);

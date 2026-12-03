@@ -1392,6 +1392,13 @@ namespace HRZeroDay.Core.Rules
         public static string DayHireLine(HudModel m)
         {
             if (m == null) return "";
+            // MEASURED THE ROUND A DAY BECAME FIFTEEN (v130.69), and NOT changed, on purpose. The two-digit
+            // subject count is the first thing that has grown in this line since BUG-104: the worst state is now
+            // `D5/5 S15/15 HIRED 3/3` = 20 cells of the column's 21, so it still fits -- by one cell. The
+            // tempting "fix" was to pad the subject to `S05/15`, which is what a 21-cell line invites; the honest
+            // answer is that the line already fits and the padding only spends a cell to feel safer. What did get
+            // fixed was the GATE: `DeskReadTests` measured one hand-picked five-person row, so it could not have
+            // caught a fifteen-person one either way. It now walks every (day, applicant, hired) state.
             return "D" + Ratio(m.Day, m.DayCount) + " S" + Ratio(m.Subject, m.SubjectCount) + " " + HireLine(m);
         }
 

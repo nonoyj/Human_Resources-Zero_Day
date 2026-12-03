@@ -6469,6 +6469,32 @@ caused it: a HEAD render and this tree's render differ by **0 px**.
   **UNCHECKED** -- never as green. **BUG-136 said this in v130.34. I shipped a new gate in v130.66 that had
   forgotten it**, which is why the rule is now written into the gate's own docstring rather than only here.
 
+## BUG-241 -- the reading gate measured one row of yesterday's day, and I nearly "fixed" a line nobody draws
+
+**Found:** 2026-11-25, in the same round that made a day fifteen people instead of five.
+
+The top-left column has 21 cells. `DeskReadTests.ReadingsFitTheColumn` proved every reading fits -- by asking for
+`SubjectCount = 5`, because five was as big as a day had ever been. The round that made it fifteen ran that gate
+green and learned nothing from it. A reading gate that hand-picks the widest state it can think of is a gate that
+stops working the moment the game grows past the person who wrote it.
+
+- **What was actually wrong, in order:** nothing, then a false alarm of my own making. I measured
+  `HudRules.PlateLine` across all 75 positions of a fifteen-person day and found it **22 cells from the tenth
+  applicant on** -- a real overflow, in a string **the desk does not draw**. `PlateLine` has no caller in
+  `unity/Assets/Scripts/Game`; the plate is painted from `DayHireLine`. I had the defect, and it was in dead code.
+- **The near miss:** I had already written the "fix" -- zero-padding the subject to `S01/15` so the line stayed 21 --
+  and shipped it to the suite before checking that anything printed it. Padding a dead string is exactly the class
+  of change that looks like diligence and buys nothing.
+- **The measurement that settles it:** `DayHireLine` in its worst reachable state is
+  **`D5/5 S15/15 HIRED 3/3` = 20 cells**, and the widest line the desk can draw at all is
+  **`D1/5 S10/15 HIRED 0/3` = 21 cells** -- the column, to the cell. It fits with nothing to spare, and it is not
+  padded, because spending a cell to feel safer than a measurement says is not a fix.
+- **Fix:** the gate walks **every (day 1-5, applicant 1-15, hired 0-3) state** instead of one chosen row, and the
+  padding was reverted with the measurement written where the line is composed.
+- **Prevention rule:** a budget gate enumerates the space the game can reach, never a sample of it -- and before
+  "fixing" a string, find the caller that draws it. `grep` before `commit`.
+
+
 ## BUG-240 -- the shipped v130.68 said its own artwork was a different artwork (and nothing noticed for two rounds)
 
 **Found:** 2026-11-25, by `scripts/Test-ArtPipeline.ps1` on this round's tree: `FAIL: manifest is out of date`. Then,
