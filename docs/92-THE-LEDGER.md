@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.68 -- 2026-11-25.
+**Last updated:** v130.69 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -101,6 +101,34 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 **And real PowerShell at last:** `pwsh 7.4.6` is installed in the sandbox toolchain, so
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
+
+### v130.69 -- FIFTEEN PEOPLE A DAY, AND THE WORDS EXPLAINED (A10 + A39)
+
+**Two of his, in one round, and the merge script he has been blocked on since v130.68.**
+
+His words: *"In addition with the cybersecurity puzzles, can we also add short meaning of terminologies used in
+that puzzle"*, *"make it more often in a day"*, *"at least 15 applicants in a day"*, *"randomize puzzles between
+those 15"*, *"random amount from 6 to 10 puzzles per day"*.
+
+- **The puzzles are rules now, not cards.** `PuzzleRules` holds six families, one per attack kind already in the
+  night, and deals **6 to 10 of them a day from day 2** -- seeded from `(seed, day)`, so a replayed day asks the
+  same questions. Day 1 is deliberately lighter (4-6) and says so in the code.
+- **The words come with the puzzle.** 28 terms in a `Glossary`, each with a `Meaning` and a `WhyItMatters`; every
+  puzzle names 2-3 of them and prints the meanings under itself. Gated not by an "is this ordinary English"
+  list -- the first attempt at that failed on RANSOMWARE and could only be made to pass by padding it until it
+  allowed anything, which is written into the gate as the reason it is not used -- but by: **every word that is
+  not explained must be a plain word or an inflection of a term that IS explained.**
+- **A day is fifteen people** (was 4, 4, 5, 5, 5). The puzzles are spread across them one at a time, never two
+  at once, and never two of the same kind next to each other.
+
+**What that broke, and was fixed rather than papered over:** two gates had quietly assumed a four-person day.
+The chair gate rejected all four applicants -- fine at 4, fatal at 15, because 15 wrongful rejects at 8 trust each
+ends the run at the 13th stamp. The refuse-everyone gate looked for proof of that defeat in day SUMMARIES, which a
+mid-shift death never prints. Both now read what the player reads: a truthful stamp for the first, and every
+stamp's trust for the second.
+
+**Also this round: BUG-240.** The shipped v130.68's manifest named two different hashes for the two sweep rooms
+than the PNGs it shipped. Corrected, and `publish_to_unity.py` with it.
 
 ### v130.68 -- THE FLOOR YOU COULD NOT SEE (his screenshot, and the blank floors behind it)
 

@@ -3166,7 +3166,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "785a16bb195ede68",
+      "sha256_16": "b769535cfd84c128",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3242,7 +3242,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "eb7314f91e0c98b0",
+      "sha256_16": "6a132049d072afba",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",

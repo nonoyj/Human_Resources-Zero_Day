@@ -467,6 +467,53 @@ def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool, wan
     return why
 
 
+def script_metas(dry: bool) -> list:
+    """A .cs under Assets with no committed .meta gets one, with a STABLE guid (v130.69, BUG-243).
+
+    WHY: `RepoShapeTests.EverySourceFileUnderAssetsHasAMeta` fails the build when a new source file ships
+    without its .meta, and it caught PuzzleRules.cs the round it was written -- which is the gate working. But
+    nothing in the toolchain MADE the file, so the only way to satisfy it was to hand-write a 12-line YAML file
+    with a guid invented at the keyboard, which is how two machines end up with two different projects.
+
+    Same rule as the PNGs, one line down: the guid is uuid5 of the asset's path, so it is the same everywhere and
+    on every machine, and re-running this never changes an existing one.
+    """
+    notes = []
+    assets = os.path.join(ROOT, 'unity', 'Assets')
+    if not os.path.isdir(assets):
+        return notes
+    for dirpath, dirs, files in os.walk(assets):
+        dirs[:] = [d for d in sorted(dirs) if not d.startswith('.')]
+        for name in sorted(files):
+            if not name.endswith('.cs'):
+                continue
+            path = os.path.join(dirpath, name)
+            meta_path = path + '.meta'
+            if os.path.isfile(meta_path):
+                continue
+            rel = os.path.relpath(path, os.path.join(ROOT, 'unity')).replace('\\', '/')
+            notes.append(('MISSING  ' if dry else 'wrote    ') + rel + '  (.cs with no .meta)')
+            if dry:
+                continue
+            with open(meta_path, 'w', encoding='utf-8') as fh:
+                fh.write(SCRIPT_META % unity_guid(rel))
+    return notes
+
+
+SCRIPT_META = """fileFormatVersion: 2
+guid: %s
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+"""
+
+
 def source_metas(dry: bool) -> list:
     """
     The SOURCE folder (Assets/Art/Kit) is what the player's Unity has imported since round 1. It had no
@@ -616,7 +663,7 @@ def main() -> int:
         print('FAIL: %s does not exist -- run tools/art/publish_to_unity.py first' % MIRROR)
         return 1
 
-    repair_notes = source_metas(args.check) + extra_metas(args.check)
+    repair_notes = source_metas(args.check) + extra_metas(args.check) + script_metas(args.check)
     for n in repair_notes[:12]:
         print('   ', n)
     if repair_notes and not args.check:

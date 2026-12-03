@@ -69,6 +69,13 @@ namespace HRZeroDay.Tests
                             Reason = EvidenceCategory.Insufficient,
                             TellsInspected = new System.Collections.Generic.List<string>()
                         });
+                        // EVERY STAMP IS ON THE RECORD TOO (v130.69). The proof below is that the player WATCHED
+                        // trust fall to zero, and it used to be read off day summaries alone -- which worked while
+                        // a day was 4 people and the run always died on trust BETWEEN days. A 15-person day costs
+                        // 8 trust a rejection, so a player who refuses everyone now dies around the 13th stamp,
+                        // mid-shift, with no summary ever printed. The HUD shows trust after every stamp, so the
+                        // stamp is as visible as the summary and belongs in the trace.
+                        trace.Append("stamp trust ").Append(run.Trust).Append("\n");
                     }
                     if (run.RunFinished) break;
                     var d = run.EndDay();
@@ -179,12 +186,17 @@ namespace HRZeroDay.Tests
                     var who = shift.Current;
                     True(who != null, "seed " + seed + ": Current is null while the day still has people in it");
                     seen.Add(who.fullName + "#" + who.id);
-                    // decide the way the game does, through Submit
+                    // Decide the way the game does, through Submit -- TRUTHFULLY (v130.69). This loop used to reject
+                    // every applicant, which was harmless on a 4-person day and is not on a 15-person one: a
+                    // wrongful rejection costs 8 trust, so the run died around the 13th stamp and the gate below
+                    // could never see the rest of the day it was written to walk. The gate is about the CHAIR
+                    // moving, not about losing; a truthful stamp moves it exactly the same way.
+                    bool wrong = who.Truth == GroundTruth.Synthetic || who.Truth == GroundTruth.HumanBait;
                     var input = new DecisionInput
                     {
                         Applicant = who,
-                        Decision = Decision.Reject,
-                        Reason = EvidenceCategory.DocInconsistency
+                        Decision = wrong ? Decision.Reject : Decision.Approve,
+                        Reason = wrong ? (EvidenceCategory?)EvidenceCategory.DocInconsistency : null
                     };
                     shift.Submit(input);
                 }

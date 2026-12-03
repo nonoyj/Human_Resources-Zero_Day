@@ -6468,3 +6468,30 @@ caused it: a HEAD render and this tree's render differ by **0 px**.
 - **Prevention rule:** a gate must be able to say "I could not check this", and the run must show it as
   **UNCHECKED** -- never as green. **BUG-136 said this in v130.34. I shipped a new gate in v130.66 that had
   forgotten it**, which is why the rule is now written into the gate's own docstring rather than only here.
+
+## BUG-240 -- the shipped v130.68 said its own artwork was a different artwork (and nothing noticed for two rounds)
+
+**Found:** 2026-11-25, by `scripts/Test-ArtPipeline.ps1` on this round's tree: `FAIL: manifest is out of date`. Then,
+because a gate that only fails on MY machine proves nothing, the same question was asked of the commit that shipped:
+
+    git show HEAD:art/kit/sweep/sweep_database_480x270.png | sha256sum   -> b769535cfd84c128...
+    manifest@HEAD['...sweep_database']                                   -> 785a16bb195ede68.
+
+**The PNG that shipped was `b76953...`. The manifest that shipped said `785a16...`**. Two files, one commit, no
+agreement -- and it is not cosmetic: `make_sprite_manifest.py --verify` is what `publish_to_unity.py` reads to decide
+which sprites are current, so a wrong hash in the manifest is a published library that disagrees with its own record.
+
+- **What was wrong:** v130.67 re-rendered the records room and the server room (`ef6f472`) and regenerated the two
+  PNGs. The manifest was not regenerated in the same commit, and no gate in that round read it. Both hashes drifted
+  and both stayed drifted through v130.68.
+- **Why the art itself was fine:** the bytes on disk, in `unity/Assets/Art/Kit` and in the manifest's own idea of
+  which file it was describing, all matched each other. Only the sixteen hex digits were stale. **I checked which
+  side was wrong before rewriting either one** -- regenerating the manifest blindly would have been just as likely
+  to "fix" a real art regression by blessing it.
+- **Fix:** `python tools/art/make_sprite_manifest.py` (2 lines change: the two hashes), then
+  `python tools/art/publish_to_unity.py`, which had the same staleness one layer down in
+  `unity/Assets/Resources/unity_sprites.json`. `--verify` now prints
+  `PASS: manifest matches disk (129 sprites, 21 reference sheets)`.
+- **Prevention rule:** a round that RE-RENDERS art regenerates the manifest in the same commit, and
+  `Test-ArtPipeline.ps1` is run before the bundle is built, not after the player reports it. A hash that is one
+  round behind is a document that is lying about a picture -- the same class as BUG-237, one file deeper.

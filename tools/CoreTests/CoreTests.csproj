@@ -22,6 +22,7 @@
     <Compile Include="RepoShapeTests.cs" />
     <Compile Include="DaylightTests.cs" />
     <Compile Include="SweepTests.cs" />
+    <Compile Include="PuzzleTests.cs" />
     <Compile Include="SweepScriptTests.cs" />
     <Compile Include="PageTransformTests.cs" />
     <Compile Include="TextLayoutTests.cs" />

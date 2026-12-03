@@ -44,6 +44,7 @@ internal static class Program
         lines.AddRange(DaylightTests.RunAll());        // day -> dusk -> night, from the shift clock
         lines.AddRange(InteractionTests.RunAll());     // hotspots, evidence ledger, tool budget
         lines.AddRange(SweepTests.RunAll());           // after-hours sweep: one trace per wrong hire
+        lines.AddRange(PuzzleTests.RunAll());          // v130.69: 6-10 puzzles a day, and their glossary
         lines.AddRange(SweepScriptTests.RunAll());     // ...and the pages it is read on
         lines.AddRange(PageTransformTests.RunAll());   // drawn where we think it is drawn
         lines.AddRange(TextLayoutTests.RunAll());      // ...and saying what we think it says

@@ -120,9 +120,10 @@ loop** and can be interleaved -- A11 first if he sends one screenshot of the des
 the smallest change with the largest visible return.
 
 ---
+| A39 | *"In addition with the cybersecurity puzzles, can we also add short meaning of terminologies used in that puzzle"* -- and, in the same breath, *"make it more often in a day"*, *"at least 15 applicants in a day"*, *"randomize puzzles between those 15"*, *"random amount from 6 to 10 puzzles per day"* | **BUILT-UNSEEN (v130.69) -- the rules are real and gated; no screen draws a puzzle yet.** Six puzzle families, one per attack kind (`PuzzleRules.TermsIn`), each carrying **2-3 glossary terms printed on the puzzle itself** (`Glossary`, 28 terms, each with a `Meaning` and a `WhyItMatters`), so the player never meets jargon he has not been handed. `PuzzlesWanted(day,seed)` deals **6 to 10 a day from day 2** (day 1 deliberately 4-6), seeded from `(seed, day)` so the count is the same every time the day is replayed. `ForDay(day,seed,applicants)` spreads them across the day: one puzzle after every `applicants/wanted` applicant, never two at once. A day is now **15 people** (was 4,4,5,5,5). | `unity/Assets/Scripts/Core/Rules/PuzzleRules.cs`, `tools/CoreTests/PuzzleTests.cs` (10 gates), `unity/Assets/Scripts/Core/Data/RunGenerator.cs` (the day table) | the puzzle SCREEN: `PuzzleRules` says what to ask and which words to define, nothing yet paints it. Also NOT done: the puzzles are not yet fed the room hints A10 promised | a puzzle page drawn in the desk's own hand, one per night's attack, with its glossary strip underneath |
 
 ## What this file deliberately does not do
 
 - It does not price anything in rounds. Pricing lives in `docs/92-THE-LEDGER.md` and `orders/05-phases.md`.
 - It does not decide content. A03's day sizes and A22's link tell are his calls.
-- It does not record bugs. `docs/90-bug-log.md` does, and the next free number is **BUG-240**.
+- It does not record bugs. `docs/90-bug-log.md` does, and the next free number is **BUG-241**.

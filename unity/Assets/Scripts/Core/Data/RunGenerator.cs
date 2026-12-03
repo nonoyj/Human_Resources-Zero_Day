@@ -29,11 +29,19 @@ namespace HRZeroDay.Core.Data
         public int CurrentYear = 2026;
         public readonly Dictionary<int, DayPlan> Days = new Dictionary<int, DayPlan>
         {
-            { 1, new DayPlan(1, 4, 1, 2, 2, EvidenceCategory.SyntheticMedia) },
-            { 2, new DayPlan(2, 4, 1, 2, 3, EvidenceCategory.DocInconsistency) },
-            { 3, new DayPlan(3, 5, 2, 2, 3, EvidenceCategory.Coercion) },
-            { 4, new DayPlan(4, 5, 2, 2, 3, EvidenceCategory.SocialEngineering) },
-            { 5, new DayPlan(5, 5, 2, 3, 3, EvidenceCategory.Impersonation) }
+            // A FULL SHIFT IS FIFTEEN PEOPLE (v130.69). His words: "let's add more applicants in a day like
+            // atleast 15". The old days were 4, 4, 5, 5, 5 -- a demo's length, not a shift's.
+            //
+            // THE SYNTHETIC COUNT DID NOT GROW WITH THE DAY, and that is the design, not an oversight: three
+            // machines among fifteen applicants is one in five, which is what a company being quietly replaced
+            // actually looks like, and it keeps every day winnable by a player who reads. The floor rises by
+            // one on day 4 (2 -> 3) so the last days bite harder, and `Synthetics` is still the number the
+            // walk, the sweep and the endings have always read -- nothing downstream needed changing.
+            { 1, new DayPlan(1, 15, 1, 2, 2, EvidenceCategory.SyntheticMedia) },
+            { 2, new DayPlan(2, 15, 1, 2, 3, EvidenceCategory.DocInconsistency) },
+            { 3, new DayPlan(3, 15, 2, 2, 3, EvidenceCategory.Coercion) },
+            { 4, new DayPlan(4, 15, 3, 2, 3, EvidenceCategory.SocialEngineering) },
+            { 5, new DayPlan(5, 15, 3, 3, 3, EvidenceCategory.Impersonation) }
         };
 
         /// <summary>Pure C# RNG so runs are reproducible across platforms.</summary>
