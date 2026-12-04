@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """SUIT WALKER v5 -- fitted blue tuxedo, slim 7.2-head side profile, six poses.
 
-Research-guided revision: at a 64x96 source slice, retain a readable adult face while slimming the
-jacket and trouser widths; the projected game sprite is 48x72. The fixed feet row is preserved, with
-four walk poses and the existing prepare/reach pair.
+Research-guided proportion test reviewed at the actual 48x72 in-game display: retain the readable face,
+lengthen the fitted jacket by four source pixels, widen the trouser legs from six to eight source pixels,
+and bring their origins inward. Every pose keeps its original shoe/floor row; four walk poses and the
+existing prepare/reach pair remain in the six-frame sheet.
 
 The suit uses a dedicated blue material ramp from the one authored palette. The jacket has a visible
 shirt/lapel/bow-tie cluster; trousers stay in the same blue family but use a darker value step. Trim is
@@ -19,7 +20,7 @@ W,H,FRAMES=64,96,6
 # Measured at source scale; the fixed 96 px cell preserves feet alignment across all poses.
 HEAD_W,HEAD_H=11,13
 SHOULDER_W,WAIST_W,HIP_W=24,22,20
-LEG_W=6
+LEG_W=8
 
 def put(img,x,y,k):
     if 0<=x<img.width and 0<=y<img.height and k in PAL: img.load()[x,y]=PAL[k]+(255,)
@@ -45,7 +46,7 @@ def draw_frame(img, ox, fi):
     # bob keeps head level-ish (+/-1), legs stride +/-8, arms opposite
     bobs =[0, 1, 0,-1]
     arm_sw=[-6, 0, 6, 0]   # sleeve x offset
-    leg_lead=[8, 4,-8,-4]  # forward leg x offset
+    leg_lead=[8, 4,-8,-6]  # forward leg x offset; keep passing-pose negative space at the tested 8 px width
     bob=bobs[fi]; arm=arm_sw[fi]; lead=leg_lead[fi]; back=-lead
 
     # ---- ANATOMY ANCHORS (all y top-down) ----
@@ -75,7 +76,7 @@ def draw_frame(img, ox, fi):
     put(img, ox+31, neck_top+neck_h,'scr_2'); put(img, ox+32, neck_top+neck_h,'scr_2')
 
     torso_top=neck_top+neck_h
-    torso_h=28  # shorter, fitted jacket length leaves a longer athletic trouser line
+    torso_h=32  # proportion test: +4 px jacket, offset by a shorter trouser run to keep shoes grounded
     tx=ox+32 - SHOULDER_W//2
     # Tailored single-breasted jacket: broad enough at shoulder, gently drawn into a slim waist.
     rect(img, tx, torso_top, tx+SHOULDER_W-1, torso_top+torso_h-6,'suit_2')
@@ -117,35 +118,35 @@ def draw_frame(img, ox, fi):
     rect(img, fx+1, fy+fa_h, fx+4, fy+fa_h+4,'skin_1')
     rect(img, fx+1, fy+fa_h+4, fx+4, fy+fa_h+4,'line')
 
-    # ---- LEGS (anatomy: hip->knee 20, knee->ankle 20, anatomically straight trousers, 1px back-leg offset) ----
+    # ---- LEGS (source-space: 15 px upper + 20 px lower; the jacket covers the hip, shoes stay floor-anchored) ----
     hip_y=torso_top+torso_h
     hip_w=HIP_W  # tapered to match the fitted jacket
     hx0=ox+32 - hip_w//2
     # clean tux trousers; the jacket covers the waist, so no casual exposed belt
 
     # Back leg: slim trouser profile, with a clear negative-space break at the stride.
-    bx=hx0+2 + back
+    bx=hx0+4 + back
     by=hip_y+2
-    rect(img, bx, by, bx+LEG_W-1, by+17,'suit_1')
-    put(img,bx+2, by+18,'suit_3'); put(img,bx+3, by+18,'suit_3')  # knee crease
+    rect(img, bx, by, bx+LEG_W-1, by+15,'suit_1')
+    put(img,bx+3, by+16,'suit_3'); put(img,bx+4, by+16,'suit_3')  # knee crease
     bend = -1 if back<0 else 0
-    rect(img, bx+bend, by+19, bx+LEG_W-1+bend, by+40,'suit_1')
-    rect(img, bx+LEG_W-1+bend, by+20, bx+LEG_W-1+bend, by+40,'suit_3')
+    rect(img, bx+bend, by+17, bx+LEG_W-1+bend, by+36,'suit_1')
+    rect(img, bx+LEG_W-1+bend, by+18, bx+LEG_W-1+bend, by+36,'suit_3')
 
-    # Lead leg in the same blue family; a one-pixel tonal shift separates the overlapping stride.
-    lx=hx0+12 + lead
+    # Lead leg in the same blue family; legs are brought inward, not spread beneath the slim jacket.
+    lx=hx0+10 + lead
     ly=hip_y+2
-    rect(img, lx, ly, lx+LEG_W-1, ly+17,'suit_2')
-    put(img,lx+2, ly+18,'suit_3'); put(img,lx+3, ly+18,'suit_3')
+    rect(img, lx, ly, lx+LEG_W-1, ly+15,'suit_2')
+    put(img,lx+3, ly+16,'suit_3'); put(img,lx+4, ly+16,'suit_3')
     bend2 = 1 if lead<0 else 0
-    rect(img, lx+bend2, ly+19, lx+LEG_W-1+bend2, ly+40,'suit_2')
-    rect(img, lx+LEG_W-1+bend2, ly+20, lx+LEG_W-1+bend2, ly+40,'suit_3')
+    rect(img, lx+bend2, ly+17, lx+LEG_W-1+bend2, ly+36,'suit_2')
+    rect(img, lx+LEG_W-1+bend2, ly+18, lx+LEG_W-1+bend2, ly+36,'suit_3')
 
     # central trouser crease / negative space
     put(img, ox+31, hip_y+5,'suit_0'); put(img, ox+32, hip_y+6,'suit_1')
 
     # ---- SHOES side-view long toe 12x4, flat, ink with highlight ----
-    sy=by+43  # long, clean trouser line to the fixed shoe baseline
+    sy=by+39  # jacket extension is removed from the trouser run; sole still lands on source row 95
     # back shoe (shorter, behind -- toe 10)
     rect(img, bx+bend-2, sy, bx+bend+8, sy+3,'ink')
     rect(img, bx+bend-2, sy, bx+bend+8, sy,'line')

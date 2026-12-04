@@ -59,19 +59,29 @@ def base_room(bg='wall_1'):
     # windows -- side-view office has tall windows on back wall
     for wx in (80, 340, 600, 820):
         if wx+90 > W: continue
-        rect(img,wx, 60, wx+90, 180, 'void')
-        frame(img,wx,60,wx+90,180,'line')
-        # mullion
-        rect(img,wx+44,60,wx+46,180,'line')
-        rect(img,wx,118,wx+90,120,'line')
-        # city glow inside
-        dither(img,wx+4,64,wx+42,90,'void','panel')
-        dither(img,wx+48,64,wx+86,90,'void','panel')
-        city_light='ultraviolet_2' if wx < 480 else 'mold_2'
-        for bx,by in ((wx+10,100),(wx+30,96),(wx+60,102)):
-            put(img,bx,by,city_light); put(img,bx+1,by,city_light)
+        # Put the night glazing inside the opening camera crop (CameraY=258), not above it.
+        # The same measured sill row is the start of the mullion-shadow projection in SweepLighting.
+        top, bottom = 282, 402
+        rect(img,wx, top, wx+90, bottom, 'void')
+        frame(img,wx,top,wx+90,bottom,'line')
+        # mullion and transom
+        rect(img,wx+44,top,wx+46,bottom,'line')
+        rect(img,wx,340,wx+90,342,'line')
+        # Deep city glass: staggered neighboring towers and a restrained handful of lit office windows.
+        dither(img,wx+4,top+4,wx+42,bottom-3,'void','wall_0')
+        dither(img,wx+48,top+4,wx+86,bottom-3,'void','wall_0')
+        for bx, tower_top, tower_w in ((wx+5,366,14),(wx+22,350,18),(wx+51,362,15),(wx+69,334,15)):
+            rect(img,bx,tower_top,bx+tower_w, bottom-4,'panel')
+            rect(img,bx,tower_top,bx+tower_w,tower_top+2,'panel2')
+            row= tower_top+8
+            while row < bottom-8:
+                for lx in range(bx+3,bx+tower_w-2,6):
+                    if (lx + row + wx) % 3 == 0:
+                        light='glow_amber' if (lx + row) % 2 else 'ultraviolet_2'
+                        rect(img,lx,row,lx+1,row+1,light)
+                row += 12
         # sill highlight
-        rect(img,wx,180,wx+90,182,'linehi')
+        rect(img,wx,bottom,wx+90,bottom+2,'linehi')
     # floor platform
     rect(img,0,FLOOR_Y,W-1,H-1,'floor_1')
     rect(img,0,FLOOR_Y,W-1,FLOOR_Y+2,'line')

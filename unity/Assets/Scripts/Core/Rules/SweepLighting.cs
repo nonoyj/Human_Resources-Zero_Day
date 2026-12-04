@@ -28,6 +28,14 @@ namespace HRZeroDay.Core.Rules
         // It softens the fixtures' local pools without washing out materials or erasing pixel-art shadows.
         public const int GlowRadius = 560;
         public const float GlowStrength = 0.12f;
+        public const float WindowShadowFactor = 0.78f; // readable architectural shade, never a blackout
+        public const int WindowSourceX = 350;
+        public const int WindowSourceY = 342;           // fixed city-glass source, aligned with the visible opening windows
+        public const int WindowSourceRadius = 440;
+        public const float WindowSourceStrength = 0.18f; // cool exterior fill, deliberately below the ceiling keys
+        public const int WindowShadowTop = 402;        // lower edge of the opening-view window/mullion cast
+        public const int WindowShadowBottom = 460;     // authored floor contact row
+        private static readonly int[] WindowXs = { 80, 340, 600, 820 };
         public const int WalkerHalfWidth = 24;  // 48 room-pixel draw width
         public const int WalkerHeight = 72;     // 96 source px at 75% scale
 
@@ -94,6 +102,41 @@ namespace HRZeroDay.Core.Rules
             red += glowR;
             green += glowG;
             blue += glowB;
+            // One fixed cool exterior fill from the visible city glazing. It is weaker than the ceiling
+            // keys and never follows the walker; mullion bands attenuate it with the same shared shade below.
+            double wx = worldX - WindowSourceX;
+            double wy = worldY - WindowSourceY;
+            float windowFalloff = 1f - (float)(Math.Sqrt(wx * wx + wy * wy) / WindowSourceRadius);
+            if (windowFalloff > 0f)
+            {
+                float exterior = WindowSourceStrength * windowFalloff;
+                red += exterior * 0.20f;
+                green += exterior * 0.34f;
+                blue += exterior * 0.66f;
+            }
+            if (IsInArchitecturalShadow(worldX, worldY))
+            {
+                red *= WindowShadowFactor;
+                green *= WindowShadowFactor;
+                blue *= WindowShadowFactor;
+            }
+        }
+
+        /// <summary>
+        /// Window-mullion shadows projected down and slightly right from the lower window sill to the
+        /// floor. This same coordinate-only test is used by the room raster and the walker raster, so the
+        /// character actually enters/exits the architectural bands rather than merely being tinted nearby.
+        /// </summary>
+        public static bool IsInArchitecturalShadow(int worldX, int worldY)
+        {
+            if (worldY < WindowShadowTop || worldY > WindowShadowBottom) return false;
+            float drift = (worldY - WindowShadowTop) * 0.42f;
+            for (int i = 0; i < WindowXs.Length; i++)
+            {
+                float centre = WindowXs[i] + 45f + drift; // the authored vertical mullion at window x+45
+                if (Math.Abs(worldX - centre) <= 8f) return true;
+            }
+            return false;
         }
 
         /// <summary>

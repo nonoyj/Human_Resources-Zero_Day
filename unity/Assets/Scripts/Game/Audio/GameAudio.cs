@@ -148,7 +148,10 @@ namespace HRZeroDay.Game.Audio
         /// Plays a cue. Silent (not an error) when the kit is missing, when the player is muted, or when the
         /// same cue played less than AudioRules.MinRepeatSeconds ago.
         /// </summary>
-        public void Play(Sfx sfx)
+        public void Play(Sfx sfx) { Play(sfx, 1f); }
+
+        /// <summary>Play a cue at an additional 0..1 gain scale for very quiet environmental accents.</summary>
+        public void Play(Sfx sfx, float gainScale)
         {
             if (!Ready || _muted) return;
             // keyed by SAMPLE identity, not by enum: Deny and Key are the same clip at different pitches,
@@ -165,7 +168,7 @@ namespace HRZeroDay.Game.Audio
             _nextVoice = (_nextVoice + 1) % _voices.Length;
             src.clip = clip;
             src.pitch = AudioRules.Pitch(sfx);
-            src.volume = AudioRules.CueGain(_sfxVolume, _muted);
+            src.volume = AudioRules.CueGain(_sfxVolume, _muted) * Mathf.Clamp01(gainScale);
             src.Play();
         }
 
@@ -185,6 +188,9 @@ namespace HRZeroDay.Game.Audio
 
         /// <summary>A footstep on carpet. The after-hours walk calls this per segment.</summary>
         public void Step() { Play(Sfx.Step); }
+
+        /// <summary>A very quiet environmental texture when the walker enters a window-mullion shadow.</summary>
+        public void ShadowCue() { Play(Sfx.Step, 0.30f); }
 
         /// <summary>A key. Menus only -- never during the desk, where the sound would be wallpaper.</summary>
         public void Key() { Play(Sfx.Key); }

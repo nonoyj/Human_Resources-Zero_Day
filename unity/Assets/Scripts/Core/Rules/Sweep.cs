@@ -183,8 +183,9 @@ namespace HRZeroDay.Core.Rules
         //   3. "the AIs may ask for permissions" -- a trace you ANSWER, not just read.
 
         /// <summary>
-        /// HOW MANY FLOORS THE WALK COVERS today. The building grows with the machines: one floor of damage
-        /// is a desk and a corridor, two adds the database room, three adds the server room and the lift.
+        /// HOW MANY FLOORS THE WALK COVERS today. The desk and hallway/elevator lobby are mandatory even on a
+        /// clean run; corruption adds the upper records/server floors and then the lift. Zero damage is not a
+        /// reason to skip the exit from the work room or the lobby the player must physically reach.
         ///
         /// `corruption` is ShiftController.CorruptionLevel -- the count of AIs that got past the player and are
         /// inside the building. That is literally "how far the AIs have gotten", which is what he asked the
@@ -195,8 +196,8 @@ namespace HRZeroDay.Core.Rules
         public static int FloorCount(int corruption)
         {
             int level = corruption < 0 ? 0 : (corruption > 3 ? 3 : corruption);
-            if (level <= 0) return 1;      // your own desk, and that is all
-            if (level == 1) return 2;      // + corridor
+            if (level <= 0) return 2;      // desk + mandatory hallway/elevator lobby
+            if (level == 1) return 2;      // desk + hallway; one trace does not unlock another floor
             if (level == 2) return 4;      // + database, + server
             return 5;                      // + lift
         }

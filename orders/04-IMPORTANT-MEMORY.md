@@ -6,6 +6,12 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-12-04 (v130.179 verification handoff)
+
+- **"Proceed with next step" / "Don't forget to check the must read files"** -> reread the actual `AGENTS.md`, `STANDING-ORDERS.md`, `orders/00`, `CHECKLIST.md`, orders 01-07/09/10/11, `HANDOVER.ps1`, `docs/80`, `docs/90`, `docs/92`, and `docs/95` before proceeding. Read contents, not just names.
+- The prior round's C# gates were pending. The snapshot-excluded toolchain cache was absent, so provisioned the repo-pinned .NET SDK 8.0.428 and PowerShell 7.4.6 using `tools/sandbox_setup.sh` into `$HOME/.cache/hr0d-tools`, not the workspace. The v130.179 CoreTests then passed (444 PASS lines, `ALL TESTS PASSED`) and Unity-stub CompileCheck succeeded (0 warnings, 0 errors). Unity Editor runtime remains unverified.
+- Five historical screenshots were uploaded to the project Drive folder as `workspace-upload-image-{1..5}-unversioned.png`; Drive IDs: `1ZnwwMq6sKpzp06SuvEyyydKtO9Eogaz3`, `1Ht5oLQqp9eN3VPgdjZ8tPzKLHcwHliNi`, `1oWvRQxAjDarCjAZik69NdUyaiBnp0Ygd`, `1G0AHOhv527K7oJ3Ckjaf3Aj8CrClVdmH`, `1oQHSyUb6jhFxChO_GyE79zJjRLL7QaHL`. Their build/version is unknown; do not cite them as runtime verification.
+
 ## 2026-11-25 (v130.76 Unity retest; v130.77 correction in progress)
 
 - **"Proceed"** / **"Don't forget to check the must read files"** -> reread the actual `orders/00`, `01`, `02`, `03`, `04`, `05`, `09`, `10`, `11`, `CHECKLIST.md`, `docs/95`, `docs/92`, `docs/90`, and `orders/HANDOVER.ps1` before continuing. Inspect file contents, not file presence.

@@ -610,14 +610,8 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
-        /// SPACE while the walk is on screen.
-        ///
-        /// v130.70 (A40): SPACE used to be the ONLY verb -- it turned the page and the walk was a slideshow. It is
-        /// still the same key, and it still does the same thing when the player is standing at the fire door or at
-        /// a lift. What changed is that the pages are now a PLACE the player walks: `Walk.State`, below, is where
-        /// the player is, and this method asks it whether the press was used before falling back to a page turn.
-        /// That fallback is deliberate -- an existing save mid-walk, or a keyboard whose arrow keys the router
-        /// never sees, must still be able to finish the walk rather than be stranded in it.
+        /// Legacy advance callback while the walk is on screen. It routes through SweepView's proximity ACTION
+        /// path and cannot directly change floors; the live keyboard action uses SweepAct().
         /// </summary>
         public bool SweepAdvance()
         {
@@ -1552,6 +1546,11 @@ namespace HRZeroDay.Game.Interaction
 
         /// <summary>A footstep. Called by SweepView per floor, so the walk has a body.</summary>
         public void CueStep() { Cue(Sfx.Step); }
+        /// <summary>A quiet, optional cue for entering an architectural window-shadow band.</summary>
+        public void CueShadow()
+        {
+            if (Sound != null) Sound.ShadowCue();
+        }
         /// <summary>
         /// A hold that was not a press (v130.25, BUG-105). The player held a pad to see whether it was alive;
         /// the desk answers with the deny cue and nothing else -- no stamp, no day, no state. A control that

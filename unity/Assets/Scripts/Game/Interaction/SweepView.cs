@@ -58,6 +58,9 @@ namespace HRZeroDay.Game.Interaction
         private SpriteRenderer _walkerLayer;
         private SpriteRenderer _fade;
         private float _interactionT = -1f; // <0 idle; brief two-pose, interruptible interaction cue
+        private float _shadowCueCooldown;
+        private bool _wasInArchitecturalShadow;
+        private const float ShadowCueCooldownSeconds = 3.2f;
         private IGlyphSource _glyphs;
         private int _cols;
 
@@ -248,6 +251,15 @@ namespace HRZeroDay.Game.Interaction
                 bool moved = _place.Tick(Time.unscaledDeltaTime, left, right, jump);
                 if (moved) RepaintHere();
                 _walkerMoving = AdvanceWalkerMotion(_place, ref _lastX);
+                _shadowCueCooldown = Mathf.Max(0f, _shadowCueCooldown - Time.unscaledDeltaTime);
+                bool inShadow = Core.Rules.SweepLighting.IsInArchitecturalShadow(
+                    _place.X, _place.FeetRow - Core.Rules.SweepLighting.WalkerHeight / 2);
+                if (inShadow && !_wasInArchitecturalShadow && _shadowCueCooldown <= 0f && _game != null)
+                {
+                    _game.CueShadow();
+                    _shadowCueCooldown = ShadowCueCooldownSeconds;
+                }
+                _wasInArchitecturalShadow = inShadow;
             }
             PlaceWalker();
             if (_fade == null) return;
@@ -266,21 +278,14 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>Half a second of black between floors -- the walk's only animation.</summary>
         private const float SweepFadeSeconds = 0.45f;
 
-        /// <summary>SPACE: next floor, or clock out when the last page is showing.</summary>
+        /// <summary>
+        /// Legacy advance entry point. With a live place it is only an ACTION alias: it cannot turn a page or
+        /// climb a floor from a distance. The player must reach the room door or lift anchor first.
+        /// </summary>
         public void Advance()
         {
             if (!IsOpen) return;
-            if (_game != null) _game.CueStep();      // a footstep per floor: the walk is the only movement in the game
-            // WITH A PLACE BUILT, THE PAGE FOLLOWS THE PLACE, NEVER THE OTHER WAY ROUND (v130.71). This used to
-            // increment the PAGE and leave the walker standing where they were, so after two SPACEs the strip read
-            // [WALK 3/3] while the player had not moved a pixel -- the same "pages, not a place" fault he reported
-            // from the other side. Advance now steps through the building the way SPACE always claimed to.
-            if (_place != null)
-            {
-                if (_place.Floor + 1 < _pages.Count) { _place.Climb(1); KeepIndexWithPlace(); Show(); return; }
-                ClockOut();
-                return;
-            }
+            if (_place != null) { ActHere(); return; }
             if (_index + 1 < _pages.Count) { _index++; Show(); return; }
             Close();
             if (_game != null) _game.OnSweepFinished();
@@ -310,6 +315,8 @@ namespace HRZeroDay.Game.Interaction
             _lastX = _place.X;
             _walkerMoving = false;
             _interactionT = -1f;
+            _shadowCueCooldown = 0f;
+            _wasInArchitecturalShadow = false;
             _said = null;
             _saidFor = -1f;
         }
@@ -351,7 +358,8 @@ namespace HRZeroDay.Game.Interaction
                 _saidFor = 0f;
                 _bubbleText = null; _bubbleFor = -1f;
             }
-            if (kind == Core.Rules.WalkAnchorKind.Lift || kind == Core.Rules.WalkAnchorKind.Stairs)
+            if (kind == Core.Rules.WalkAnchorKind.Lift || kind == Core.Rules.WalkAnchorKind.Stairs ||
+                kind == Core.Rules.WalkAnchorKind.Door)
             {
                 KeepIndexWithPlace();
                 if (_game != null) _game.CueStep();
@@ -562,6 +570,13 @@ namespace HRZeroDay.Game.Interaction
             // whose rays cross it; other lights remain in the sum, producing coloured residual shadows.
             // The caption and controls are composed afterward and therefore remain read-critical and unlit.
             ApplyRoomLighting(artPixels, W, H, camX, camY);
+            // Discover cues belong to the actual inspectable anchors, not a free-floating HUD marker. They
+            // are rasterized before the caption/strip so no cue can obscure read-critical text.
+            if (_place != null && _place.Here != null)
+                SweepTargetCuePainter.Draw(artPixels, W, H, _place.Here, camX, camY, _place.InReach, _glyphs,
+                    Colour("textdim", new Color32(106, 124, 144, 255)),
+                    Colour("warn", new Color32(255, 209, 102, 255)),
+                    void_, Colour("text", new Color32(169, 199, 228, 255)), line_);
 
             var buf = SweepPageComposer.Compose(artPixels, W, H, bandLines, bandColours,
                                                 null, SweepScript.StripTop, _glyphs, void_, line_);

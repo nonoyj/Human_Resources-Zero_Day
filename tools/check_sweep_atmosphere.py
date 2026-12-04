@@ -75,14 +75,21 @@ def main() -> int:
         frame_pixels = [px for y in range(96) for px in walker_pixels[y * ww + frame * 64:y * ww + (frame + 1) * 64]]
         suit_counts = {key: sum(1 for px in frame_pixels if px[3] and px[:3] == palette[key])
                        for key in ("suit_1", "suit_2", "suit_3")}
-        if suit_counts["suit_1"] < 200 or suit_counts["suit_2"] < 450 or suit_counts["suit_3"] < 50:
+        if suit_counts["suit_1"] < 250 or suit_counts["suit_2"] < 450 or suit_counts["suit_3"] < 50:
             return fail("blue jacket/trousers/lapel palette is not visibly present in pose " + str(frame))
     generator = open(os.path.join(ROOT, "tools", "art", "make_walker_side_v5.py"), encoding="utf-8").read()
-    for expected in ("HEAD_W,HEAD_H=11,13", "SHOULDER_W,WAIST_W,HIP_W=24,22,20", "LEG_W=6"):
+    for expected in ("HEAD_W,HEAD_H=11,13", "SHOULDER_W,WAIST_W,HIP_W=24,22,20", "LEG_W=8",
+                     "torso_h=32", "sy=by+39", "bx=hx0+4 + back", "lx=hx0+10 + lead"):
         if expected not in generator:
-            return fail("fit/slim source proportions changed without updating this regression: " + expected)
+            return fail("the reviewed proportion candidate or its grounded-shoe compensation is missing: " + expected)
     if not (24 > 22 > 20 and 94 / 13 >= 7.0 and 94 / 13 <= 7.5):
         return fail("the measured fitted adult silhouette proportions are outside their approved range")
+    for frame in range(6):
+        last_row = max(y for y in range(96) if any(walker_pixels[y * ww + frame * 64 + x][3] for x in range(64)))
+        expected_row = 94 if frame == 3 else 95
+        if last_row != expected_row:
+            return fail("pose %d no longer keeps its reviewed shoe/floor anchor: row %d, expected %d" %
+                         (frame, last_row, expected_row))
 
     for pose in ("prepare", "reach"):
         for base in ("unity/Assets/Art/Kit", "unity/Assets/Resources/Art/Kit"):

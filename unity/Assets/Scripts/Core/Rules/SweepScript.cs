@@ -248,7 +248,7 @@ namespace HRZeroDay.Core.Rules
         /// which one it is.
         ///
         /// So the top row now names the verb BEFORE the press. `verb` comes from the rules
-        /// (`WalkAnchor.Verb` -- TALK / WATCH / TAKE THE LIFT / GO DOWN / OUT THE FIRE DOOR); when nothing is in
+        /// (`WalkAnchor.Verb` -- TALK / WATCH / TAKE THE LIFT / GO DOWN / ENTER THE HALLWAY); when nothing is in
         /// reach it says so in words instead of promising a page turn that no longer exists.
         /// </summary>
         public static string KeyLine(int index, int count, string verb)

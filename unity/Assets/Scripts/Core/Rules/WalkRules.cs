@@ -31,7 +31,7 @@ namespace HRZeroDay.Core.Rules
         Desk,       // inspect your own workstation at the start; the room art paints it
         Lift,       // the elevation: stands at the right end of every floor but your own
         Stairs,     // the way back down, from any floor that is not the ground
-        Door        // the fire door out: the only way to end the walk without the lift
+        Door        // work-room exit into the required hallway/elevator lobby
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ namespace HRZeroDay.Core.Rules
                     case WalkAnchorKind.Desk: return "INSPECT DESK";
                     case WalkAnchorKind.Lift: return "TAKE THE LIFT";
                     case WalkAnchorKind.Stairs: return "GO DOWN";
-                    default: return "OUT THE FIRE DOOR";
+                    default: return "ENTER THE HALLWAY";
                 }
             }
         }
@@ -397,7 +397,7 @@ namespace HRZeroDay.Core.Rules
                     var desk = new WalkAnchor(WalkAnchorKind.Desk, 124, "YOUR DESK");
                     desk.Reach = 40;
                     f.Anchors.Add(desk);
-                    f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Door, f.MaxX - 6, "FIRE DOOR"));
+                    f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Door, f.MaxX - 6, "HALLWAY DOOR"));
                 }
                 else
                 {
@@ -455,9 +455,9 @@ namespace HRZeroDay.Core.Rules
         public WalkAnchor InReach { get { var f = Here; return f == null ? null : f.Nearest(X); } }
 
         /// <summary>
-        /// THE ACTION KEY: talk, watch, take the lift, go down, or leave. Only a lift, a stairs and a door
-        /// change FLOOR, and only from inside their own reach -- so the elevation is a place you walk to,
-        /// which is exactly what he asked for.
+        /// THE ACTION KEY: talk, watch, leave the work room, take the lift, or go down. The room exit leads
+        /// into the mandatory hallway; the lift moves to an upper floor only when that floor exists. Every
+        /// transition is gated by InReach, so floor changes cannot happen from a page key or a remote press.
         /// </summary>
         public WalkAnchorKind? Act(out string result)
         {
@@ -474,12 +474,24 @@ namespace HRZeroDay.Core.Rules
                     result = a.Name;
                     break;
                 case WalkAnchorKind.Lift:
+                    if (Floor + 1 < _floors.Count)
+                    {
+                        Climb(1);
+                        result = "THE LIFT OPENS ON FLOOR " + (Floor + 1) + " OF " + _floors.Count;
+                    }
+                    else result = "THE LIFT IS HERE. THERE IS NO UPPER STOP TONIGHT.";
+                    break;
                 case WalkAnchorKind.Stairs:
-                    Climb(a.Kind == WalkAnchorKind.Lift ? 1 : -1);
-                    result = "FLOOR " + (Floor + 1) + " OF " + _floors.Count;
+                    Climb(-1);
+                    result = "STAIRS DOWN TO FLOOR " + (Floor + 1);
                     break;
                 case WalkAnchorKind.Door:
-                    result = "THE STAIRS OUT. THE WALK IS OVER.";
+                    if (Floor == 0 && _floors.Count > 1)
+                    {
+                        Climb(1);
+                        result = "THE WORK ROOM DOOR OPENS INTO THE HALLWAY. THE ELEVATOR LOBBY IS AHEAD.";
+                    }
+                    else result = "THE DOOR IS CLOSED.";
                     break;
             }
             return a.Kind;

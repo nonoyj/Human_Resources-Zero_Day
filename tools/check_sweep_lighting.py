@@ -96,7 +96,10 @@ def main() -> int:
         return fail("the fixed ceiling emitter layout changed without updating the light-model coordinates")
     for expected in ("FirstSourceX = 195", "SecondSourceX = 477", "ThirdSourceX = 763", "SourceY = 31",
                      "GlowRadius = 560", "GlowStrength = 0.12f", "GlowIrradianceAt(",
-                     "IrradianceAt(", "ShadeRgb(", "ShadowMaskAt(", "AmbientFill = 0.62f"):
+                     "IrradianceAt(", "ShadeRgb(", "ShadowMaskAt(", "AmbientFill = 0.62f",
+                     "WindowShadowFactor = 0.78f", "IsInArchitecturalShadow(", "WindowShadowTop = 402",
+                     "WindowShadowBottom = 460", "WindowSourceX = 350", "WindowSourceY = 342",
+                     "WindowSourceStrength = 0.18f", "red += exterior * 0.20f", "blue += exterior * 0.66f"):
         if expected not in core:
             return fail("source-light rule is missing a required authored invariant: " + expected)
     if "ApplyRoomLighting(artPixels" not in view or "LitWalkerSprite(sourceSprite)" not in view:
@@ -110,6 +113,11 @@ def main() -> int:
     glow_near_walker = glow_irradiance(SOURCE_X[0], 424)[2]
     if not 0 < glow_near_walker < glow_peak or glow_peak > direct_peak * 0.16:
         return fail("the soft source glow is missing, too strong relative to direct light, or does not fall off before reaching the character")
+    # Measured geometry: a vertical mullion at x=125 (window x=80 plus 45) projects a narrow
+    # down-right band through y=402..460. A nearby lane pixel remains outside the band.
+    shadow_centre = 80 + 45 + (420 - 402) * 0.42
+    if abs(132 - shadow_centre) > 8 or abs(160 - shadow_centre) <= 8:
+        return fail("the window-mullion shadow geometry does not match the authored lower window/sill projection")
 
     walker_path = os.path.join(ROOT, "art", "kit", "sweep", "sweep_walker_side_64x96.png")
     w, h, px = read_rgba(walker_path)

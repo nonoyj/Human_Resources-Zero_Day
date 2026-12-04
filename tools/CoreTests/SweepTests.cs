@@ -46,18 +46,23 @@ namespace HRZeroDay.Tests
         private static string CheckTheBuildingGrowsWithTheAIs()
         {
             int prev = -1;
+            int[] expected = { 2, 2, 4, 5 };
             for (int c = 0; c <= 3; c++)
             {
                 int n = Sweep.FloorCount(c);
-                if (n <= prev) return "FAIL  corruption " + c + " gives " + n + " floors, not more than " +
-                                      prev + " at " + (c - 1) + " -- the building must GROW with the machines";
+                if (n < prev) return "FAIL  corruption " + c + " gives " + n + " floors, fewer than " +
+                                      prev + " at " + (c - 1) + " -- the building must not shrink";
+                if (n != expected[c]) return "FAIL  corruption " + c + " gives " + n + " floors; expected " + expected[c];
                 prev = n;
                 if (Sweep.Floors(c).Count != n)
                     return "FAIL  FloorCount says " + n + " but Floors() returned " + Sweep.Floors(c).Count;
             }
-            if (Sweep.FloorCount(-5) != 1 || Sweep.FloorCount(99) != 5)
+            if (Sweep.FloorCount(-5) != 2 || Sweep.FloorCount(99) != 5)
                 return "FAIL  the count is not clamped: -5 -> " + Sweep.FloorCount(-5) + ", 99 -> " + Sweep.FloorCount(99);
-            return "PASS  the building grows with the AIs: 0 -> 1 floor, 1 -> 2, 2 -> 4, 3 -> 5, clamped both ends";
+            var cleanFloors = Sweep.Floors(0);
+            if (cleanFloors[0] != "desk" || cleanFloors[1] != "corridor")
+                return "FAIL  the clean route is " + string.Join(",", cleanFloors.ToArray()) + "; expected desk,corridor";
+            return "PASS  clean runs include desk + mandatory corridor/lobby; upper floors grow with corruption (0/1 -> 2, 2 -> 4, 3 -> 5)";
         }
 
         /// <summary>

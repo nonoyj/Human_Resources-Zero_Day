@@ -23,6 +23,8 @@ namespace HRZeroDay.Tests
             r.Add(WalkingIsThePlayersOwnPace());
             r.Add(TheWallsStopYou());
             r.Add(FacingIsNotMoving());
+            r.Add(TheMandatoryCleanRunReachesTheElevatorLobby());
+            r.Add(InspectableTargetsHaveContextualCues());
             r.Add(TheLiftIsAPlace());
             r.Add(TheLiftIsInReachOrItIsNot());
             r.Add(PeopleStandOnTheFloorsAboveYours());
@@ -198,22 +200,79 @@ namespace HRZeroDay.Tests
         /// being on the floor -- and it must not exist on your own floor at all, because you walk out of your
         /// office before you can go up.
         /// </summary>
+        private static string TheMandatoryCleanRunReachesTheElevatorLobby()
+        {
+            var floors = Sweep.Floors(0);
+            True(floors.Count == 2 && floors[0] == "desk" && floors[1] == "corridor",
+                 "a clean run's route is " + string.Join(",", floors.ToArray()) + "; expected desk,corridor lobby");
+            var s = new WalkState();
+            s.Build(floors, null, null);
+            while (s.Step(WalkFace.Right)) { }
+            string said;
+            True(s.Act(out said) == WalkAnchorKind.Door, "the clean-run workroom exit is not interactable");
+            True(s.Floor == 1 && s.FloorKey == "corridor" && s.X == s.Here.MinX,
+                 "the room exit did not land in the mandatory lobby: floor=" + s.Floor + " key=" + s.FloorKey + " x=" + s.X);
+            True(said.IndexOf("HALLWAY", StringComparison.Ordinal) >= 0,
+                 "the transition prompt did not identify the hallway: " + said);
+            while (s.Step(WalkFace.Right)) { }
+            True(s.InReach != null && s.InReach.Kind == WalkAnchorKind.Lift,
+                 "the clean-run hallway did not lead to its elevator anchor");
+            int before = s.Floor;
+            True(s.Act(out said) == WalkAnchorKind.Lift, "the clean-run lobby lift is not actionable");
+            True(s.Floor == before && said.IndexOf("NO UPPER STOP", StringComparison.Ordinal) >= 0,
+                 "the clean run's lobby interaction moved to an absent floor or failed to explain the stop: " + said);
+            return "PASS  clean run walks through the workroom exit into corridor/elevator lobby and reaches the lift; no nonexistent upper floor is entered";
+        }
+
+        private static string InspectableTargetsHaveContextualCues()
+        {
+            var s = new WalkState();
+            s.Build(Sweep.Floors(0), null, null);
+            var pixels = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
+            var quiet = new UnityEngine.Color32(70, 80, 90, 255);
+            var active = new UnityEngine.Color32(220, 170, 30, 255);
+            var bubble = new UnityEngine.Color32(10, 14, 20, 255);
+            var ink = new UnityEngine.Color32(220, 230, 240, 255);
+            var line = new UnityEngine.Color32(90, 110, 130, 255);
+            int cues = SweepTargetCuePainter.Draw(pixels, WalkState.ScreenW, WalkState.ScreenH,
+                s.Here, s.CameraX, s.CameraY, s.InReach, HelpPageTests.RealAtlas(), quiet, active, bubble, ink, line);
+            True(cues == 1, "the opening camera paints " + cues + " cues for the one visible desk target");
+            int activePixels = 0, glyphInk = 0;
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                if (pixels[i].r == active.r && pixels[i].g == active.g && pixels[i].b == active.b) activePixels++;
+                if (pixels[i].r == ink.r && pixels[i].g == ink.g && pixels[i].b == ink.b) glyphInk++;
+            }
+            True(activePixels >= 5, "the in-range desk has no highlighted glint");
+            True(glyphInk > 0, "the in-range desk has no readable contextual verb glyphs");
+            while (s.Step(WalkFace.Right)) { }
+            Array.Clear(pixels, 0, pixels.Length);
+            cues = SweepTargetCuePainter.Draw(pixels, WalkState.ScreenW, WalkState.ScreenH,
+                s.Here, s.CameraX, s.CameraY, s.InReach, HelpPageTests.RealAtlas(), quiet, active, bubble, ink, line);
+            True(cues == 1 && s.InReach != null && s.InReach.Kind == WalkAnchorKind.Door,
+                 "the far camera does not cue the hallway door in reach");
+            glyphInk = 0;
+            for (int i = 0; i < pixels.Length; i++)
+                if (pixels[i].r == ink.r && pixels[i].g == ink.g && pixels[i].b == ink.b) glyphInk++;
+            True(glyphInk > 0, "the hallway door has no contextual verb bubble");
+            return "PASS  actual visible anchors receive quiet glints; desk and hallway exit each show a real-atlas verb bubble only in reach";
+        }
+
         private static string TheLiftIsAPlace()
         {
             var s = Build(4, 6);
             for (int i = 0; i < s.Here.Anchors.Count; i++)
                 True(s.Here.Anchors[i].Kind != WalkAnchorKind.Lift,
                      "there is a lift on your own floor -- you have not left the office yet");
-            // walk to the far wall of your floor and press ACTION: that is the fire door, not a lift
+            // Walk to the far wall and use the marked work-room door; this is the only route into the hallway.
             while (s.Step(WalkFace.Right)) { }
             string said;
             var kind = s.Act(out said);
             True(kind == WalkAnchorKind.Door, "at your own far wall the action was " + kind + ", not the way out");
-            True(s.Floor == 0, "pressing the fire door changed floor to " + s.Floor);
+            True(s.Floor == 1 && s.FloorKey == "corridor",
+                 "using the work-room door did not move into the corridor: floor " + s.Floor + " / " + s.FloorKey);
 
-            // now go up from the corridor: stand at the near wall, walk the whole floor, find the lift
-            True(s.Climb(1), "could not climb from the desk to the corridor");
-            True(s.Floor == 1 && s.X == s.Here.MinX, "arriving upstairs landed at x " + s.X + ", not the near wall");
+            // Upper-floor movement requires physically walking to the corridor's elevator and using it.
             bool foundLift = false;
             int steps = 0;
             while (steps++ < 200)
@@ -229,7 +288,7 @@ namespace HRZeroDay.Tests
                 if (!s.Step(WalkFace.Right)) break;
             }
             True(foundLift, "walking the whole corridor never brought the lift into reach");
-            return "PASS  the lift is at the far end of the corridor and taking it needs reaching it: corridor -> floor 3";
+            return "PASS  the room door enters the hallway; reaching and using the elevator is required for an upper floor";
         }
 
         private static string TheLiftIsInReachOrItIsNot()
@@ -870,7 +929,20 @@ namespace HRZeroDay.Tests
                  "a shadow discarded all light instead of retaining ambient and unblocked sources");
             True(sr != ar || sg != ag || sb != ab,
                  "blocking a source did not change the floor's coloured light contribution");
-            return "PASS  authored emitters add spectral contributions; pale shirt and blue suit both respond; the floor shadow blocks only occluded sources and retains ambient/other-light colour";
+            True(SweepLighting.IsInArchitecturalShadow(132, 420),
+                 "the window mullion does not cast into its measured lower-wall/floor band");
+            True(!SweepLighting.IsInArchitecturalShadow(160, 420),
+                 "the architectural shadow spills across the whole walk lane");
+            True(SweepLighting.WindowShadowFactor > 0.70f && SweepLighting.WindowShadowFactor < 1f,
+                 "the architectural shadow is a blackout or too subtle to read: " + SweepLighting.WindowShadowFactor);
+            True(SweepLighting.WindowSourceStrength > 0f && SweepLighting.WindowSourceStrength < 0.25f &&
+                 SweepLighting.WindowSourceX == 350 && SweepLighting.WindowSourceY == 342,
+                 "the fixed exterior window fill is absent, too strong, or detached from the visible glazing");
+            int inBand = SweepLighting.ShadeRgb(0xBDC6C7, 132, 420, 0);
+            int outOfBand = SweepLighting.ShadeRgb(0xBDC6C7, 160, 420, 0);
+            True(inBand != outOfBand,
+                 "the same pale material does not react differently inside the window-mullion shadow zone");
+            return "PASS  fixed sources preserve residual color; architectural mullion bands shade room pixels and walker material at 78% fill without blacking the lane";
         }
 
         private static string TheLegendNamesKeysThatExist()
