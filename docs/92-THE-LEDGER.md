@@ -19,6 +19,8 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
+**Current v130.178 delivery receipt:** `HR-ZeroDay-bundle-v130.178.zip` was built from source commit `0d7887c` and uploaded to the project's Drive folder. Size: 41,845,691 bytes. SHA-256: `0f32cc32ccd2946cf880dc3bed266245accac16f814cd4d0691723e6a1d2159e`. Local archive/manifest gates passed. This is still a candidate bundle, not a Unity-verified build or release; Unity Editor import/play/build and visual approval of the lighting/glow remain pending. The `README-v130.178-test.txt` file alongside it carries the handover commands and offline evidence summary.
+
 **Last updated:** v130.178 local source candidate - slim blue-tuxedo walker plus fixed-source colored lighting, shadows, and a restrained glow spill. The 0.12-power, 560 px glow contributes at most 16% of matching direct light and is applied through the same reflectance pass to the player and room materials/objects; emissive fixture cores stay crisp and surrounding pixels receive the source spill. The .NET CoreTests, Unity-stub compile, PowerShell art pipeline and script health, lighting/atmosphere gates, publish/mirror/meta gates, menu-copy, asked-for/docs/workspace gates, and `git diff --check` passed offline. The floor check retains three APPROVED-BUT-STALE notices for legacy assets. Unity Editor import, play, build, and actual-render verification remain unfinished; the candidate is being packaged only after a clean source commit and must not be described as a Unity-verified release.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
