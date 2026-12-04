@@ -6,6 +6,13 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-25 (BUG-257: v130.75 Unity failure)
+
+- **"Check must read files"** -> reread the relevant workflow/checklist and project files before each response.
+- The player ran v130.75: the bundle SHA/version check matched v130.75 and the handover/C# tests passed, but Unity raised **`InvalidOperationException: sweep background not found at Resources/Art/Kit/sweep/sweep_desk_960x540`** from `SweepView.Show`.
+- The player's complete output proves the disk was v130.73 before apply and was updated to commit `e209c92`, BuildVersion 130.75. Do not blame the user or claim runtime success; the package's Resources import metadata was wrong.
+- Fix BUG-257 and give a **new test-only** candidate, v130.76; ask for another Unity run, captures and log. No final/release bundle until those runtime checks pass.
+
 ## 2026-11-25 (A40 side-view test candidate)
 
 - **"Have you made the buddle yet and the powershell command or you're about to make it? Check must read files."** -> read the bundle workflow and project checklist before answering about delivery.

@@ -6754,3 +6754,12 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Regression checks:** `tools/check_handover.py` validates the one handover; the bundle launcher extracts its own version and refuses a failed build before gates; the release process reads `BuildVersion` from the bundle before describing it.
 - **Prevention rule:** *a bundle delivery is incomplete without the exact PowerShell command from the repo's handover, and its internal build version must agree with the archive label.*
 
+## BUG-257 -- side-view runtime backgrounds were imported as Texture2D, not Sprite
+
+**Found:** 2026-11-25, in the player's v130.75 Unity run. The handover and all headless/document gates passed, then Unity raised `InvalidOperationException: sweep background not found at Resources/Art/Kit/sweep/sweep_desk_960x540` from `SweepView.Show`.
+
+- **What was wrong:** the authored copy's side-view `.meta` imported as a sprite (`textureType: 8`, `spriteMode: 1`), but the `Assets/Resources` runtime copies imported as plain textures (`textureType: 0`, `spriteMode: 0`). `Resources.Load<Sprite>` therefore returned null. `write_unity_metas.py` chose `texture_meta()` for any newly created readable runtime PNG, and its readable-asset check then skipped the sprite-type mismatch. The old metadata gate proved file presence/readability but not the Unity asset type.
+- **What fixed it for v130.76:** `write_unity_metas.py` now writes readable non-atlas assets as sprites and repairs stale readable sprite metas; its `--check` rejects a Resources image that is not imported as the manifest's Sprite mode. The five runtime side-view backgrounds' import metadata was regenerated. `WalkTests` now asserts sprite import settings for all five floors in both the authoring and Resources mirrors.
+- **Regression evidence:** `write_unity_metas.py --check` reports all 211 runtime images have import settings; CoreTests includes `TheRuntimeSideViewFloorsAreSpriteAssets` and passes; `publish_to_unity.py --verify` confirms both byte-identical art mirrors. Unity runtime must be rechecked by the player on v130.76.
+- **Prevention rule:** *a Resources PNG that is loaded with `Resources.Load<Sprite>` must be proven to have Sprite import metadata in the Resources mirror; readable is not the same as a Sprite.*
+

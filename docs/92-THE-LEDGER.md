@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.75 -- A40 test candidate; Unity runtime review pending.
+**Last updated:** v130.76 -- BUG-257 correction prepared; Unity runtime review pending.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -117,6 +117,14 @@ The player confirmed they had applied **v130.73**, not v130.74. This round there
 The four wide walk backgrounds (desk, corridor, database, server) were fully redrawn as 960x540 side-view rooms; the lift was redrawn at 480x540. The user-approved player render is 48x72 px (75% of the 64x96 source), and the approved starting interaction is **INSPECT DESK**. The shared floor datum is row 460. NPC drawing uses the 72 px drawn height, and the desk action surfaces the current walk page's first line.
 
 **Offline evidence only:** CoreTests reports 437 PASS lines and `ALL TESTS PASSED`; a movement-sampling gate confirms idle at spawn and animation only during movement or airtime. Six composer previews are at `proof/A40-sideview/`. Visual inspection found the caption band obscures most of the top ceiling beam in these previews. These are not Unity runtime checks. Starting interaction behavior, room/background loading, player and NPC floor contact, doors, and complete walk remain **unverified in Unity** pending the player's screenshots and logs. Do not call A40 done or ship a final bundle before reviewing that evidence.
+
+### v130.76 -- BUG-257 PATCH: RESOURCES BACKGROUNDS MUST BE SPRITES (TEST CANDIDATE)
+
+The player applied v130.75 and returned the complete passing handover output plus the Unity Console exception. The game failed at `SweepView.Show` while loading `Resources/Art/Kit/sweep/sweep_desk_960x540`.
+
+**Root cause:** the authored side-view art's `.meta` was Sprite (`spriteMode: 1`, `textureType: 8`), but the runtime `Assets/Resources` mirror's `.meta` was a plain Texture2D (`spriteMode: 0`, `textureType: 0`); Unity's `Resources.Load<Sprite>` returned null. The art-byte gates did not prove import type, and the metadata writer incorrectly treated a newly added readable runtime PNG as a Texture2D.
+
+**Correction in this v130.76 test candidate:** the writer now makes readable non-atlas PNGs readable Sprites, repairs existing readable runtime metas, and its `--check` rejects non-Sprite import settings. The five side-view floor metadata files are corrected. A regression gate now checks all five backgrounds in both Unity mirrors. Offline checks: **438 CoreTests PASS lines / `ALL TESTS PASSED`**, `write_unity_metas.py --check`, `publish_to_unity.py --verify`, and both compile checks pass. This is not proof the Unity runtime now loads the rooms; the player needs to run v130.76 and return a new console capture. No final bundle is approved.
 
 ### v130.73 -- TERRARIA PROPORTION, A JUMP, AND THE LIGHT HE HAS BEEN ASKING FOR
 

@@ -412,13 +412,13 @@ def is_atlas(rel: str) -> bool:
     return 'fonts/monitor_font_5x7' in rel
 
 
-def readable_meta(guid: str, rel: str) -> str:
+def readable_meta(guid: str, rel: str, rects=None) -> str:
     """
     A readable asset that is still a SPRITE (v119.4, BUG-082). The game blits these with GetPixels32, but it
     may also draw them as sprites -- so the readable flag is ADDED to the sprite import settings rather than
     replacing them with a plain Texture import. Only the glyph atlas is a non-sprite.
     """
-    return texture_meta(guid) if is_atlas(rel) else sprite_meta(guid, readable=True)
+    return texture_meta(guid) if is_atlas(rel) else sprite_meta(guid, readable=True, rects=rects)
 
 
 def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool, want_slices=None) -> str:
@@ -439,21 +439,25 @@ def repair(rel_under_assets: str, meta_path: str, readable: bool, dry: bool, wan
             guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')]
             guid = guid[0] if guid else unity_guid(rel_under_assets)
             with open(meta_path, 'w', encoding='utf-8') as fh:
-                fh.write(readable_meta(guid, rel_under_assets))
+                fh.write(readable_meta(guid, rel_under_assets, want_slices))
             return 'no per-platform override: Unity will block-compress it'
-        if 'isReadable: 1' in text and (is_atlas(rel_under_assets) or
-                                        'spriteMode: 1' in text or (want_slices and mode_of(text) == 2)):
-            if want_slices and not is_atlas(rel_under_assets):
-                return stale_reason(text, want_slices)   # readable is not enough: the slices must match too
-            return ''
-        why = 'not readable, but the game reads its pixels' if 'isReadable: 1' not in text \
-            else 'readable, but no longer a sprite'
+        if is_atlas(rel_under_assets):
+            if ('isReadable: 1' in text and 'textureType: 0' in text and
+                    'spriteMode: 0' in text and 'platformSettings:' in text):
+                return ''
+            why = 'the glyph atlas must remain a readable Texture2D'
+        else:
+            why = stale_reason(text, want_slices)
+            if 'isReadable: 1' in text and not why:
+                return ''
+            if 'isReadable: 1' not in text and not why:
+                why = 'not readable, but the game reads its pixels'
         if dry:
             return why
         guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')]
         guid = guid[0] if guid else unity_guid(rel_under_assets)
         with open(meta_path, 'w', encoding='utf-8') as fh:
-            fh.write(readable_meta(guid, rel_under_assets))
+            fh.write(readable_meta(guid, rel_under_assets, want_slices))
         return why
     why = stale_reason(text, want_slices)
     if not why:
@@ -731,6 +735,23 @@ def main() -> int:
                                  else sprite_meta(guid, readable=('isReadable: 1' in text), rects=want))
                     pinned += 1
                     continue
+                if is_readable and not is_atlas(rel):
+                    expected_mode = 2 if want else 1
+                    sprite_mode_ok = mode_of(text) == expected_mode
+                    slices_ok = not want or slices_of(text) == len(want)
+                    sprite_import_ok = 'textureType: 8' in text and sprite_mode_ok and slices_ok
+                    if 'isReadable: 1' not in text or not sprite_import_ok:
+                        why = ('not readable' if 'isReadable: 1' not in text else
+                               'not imported as the manifest Sprite (%s)' %
+                               ('Multiple with %d slices' % len(want) if want else 'Single'))
+                        if args.check:
+                            missing.append(rel + ' (' + why + ')')
+                            continue
+                        guid = [l.split(':', 1)[1].strip() for l in text.splitlines() if l.startswith('guid:')][0]
+                        with open(meta_path, 'w', encoding='utf-8') as fh:
+                            fh.write(readable_meta(guid, rel, want))
+                        fixed_readable += 1
+                        continue
                 if want:
                     # ...and the platform override, or Unity block-compresses the sheet (BUG-155).
                     if mode_of(text) == 2 and slices_of(text) == len(want) and 'platformSettings:' in text:
@@ -770,7 +791,8 @@ def main() -> int:
                 missing.append(rel)
                 continue
             with open(meta_path, 'w', encoding='utf-8') as fh:
-                fh.write(texture_meta(unity_guid(rel)) if is_readable else sprite_meta(unity_guid(rel)))
+                fh.write(readable_meta(unity_guid(rel), rel, want) if is_readable else
+                         sprite_meta(unity_guid(rel), rects=want))
             written += 1
 
     if pinned:

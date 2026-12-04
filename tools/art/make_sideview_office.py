@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SIDE-VIEW 2D OFFICE -- true side cutaway (v130.75 test candidate)
+"""SIDE-VIEW 2D OFFICE -- true side cutaway (v130.76 test candidate)
 
 Replaces flat front-wall rooms with platformer side-view.
 Floor at y=460 (FloorRow), ceiling beams above, back wall with windows,

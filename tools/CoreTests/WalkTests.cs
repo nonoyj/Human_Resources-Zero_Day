@@ -33,6 +33,7 @@ namespace HRZeroDay.Tests
             r.Add(TheViewLoadsExtractedSideViewFrames());
             r.Add(TheWalkerIdlesAndAnimatesOnMovement());
             r.Add(TheLiveFloorSelectsItsSideViewBackground());
+            r.Add(TheRuntimeSideViewFloorsAreSpriteAssets());
             r.Add(TheCameraIsTheThingThatMoves());
             r.Add(TheLegendNamesKeysThatExist());
             r.Add(SomebodyIsStandingOnTheFloor());
@@ -427,6 +428,29 @@ namespace HRZeroDay.Tests
             True(selected == page.BackgroundKey,
                  "mismatched page/floor silently borrowed '" + selected + "' instead of its own page key");
             return "PASS  matching live floors use their side-view background, including the lift; mismatched pages keep their own key";
+        }
+
+        private static string TheRuntimeSideViewFloorsAreSpriteAssets()
+        {
+            var files = new[]
+            {
+                "sweep_desk_960x540.png", "sweep_corridor_960x540.png", "sweep_database_960x540.png",
+                "sweep_server_960x540.png", "sweep_lift_480x540.png"
+            };
+            var root = HRZeroDay.Tests.HelpPageTests.RepoRoot();
+            foreach (var folder in new[] { "unity/Assets/Art/Kit/sweep", "unity/Assets/Resources/Art/Kit/sweep" })
+                foreach (var file in files)
+                {
+                    string path = System.IO.Path.Combine(root, folder, file + ".meta");
+                    True(System.IO.File.Exists(path), "Unity import metadata is missing: " + path);
+                    string meta = System.IO.File.ReadAllText(path);
+                    True(meta.Contains("spriteMode: 1") && meta.Contains("textureType: 8"),
+                         folder + "/" + file + " is not imported as a Single Sprite (spriteMode 1, textureType 8)");
+                    True(meta.Contains("isReadable: 1") && meta.Contains("platformSettings:") &&
+                         meta.Contains("textureCompression: 0"),
+                         folder + "/" + file + " is not readable and uncompressed for the walk compositor");
+                }
+            return "PASS  all five side-view floors import as readable Single Sprites in both Unity mirrors";
         }
 
         /// <summary>THE CAMERA IS THE THING THAT MOVES (v130.72, BUG-249). His words, twice:
