@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     HR//0D -- developer environment installer / verifier.
 
@@ -299,8 +299,10 @@ Add-Result 'D12' 'Python 3.x' $pyOk $pyDetail
 $pilOk = $false
 $pilDetail = 'not installed -- art checks still pass without it'
 if ($pyOk) {
-    $probe = (& python -c "import PIL, sys; sys.stdout.write(PIL.__version__)" 2>$null | Out-String).Trim()
-    if ($probe) { $pilOk = $true; $pilDetail = "Pillow $probe"
+    $probe = ""
+    try { $probe = (& python -c "import PIL, sys; sys.stdout.write(PIL.__version__)" 2>&1 | Out-String).Trim() } catch {}
+    if ($LASTEXITCODE -eq 0 -and $probe -and $probe -notmatch "Traceback") { $pilOk = $true; $pilDetail = "Pillow $probe"
+    } elseif ($LASTEXITCODE -ne 0) { $pilDetail = 'not installed -- art checks still pass without it (python exit '+ $LASTEXITCODE + ')'
     } else { $pilDetail = 'missing -- regenerate art with: python -m pip install pillow' }
 }
 Add-Result 'D13' 'Pillow (art generation)' $pilOk $pilDetail

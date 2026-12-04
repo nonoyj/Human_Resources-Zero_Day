@@ -15,6 +15,7 @@
 // A cue is never loud in absolute terms; it is loud RELATIVE to the bed, and the bed is felt rather than
 // heard. That is the whole design, and it is why this file is mostly subtraction.
 using System;
+using System.Collections.Generic;
 
 namespace HRZeroDay.Core.Rules
 {
@@ -31,8 +32,94 @@ namespace HRZeroDay.Core.Rules
         Deny
     }
 
+    /// <summary>
+    /// WHAT A CUE IS FOR, IN ONE WORD -- the label a sound designer needs before replacing a file.
+    /// `Event` is caused once and must land; `Texture` repeats and must not compete; `Bed` is the room.
+    /// </summary>
+    public enum CueKind { Event, Texture, Bed }
+
+    /// <summary>
+    /// ONE AUDIO FILE'S CONTRACT (v130.74). The team asked: *"will the voice lines or narration, sfx, and background
+    /// music have a proper label and time length so that the team can simply replace what's in the folders?"*
+    ///
+    /// This type IS that label. It lives in Core, in code, so that the document the team reads
+    /// (`docs/AUDIO-DROPBOX.md`) is GENERATED from it and `tools/check_audio_dropbox.py` can fail the build when a
+    /// dropped file does not match. A table in a markdown file drifts; a table in code with a gate does not.
+    ///
+    /// `MaxSeconds` is the length budget, and it is a GAMEPLAY number, not a taste: a stamp sound longer than 0.8 s
+    /// makes stamping feel late no matter how good it is. A bed's budget is `MinSeconds`, because a 2-second loop is
+    /// an audible edit.
+    /// </summary>
+    public sealed class CueSpec
+    {
+        public Sfx Cue;
+        public string File;          // the exact name under Resources/Art/Kit/audio/, no extension
+        public string Label;         // one line a sound designer can act on
+        public CueKind Kind;
+        public bool Loop;
+        public float MaxSeconds;     // one-shots: the longest this may be
+        public float MinSeconds;     // beds: the shortest this may be before the loop is audible
+
+        public CueSpec(Sfx cue, string file, string label, CueKind kind, bool loop, float maxSeconds, float minSeconds)
+        {
+            Cue = cue; File = file; Label = label; Kind = kind; Loop = loop;
+            MaxSeconds = maxSeconds; MinSeconds = minSeconds;
+        }
+
+        /// <summary>The length rule as one sentence, for the document and for a FAIL message.</summary>
+        public string LengthRule
+        {
+            get
+            {
+                if (Loop) return "loop, at least " + MinSeconds.ToString("0.00") + " s";
+                return "one-shot, at most " + MaxSeconds.ToString("0.00") + " s";
+            }
+        }
+    }
+
     public static class AudioRules
     {
+        /// <summary>
+        /// THE CUE TABLE (v130.74). Every sound the game can play, what it is for, and how long it may be.
+        ///
+        /// `Sfx.Deny` is deliberately absent: it is `Sfx.Key` pitched down, so there is no file for the team to
+        /// replace -- replacing the key click replaces the denial too, and that is stated rather than hidden.
+        /// The bed and the CRT hum are here as `Bed` cues because they ARE files in the same folder.
+        /// </summary>
+        public static readonly CueSpec[] Cues =
+        {
+            new CueSpec(Sfx.Stamp,  "stamp",  "the stamp landing on a verdict",        CueKind.Event,   false, 0.80f, 0f),
+            new CueSpec(Sfx.Phone,  "phone",  "the desk phone, one ring",              CueKind.Event,   false, 1.60f, 0f),
+            new CueSpec(Sfx.Drawer, "drawer", "a desk drawer pulled open",             CueKind.Event,   false, 1.60f, 0f),
+            new CueSpec(Sfx.Page,   "page",   "a page turned -- letter, card or walk", CueKind.Event,   false, 0.70f, 0f),
+            new CueSpec(Sfx.Step,   "step",   "one footstep on the walk",              CueKind.Texture, false, 0.35f, 0f),
+            new CueSpec(Sfx.Key,    "key",    "a key click, and the denial (pitched)", CueKind.Texture, false, 0.15f, 0f),
+            new CueSpec(Sfx.Thud,   "thud",   "something heavy set down",              CueKind.Event,   false, 1.20f, 0f),
+        };
+
+        /// <summary>The two files that are not cues: the room bed and the monitor's own hum.</summary>
+        public static readonly CueSpec Bed = new CueSpec(Sfx.Page, "room", "the office at night, one loop", CueKind.Bed, true, 0f, 6.00f);
+        public static readonly CueSpec CrtHum = new CueSpec(Sfx.Page, "crt", "the monitor's hum, one loop", CueKind.Bed, true, 0f, 2.00f);
+
+        /// <summary>Every file name the audio rig loads: the cues plus the two beds. The gate walks THIS.</summary>
+        public static IList<string> Files()
+        {
+            var names = new List<string>();
+            for (int i = 0; i < Cues.Length; i++) names.Add(Cues[i].File);
+            names.Add(Bed.File);
+            names.Add(CrtHum.File);
+            return names;
+        }
+
+        /// <summary>The spec for a file name, or null.</summary>
+        public static CueSpec SpecFor(string file)
+        {
+            for (int i = 0; i < Cues.Length; i++) if (Cues[i].File == file) return Cues[i];
+            if (file == Bed.File) return Bed;
+            if (file == CrtHum.File) return CrtHum;
+            return null;
+        }
+
         // ---- the master levels, in dB. These are the numbers a mix engineer would turn. -----------------
         public const float MasterDb = 0f;
         public const float BedDb = -6f;          // the room, relative to its own generated level

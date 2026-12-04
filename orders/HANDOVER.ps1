@@ -1,4 +1,4 @@
-<#
+﻿<#
     HR//0D -- THE HANDOVER. One file, every round. This replaces orders/108, 109, 110 and the v130.51 set.
 
     WHY THERE IS NOW ONE SCRIPT (docs/97, Mechanism A).
