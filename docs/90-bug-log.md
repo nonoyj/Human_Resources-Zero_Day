@@ -6802,6 +6802,6 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Found:** 2026-11-25, during the P4 audio-hook regression review. **Severity:** P2 (a movement action had no expected feedback).
 - **Symptom:** pressing S/DOWN moved the walker backward but played no footstep, while a successful lateral step did.
 - **Root cause:** `DeskBootstrap.SweepStepBack()` discarded the boolean from `Walk.StepWalker(-1)` and never called `Cue(Sfx.Step)`.
-- **Fix (working-tree candidate):** retain the movement result and play `Sfx.Step` only when it is true. A blocked step stays silent; the input is still consumed while the sweep is active.
-- **Regression test:** `WalkTests.BackwardStepsCueOnlyWhenTheWalkerMoves`; CoreTests passes with the explicit `backward walking cues one footstep only when Walk.StepWalker(-1) moves the walker` line. CompileCheck passes with 0 warnings / 0 errors. Unity Play audio has not yet been heard on this change.
+- **Fix (v130.182 test candidate, commit `c7ed96b`):** retain the movement result and play `Sfx.Step` only when it is true. A blocked step stays silent; the input is still consumed while the sweep is active.
+- **Regression test:** `WalkTests.BackwardStepsCueOnlyWhenTheWalkerMoves`; CoreTests passes with the explicit `backward walking cues one footstep only when Walk.StepWalker(-1) moves the walker` line. CompileCheck passes with 0 warnings / 0 errors. Unity Play audio has not yet been heard on this candidate.
 - **Prevention rule:** *every walk direction that moves the same actor uses the same movement-gated footstep cue; rejected movement must not produce a footfall.*
