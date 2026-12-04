@@ -45,6 +45,10 @@ namespace HRZeroDay.Game.Interaction
         private string _said;
         private float _saidFor = -1f;
         private const float SaidSeconds = 2.4f;
+        private string _bubbleText;
+        private float _bubbleFor = -1f;
+        private int _bubbleAnchorX;
+        private const float BubbleSeconds = 3.2f;
 
         /// <summary>Where the player is standing. Never null once a walk has opened.</summary>
         public Core.Rules.WalkState Place { get { return _place; } }
@@ -207,6 +211,11 @@ namespace HRZeroDay.Game.Interaction
             {
                 _saidFor += Time.unscaledDeltaTime;
                 if (_saidFor >= SaidSeconds) { _saidFor = -1f; _said = null; RepaintHere(); }
+            if (_bubbleFor >= 0f)
+            {
+                _bubbleFor += Time.unscaledDeltaTime;
+                if (_bubbleFor >= BubbleSeconds) { _bubbleFor = -1f; _bubbleText = null; RepaintHere(); }
+            }
             }
             // ---- THE WALK MOVES BY ITSELF NOW (v130.73). Terraria movement means gravity and a jump, and gravity
             // is the one thing in this game that happens without a keypress -- so the view owns the clock and the
@@ -300,8 +309,19 @@ namespace HRZeroDay.Game.Interaction
             if (_place == null) return null;
             string said;
             var kind = _place.Act(out said);
-            _said = said;
-            _saidFor = 0f;
+            if (kind == Core.Rules.WalkAnchorKind.Person)
+            {
+                _bubbleText = said;
+                _bubbleFor = 0f;
+                _bubbleAnchorX = _place.ScreenX;
+                _said = null; _saidFor = -1f;
+            }
+            else
+            {
+                _said = said;
+                _saidFor = 0f;
+                _bubbleText = null; _bubbleFor = -1f;
+            }
             if (kind == Core.Rules.WalkAnchorKind.Lift || kind == Core.Rules.WalkAnchorKind.Stairs)
             {
                 KeepIndexWithPlace();
@@ -379,9 +399,10 @@ namespace HRZeroDay.Game.Interaction
         {
             if (_walker == null)
             {
-                _walker = Resources.Load<Sprite>("Art/Kit/sweep/sweep_walker_16x24");
+                _walker = Resources.Load<Sprite>("Art/Kit/sweep/sweep_walker_side_64x96");
+                if (_walker == null) _walker = Resources.Load<Sprite>("Art/Kit/sweep/sweep_walker_16x24");
                 if (_walker == null)
-                    Debug.LogError("SweepView: no walker sprite at Resources/Art/Kit/sweep/sweep_walker_16x24 -- " +
+                    Debug.LogError("SweepView: no walker sprite at Resources/Art/Kit/sweep/sweep_walker_side_64x96 -- " +
                                    "the player will walk an empty room. Run python tools/art/publish_to_unity.py");
             }
             return _walker;
@@ -476,7 +497,7 @@ namespace HRZeroDay.Game.Interaction
             // caption band, at the room's own floor row, through the camera's window.
             if (_place != null && _place.Here != null)
             {
-                int people = SweepPeople.Draw(buf, W, H, _place.Here, camX,
+                int people = SweepPeople.Draw(buf, W, H, _place.Here, camX, camY,
                                               Colour("text", new Color32(169, 199, 228, 255)),
                                               Colour("textdim", new Color32(43, 58, 77, 255)),
                                               Colour("warn", new Color32(255, 209, 102, 255)),
@@ -485,6 +506,12 @@ namespace HRZeroDay.Game.Interaction
                     Debug.Log("SweepView: floor '" + _place.FloorKey + "' has " + people + " thing(s) drawn on it");
             }
 
+            // BUBBLE POPUP over NPC (v130.74, chosen over bar — keeps eyes on actor)
+            if (_bubbleText != null && _bubbleFor >= 0f && _place != null)
+            {
+                int headTop = _place.ScreenFeetRow - 96; // walker height
+                SpeechBubble.Draw(buf, W, H, _bubbleAnchorX, headTop, _bubbleText, _glyphs, void_, Colour("ink", new Color32(20,16,12,255)), line_);
+            }
             // ---- the strip: two rows Core publishes, painted into the page buffer ----------------------
             // Line 1: the page prompt (signal ink -- the only UI on the page).
             // Line 2: the player's key line, quiet enough not to compete with it.

@@ -34,10 +34,13 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         public static int Draw(Color32[] buf, int w, int h, WalkFloor floor, int camX,
                                Color32 ink, Color32 dim, Color32 warm, Color32 cold)
+        { return Draw(buf,w,h,floor,camX,0,ink,dim,warm,cold); }
+        public static int Draw(Color32[] buf, int w, int h, WalkFloor floor, int camX, int camY,
+                               Color32 ink, Color32 dim, Color32 warm, Color32 cold)
         {
             if (buf == null || floor == null) return 0;
             int drawn = 0;
-            int floorRow = WalkState.FloorRow;
+            int floorRow = WalkState.FloorRow - camY;
             for (int i = 0; i < floor.Anchors.Count; i++)
             {
                 var a = floor.Anchors[i];

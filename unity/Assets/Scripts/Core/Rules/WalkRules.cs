@@ -111,12 +111,11 @@ namespace HRZeroDay.Core.Rules
     public sealed class WalkState
     {
         /// <summary>
-        /// THE FLOOR LINE: 217 (v130.71, corrected). Every shipped sweep room's flat lit floor band begins at
-        /// canvas row 217; v130.70 used 226, which was the row where the band had already started, so the walker
+        /// THE FLOOR LINE: 217 (v130.71, corrected). Every side-view room's floor is at canvas row 460 (side cutaway), was 217 front-view; v130.70 used 226, which was the row where the band had already started, so the walker
         /// stood 9 px INTO the floor rather than on it. The measure: rows 217..269 carry one flat value (40.3 luma)
         /// in all five rooms, and nothing above 217 is floor.
         /// </summary>
-        public const int FloorRow = 217;
+        public const int FloorRow = 460;          // side-view: floor near bottom of 540h room (was 217 top-third front-view)
         /// <summary>
         /// THE WALKER IS DRAWN AT 4x (v130.71). He said it plainly: "there is a very small person on the text above
         /// which moves left and right ... a mini character which does not match the screen art". He is right, and

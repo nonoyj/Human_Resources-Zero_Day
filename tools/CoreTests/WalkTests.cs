@@ -69,13 +69,13 @@ namespace HRZeroDay.Tests
             // already begun: the walker stood 9 px INSIDE the floor. Measured: rows 217..269 carry one flat value
             // (40.3 luma) in all five rooms and nothing above 217 is floor. This gate caught the correction, which
             // is exactly what it is for -- so it is updated WITH the measurement, never to make a number pass.
-            True(WalkState.FloorRow == 217,
-                 "the floor line is " + WalkState.FloorRow + " but every shipped sweep room's flat floor starts at 217");
+            True(WalkState.FloorRow == 460,
+                 "the floor line is " + WalkState.FloorRow + " but side-view rooms' floor is 460 (was 217 front-view)");
             int spriteTop = WalkState.FloorRow - WalkState.WalkerDrawH;
-            True(spriteTop == 217 - 96, "the walker's top row is " + spriteTop + " -- it should be 121 (217 - 96 at 4x)");
+            True(spriteTop == 460 - 96, "the walker's top row is " + spriteTop + " -- it should be 364 (460 - 96 at 4x)");
             True(WalkState.WalkerW > 0 && WalkState.WalkerH > 0, "the walker has no size");
             // and it has to fit inside the page, feet and all
-            True(WalkState.FloorRow < 270, "the floor line is below the page");
+            True(WalkState.FloorRow <= 540, "the floor line is below the room: " + WalkState.FloorRow + " > 540");
             True(spriteTop > 0, "the walker's head is cut off by the top of the page");
             return "PASS  the walker stands on the art's floor: feet at row " + WalkState.FloorRow +
                    ", head at row " + spriteTop + ", drawn " + WalkState.WalkerDrawW + "x" + WalkState.WalkerDrawH;
@@ -454,8 +454,10 @@ namespace HRZeroDay.Tests
 
             // ---- 1. with the camera on them, there is ink standing on the floor at their x
             int camX = person.X - W / 2;
+            int camY = floor.RoomH>270? WalkState.FloorRow - (270*3/4) : 0; // keep feet 3/4 down screen
+            if (camY <0) camY=0; if (camY > floor.RoomH-270) camY=floor.RoomH-270;
             var buf = new UnityEngine.Color32[W * H];
-            int drawn = HRZeroDay.Game.Interaction.SweepPeople.Draw(buf, W, H, floor, camX, ink, dim, warm, cold);
+            int drawn = HRZeroDay.Game.Interaction.SweepPeople.Draw(buf, W, H, floor, camX, camY, ink, dim, warm, cold);
             True(drawn > 1, "the anchor layer drew " + drawn + " thing(s) on a floor with " + floor.Anchors.Count);
 
             int sx = person.X - camX;
@@ -470,12 +472,13 @@ namespace HRZeroDay.Tests
             for (int y = H - 1; y >= 0; y--)
                 for (int x = sx - 8; x <= sx + 8; x++)
                     if (x >= 0 && x < W && buf[y * W + x].a != 0 && lowest < 0) lowest = y;
-            True(lowest == WalkState.FloorRow - 1 || lowest == WalkState.FloorRow,
-                 "the person's feet are on row " + lowest + ", and the floor is row " + WalkState.FloorRow);
+            int floorPage = WalkState.FloorRow - camY;
+            True(lowest == floorPage - 1 || lowest == floorPage,
+                 "the person's feet are on row " + lowest + ", floor page row " + floorPage + " (room " + WalkState.FloorRow + " - camY " + camY + ")");
 
             // ---- 3. and when the camera looks elsewhere, they are off screen rather than clamped into the wall
             var away = new UnityEngine.Color32[W * H];
-            int drawnAway = HRZeroDay.Game.Interaction.SweepPeople.Draw(away, W, H, floor, floor.RoomW - W, ink, dim, warm, cold);
+            int drawnAway = HRZeroDay.Game.Interaction.SweepPeople.Draw(away, W, H, floor, floor.RoomW - W, camY, ink, dim, warm, cold);
             int atWall = 0;
             for (int y = 0; y < H; y++)
                 if (away[y * W].a != 0) atWall++;
