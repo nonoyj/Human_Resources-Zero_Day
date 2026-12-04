@@ -656,7 +656,8 @@ namespace HRZeroDay.Game.Interaction
         public bool SweepStepBack()
         {
             if (!ShowingSweep) return false;
-            Walk.StepWalker(-1);
+            bool moved = Walk.StepWalker(-1);
+            if (moved) Cue(Sfx.Step);              // cue only when the backward step moves the walker
             return true;
         }
 

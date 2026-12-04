@@ -6,7 +6,13 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
-## Current (v130.181 follow-up and command-root correction)
+## Current (P4 audio-hook regression after v130.181 publish)
+
+- **"Proceed to next step" / "Check must read files"** -> reread the current must-read instructions and phase/audio/command handouts before edits and replies. v130.181 remains pushed to `main`; do not disturb the user's separate Unity metadata/assets changes or claim the pasted metadata excerpts prove all imports equivalent.
+- P4's next targeted issue: `SweepStepBack()` moved the walker silently. Working-tree candidate BUG-261 now gates `Cue(Sfx.Step)` on successful `Walk.StepWalker(-1)`; `WalkTests.BackwardStepsCueOnlyWhenTheWalkerMoves` passes along with CoreTests, CompileCheck (0 warnings/0 errors), Art Pipeline and script/docs gates. Unity audible behavior is not yet verified. Do not commit/publish this candidate or claim P4 complete without an explicit next action and runtime evidence.
+- Workspace HEAD remains `76a13bb` on `front-end`; changes are local/uncommitted in `DeskBootstrap.cs`, `WalkTests.cs`, `docs/90-bug-log.md`, `orders/05-phases.md`, `docs/92-THE-LEDGER.md`, and this memory file. A fresh-clone gate at HEAD does not include these edits. Do not force-push or request credentials in chat.
+
+## Previous current (v130.181 follow-up and command-root correction)
 
 - **"Proceed with next step" / "Check must read files"** -> reread the actual read-first gate, checklist, report format, bundle workflow, current memory, phase board, asked-for list, ledger, standing orders and repo instructions before continuing.
 - The user's Windows repository root is `C:\Users\User\HR-ZeroDay`; their failed MSBuild commands were run from `C:\Users\User`, one directory above the repository. Give repo-root-aware commands and log the tested HEAD/version.

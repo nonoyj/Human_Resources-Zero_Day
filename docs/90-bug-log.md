@@ -6796,3 +6796,12 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Fix (v130.181 source):** removed the per-repaint `Debug.Log`; rendering still calls `SweepPeople.Draw`. Added `WalkTests.TheWalkDoesNotSpamPeopleCountOnRepaint` as a source regression gate.
 - **Regression evidence:** CoreTests passed, including the new check; Unity-stub CompileCheck passed with 0 warnings and 0 errors; Art Pipeline passed. The user-side v130.181 HANDOVER applied commit a0dfd27 and passed CoreTests, including the regression gate; the user subsequently confirmed the Unity Play/Console check; no screenshot or Console export accompanied the confirmation.
 - **Prevention rule:** *do not emit a success/count diagnostic from a per-frame or repaint path; log only on state transitions, exceptional conditions, or explicit opt-in diagnostics.*
+
+## BUG-261 -- backward walking moved silently
+
+- **Found:** 2026-11-25, during the P4 audio-hook regression review. **Severity:** P2 (a movement action had no expected feedback).
+- **Symptom:** pressing S/DOWN moved the walker backward but played no footstep, while a successful lateral step did.
+- **Root cause:** `DeskBootstrap.SweepStepBack()` discarded the boolean from `Walk.StepWalker(-1)` and never called `Cue(Sfx.Step)`.
+- **Fix (working-tree candidate):** retain the movement result and play `Sfx.Step` only when it is true. A blocked step stays silent; the input is still consumed while the sweep is active.
+- **Regression test:** `WalkTests.BackwardStepsCueOnlyWhenTheWalkerMoves`; CoreTests passes with the explicit `backward walking cues one footstep only when Walk.StepWalker(-1) moves the walker` line. CompileCheck passes with 0 warnings / 0 errors. Unity Play audio has not yet been heard on this change.
+- **Prevention rule:** *every walk direction that moves the same actor uses the same movement-gated footstep cue; rejected movement must not produce a footfall.*

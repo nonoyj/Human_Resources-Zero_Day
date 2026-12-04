@@ -41,6 +41,7 @@ namespace HRZeroDay.Tests
             r.Add(TheRuntimeSideViewFloorsAreSpriteAssets());
             r.Add(TheCameraIsTheThingThatMoves());
             r.Add(TheLegendNamesKeysThatExist());
+            r.Add(BackwardStepsCueOnlyWhenTheWalkerMoves());
             r.Add(SomebodyIsStandingOnTheFloor());
             r.Add(TheWalkDoesNotSpamPeopleCountOnRepaint());
             r.Add(TheFloorsAreTerrariaProportion());
@@ -1067,6 +1068,21 @@ namespace HRZeroDay.Tests
             True(inBand != outOfBand,
                  "the same pale material does not react differently inside the window-mullion shadow zone");
             return "PASS  fixed sources preserve residual color; architectural mullion bands shade room pixels and walker material at 78% fill without blacking the lane";
+        }
+
+        private static string BackwardStepsCueOnlyWhenTheWalkerMoves()
+        {
+            string source = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs"));
+            int start = source.IndexOf("public bool SweepStepBack()", StringComparison.Ordinal);
+            int end = start < 0 ? -1 : source.IndexOf("public bool SweepReadBoard()", start, StringComparison.Ordinal);
+            True(start >= 0 && end > start, "DeskBootstrap.SweepStepBack is missing or has no following method boundary");
+            string body = source.Substring(start, end - start);
+            True(body.Contains("bool moved = Walk.StepWalker(-1);"),
+                 "backward movement no longer records whether the walker actually moved");
+            True(body.Contains("if (moved) Cue(Sfx.Step);"),
+                 "a backward step has no movement-gated footstep cue");
+            return "PASS  backward walking cues one footstep only when Walk.StepWalker(-1) moves the walker";
         }
 
         private static string TheLegendNamesKeysThatExist()
