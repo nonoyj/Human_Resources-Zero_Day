@@ -73,12 +73,12 @@ namespace HRZeroDay.Game.Interaction
             // reported, just aimed at somebody else. Every number below is a FRACTION of the walker's own drawn
             // height, so changing WalkerScale moves the whole cast together and cannot drift apart again:
             //     head  1/4 of the height, body between the head and the knees, legs to the floor.
-            int H = WalkState.WalkerDrawH;                 // 96 at 4x
-            int headD = H / 4;                             // 24
-            int bodyH = H * 11 / 24;                       // 44
-            int legH = H - headD - bodyH;                  // 28
-            int bodyW = H / 3;                             // 32
-            int legW = bodyW / 3;                          // 10
+            int H = WalkState.WalkerDrawH;                 // 96 at 1x (WalkerScale handled by view)
+            int headD = H * 14 / 96;                       // 14 = 1/6.86 ~ 1/7.5 with neck (research: oval 11x14)
+            int bodyH = H * 30 / 96;                       // 30 shoulder→hip, jacket to hip (research 2.5 heads=32)
+            int legH  = H - headD - bodyH - 4;              // 48 upper+lower (research hip→knee 2h + knee→foot 2h = 40 + shoes/belt)
+            int bodyW = 24;                                // side-hybrid suit: 24 top →22 bottom, flat shoulder (research: suit makes it flat)
+            int legW  = 9;                                 // straight trousers, no taper (research)
             int top = floorRow - H;
             Color32 body = machine ? dim : ink;
 
