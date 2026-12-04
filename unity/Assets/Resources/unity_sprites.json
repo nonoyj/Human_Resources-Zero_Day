@@ -3432,7 +3432,7 @@
       "ppu": 16,
       "spriteMode": "Multiple",
       "kind": "sweep",
-      "sha256_16": "3f41b1f45b06bea6",
+      "sha256_16": "de2e103e50bba71f",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",

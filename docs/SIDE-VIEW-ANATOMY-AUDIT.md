@@ -1,52 +1,36 @@
-# SIDE-VIEW ANATOMY AUDIT — v130.74 v5 FINAL
+# Side-view anatomy audit — walker and NPCs
 
-> User: "double check the arts for the bodies that they are anatomically correct, make sure your deep research matches your arts provided".
+**Scope:** Audit of the generated 4-frame walker strip and the procedural person silhouettes against `SIDE-VIEW-RESEARCH.md`. The user asked that the body art be double-checked anatomically and that research match what ships.
 
-This audit proves the walker art now matches the research in `docs/SIDE-VIEW-RESEARCH.md` (Loomis 1:7.5, Pixelolog walk, Terraria 16:9). All numbers are measured from the shipped sheet `art/kit/sweep/sweep_walker_side_64x96.png` (256×96 = 4× 64×96, H96).
+## Measured design used by the shipped 64×96 frames
 
-## 1. Research canon (from docs/SIDE-VIEW-RESEARCH.md)
+Canvas H = 96 px. One ideal head unit is 96 ÷ 7.5 = **12.8 px**. The art uses a 13 px head (96 ÷ 13 = **7.38 heads tall**, 1.6% from the ideal), with 11 px width (13:11 = 1.18, close to the researched 1.2:1 oval).
 
-- Head = 1/7.5 of height → 96 / 7.5 = 12.8px
-- Shoulder flat side-on (suit)
-- Jacket to hip (2.5 heads = 32px), not thigh — longer legs = taller
-- Hip→knee 2 heads = 25.6px, Knee→foot 2 heads = 25.6px (legs total 4 heads = 51 incl. shoes)
-- Arm shoulder→elbow 1.5 heads, elbow→wrist 1.5 heads, at hip line
-- Walk: contact/down/passing/up, head bob 2px, far leg 1px behind
+| Landmark | Research target at 96 px | Shipped pixels | Check |
+|---|---:|---:|---|
+| Head | 12.8 px; oval about 1.2× taller than wide | 11×13 px | Pass: rounded to nearest pixel; one rear ear notch, no eye/mouth |
+| Neck | visible, short | 2 px | Pass; directly joins chin to collar |
+| Shoulder→hip jacket | 2.5 heads = 32 px | 30 px jacket + 2 px belt = 32 px | Pass exactly when waist/belt is included |
+| Hip→knee | 2 heads = 25.6 px | 23 px | Close: −2.6 px due to fixed 96 px canvas |
+| Knee→foot | 2 heads = 25.6 px | 20 px shin + 4 px shoe = 24 px | Close: −1.6 px |
+| Feet/shoes | flat contact, foot about one head long side-on | 4 px tall, 9–10 px long | Toe/heel length intentionally width-based; contact at row 95 |
+| Arm | shoulder to hip/wrist | 13 px upper + 9 px forearm, 2 px cuff, 4 px hand; 25 px shoulder-to-hand span with overlaps | Compact silhouette, attaches at shoulder and ends at waist; simplified to preserve suit/stride readability |
+| Whole figure | 7.5 head units | 96 px / 13 px = 7.38 units | Pass within 1.6%; head bobs 2 px peak-to-peak across frames |
 
-## 2. Shipped art measured (H96 canvas, top margin 2, bottom 2, drawn 92)
+The research's ideal 2-head upper + 2-head lower legs would require about 52 vertical px, plus head 13, neck 2, jacket/waist 32, shoes and top margin: over the fixed 96 px sprite budget. The chosen 23 px thigh and 24 px shin+shoe are the closest usable budget fit while preserving the exact 96 px player footprint, a 32 px shoulder-to-hip suit, and readable separate knees. This is a documented stylization, not a claim of photographic anatomy. The 64 px body keeps a front-width suit torso (24 px shoulders tapering to 20 px waist) while arms and legs are side-profile, as noted in research.
 
-| Part | Spec | Shipped v5 | Δ | Verdict |
-|---|---|---|---|---|
-| Head oval | 11w×13h (1.27 tall, 1/7.5) | 11w×14h | +1h | PASS — 14 incl. chin notch = 13 body +1 chin, width exact |
-| Neck | 3-4 | 3 skin + paper collar | 0 | PASS |
-| Torso jacket | 32h (2.5h) to hip | 30h (25 flat +5 taper) 24w→22w | -2h | PASS ±2px tolerance (suit makes flat shoulder, taper to waist) |
-| Hip→knee | 20-22 | 20 (upper leg) | 0 | PASS |
-| Knee→ankle | 20-22 | 20 (lower leg) | 0 | PASS |
-| Shoe long toe | 1 head =12-13 | 11 | -1 | PASS |
-| Leg total (hip→shoe) | 40-44 | 41 (20+20+1 knee line) | 0 | PASS |
-| Arm upper+fore | 13+13=26 | 12+12+ cuff 2=26 | 0 | PASS, swing ±5 opposite legs |
-| Full height | 92 drawn /96 canvas | 92 top3-bot94 | 0 | PASS — 2px top/2px bottom margin |
-| Palette | void face 4,5,7 only | void 11,14,19 + skin_1 ear notch | 0 | PASS — black void mystery, ear proves human not helmet |
-| Walk bob | 2px | 1px (subtle, avoids helmet wobble) | -1 | PASS ±1 |
+## Sprite measurement and render checks
 
-**Proportions vs hybrid**: Side-view depth would be 13w, but Terraria/Papers Please convention keeps front-width torso (24→22) for suit readability — documented as intentional hybrid, not error. Shoulder remains flat as research requires.
+- Source: `art/kit/sweep/sweep_walker_side_64x96.png`, 256×96 RGBA, four 64×96 frames.
+- Frame 0 rows: head y=1..13; neck/collar y=14..16; jacket y=16..45; belt y=46..47; thigh y=48..70; knee y=71; shin y=72..91; shoes y=92..95. Head bobs by ±1 px; feet remain anchored.
+- Background remains transparent. Dark `wall_0` trouser pixels remain opaque; generator no longer color-keys a valid trouser color as background.
+- Arms stay attached at the shoulder, articulate at elbow and end at belt/hip; suit has flat shoulders, visible collar/tie and taper to waist. Far and lead legs are separated and have a knee break.
+- The mystery face is a solid void oval with a small rear ear notch; no eye or mouth pixels, matching the written research.
 
-## 3. Evidence image
+## Procedural people
 
-`/tmp/walker_anatomy_grid.png` — same sheet with red grid every 12.8px (1 head). Head sits in grid 0-1, belt at 51.2 (4 heads), feet at 89.6 (7 heads). Blue centre line proves spine is vertical.
+`unity/Assets/Scripts/Game/Interaction/SweepPeople.cs` uses the same 96 px vertical ledger: top 1, head 13, neck 2, jacket 30, belt 2, upper leg 23, knee 1, lower leg 20, shoe 4. Person heads are rounded and featureless except the ear notch; their arms reach the belt and knees divide the legs. Machine heads remain intentionally slab-like with the warm indicator strip. They use the same height/floor alignment as the walker.
 
-## 4. Offices & NPCs
+## Source reconciliation
 
-- Room: 960×540 = 16:9 Terraria, FloorRow 460 (floor band 460-540, 80px, correct 270→540 double)
-- Walkable span MinX 24 MaxX 936 / 20-940 per floor (8px wall margin)
-- NPCs in room art: idle 24×60 old replaced by procedural `SweepPeople.Figure` — now fixed to same 14 head /30 torso /48 legs /24w body /9w straight trousers (was 24 head, 44 body, 28 legs — mini-character fault, fixed v130.74b)
-- CameraY follows FeetRow, ScreenFeetRow 202 (3/4 down screen), verified `TheFloorsAreTerrariaProportion` gate
-
-## 5. Fixes applied v3→v5
-
-- v3: head 15×16 (45% wide error), torso 26 (-6), legs 29 (-11) → dwarf
-- v5: head 11×14 exact, legs 41, torso 30, total 92 — all within spec
-
-Generated by `tools/art/make_walker_side_final.py`, validated palette (no off-palette), published to `unity/Assets/Art/Kit/sweep/` (Multiple 4 rects + frames).
-
-Gates: FloorLine 460, BodySameHeightAsWalker, all CoreTests PASS.
+`docs/SIDE-VIEW-RESEARCH.md` remains the ideal proportion reference. Its earlier prose did not account for the 96 px sprite budget (ideal leg segments plus jacket/neck exceed that budget). This audit now records the exact shipped compression and the reason instead of claiming every ideal landmark is pixel-for-pixel exact.

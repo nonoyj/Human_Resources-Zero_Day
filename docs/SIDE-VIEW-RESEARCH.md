@@ -6,13 +6,13 @@ black face stays readable while walking.
 
 ## 1. The body, side-on
 
-Measured from photo refs at 1:1 side profile:
+Design targets synthesized for the side-view employee (Loomis-informed; the 7.5-head canon is cited in §6). These are independent shape targets, not an additive pixel budget:
 
 | landmark | share of height | notes |
 |---|---|---|
-| head | 1/7.5 | ear centered, nose/chin form one front edge, not two |
-| neck → shoulder | 1.5 heads below chin | shoulder line is FLAT side-on, not sloped — the suit makes it flat |
-| chest → hip | 2.5 heads | suit jacket ends at hip line (not thigh — shorter = more legs = taller) |
+| head | 1/7.5 | ear at mid-head; nose/chin form one front edge, not two |
+| chin → shoulder | about 0.25 head below chin | shoulder line is flat side-on, not sloped — suit makes it read flat |
+| shoulder → hip | 2.5 heads | jacket ends at hip line (not thigh — shorter torso leaves longer legs) |
 | hip → knee | 2 heads | trousers hang straight, no taper — taper reads as cartoon |
 | knee → foot | 2 heads | foot flat, 1 head long side-on (toe to heel) |
 | arm | shoulder → elbow 1.5 heads, elbow → wrist 1.5 | elbow sits at hip line side-on |
@@ -20,6 +20,12 @@ Measured from photo refs at 1:1 side profile:
 
 **What matters for pixel art:**
 - Side-view head is an oval, 1.2× taller than wide. No front-face features: the black face is one solid void shape with a tiny ear notch — mystery without being a helmet.
+
+### 96px implementation calibration (shipped walker)
+
+The ideal table above is a proportion reference, not an additive pixel budget: head 1 + neck 1.5 + chest/hip 2.5 + both leg segments 4 + foot height would exceed the fixed 96px game sprite. The shipped sheet uses a 13px head (96/13 = 7.38 heads; ideal is 7.5), 2px neck, 30px jacket + 2px belt (=32px shoulder-to-hip), 23px thigh, 1px knee, 20px shin + 4px shoe. Thus the 32px torso matches 2.5 ideal head-units, while leg lengths are compressed by 1.6–2.6px per segment to fit the same 96px height and preserve floor alignment. The figure remains stylized, not photorealistic.
+
+Body-sheet anatomy is explicit in `docs/SIDE-VIEW-ANATOMY-AUDIT.md`. Art uses an 11×13 head, flat 24px shoulders tapering to 20px waist, transparent background (dark trousers remain opaque), straight separate legs with knee break, and a featureless void face with one rear ear notch. The procedural people use the same vertical ledger. The 4-frame loop is the four key poses; opposite arm/leg offsets and ±1px head bob are used rather than eight unique frames.
 - Suit = two tones: jacket (panel/steel) + trousers (indigo/charcoal). Shirt collar is one white pixel line at neck, tie is 2px dark line — enough to read ‘suit’ at 64px.
 - Walking: head bobs 2px, arms swing opposite legs, leg that’s forward is straight, back leg bent. Side-on, the far leg is 1px behind (occlusion), not invisible.
 
@@ -64,4 +70,9 @@ One-sentence decision: bubble keeps eyes on the actor (you read WHO is talking b
 - Bubble: white fill (paper), ink text, 1px line frame, tail pointing to speaker’s head, 2 lines max, typewriter 40ms/char
 - Gate: bubble rect never off-screen, never covers speaker’s head, text fits in ≤52 columns
 
-Sources: [1] Loomis figure side proportions, [2] Pixelolog side-view walk tutorial, [3] Terraria tile/character scale, [4] Papers Please office palette study
+## 6. Sources and evidence
+
+- Andrew Loomis, *Figure Drawing for All It's Worth* (1943), searchable scan/transcription at [Internet Archive](https://archive.org/stream/Andrew_Loomis_Figure_Draw/Andrew_Loomis_Figure_Draw_djvu.txt). Loomis describes a normal figure as about 7.5 heads and explicitly says the artist may vary proportions to suit the problem; use this as a drawing canon, not a biological law.
+- Proko, [Human Proportions — Idealistic Figures](https://www.proko.com/course-lesson/human-proportions-idealistic-figures), explains idealized head-unit proportion systems and proportional variations.
+
+**Evidence boundary:** the project-specific 11×13 head, 30px jacket, 23px upper leg, 20px lower leg, and 4px shoe are measured directly from the generated sprite, not claimed as Loomis measurements. The legacy 2-head-per-leg and 1.5-head arm notes are ideal guides; they cannot all be added literally inside this fixed 96px sprite. See `docs/SIDE-VIEW-ANATOMY-AUDIT.md` for the implemented values and deviations.
