@@ -10,8 +10,7 @@ namespace HRZeroDay.Game.Interaction
     {
         public static int Draw(Color32[] pixels, int w, int h, WalkFloor floor,
                                int cameraX, int cameraY, WalkAnchor inReach,
-                               IGlyphSource glyphs, Color32 quiet, Color32 active,
-                               Color32 bubble, Color32 ink, Color32 line)
+                               IGlyphSource glyphs, Color32 quiet, Color32 active)
         {
             if (pixels == null || floor == null || floor.Anchors == null) return 0;
             int feet = WalkState.FloorRow - cameraY;
@@ -26,6 +25,7 @@ namespace HRZeroDay.Game.Interaction
                 if (targetY < 2 || targetY >= h - 2) continue;
                 bool selected = object.ReferenceEquals(anchor, inReach);
                 Color32 cue = selected ? active : quiet;
+                Glow(pixels, w, h, sx, targetY - 4, cue);
                 Set(pixels, w, h, sx, targetY - 5, cue);
                 Set(pixels, w, h, sx - 1, targetY - 4, cue);
                 Set(pixels, w, h, sx, targetY - 4, cue);
@@ -39,10 +39,9 @@ namespace HRZeroDay.Game.Interaction
                 string text = Prompt(inReach);
                 if (!string.IsNullOrEmpty(text))
                 {
-                    // Keep the bubble below the page caption band and above the target's contact area.
-                    int headTop = TargetY(inReach.Kind, feet) - 8;
-                    if (headTop < 96) headTop = 96;
-                    SpeechBubble.Draw(pixels, w, h, sx, headTop, text, glyphs, bubble, ink, line);
+                    // The verb is a glow-text cue, not a speech card: no plate hides the room or the original hue.
+                    int labelTop = TargetY(inReach.Kind, feet) - 34;
+                    SpeechBubble.DrawCueLabel(pixels, w, h, sx, labelTop, text, glyphs, active);
                 }
             }
             return count;
@@ -71,6 +70,29 @@ namespace HRZeroDay.Game.Interaction
                 case WalkAnchorKind.Door: return "ENTER HALL";
                 default: return null;
             }
+        }
+
+        // A radial, color-tinted halo composited over the room pixels; no rectangular plate is created.
+        // The five-pixel cue itself is painted afterward at the exact authored color.
+        private static void Glow(Color32[] pixels, int w, int h, int cx, int cy, Color32 tint)
+        {
+            for (int dy = -3; dy <= 3; dy++)
+                for (int dx = -3; dx <= 3; dx++)
+                {
+                    int d2 = dx * dx + dy * dy;
+                    if (d2 == 0 || d2 > 9) continue;
+                    int alpha = d2 <= 2 ? 76 : (d2 <= 5 ? 42 : 22);
+                    int x = cx + dx, y = cy + dy;
+                    if (x < 0 || x >= w || y < 0 || y >= h) continue;
+                    int index = y * w + x;
+                    Color32 under = pixels[index];
+                    int inv = 255 - alpha;
+                    pixels[index] = new Color32(
+                        (byte)((tint.r * alpha + under.r * inv) / 255),
+                        (byte)((tint.g * alpha + under.g * inv) / 255),
+                        (byte)((tint.b * alpha + under.b * inv) / 255),
+                        under.a > alpha ? under.a : (byte)alpha);
+                }
         }
 
         private static void Set(Color32[] pixels, int w, int h, int x, int y, Color32 colour)

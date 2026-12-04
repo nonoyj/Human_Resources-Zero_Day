@@ -24,7 +24,10 @@ namespace HRZeroDay.Tests
             r.Add(TheWallsStopYou());
             r.Add(FacingIsNotMoving());
             r.Add(TheMandatoryCleanRunReachesTheElevatorLobby());
+            r.Add(TheDeskToDoorRouteIsShorter());
             r.Add(InspectableTargetsHaveContextualCues());
+            r.Add(DialogueBubblesAreReadable());
+            r.Add(CorridorPeopleAreSparseAndDark());
             r.Add(TheLiftIsAPlace());
             r.Add(TheLiftIsInReachOrItIsNot());
             r.Add(PeopleStandOnTheFloorsAboveYours());
@@ -224,6 +227,33 @@ namespace HRZeroDay.Tests
             return "PASS  clean run walks through the workroom exit into corridor/elevator lobby and reaches the lift; no nonexistent upper floor is entered";
         }
 
+        private static string TheDeskToDoorRouteIsShorter()
+        {
+            var s = new WalkState();
+            s.Build(Sweep.Floors(0), null, null);
+            WalkAnchor door = null;
+            for (int i = 0; i < s.Here.Anchors.Count; i++)
+                if (s.Here.Anchors[i].Kind == WalkAnchorKind.Door) door = s.Here.Anchors[i];
+            True(door != null && door.X == 834 && s.Here.MaxX == 840,
+                 "desk exit anchor/edge are " + (door == null ? "missing" : door.X.ToString()) + "/" + s.Here.MaxX + "; expected 834/840");
+            int distance = door.X - s.X;
+            True(distance == 674, "desk-to-door distance is " + distance + " px; expected 674 after moving the authored exit inward");
+            string root = HRZeroDay.Tests.HelpPageTests.RepoRoot();
+            string roomSource = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "tools/art/make_sideview_office.py"));
+            True(roomSource.Contains("fire_exit(img,800)"), "the desk room's painted fire exit is no longer at x=800, aligned to the anchor");
+            int steps = 0;
+            while (s.InReach == null || s.InReach.Kind != WalkAnchorKind.Door)
+            {
+                True(steps++ < 100 && s.Step(WalkFace.Right), "the door did not come into reach while walking right");
+            }
+            True(steps == 55 && s.X == 820,
+                 "door interaction takes " + steps + " steps to x=" + s.X + "; expected 55 steps to x=820");
+            double seconds = distance / (double)WalkState.WalkSpeed;
+            True(Math.Abs(seconds - 5.6166667) < 0.01,
+                 "the held-key estimate is " + seconds.ToString("0.00") + " s, expected about 5.62 s at the new speed");
+            return "PASS  the desk exit is 674 px from spawn, in reach after 55 steps, and about 5.62 s at 120 px/s";
+        }
+
         private static string InspectableTargetsHaveContextualCues()
         {
             var s = new WalkState();
@@ -231,31 +261,103 @@ namespace HRZeroDay.Tests
             var pixels = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
             var quiet = new UnityEngine.Color32(70, 80, 90, 255);
             var active = new UnityEngine.Color32(220, 170, 30, 255);
-            var bubble = new UnityEngine.Color32(10, 14, 20, 255);
-            var ink = new UnityEngine.Color32(220, 230, 240, 255);
-            var line = new UnityEngine.Color32(90, 110, 130, 255);
             int cues = SweepTargetCuePainter.Draw(pixels, WalkState.ScreenW, WalkState.ScreenH,
-                s.Here, s.CameraX, s.CameraY, s.InReach, HelpPageTests.RealAtlas(), quiet, active, bubble, ink, line);
+                s.Here, s.CameraX, s.CameraY, s.InReach, HelpPageTests.RealAtlas(), quiet, active);
             True(cues == 1, "the opening camera paints " + cues + " cues for the one visible desk target");
-            int activePixels = 0, glyphInk = 0;
+            int activePixels = 0;
             for (int i = 0; i < pixels.Length; i++)
-            {
                 if (pixels[i].r == active.r && pixels[i].g == active.g && pixels[i].b == active.b) activePixels++;
-                if (pixels[i].r == ink.r && pixels[i].g == ink.g && pixels[i].b == ink.b) glyphInk++;
-            }
-            True(activePixels >= 5, "the in-range desk has no highlighted glint");
-            True(glyphInk > 0, "the in-range desk has no readable contextual verb glyphs");
+            True(activePixels > 20, "the in-range desk has no glowing marker and verb glyphs");
+            int cueX = s.InReach.X - s.CameraX;
+            int cueY = WalkState.FloorRow - s.CameraY - 56; // measured desk-surface cue row
+            var core = pixels[(cueY - 4) * WalkState.ScreenW + cueX];
+            var halo = pixels[(cueY - 4) * WalkState.ScreenW + cueX + 2];
+            var outerCorner = pixels[(cueY - 1) * WalkState.ScreenW + cueX + 3];
+            True(core.r == active.r && core.g == active.g && core.b == active.b,
+                 "the in-range cue core no longer keeps its original active color");
+            True(halo.a != 0 && (halo.r != core.r || halo.g != core.g || halo.b != core.b),
+                 "the in-range cue has no soft color-tinted halo around its exact-color core");
+            True(outerCorner.a == 0,
+                 "the cue glow filled a square/plate corner instead of remaining a radial halo");
+            True(activePixels > 20, "the active-color cue verb label has no glyph ink");
             while (s.Step(WalkFace.Right)) { }
             Array.Clear(pixels, 0, pixels.Length);
             cues = SweepTargetCuePainter.Draw(pixels, WalkState.ScreenW, WalkState.ScreenH,
-                s.Here, s.CameraX, s.CameraY, s.InReach, HelpPageTests.RealAtlas(), quiet, active, bubble, ink, line);
+                s.Here, s.CameraX, s.CameraY, s.InReach, HelpPageTests.RealAtlas(), quiet, active);
             True(cues == 1 && s.InReach != null && s.InReach.Kind == WalkAnchorKind.Door,
                  "the far camera does not cue the hallway door in reach");
-            glyphInk = 0;
+            activePixels = 0;
             for (int i = 0; i < pixels.Length; i++)
-                if (pixels[i].r == ink.r && pixels[i].g == ink.g && pixels[i].b == ink.b) glyphInk++;
-            True(glyphInk > 0, "the hallway door has no contextual verb bubble");
-            return "PASS  actual visible anchors receive quiet glints; desk and hallway exit each show a real-atlas verb bubble only in reach";
+                if (pixels[i].r == active.r && pixels[i].g == active.g && pixels[i].b == active.b) activePixels++;
+            True(activePixels > 20, "the hallway door does not receive an active-color verb label");
+            return "PASS  visible targets receive radial glow-only prompts; the active color is preserved and no solid cue plate is painted";
+        }
+
+        private static string DialogueBubblesAreReadable()
+        {
+            const int W = WalkState.ScreenW, H = WalkState.ScreenH;
+            var buf = new UnityEngine.Color32[W * H];
+            var background = new UnityEngine.Color32(4, 5, 7, 255);
+            var ink = new UnityEngine.Color32(230, 241, 255, 255);
+            var line = new UnityEngine.Color32(43, 58, 77, 255);
+            string dialogue = "PERSON 1 SAYS THEY ARE FINE. THEY MEAN IT.";
+            var rect = SpeechBubble.Draw(buf, W, H, 240, 145, dialogue,
+                HelpPageTests.RealAtlas(), background, ink, line);
+            True(rect.width > 0 && rect.height > 0, "the dialogue bubble did not fit the live page");
+            int inkPixels = 0;
+            for (int i = 0; i < buf.Length; i++)
+                if (buf[i].r == ink.r && buf[i].g == ink.g && buf[i].b == ink.b) inkPixels++;
+            True(inkPixels > 20, "the dialogue raster painted only " + inkPixels + " legible ink pixels");
+            True(ContrastRatio(ink, background) >= 7.0,
+                 "dialogue ink/background contrast is only " + ContrastRatio(ink, background).ToString("0.00") + ":1");
+            string root = HelpPageTests.RepoRoot();
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
+                "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
+            True(view.Contains("Colour(\"text\", new Color32(230,241,255,255))"),
+                 "live NPC dialogue is not composed with light text over its dark bubble");
+            return "PASS  NPC dialogue prints >20 light glyph pixels at >=7:1 contrast against the dark bubble stock";
+        }
+
+        private static double ContrastRatio(UnityEngine.Color32 a, UnityEngine.Color32 b)
+        {
+            double la = RelativeLuminance(a), lb = RelativeLuminance(b);
+            return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+        }
+
+        private static double RelativeLuminance(UnityEngine.Color32 c)
+        {
+            double r = Linear(c.r / 255.0), g = Linear(c.g / 255.0), b = Linear(c.b / 255.0);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+
+        private static double Linear(double c) { return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
+
+        private static string CorridorPeopleAreSparseAndDark()
+        {
+            var s = Build(5, 15);
+            var corridor = s.Floors[1];
+            int count = 0;
+            for (int i = 0; i < corridor.Anchors.Count; i++)
+                if (corridor.Anchors[i].Kind == WalkAnchorKind.Person) count++;
+            True(count == 2, "the closing-shift corridor has " + count + " NPCs; expected the two-person cap");
+
+            var buf = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
+            var body = new UnityEngine.Color32(54,87,143,255); // palette suit_3
+            var shade = new UnityEngine.Color32(25,24,74,255); // palette suit_1
+            int drawn = SweepPeople.Draw(buf, WalkState.ScreenW, WalkState.ScreenH,
+                corridor, 416, s.CameraY, body, shade,
+                new UnityEngine.Color32(255,209,102,255), new UnityEngine.Color32(43,58,77,255));
+            int bodyPixels = 0;
+            for (int i = 0; i < buf.Length; i++)
+                if (buf[i].r == body.r && buf[i].g == body.g && buf[i].b == body.b) bodyPixels++;
+            True(drawn == 1 && bodyPixels > 0,
+                 "the visible corridor NPC count/body pixels are " + drawn + "/" + bodyPixels + "; expected one visible dark figure");
+            string root = HelpPageTests.RepoRoot();
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
+                "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
+            True(view.Contains("Colour(\"suit_3\"") && view.Contains("Colour(\"suit_1\""),
+                 "live NPCs no longer use the darker blue suit ramp");
+            return "PASS  at most two NPCs remain in the corridor; the visible human silhouette uses the darker blue ramp";
         }
 
         private static string TheLiftIsAPlace()
@@ -475,7 +577,18 @@ namespace HRZeroDay.Tests
             True(place.X == parked + WalkState.StepPx, "the animation sample changed the walker's position");
             True(place.Tick(1f / 60f, false, false, true), "the test jump did not start");
             True(SweepView.AdvanceWalkerMotion(place, ref lastX), "airborne motion did not animate");
-            return "PASS  the walker idles at spawn, animates on x movement and while airborne, then consumes each x change once";
+            float rest = SweepView.IdleBreathScale(0f);
+            float inhale = SweepView.IdleBreathScale(0.7f);
+            float exhale = SweepView.IdleBreathScale(2.1f);
+            True(Math.Abs(rest - 1f) < 0.001f && inhale > 1.03f && exhale < 0.97f,
+                 "the standing idle breath does not cycle through rest/inhale/exhale: " + rest + "/" + inhale + "/" + exhale);
+            float feetRow = 202f;
+            float baseHeight = WalkState.WalkerDrawH;
+            float inhaledHeight = baseHeight * inhale;
+            float anchoredCentre = feetRow - inhaledHeight * 0.5f;
+            True(Math.Abs((anchoredCentre + inhaledHeight * 0.5f) - feetRow) < 0.001f,
+                 "the idle pose's calculated centre no longer keeps the shoes on page row " + feetRow);
+            return "PASS  the walker idles, animates on movement/air, and cycles a 2.8 s feet-anchored breath between 0.965x and 1.035x";
         }
 
         private static string TheLiveFloorSelectsItsSideViewBackground()

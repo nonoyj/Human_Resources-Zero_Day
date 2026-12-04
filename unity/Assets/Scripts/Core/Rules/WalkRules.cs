@@ -169,7 +169,7 @@ namespace HRZeroDay.Core.Rules
         // steer. Numbers below are in canvas px and px/s, chosen against the art: a 72 px drawn walker should clear its
         // own height with a little to spare, and the corridor's 44 px chairs are the smallest ledge a jump must
         // not get stuck on.
-        public const float WalkSpeed = 96f;        // px/s while a direction is held (1.5 walker-widths a second)
+        public const float WalkSpeed = 120f;       // px/s; 25% faster after the desk-to-door route felt too long
         public const float Gravity = 900f;         // px/s^2
         public const float JumpSpeed = 300f;       // px/s upward impulse -> apex ~50 px, ~1 walker leg
 
@@ -348,7 +348,7 @@ namespace HRZeroDay.Core.Rules
                     // The lift stays one screen wide; it shares the 540 px height and row-460 floor so the same
                     // actor, gravity, and vertical camera work there without a special off-room coordinate.
                     case "desk":
-                        f.RoomW = 960; f.RoomH = 540; f.MinX = 24; f.MaxX = 936; f.StartX = 160;
+                        f.RoomW = 960; f.RoomH = 540; f.MinX = 24; f.MaxX = 840; f.StartX = 160;
                         f.BackgroundKey = "sweep/sweep_desk_960x540"; break;
                     case "lift":
                         f.RoomW = 480; f.RoomH = 540; f.MinX = 20; f.MaxX = 460; f.StartX = 28;
@@ -397,7 +397,8 @@ namespace HRZeroDay.Core.Rules
                     var desk = new WalkAnchor(WalkAnchorKind.Desk, 124, "YOUR DESK");
                     desk.Reach = 40;
                     f.Anchors.Add(desk);
-                    f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Door, f.MaxX - 6, "HALLWAY DOOR"));
+                    // The authored fire-exit centre is x=834; the walkable edge is 14 px before it, still within reach.
+                    f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Door, 834, "HALLWAY DOOR"));
                 }
                 else
                 {
@@ -414,23 +415,35 @@ namespace HRZeroDay.Core.Rules
             int inhabited = _floors.Count - 1;
             if (inhabited <= 0) return;
 
-            int perFloor = (names.Count + inhabited - 1) / inhabited;
+            // Closing shift: only a couple of people remain in the public corridor. Any additional roster
+            // members are placed deeper in the building rather than crowding the hallway scene.
             int taken = 0;
-            for (int i = 1; i < _floors.Count && taken < names.Count; i++)
+            var corridor = _floors.Count > 1 ? _floors[1] : null;
+            if (corridor != null)
+                taken = AddPeople(corridor, names, machines, taken, Math.Min(2, names.Count));
+
+            for (int i = 2; i < _floors.Count && taken < names.Count; i++)
             {
-                var f = _floors[i];
-                // the span between the two ends, with a margin so nothing stands on the stairs or the lift
-                int lo = f.MinX + 40, hi = f.MaxX - 40;
-                int slots = Math.Min(perFloor, names.Count - taken);
-                for (int s = 0; s < slots; s++)
-                {
-                    int x = slots == 1 ? (lo + hi) / 2 : lo + (hi - lo) * s / (slots - 1);
-                    var a = new WalkAnchor(WalkAnchorKind.Person, x, names[taken]);
-                    a.IsMachine = machines != null && taken < machines.Count && machines[taken];
-                    f.Anchors.Add(a);
-                    taken++;
-                }
+                int floorsLeft = _floors.Count - i;
+                int slots = (names.Count - taken + floorsLeft - 1) / floorsLeft;
+                taken = AddPeople(_floors[i], names, machines, taken, slots);
             }
+        }
+
+        private static int AddPeople(WalkFloor floor, IList<string> names, IList<bool> machines, int taken, int slots)
+        {
+            if (floor == null || names == null) return taken;
+            int lo = floor.MinX + 40, hi = floor.MaxX - 40;
+            int count = Math.Min(slots, names.Count - taken);
+            for (int s = 0; s < count; s++)
+            {
+                int x = count == 1 ? (lo + hi) / 2 : lo + (hi - lo) * s / (count - 1);
+                var a = new WalkAnchor(WalkAnchorKind.Person, x, names[taken]);
+                a.IsMachine = machines != null && taken < machines.Count && machines[taken];
+                floor.Anchors.Add(a);
+                taken++;
+            }
+            return taken;
         }
 
         // ---------------------------------------------------------------- the verbs

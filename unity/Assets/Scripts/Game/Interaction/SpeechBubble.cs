@@ -7,7 +7,60 @@ namespace HRZeroDay.Game.Interaction
 {
     public static class SpeechBubble
     {
-        // Draws a compact bubble into the page raster. Returns its rect, or zero if no room.
+        /// <summary>Draws an in-range verb as glowing, original-color glyphs with no backing plate.</summary>
+        public static Rect DrawCueLabel(Color32[] buf, int W, int H, int anchorX, int topY,
+                                        string text, IGlyphSource glyphs, Color32 color)
+        {
+            if (buf == null || string.IsNullOrEmpty(text) || glyphs == null) return new Rect();
+            int pitch = glyphs.Pitch > 0 ? glyphs.Pitch : glyphs.CellW + 2;
+            int textW = text.Length == 0 ? 0 : text.Length * pitch - (pitch - glyphs.CellW);
+            if (textW <= 0 || textW > W - 8 || glyphs.CellH <= 0) return new Rect();
+            int x0 = anchorX - textW / 2;
+            if (x0 < 4) x0 = 4;
+            if (x0 + textW > W - 4) x0 = W - 4 - textW;
+            if (topY < 4) topY = 4;
+            if (topY + glyphs.CellH > H - 4) topY = H - 4 - glyphs.CellH;
+
+            // Soft per-glyph halo only. Empty spaces remain the room pixels; no rectangle or opaque plate is filled.
+            for (int ci = 0; ci < text.Length; ci++)
+                for (int gy = 0; gy < glyphs.CellH; gy++)
+                    for (int gx = 0; gx < glyphs.CellW; gx++)
+                    {
+                        if (!glyphs.InkAt(text[ci], gx, gy)) continue;
+                        int px = x0 + ci * pitch + gx, py = topY + gy;
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                if (dx == 0 && dy == 0) continue;
+                                int hx = px + dx, hy = py + dy;
+                                if (hx < 0 || hx >= W || hy < 0 || hy >= H) continue;
+                                Blend(buf, hy * W + hx, color, 64);
+                            }
+                    }
+            // Paint exact authored color last so the cue itself never shifts toward a generic background color.
+            for (int ci = 0; ci < text.Length; ci++)
+                for (int gy = 0; gy < glyphs.CellH; gy++)
+                    for (int gx = 0; gx < glyphs.CellW; gx++)
+                        if (glyphs.InkAt(text[ci], gx, gy))
+                        {
+                            int px = x0 + ci * pitch + gx, py = topY + gy;
+                            if (px >= 0 && px < W && py >= 0 && py < H) buf[py * W + px] = color;
+                        }
+            return new Rect(x0, topY, textW, glyphs.CellH);
+        }
+
+        private static void Blend(Color32[] buf, int index, Color32 tint, int alpha)
+        {
+            Color32 under = buf[index];
+            int inv = 255 - alpha;
+            byte outA = under.a > alpha ? under.a : (byte)alpha;
+            buf[index] = new Color32(
+                (byte)((tint.r * alpha + under.r * inv) / 255),
+                (byte)((tint.g * alpha + under.g * inv) / 255),
+                (byte)((tint.b * alpha + under.b * inv) / 255), outA);
+        }
+
+        // Draws a compact dialogue bubble into the page raster. Returns its rect, or zero if no room.
         public static Rect Draw(Color32[] buf, int W, int H, int anchorX, int headTopY,
                                 string text, IGlyphSource glyphs,
                                 Color32 paper, Color32 ink, Color32 line)

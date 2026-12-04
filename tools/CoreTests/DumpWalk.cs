@@ -91,10 +91,14 @@ internal static class DumpWalk
         Console.WriteLine("lighting: three fixed ceiling sources in world coordinates; camera=" + camX +
                           "; walker shadow retains all unblocked source contributions");
 
+        // Match the live contextual cue pass: the verb is tinted glow-text, not an opaque panel.
+        SweepTargetCuePainter.Draw(room, W, H, walk.Here, camX, camY, walk.InReach, glyphs,
+                                   new Color32(169, 199, 228, 255), new Color32(255, 209, 102, 255));
+
         // ---- the people layer contains only roster members; architecture lives in the side-view room art
         int drawn = SweepPeople.Draw(room, W, H, walk.Here, camX,
-                                     new Color32(169, 199, 228, 255), new Color32(43, 58, 77, 255),
-                                     new Color32(255, 209, 102, 255), voidCol);
+                                     new Color32(54, 87, 143, 255), new Color32(25, 24, 74, 255),
+                                     new Color32(255, 209, 102, 255), new Color32(43, 58, 77, 255));
 
         // ---- the page: caption band + strip, through the shipped composer
         // THE CAPTION THE VIEW WOULD ACTUALLY HAND THE BAND (v130.73): page.Lines are already wrapped at
@@ -132,7 +136,8 @@ internal static class DumpWalk
         int walkerScale = args.Length > 4 ? int.Parse(args[4]) : (int)(WalkState.WalkerScale * 100);
         if (walkerScale < 25 || walkerScale > 200) { Console.Error.WriteLine("walker scale must be 25..200 percent"); return 2; }
         int renderW = Math.Max(1, WalkState.WalkerW * walkerScale / 100);
-        int renderH = Math.Max(1, WalkState.WalkerH * walkerScale / 100);
+        // Preview the peak of the idle breath while keeping the same shoe row as the live feet-anchored transform.
+        int renderH = Math.Max(1, (int)Math.Round(WalkState.WalkerH * walkerScale / 100.0 * 1.035));
         int playerLeft = walk.ScreenX - renderW / 2;
         int playerTop = walk.ScreenFeetRow - renderH;
         for (int sy = 0; sy < renderH; sy++)
@@ -151,7 +156,7 @@ internal static class DumpWalk
 
         WritePng(outPath, page, W, H);
         Console.WriteLine("wrote " + outPath + "  floor=" + floorKey + "  camera=" + camX + "," + camY +
-                          "  people drawn=" + drawn + "  walker=" + renderW + "x" + renderH + " (" + walkerScale + "%)" +
+                          "  people drawn=" + drawn + "  walker=" + renderW + "x" + renderH + " (" + walkerScale + "%, idle inhale; feet anchored)" +
                           "  verb=" + (verb ?? "(nothing in reach)"));
         return 0;
     }

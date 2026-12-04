@@ -241,7 +241,7 @@ def make_desk():
     rect(img,463,FLOOR_Y-41,495,FLOOR_Y-34,'steel_2'); rect(img,467,FLOOR_Y-32,491,FLOOR_Y-29,'paper_1')
     rect(img,442,FLOOR_Y-18,516,FLOOR_Y-13,'wood_2')
     rect(img,447,FLOOR_Y-13,453,FLOOR_Y-1,'wood_1'); rect(img,505,FLOOR_Y-13,511,FLOOR_Y-1,'wood_1')
-    fire_exit(img,880)
+    fire_exit(img,800)
     img.save(os.path.join(OUT,'sweep_desk_960x540.png'))
     print("wrote desk 960x540")
 

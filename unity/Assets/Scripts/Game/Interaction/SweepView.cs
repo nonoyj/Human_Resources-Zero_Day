@@ -202,13 +202,17 @@ namespace HRZeroDay.Game.Interaction
             // DRAWN AT THE RULE'S SCALE: 64x96 source -> 48x72 room pixels at 75%.
             float scale = Core.Rules.WalkState.WalkerScale;
             float cx = _place.ScreenX;
-            float drawnH = Core.Rules.WalkState.WalkerH * scale;
-            // Centre row in the top-down page raster; TopDownToWorld flips it into y-up canvas space.
+            float idleBreath = !_walkerMoving && _place.OnFloor && _interactionT < 0f
+                ? IdleBreathScale(UnityEngine.Time.unscaledTime) : 1f;
+            float scaleY = scale * idleBreath;
+            float drawnH = Core.Rules.WalkState.WalkerH * scaleY;
+            // Centre row in the top-down page raster; compute it from the animated height so the shoes stay
+            // on the same floor row while the torso takes a quiet breath.
             float topDownCentreY = _place.ScreenFeetRow - drawnH * 0.5f;
             _walkerLayer.transform.localPosition = PageTransform.TopDownToWorld(
                 cx, topDownCentreY, Ppu, SweepScript.PageH);
             float sx = _place.Face == Core.Rules.WalkFace.Left ? -scale : scale;
-            _walkerLayer.transform.localScale = new Vector3(sx, scale, 1f);
+            _walkerLayer.transform.localScale = new Vector3(sx, scaleY, 1f);
             // The source sprite is shaded per pixel in LitWalkerSprite(): shirt, skin, blue suit and trim
             // each react through their own RGB reflectance. The sample is anchored to room-world x/y.
         }
@@ -451,6 +455,13 @@ namespace HRZeroDay.Game.Interaction
 
         private float _walkT;
         private bool _walkerMoving;
+
+        // A gentle 2.8-second idle breath; vertical scale is applied around a feet-anchored centre above.
+        internal static float IdleBreathScale(float unscaledTime)
+        {
+            return 1f + 0.035f * UnityEngine.Mathf.Sin(unscaledTime * (2f * UnityEngine.Mathf.PI / 2.8f));
+        }
+
         private Sprite WalkerSprite()
         {
             // Four distinct weight-transfer poses while walking; action uses a short prepare/reach pair.
@@ -575,8 +586,7 @@ namespace HRZeroDay.Game.Interaction
             if (_place != null && _place.Here != null)
                 SweepTargetCuePainter.Draw(artPixels, W, H, _place.Here, camX, camY, _place.InReach, _glyphs,
                     Colour("textdim", new Color32(106, 124, 144, 255)),
-                    Colour("warn", new Color32(255, 209, 102, 255)),
-                    void_, Colour("text", new Color32(169, 199, 228, 255)), line_);
+                    Colour("warn", new Color32(255, 209, 102, 255)));
 
             var buf = SweepPageComposer.Compose(artPixels, W, H, bandLines, bandColours,
                                                 null, SweepScript.StripTop, _glyphs, void_, line_);
@@ -588,10 +598,10 @@ namespace HRZeroDay.Game.Interaction
             if (_place != null && _place.Here != null)
             {
                 int people = SweepPeople.Draw(buf, W, H, _place.Here, camX, camY,
-                                              Colour("text", new Color32(169, 199, 228, 255)),
-                                              Colour("textdim", new Color32(43, 58, 77, 255)),
+                                              Colour("suit_3", new Color32(54, 87, 143, 255)),
+                                              Colour("suit_1", new Color32(25, 24, 74, 255)),
                                               Colour("warn", new Color32(255, 209, 102, 255)),
-                                              Colour("void", new Color32(11, 14, 19, 255)));
+                                              Colour("line", new Color32(43, 58, 77, 255)));
                 if (people > 0 && _place.Here.Anchors.Count > 0)
                     Debug.Log("SweepView: floor '" + _place.FloorKey + "' has " + people + " thing(s) drawn on it");
             }
@@ -600,7 +610,9 @@ namespace HRZeroDay.Game.Interaction
             if (_bubbleText != null && _bubbleFor >= 0f && _place != null)
             {
                 int headTop = _place.ScreenFeetRow - 96; // walker height
-                SpeechBubble.Draw(buf, W, H, _bubbleAnchorX, headTop, _bubbleText, _glyphs, void_, Colour("ink", new Color32(20,16,12,255)), line_);
+                // Dialogue sits on the dark void bubble, so use luminous interface text, not paper's dark ink.
+                SpeechBubble.Draw(buf, W, H, _bubbleAnchorX, headTop, _bubbleText, _glyphs, void_,
+                                  Colour("text", new Color32(230,241,255,255)), line_);
             }
             // ---- the strip: two rows Core publishes, painted into the page buffer ----------------------
             // Line 1: the page prompt (signal ink -- the only UI on the page).
