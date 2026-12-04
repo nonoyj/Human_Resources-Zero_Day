@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     HR//0D -- developer environment installer / verifier.
 

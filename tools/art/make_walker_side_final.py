@@ -6,7 +6,7 @@ height), jacket shoulder-to-hip ~2.5 heads, leg upper/lower near 2 heads each.
 Pixel art uses 13px head, 30px jacket, 23px upper leg, 20px lower leg, 4px shoe, and 2px neck.
 Canvas accounting: 1 top +13 head +2 neck +30 torso +2 belt +23 upper leg
 +1 knee +20 lower leg +4 shoe =96. Torso remains a documented front-width hybrid
-(24→22px) for legibility of the suit details at 64x96; limbs remain side-profile.
+(24->22px) for legibility of the suit details at 64x96; limbs remain side-profile.
 """
 from PIL import Image
 import os, sys
@@ -59,7 +59,7 @@ def draw(im,ox,fi):
     rect(im,cy-2,ty+3,cy-1,ty+6,'paper'); rect(im,cy+1,ty+3,cy+2,ty+6,'paper')
     rect(im,cy,ty+7,cy+1,ty+17,'ink')
     put(im,tx1-5,ty+10,'linehi'); put(im,tx1-4,ty+10,'linehi')
-    # Far arm is slightly darker and behind torso, upper arm→elbow→wrist, cuff and hand.
+    # Far arm is slightly darker and behind torso, upper arm->elbow->wrist, cuff and hand.
     ax=tx0-3
     rect(im,ax,ty+7,ax+3,ty+19,'steel_0'); rect(im,ax+3,ty+7,ax+3,ty+19,'line')
     ex=ax+(1 if arm>0 else -1 if arm<0 else 0)
@@ -68,7 +68,7 @@ def draw(im,ox,fi):
     rect(im,ex+1,ty+28,ex+2,ty+31,'skin_1')
     # Belt at the waist, before the two articulated legs.
     rect(im,cy-11,46,cy+10,47,'ink')
-    # Walk contact cycle: long upper thigh (≈2 heads), knee joint, lower shin and foot.
+    # Walk contact cycle: long upper thigh (~2 heads), knee joint, lower shin and foot.
     back_dx=-stride; lead_dx=stride
     legs=[(cy-10+back_dx,'wall_0',-1 if back_dx<0 else 0,False),
           (cy+1+lead_dx,'wall_1',1 if lead_dx<0 else 0,True)]
@@ -95,4 +95,4 @@ os.makedirs(OUT,exist_ok=True)
 sheet=Image.new('RGBA',(W*FRAMES,H),(0,0,0,0))
 for i in range(FRAMES): draw(sheet,i*W,i)
 sheet.save(os.path.join(OUT,'sweep_walker_side_64x96.png'))
-print('wrote transparent v7: 11x13 head (≈1/7.5); 30 torso; 23+20 legs; 4px shoes; 4 frames')
+print('wrote transparent v7: 11x13 head (~1/7.5); 30 torso; 23+20 legs; 4px shoes; 4 frames')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SUIT WALKER v2 — correct 1:7.5 proportion, black void face."""
+"""SUIT WALKER v2 -- correct 1:7.5 proportion, black void face."""
 from PIL import Image
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +25,7 @@ def oval(img,ox,oy,rw,rh,fill,line):
 def draw(img, ox, fi):
     bobs=[0,1,0,-1]; arms=[-5,0,5,0]; legs=[7,3,-7,-3]
     bob=bobs[fi]; arm=arms[fi]; lead=legs[fi]; back=-lead
-    # H=96, head 13px (96/7.5≈13), neck 4, torso 30, legs 32, feet 6 = 85 + margins
+    # H=96, head 13px (96/7.5~13), neck 4, torso 30, legs 32, feet 6 = 85 + margins
     # Adjusted compact: head 16x18, body fills rest
     hx,hy=ox+22, 4+bob; hw,hh=16,18
     oval(img, hx, hy, hw, hh, 'void','line')
@@ -39,7 +39,7 @@ def draw(img, ox, fi):
     rect(img, ox+28,ny,ox+34,ny+3,'skin_1')
     rect(img, ox+24,ny+2,ox+40,ny+3,'paper')
     rect(img, ox+30,ny+3,ox+31,ny+14,'ink') # tie
-    # torso — jacket squared shoulders
+    # torso -- jacket squared shoulders
     ty=ny+4; th=28
     rect(img, ox+16,ty,ox+44,ty+th,'steel_1')
     rect(img, ox+16,ty,ox+44,ty+1,'steel_3') # shoulder highlight
@@ -50,7 +50,7 @@ def draw(img, ox, fi):
     # jacket edges
     rect(img,ox+16,ty,ox+16,ty+th,'line'); rect(img,ox+44,ty,ox+44,ty+th,'line')
     rect(img,ox+16,ty+th,ox+44,ty+th,'line')
-    # arm — sleeve
+    # arm -- sleeve
     ax=ox+15+arm; ay=ty+5; aw,ah=8,22
     rect(img,ax,ay,ax+aw,ay+ah,'steel_0')
     rect(img,ax+aw,ay,ax+aw,ay+ah,'line')
@@ -62,7 +62,7 @@ def draw(img, ox, fi):
     lb=ox+26+back; rect(img,lb,lt,lb+9,lt+26,'wall_0') # back darker
     ll=ox+22+lead; rect(img,ll,lt,ll+10,lt+26,'wall_1')
     put(img,ox+31,lt+2,'wall_0')
-    # shoes — long toe side-view
+    # shoes -- long toe side-view
     sy=lt+26
     rect(img,lb-2,sy,lb+10,sy+4,'ink'); rect(img,lb-2,sy,lb+10,sy,'line')
     rect(img,ll-2,sy,ll+13,sy+4,'ink'); rect(img,ll-2,sy,ll+13,sy,'line')

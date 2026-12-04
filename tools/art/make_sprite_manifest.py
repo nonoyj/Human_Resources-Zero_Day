@@ -73,7 +73,7 @@ RULES = {
 }
 
 def sprite_entry_walkerside(path: str, folder: str) -> dict:
-    """256×96 side suit walker: 4×64×96, 1/7.5 head, flat shoulder suit."""
+    """256x96 side suit walker: 4x64x96, 1/7.5 head, flat shoulder suit."""
     rel = os.path.relpath(path, ROOT).replace('\\', '/')
     w, h, _pixels = read_rgba(path)
     if (w, h) != (256, 96):
@@ -182,7 +182,7 @@ def collect() -> dict:
             # four cells, the bust is one whole-frame sprite.)
             pass
             full = os.path.join(d, f)
-            # side-view walker: 256x96 strip → 4×64x96 (1/7.5 head suit, same scale as Terraria player)
+            # side-view walker: 256x96 strip -> 4x64x96 (1/7.5 head suit, same scale as Terraria player)
             if folder == 'sweep' and f == 'sweep_walker_side_64x96.png':
                 sprites.append(sprite_entry_walkerside(full, folder))
             else:

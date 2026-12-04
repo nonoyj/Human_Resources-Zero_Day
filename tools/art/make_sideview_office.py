@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""SIDE-VIEW 2D OFFICE — true side cutaway (v130.74)
+"""SIDE-VIEW 2D OFFICE -- true side cutaway (v130.74)
 
 Replaces flat front-wall rooms with platformer side-view.
 Floor at y=460 (FloorRow), ceiling beams above, back wall with windows,
 desks as side silhouettes, elevator shaft on right wall.
-Same palette, same Flat painter — copy not resemblance.
+Same palette, same Flat painter -- copy not resemblance.
 
 All 960x540, floor band 460..540 is walkable ground.
 """
@@ -44,7 +44,7 @@ def base_room(bg='wall_1'):
     rect(img,0,CEIL_Y+10,W-1,CEIL_Y+11,'line')
     # back wall
     rect(img,0,CEIL_Y+12,W-1,FLOOR_Y,'panel2')
-    # windows — side-view office has tall windows on back wall
+    # windows -- side-view office has tall windows on back wall
     for wx in (80, 340, 600, 820):
         if wx+90 > W: continue
         rect(img,wx, 60, wx+90, 180, 'void')
@@ -72,7 +72,7 @@ def base_room(bg='wall_1'):
     return img
 
 def desk_side(img, x):
-    """Side-view desk: long top + legs, monitor facing viewer (front-on is okay — Papers Please does this)"""
+    """Side-view desk: long top + legs, monitor facing viewer (front-on is okay -- Papers Please does this)"""
     dx=x; dy=FLOOR_Y-54
     # desk top
     rect(img,dx,dy,dx+86,dy+6,'wood_2')
@@ -81,14 +81,14 @@ def desk_side(img, x):
     # legs
     rect(img,dx+6,dy+7,dx+12,FLOOR_Y-1,'wood_1')
     rect(img,dx+74,dy+7,dx+80,FLOOR_Y-1,'wood_1')
-    # monitor on desk — seen side-angle: thin bezel + glowing front
+    # monitor on desk -- seen side-angle: thin bezel + glowing front
     rect(img,dx+22,dy-22,dx+52,dy,'panel2')
     frame(img,dx+22,dy-22,dx+52,dy,'line')
     rect(img,dx+26,dy-18,dx+48,dy-4,'scr_0')
     rect(img,dx+28,dy-16,dx+46,dy-6,'glow_teal')
     # keyboard
     rect(img,dx+10,dy+2,dx+36,dy+5,'key_1')
-    # chair — side view, back + seat
+    # chair -- side view, back + seat
     rect(img,dx+58,dy-14,dx+64,FLOOR_Y-20,'panel') # back
     rect(img,dx+58,FLOOR_Y-20,dx+82,FLOOR_Y-10,'panel2') # seat
     rect(img,dx+60,FLOOR_Y-10,dx+64,FLOOR_Y-1,'panel')
@@ -98,7 +98,7 @@ def elevator_shaft(img, x):
     ex=x; ey=FLOOR_Y-140
     rect(img,ex-2,ey,ex+70,FLOOR_Y,'panel')
     frame(img,ex-2,ey,ex+70,FLOOR_Y,'line')
-    # doors closed — brushed steel with centre seam
+    # doors closed -- brushed steel with centre seam
     rect(img,ex,ey+4,ex+68,FLOOR_Y-2,'steel_1')
     rect(img,ex+34,ey+4,ex+35,FLOOR_Y-2,'line')
     rect(img,ex+2,ey+6,ex+30,ey+8,'steel_3') # highlight
@@ -110,14 +110,14 @@ def elevator_shaft(img, x):
     # floor indicator above
     rect(img,ex+12,ey-16,ex+58,ey-2,'void')
     frame(img,ex+12,ey-16,ex+58,ey-2,'line')
-    # lit floor number (corruption hint — warmer higher floors)
+    # lit floor number (corruption hint -- warmer higher floors)
     if '_database' in getattr(img,'_name',''):
         rect(img,ex+28,ey-12,ex+42,ey-6,'glow_amber')
     elif '_server' in getattr(img,'_name',''):
         rect(img,ex+26,ey-12,ex+44,ey-6,'danger')
 
 def npc_idle(img, x):
-    """Simple NPC — suit silhouette matching walker but smaller/calm idle."""
+    """Simple NPC -- suit silhouette matching walker but smaller/calm idle."""
     nx=x; ny=FLOOR_Y-96
     # head oval void
     for dy in range(16):
@@ -153,7 +153,7 @@ def make_corridor():
     # corridor: fewer desks, more doors along back wall
     for xd in (60, 700):
         desk_side(img,xd)
-    # hallway doors — side view doors set into back wall
+    # hallway doors -- side view doors set into back wall
     for dx in (180, 360, 540):
         rect(img,dx,FLOOR_Y-120,dx+52,FLOOR_Y,'panel2')
         frame(img,dx,FLOOR_Y-120,dx+52,FLOOR_Y,'line')
@@ -167,7 +167,7 @@ def make_corridor():
         npc_idle(img,xx)
     elevator_shaft(img,880)
     # also stairs down at left
-    # stairs icon — simple zigzag
+    # stairs icon -- simple zigzag
     for i in range(5):
         rect(img, 12+i*8, FLOOR_Y- (i+1)*8, 12+(i+1)*8, FLOOR_Y- i*8, 'panel')
     img.save(os.path.join(OUT,'sweep_corridor_960x540.png'))

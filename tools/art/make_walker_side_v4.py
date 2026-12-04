@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SUIT WALKER v4 — anatomical polish (keeps v3 1/7.5 numbers, fixes silhouette)."""
+"""SUIT WALKER v4 -- anatomical polish (keeps v3 1/7.5 numbers, fixes silhouette)."""
 from PIL import Image
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -66,7 +66,7 @@ def draw(img, ox, fi):
     rect(img, fx+5, fy, fx+5, fy+12,'line')
     rect(img, fx, fy+11, fx+5, fy+12,'paper') # cuff 2
     rect(img, fx+1, fy+13, fx+4, fy+16,'skin_1')
-    # LEGS hip→knee 20 knee→foot 20, straight trousers 9w, stride 5 (gap ~6)
+    # LEGS hip->knee 20 knee->foot 20, straight trousers 9w, stride 5 (gap ~6)
     hy2=ty+th; hip_w=22; hx0=ox+32-hip_w//2
     rect(img, hx0, hy2, hx0+hip_w-1, hy2+1,'ink') # belt 2
     # back leg darker, behind 1px inset

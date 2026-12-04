@@ -514,7 +514,7 @@ namespace HRZeroDay.Game.Interaction
                     Debug.Log("SweepView: floor '" + _place.FloorKey + "' has " + people + " thing(s) drawn on it");
             }
 
-            // BUBBLE POPUP over NPC (v130.74, chosen over bar — keeps eyes on actor)
+            // BUBBLE POPUP over NPC (v130.74, chosen over bar -- keeps eyes on actor)
             if (_bubbleText != null && _bubbleFor >= 0f && _place != null)
             {
                 int headTop = _place.ScreenFeetRow - 96; // walker height

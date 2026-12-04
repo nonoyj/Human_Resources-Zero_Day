@@ -72,16 +72,16 @@ namespace HRZeroDay.Game.Interaction
             // of this drew people 60 px tall next to a 96 px player -- which is the "mini character" fault he
             // reported, just aimed at somebody else. Every number below is a FRACTION of the walker's own drawn
             // height, so changing WalkerScale moves the whole cast together and cannot drift apart again:
-            //     head ≈ 1/7.5 of total height, visible neck, jacket to hip, jointed legs and shoes.
+            //     head ~ 1/7.5 of total height, visible neck, jacket to hip, jointed legs and shoes.
             int H = WalkState.WalkerDrawH;                 // 96 px, shared with the player
             // Anatomical ledger, scaled from the researched 96px figure. Includes 1px top margin:
             // head 13 + neck 2 + jacket 30 + belt 2 + upper leg 23 + knee 1 + lower leg 20 + shoe 4 + margin 1 = 96.
             int topPad = H / 96;
-            int headH = H * 13 / 96;                       // ≈ 1/7.4, nearest pixel to 96/7.5
+            int headH = H * 13 / 96;                       // ~ 1/7.4, nearest pixel to 96/7.5
             int neckH = H * 2 / 96;                        // visible neck between head and collar
-            int bodyH = H * 30 / 96;                       // ≈ 2.3 head-units; shoulder-to-hip jacket
+            int bodyH = H * 30 / 96;                       // ~ 2.3 head-units; shoulder-to-hip jacket
             int beltH = H * 2 / 96;
-            int upperH = H * 23 / 96;                      // ≈1.8 head units to knee
+            int upperH = H * 23 / 96;                      // ~1.8 head units to knee
             int kneeH = H * 1 / 96;
             int lowerH = H * 20 / 96;
             int shoeH = H * 4 / 96;

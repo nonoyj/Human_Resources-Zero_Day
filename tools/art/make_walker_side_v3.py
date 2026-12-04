@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""SUIT WALKER v3 — anatomically correct 1:7.5 side-profile.
+"""SUIT WALKER v3 -- anatomically correct 1:7.5 side-profile.
 
 Fixes v2 audit (head +2px tall, +5px wide; torso -6px; legs -11px):
 
 Research canon for H=96 (64w) at 7.5 heads:
-  Head 1h = 12.8 → 13-14 incl. chin, oval 11w×14h (1.27 tall)
+  Head 1h = 12.8 -> 13-14 incl. chin, oval 11wx14h (1.27 tall)
   Neck 0.5h = 3-4
-  Torso (shoulder→hip) 2.5h = 32 (jacket to hip, not thigh)
-  Hip→knee 2h = 20-22, Knee→foot 2h = 20-22, Shoe 5-6 long toe 12
+  Torso (shoulder->hip) 2.5h = 32 (jacket to hip, not thigh)
+  Hip->knee 2h = 20-22, Knee->foot 2h = 20-22, Shoe 5-6 long toe 12
   Shoulder flat, suit = steel ramp + ink, no taper trousers.
 
 Reference: Loomis 1:7.5-8, Pixelolog walk, Terraria 1.5 walker-width/s.
 
-Validates against palette.json — off-palette warned.
+Validates against palette.json -- off-palette warned.
 """
 from PIL import Image
 import os, sys
@@ -43,7 +43,7 @@ def oval(img,ox,oy,rw,rh,fill,edge):
 
 def draw_frame(img, ox, fi):
     # Walk cycle 4 poses: contact / down / passing / up
-    # bob keeps head level-ish (±1), legs stride ±8, arms opposite
+    # bob keeps head level-ish (+/-1), legs stride +/-8, arms opposite
     bobs =[0, 1, 0,-1]
     arm_sw=[-6, 0, 6, 0]   # sleeve x offset
     leg_lead=[8, 4,-8,-4]  # forward leg x offset
@@ -62,7 +62,7 @@ def draw_frame(img, ox, fi):
     put(img, hx+head_w-1, hy+head_h//2 -1,'void'); put(img, hx+head_w, hy+head_h//2 -1,'void')
     put(img, hx+head_w-1, hy+head_h//2,'void'); put(img, hx+head_w, hy+head_h//2,'void')
     put(img, hx+head_w, hy+head_h//2+1,'void')
-    # ear notch — 2px skin indent at 30% back from nose, proving head isn't helmet
+    # ear notch -- 2px skin indent at 30% back from nose, proving head isn't helmet
     put(img, hx+3, hy+5,'skin_1'); put(img, hx+3, hy+6,'skin_1'); put(img, hx+4, hy+6,'skin_1')
     # chin taper: remove bottom corner for jawline (not square)
     put(img, hx+2, hy+head_h-1,'line'); put(img, hx+head_w-3, hy+head_h-1,'line')
@@ -76,10 +76,10 @@ def draw_frame(img, ox, fi):
     put(img, ox+31, neck_top+neck_h,'paper'); put(img, ox+32, neck_top+neck_h,'paper')
 
     torso_top=neck_top+neck_h
-    torso_h=30  # shoulder → hip, jacket ends at hip (research: shorter = longer legs)
+    torso_h=30  # shoulder -> hip, jacket ends at hip (research: shorter = longer legs)
     torso_w=30  # flat shoulder line 30 > waist 26
     tx=ox+32 - torso_w//2
-    # jacket body — steel ramp, highlight shoulder
+    # jacket body -- steel ramp, highlight shoulder
     rect(img, tx, torso_top, tx+torso_w-1, torso_top+torso_h-1,'steel_1')
     rect(img, tx, torso_top, tx+torso_w-1, torso_top+1,'steel_3')  # top edge light
     rect(img, tx, torso_top+2, tx+1, torso_top+torso_h-1,'line')    # left seam
@@ -96,7 +96,7 @@ def draw_frame(img, ox, fi):
     rect(img, tx+torso_w-9, torso_top+10, tx+torso_w-5, torso_top+11,'line')
     put(img, tx+torso_w-6, torso_top+9,'linehi')
 
-    # ---- ARM (one visible side-on, thickness 7, shoulder→elbow 14, elbow→wrist 14) ----
+    # ---- ARM (one visible side-on, thickness 7, shoulder->elbow 14, elbow->wrist 14) ----
     # Shoulder point at torso top +4, arm swings -6..+6
     ax=tx -2 + arm  # left side sleeve origin (viewer's left is figure's side)
     ay=torso_top+5
@@ -116,7 +116,7 @@ def draw_frame(img, ox, fi):
     rect(img, fx+1, fy+fa_h, fx+4, fy+fa_h+4,'skin_1')
     rect(img, fx+1, fy+fa_h+4, fx+4, fy+fa_h+4,'line')
 
-    # ---- LEGS (anatomy: hip→knee 20, knee→ankle 20, anatomically straight trousers, 1px back-leg offset) ----
+    # ---- LEGS (anatomy: hip->knee 20, knee->ankle 20, anatomically straight trousers, 1px back-leg offset) ----
     hip_y=torso_top+torso_h
     hip_w=24  # trousers waist narrower than shoulders (suit silhouette)
     hx0=ox+32 - hip_w//2
@@ -128,7 +128,7 @@ def draw_frame(img, ox, fi):
     by=hip_y+2
     # upper leg
     rect(img, bx, by, bx+8, by+18,'wall_0')
-    # knee line (horizontal crease, not bend break — side view knee is faint line, bent leg shifts x)
+    # knee line (horizontal crease, not bend break -- side view knee is faint line, bent leg shifts x)
     put(img,bx+4, by+19,'line'); put(img,bx+5, by+19,'line')
     # lower leg (shift for bent when back: -2)
     bend = -2 if back<0 else 0
@@ -147,9 +147,9 @@ def draw_frame(img, ox, fi):
     # crotch fold 2px
     put(img, ox+32-1, hip_y+4,'wall_0'); put(img, ox+32, hip_y+5,'wall_1')
 
-    # ---- SHOES side-view long toe 12×4, flat, ink with highlight ----
+    # ---- SHOES side-view long toe 12x4, flat, ink with highlight ----
     sy=by+39  # ankle
-    # back shoe (shorter, behind — toe 10)
+    # back shoe (shorter, behind -- toe 10)
     rect(img, bx+bend-2, sy, bx+bend+8, sy+3,'ink')
     rect(img, bx+bend-2, sy, bx+bend+8, sy,'line')
     rect(img, bx+bend+4, sy+1, bx+bend+6, sy+1,'wall_1')  # highlight

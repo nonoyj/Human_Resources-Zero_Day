@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""THE SUIT WALKER — side-view 2D with black void face (v130.74)
+"""THE SUIT WALKER -- side-view 2D with black void face (v130.74)
 
 His order:
   "deep research about what human body looks like side ways and building
@@ -7,15 +7,15 @@ His order:
    maintain the mystery give our character a suit also.
    We would also add a interaction between character and elevators and rooms
    in order to change the background. Talking to npc's will have bubble popup
-   OR text bar — my choice."
+   OR text bar -- my choice."
 
 Research in docs/SIDE-VIEW-RESEARCH.md (head 1/7.5 height, shoulder flat
 side-on, jacket to hip, straight trousers, foot 1 head long, walk bob 2px,
 oval head, black void face = void colour, suit = steel ramp).
 
 Output (all from palette.json, no new colours):
-  art/kit/sweep/sweep_walker_side_64x96.png — 256x96 sheet, 4 frames
-  art/kit/sweep/sweep_walker_side_frames/*.png — individual for Unity slices
+  art/kit/sweep/sweep_walker_side_64x96.png -- 256x96 sheet, 4 frames
+  art/kit/sweep/sweep_walker_side_frames/*.png -- individual for Unity slices
 """
 from __future__ import annotations
 import os, sys, json
@@ -32,7 +32,7 @@ PALETTE = {k: tuple(v[:3]) for k,v in ONE.items()}
 W, H = 64, 96
 FRAMES = 4
 
-# Palette keys — all exist in ONE
+# Palette keys -- all exist in ONE
 VOID_K = 'void'
 LINE = 'line'
 LINEHI = 'linehi'
@@ -90,18 +90,18 @@ def draw_frame(img, ox, frame_idx):
     lead = leg_lead[frame_idx]
     back = -lead
 
-    # ---- HEAD — oval 26x28, void fill (mystery), forward bias ----
+    # ---- HEAD -- oval 26x28, void fill (mystery), forward bias ----
     hx, hy = ox + 20, 6 + bob
     hw, hh = 26, 28
     ellipse_fill(img, hx, hy, hw, hh, VOID_K, LINE)
-    # nose point — 2px forward at mid-head
+    # nose point -- 2px forward at mid-head
     put_px(img, hx+hw-1, hy+hh//2, VOID_K)
     put_px(img, hx+hw, hy+hh//2, VOID_K)
     put_px(img, hx+hw, hy+hh//2+1, VOID_K)
     put_px(img, hx+hw-1, hy+hh//2+1, VOID_K)
     # chin notch
     put_px(img, hx+hw-3, hy+hh-2, VOID_K)
-    # ear notch — one skin pixel (human hint, not a face)
+    # ear notch -- one skin pixel (human hint, not a face)
     put_px(img, hx+8, hy+hh//2+1, SKIN)
     put_px(img, hx+9, hy+hh//2+1, SKIN)
     put_px(img, hx+8, hy+hh//2+2, SKIN)
@@ -115,14 +115,14 @@ def draw_frame(img, ox, frame_idx):
     # tie 2px
     rect_px(img, ox+30, neck_y+5, ox+31, neck_y+16, TIE)
 
-    # ---- JACKET / TORSO — squared shoulders, 16..44 ----
+    # ---- JACKET / TORSO -- squared shoulders, 16..44 ----
     torso_y = neck_y + 5  # 39
     torso_h = 30
     # body fill
     rect_px(img, ox+16, torso_y, ox+44, torso_y+torso_h, SUIT)
     # shoulder highlight top 2px
     rect_px(img, ox+16, torso_y, ox+44, torso_y+1, SUIT_LITE)
-    # lapel — white shirt triangle showing
+    # lapel -- white shirt triangle showing
     rect_px(img, ox+24, torso_y+4, ox+28, torso_y+11, SHIRT)
     rect_px(img, ox+26, torso_y+11, ox+28, torso_y+12, SHIRT)
     # jacket centre line
@@ -136,7 +136,7 @@ def draw_frame(img, ox, frame_idx):
     put_px(img, ox+36, torso_y+10, LINE)
     put_px(img, ox+37, torso_y+10, LINEHI)
 
-    # ---- ARM — side view, one visible, swinging ----
+    # ---- ARM -- side view, one visible, swinging ----
     arm_x = ox+18 + arm
     arm_y = torso_y + 6
     arm_w, arm_h = 8, 24
@@ -144,13 +144,13 @@ def draw_frame(img, ox, frame_idx):
     rect_px(img, arm_x, arm_y, arm_x+arm_w, arm_y+arm_h, SUIT_DARK)
     rect_px(img, arm_x, arm_y, arm_x+arm_w, arm_y, LINE)
     rect_px(img, arm_x+arm_w, arm_y, arm_x+arm_w, arm_y+arm_h, LINE)
-    # hand — skin block, slight swing
+    # hand -- skin block, slight swing
     rect_px(img, arm_x+1, arm_y+arm_h, arm_x+6, arm_y+arm_h+5, SKIN)
     rect_px(img, arm_x+1, arm_y+arm_h+5, arm_x+6, arm_y+arm_h+5, LINE)
     # cuff white
     rect_px(img, arm_x+1, arm_y+arm_h, arm_x+6, arm_y+arm_h+1, SHIRT)
 
-    # ---- LEGS — both visible side-on, 1px offset for depth ----
+    # ---- LEGS -- both visible side-on, 1px offset for depth ----
     leg_top = torso_y + torso_h  # ~69
     leg_h = 22
     # back leg (darker, behind)
@@ -165,7 +165,7 @@ def draw_frame(img, ox, frame_idx):
     put_px(img, ox+31, leg_top+2, PANTS_DARK)
     put_px(img, ox+32, leg_top+3, PANTS_LITE)
 
-    # ---- SHOES — side-view long toe ----
+    # ---- SHOES -- side-view long toe ----
     shoe_y = leg_top + leg_h
     # back shoe
     rect_px(img, lx_back-2, shoe_y, lx_back+10, shoe_y+4, SHOE)
@@ -193,14 +193,14 @@ def main():
             r,g,b,a = px[x,y]
             if (r,g,b) == void_rgb:
                 # Keep void that is face fill: don't make transparent if it's inside head ellipse
-                # Simple: keep all void that is near left side? No — we made head void on purpose.
+                # Simple: keep all void that is near left side? No -- we made head void on purpose.
                 # So transparent void is background only: check if pixel was background.
                 # Our draw_frame never paints outside figure except head/torso/legs, so background pixels are contiguous void.
                 # We'll keep head void by not touching any void that is near a non-void figure.
                 # Easiest: treat only border void as transparent is hard.
                 # Instead: create a separate opaque sheet for now, and transparency handled by Unity's alpha.
                 # For this tool, make sheet with void = transparent by replacing all void with 0 alpha,
-                # then re-draw head void as opaque void: we already have head void as same colour — need distinction.
+                # then re-draw head void as opaque void: we already have head void as same colour -- need distinction.
                 # Fix: use a different key for background: make background wall_0 not void.
                 pass
 

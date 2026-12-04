@@ -1,4 +1,4 @@
-// HR//0D — SPEECH BUBBLE (v130.74)
+// HR//0D -- SPEECH BUBBLE (v130.74)
 // Chooses bubble over bottom bar: bubble keeps eyes on actor (you see WHO is
 // talking by WHERE the tail points); bar covers the desk and tells nothing
 // about who. One-line justification, as promised.
@@ -35,7 +35,7 @@ namespace HRZeroDay.Game.Interaction
             // border
             for (int x=bx; x<bx+bw; x++) { if (by>=0&&by<H&&x>=0&&x<W) buf[by*W+x]=line; if (by+bh-1>=0&&by+bh-1<H) buf[(by+bh-1)*W+x]=line; }
             for (int y=by; y<by+bh; y++) { if (bx>=0&&bx<W&&y>=0&&y<H) buf[y*W+bx]=line; if (bx+bw-1>=0&&bx+bw-1<W&&y>=0&&y<H) buf[y*W+(bx+bw-1)]=line; }
-            // tail — small triangle pointing to anchor
+            // tail -- small triangle pointing to anchor
             int tx = anchorX; int ty = by+bh;
             if (by < headTopY) { // tail down
                 for (int dy=0; dy<6; dy++) for (int dx=-dy; dx<=dy; dx++) {

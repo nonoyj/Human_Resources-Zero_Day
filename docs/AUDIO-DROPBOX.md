@@ -25,8 +25,8 @@ Unity loads audio from `Resources`, so the folder *is* the interface:
 | what | folder (repo) | folder (inside Unity) | loaded by |
 |---|---|---|---|
 | sound effects | `art/kit/audio/` | `unity/Assets/Resources/Art/Kit/audio/` | `GameAudio.ClipPath` |
-| music | *(none yet -- see §4)* | `unity/Assets/Resources/Art/Kit/music/` | not yet read |
-| voice | *(none yet -- see §5)* | `unity/Assets/Resources/Art/Kit/voice/` | not yet read |
+| music | *(none yet -- see #4)* | `unity/Assets/Resources/Art/Kit/music/` | not yet read |
+| voice | *(none yet -- see #5)* | `unity/Assets/Resources/Art/Kit/voice/` | not yet read |
 
 **A sound designer replaces a file by putting a new file with the SAME NAME in the same place.** Nothing else changes.
 They do not touch code, and the game does not need reconfiguring: the name *is* the wiring.
@@ -59,15 +59,15 @@ shipped file, seconds, mono 24 kHz). This is the "proper label and time length" 
 
 | file | label (what the sound IS) | when it plays | kind | mode | measured | budget | sha16 |
 |---|---|---|---|---|---|---|---|
-| `stamp.wav` | the stamp landing on a verdict | InputDispatcher → DeskStack → verdict stamp | Event | one-shot | 0.55 s | ≤ 0.80 s | `c1b99c7ada8fc02c` |
-| `phone.wav` | the desk phone, one ring | IncidentSystem → desk phone ring | Event | one-shot | 1.25 s | ≤ 1.60 s | `a558d9df4db888fa` |
-| `drawer.wav` | a desk drawer pulled open | DeskDrawer → open/close | Event | one-shot | 1.30 s | ≤ 1.60 s | `ab702af4b46e4d9d` |
-| `page.wav` | a page turned -- letter, card or walk | Letter/Email → page turn, WalkLog → page flip | Event | one-shot | 0.45 s | ≤ 0.70 s | `67953c6f67ca6220` |
-| `step.wav` | one footstep on the walk | WalkRules → each footstep on the walk | Texture | one-shot | 0.18 s | ≤ 0.35 s | `8d9b7a46e900d1e7` |
-| `key.wav` | a key click, and the denial (pitched) | Menu / DeskInput → key click; Sfx.Deny is this pitched to 0.667 _(Deny = same file @0.667× pitch)_ | Texture | one-shot | 0.05 s | ≤ 0.15 s | `3305b1a18270fe55` |
-| `thud.wav` | something heavy set down | Heavy object → letter bundle / incident file landing | Event | one-shot | 0.90 s | ≤ 1.20 s | `e6d0a5aaa7509468` |
-| `room.wav` | the office at night, one loop | GameAudio._bed → looping room bed (always on) | Bed | loop | 7.88 s | ≥ 6.00 s loop | `11a81a0141ecd803` |
-| `crt.wav` | the monitor's hum, one loop | GameAudio._crt → looping CRT hum (desk scenes) | Bed | loop | 3.88 s | ≥ 2.00 s loop | `0e553b482f8856a1` |
+| `stamp.wav` | the stamp landing on a verdict | InputDispatcher -> DeskStack -> verdict stamp | Event | one-shot | 0.55 s | <= 0.80 s | `c1b99c7ada8fc02c` |
+| `phone.wav` | the desk phone, one ring | IncidentSystem -> desk phone ring | Event | one-shot | 1.25 s | <= 1.60 s | `a558d9df4db888fa` |
+| `drawer.wav` | a desk drawer pulled open | DeskDrawer -> open/close | Event | one-shot | 1.30 s | <= 1.60 s | `ab702af4b46e4d9d` |
+| `page.wav` | a page turned -- letter, card or walk | Letter/Email -> page turn, WalkLog -> page flip | Event | one-shot | 0.45 s | <= 0.70 s | `67953c6f67ca6220` |
+| `step.wav` | one footstep on the walk | WalkRules -> each footstep on the walk | Texture | one-shot | 0.18 s | <= 0.35 s | `8d9b7a46e900d1e7` |
+| `key.wav` | a key click, and the denial (pitched) | Menu / DeskInput -> key click; Sfx.Deny is this pitched to 0.667 _(Deny = same file @0.667x pitch)_ | Texture | one-shot | 0.05 s | <= 0.15 s | `3305b1a18270fe55` |
+| `thud.wav` | something heavy set down | Heavy object -> letter bundle / incident file landing | Event | one-shot | 0.90 s | <= 1.20 s | `e6d0a5aaa7509468` |
+| `room.wav` | the office at night, one loop | GameAudio._bed -> looping room bed (always on) | Bed | loop | 7.88 s | >= 6.00 s loop | `11a81a0141ecd803` |
+| `crt.wav` | the monitor's hum, one loop | GameAudio._crt -> looping CRT hum (desk scenes) | Bed | loop | 3.88 s | >= 2.00 s loop | `0e553b482f8856a1` |
 
 **Looping vs one-shot matters:** a file marked `loop` is played on a loop and its length is not a budget -- it is a
 texture. A file marked `one-shot` is played once and its length is a *gameplay* number: a 3-second stamp sound makes
@@ -141,7 +141,7 @@ no file once voice is switched on.
 The team's workflow, in full:
 
 ```powershell
-# 1. put the file in the folder, with the exact name from §3
+# 1. put the file in the folder, with the exact name from #3
 # 2. check it
 python tools/check_audio_dropbox.py
 
@@ -150,7 +150,7 @@ python tools/check_audio_dropbox.py
 #      FAIL stamp.wav  48 kHz (must be 24000)  1.90 s (budget 0.80 s)
 ```
 
-**The gate checks five things per file:** the format in §2; the name against the table in §3; the length against its
+**The gate checks five things per file:** the format in #2; the name against the table in #3; the length against its
 budget; that every name the CODE asks for exists on disk; and that every file on disk is asked for by the code (an
 orphan file is a file nobody will ever hear).
 
@@ -158,8 +158,8 @@ orphan file is a file nobody will ever hear).
 
 ## 7. WHAT IS NOT DONE
 
-- **No music folder, no music tracks, no crossfade.** (§4)
-- **No voice folder, no recordings, no voice table.** (§5.3)
+- **No music folder, no music tracks, no crossfade.** (#4)
+- **No voice folder, no recordings, no voice table.** (#5.3)
 - The nine SFX that exist are **placeholder synthesis**, good enough to mix against, not final sound design.
 - Nothing here changes the game's sound in this round. This round ships the CONTRACT, so the team can start.
 

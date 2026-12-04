@@ -2,7 +2,7 @@
 """
 check_audio_dropbox.py -- gate that the audio DROPBOX contract holds.
 
-Checks five things per file (see docs/AUDIO-DROPBOX.md §6):
+Checks five things per file (see docs/AUDIO-DROPBOX.md #6):
   1. format: WAV, 24000 Hz, mono, 16-bit PCM
   2. name: matches the code's File() list and naming rule
   3. length: measured vs CueSpec budget (loop >= min, one-shot <= max)
@@ -136,14 +136,14 @@ def main():
         # length budget
         if spec["loop"]:
             if seconds + EPSILON < spec["min"]:
-                errs.append(f"FAIL {name}.wav {seconds:.3f} s < budget ≥ {spec['min']:.2f} s (loop too short -- audible edit)")
+                errs.append(f"FAIL {name}.wav {seconds:.3f} s < budget >= {spec['min']:.2f} s (loop too short -- audible edit)")
             else:
-                ok_lines.append(f"PASS {name}.wav  {rate} Hz mono 16-bit  {seconds:.2f}s  loop ≥{spec['min']:.2f}s")
+                ok_lines.append(f"PASS {name}.wav  {rate} Hz mono 16-bit  {seconds:.2f}s  loop >={spec['min']:.2f}s")
         else:
             if seconds - EPSILON > spec["max"]:
                 errs.append(f"FAIL {name}.wav {seconds:.3f} s > budget {spec['max']:.2f} s (one-shot too long -- will feel late)")
             else:
-                ok_lines.append(f"PASS {name}.wav  {rate} Hz mono 16-bit  {seconds:.2f}s  ≤{spec['max']:.2f}s")
+                ok_lines.append(f"PASS {name}.wav  {rate} Hz mono 16-bit  {seconds:.2f}s  <={spec['max']:.2f}s")
 
         # naming on disk vs code is already checked
         _ = stem  # keep linter happy

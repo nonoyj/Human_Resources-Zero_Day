@@ -24,8 +24,8 @@ Unity loads audio from `Resources`, so the folder *is* the interface:
 | what | folder (repo) | folder (inside Unity) | loaded by |
 |---|---|---|---|
 | sound effects | `art/kit/audio/` | `unity/Assets/Resources/Art/Kit/audio/` | `GameAudio.ClipPath` |
-| music | *(none yet -- see §4)* | `unity/Assets/Resources/Art/Kit/music/` | not yet read |
-| voice | *(none yet -- see §5)* | `unity/Assets/Resources/Art/Kit/voice/` | not yet read |
+| music | *(none yet -- see #4)* | `unity/Assets/Resources/Art/Kit/music/` | not yet read |
+| voice | *(none yet -- see #5)* | `unity/Assets/Resources/Art/Kit/voice/` | not yet read |
 
 **A sound designer replaces a file by putting a new file with the SAME NAME in the same place.** Nothing else changes.
 They do not touch code, and the game does not need reconfiguring: the name *is* the wiring.
@@ -130,7 +130,7 @@ no file once voice is switched on.
 The team's workflow, in full:
 
 ```powershell
-# 1. put the file in the folder, with the exact name from §3
+# 1. put the file in the folder, with the exact name from #3
 # 2. check it
 python tools/check_audio_dropbox.py
 
@@ -139,7 +139,7 @@ python tools/check_audio_dropbox.py
 #      FAIL stamp.wav  48 kHz (must be 24000)  1.90 s (budget 0.80 s)
 ```
 
-**The gate checks five things per file:** the format in §2; the name against the table in §3; the length against its
+**The gate checks five things per file:** the format in #2; the name against the table in #3; the length against its
 budget; that every name the CODE asks for exists on disk; and that every file on disk is asked for by the code (an
 orphan file is a file nobody will ever hear).
 
@@ -147,8 +147,8 @@ orphan file is a file nobody will ever hear).
 
 ## 7. WHAT IS NOT DONE
 
-- **No music folder, no music tracks, no crossfade.** (§4)
-- **No voice folder, no recordings, no voice table.** (§5.3)
+- **No music folder, no music tracks, no crossfade.** (#4)
+- **No voice folder, no recordings, no voice table.** (#5.3)
 - The nine SFX that exist are **placeholder synthesis**, good enough to mix against, not final sound design.
 - Nothing here changes the game's sound in this round. This round ships the CONTRACT, so the team can start.
 

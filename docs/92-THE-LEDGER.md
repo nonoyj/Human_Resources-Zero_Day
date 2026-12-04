@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.73 -- 2026-11-25.
+**Last updated:** v130.74 -- 2026-11-25.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -102,6 +102,14 @@ it caught A08 citing a `SweepRules.cs` that has never existed).
 `check_powershell_syntax.py` now **parses** all 22 scripts instead of counting braces. Proven by planting an
 unterminated here-string.
 
+### v130.74 -- THE SUITED WALKER, ANATOMY AUDIT, AND A RUNNABLE HANDOVER
+
+**What changed:** the side-view suit walker now uses a 13 px head on a 96 px canvas (7.38 head units, close to the 7.5 reference), a 30 px jacket + 2 px belt, and separately articulated 23 px upper legs, 1 px knee break, 20 px shins and 4 px shoes. The procedural people share the same height ledger. Dark trouser pixels are preserved on true transparency. The research was corrected to distinguish ideals from pixel-budget compromises rather than overclaiming exact anatomical equivalence.
+
+**Evidence:** `docs/SIDE-VIEW-ANATOMY-AUDIT.md`, `docs/SIDE-VIEW-WALKER-PREVIEW.png`, `tools/art/make_walker_side_final.py`; four frames sliced in the 138-sprite manifest. `Test-ArtPipeline.ps1`: ART PIPELINE OK; CompileCheck: 0 errors; CoreTests: ALL TESTS PASSED; `Test-Scripts.ps1`: All scripts healthy; `check_ascii.py`: PASS; `verify_fresh_clone.py`: clean clone of 423a9ec verifies.
+
+**Delivery note:** `orders/HANDOVER.ps1` is the required player launcher. A previous v130.74 archive label was produced while `RuntimeStateDump.BuildVersion` still read 130.73; this was corrected in commit 423a9ec before the final archive. The final SHA and Drive receipt are recorded below after upload.
+
 ### v130.73 -- TERRARIA PROPORTION, A JUMP, AND THE LIGHT HE HAS BEEN ASKING FOR
 
 **He rested, then sent one instruction and one choice.** The instruction is the one that ends three rounds of the
@@ -125,7 +133,7 @@ side-on walk instead of a postcard.
 | **5-line band, story cut to fit** | `SweepScript.MaxRows 20 -> 5`. The view hands the band heading + four rows; a page with more to say gets a final row that says so. A gate measures a real 5-row page and requires nothing at all painted between the band and the strip -- that gap is the room's art. |
 | **Stepped light in the existing palette** | `PlayerLight`: a 96x64 px pool in 2 integer steps, dithered through a 4x4 Bayer matrix between two neighbouring palette entries. Never a blend, never a colour the palette does not own -- and a gate requires **every value in its ladder to exist in palette.json**. |
 
-**Movement is Terraria's three things and no more:** constant walk speed, constant gravity (900 px/s²), a fixed jump
+**Movement is Terraria's three things and no more:** constant walk speed, constant gravity (900 px/s^2), a fixed jump
 impulse (300 px/s). Measured: **apex 48 px, landed in 38 frames at 60 fps**, no double jump, the ceiling stops you.
 
 **TWO MISTAKES THE RENDER CAUGHT THAT THE CODE DID NOT.** Both are in the file as warnings now, because both would

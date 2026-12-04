@@ -6745,3 +6745,12 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
   five rows, nothing at all is painted between the band and the strip**, and a 40-row band *would* have run under
   the strip -- so the truncation has a purpose rather than a superstition.
 
+## BUG-256 -- the bundle was delivered without its player command, and its round label lagged the code version
+
+**Found:** 2026-11-25, by the player: *"You did not provide a powershell command, read the must read files"*.
+
+- **What was wrong:** the reply linked the Drive archive but omitted the mandatory `orders/HANDOVER.ps1` commands. A second audit caught the zip name v130.74 while `RuntimeStateDump.BuildVersion` remained 130.73, so a player could install a bundle whose internal provenance looked stale.
+- **What fixed it:** supplied the required read-only `-Check` then apply/run command, bumped `BuildVersion` to 130.74 in commit 423a9ec, rebuilt the archive, and recorded the exact size, SHA-256 and Drive link in the reply/ledger.
+- **Regression checks:** `tools/check_handover.py` validates the one handover; the bundle launcher extracts its own version and refuses a failed build before gates; the release process reads `BuildVersion` from the bundle before describing it.
+- **Prevention rule:** *a bundle delivery is incomplete without the exact PowerShell command from the repo's handover, and its internal build version must agree with the archive label.*
+

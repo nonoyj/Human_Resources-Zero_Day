@@ -17,15 +17,15 @@ MANIFEST = ROOT / "art" / "kit" / "audio" / "audio_manifest.json"
 
 # Map Sfx to a human trigger for the table
 TRIGGER = {
-    "stamp": "InputDispatcher → DeskStack → verdict stamp",
-    "phone": "IncidentSystem → desk phone ring",
-    "drawer": "DeskDrawer → open/close",
-    "page": "Letter/Email → page turn, WalkLog → page flip",
-    "step": "WalkRules → each footstep on the walk",
-    "key": "Menu / DeskInput → key click; Sfx.Deny is this pitched to 0.667",
-    "thud": "Heavy object → letter bundle / incident file landing",
-    "room": "GameAudio._bed → looping room bed (always on)",
-    "crt": "GameAudio._crt → looping CRT hum (desk scenes)",
+    "stamp": "InputDispatcher -> DeskStack -> verdict stamp",
+    "phone": "IncidentSystem -> desk phone ring",
+    "drawer": "DeskDrawer -> open/close",
+    "page": "Letter/Email -> page turn, WalkLog -> page flip",
+    "step": "WalkRules -> each footstep on the walk",
+    "key": "Menu / DeskInput -> key click; Sfx.Deny is this pitched to 0.667",
+    "thud": "Heavy object -> letter bundle / incident file landing",
+    "room": "GameAudio._bed -> looping room bed (always on)",
+    "crt": "GameAudio._crt -> looping CRT hum (desk scenes)",
 }
 
 def parse_cues():
@@ -60,23 +60,23 @@ def main():
         m = files_m.get(f)
         if m is None:
             measured = "MISSING"
-            sha = "—"
+            sha = "--"
             peak = ""
         else:
             measured = f"{m['seconds']:.2f} s"
-            sha = m.get("sha256_16", "—")
+            sha = m.get("sha256_16", "--")
         if c["loop"]:
-            budget = f"≥ {c['min']:.2f} s loop"
+            budget = f">= {c['min']:.2f} s loop"
         else:
-            budget = f"≤ {c['max']:.2f} s"
-        trig = TRIGGER.get(f, "—")
+            budget = f"<= {c['max']:.2f} s"
+        trig = TRIGGER.get(f, "--")
         # escape pipes in label
         label = c["label"].replace("|", "\\|")
         kind = c["kind"]
         mode = "loop" if c["loop"] else "one-shot"
         # note for Deny
         if f == "key":
-            trig += " _(Deny = same file @0.667× pitch)_"
+            trig += " _(Deny = same file @0.667x pitch)_"
         lines.append(f"| `{f}.wav` | {label} | {trig} | {kind} | {mode} | {measured} | {budget} | `{sha}` |")
 
     table = "\n".join(lines)
