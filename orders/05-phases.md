@@ -282,4 +282,6 @@ fails if anyone writes a sixth.
 
 The user's v130.183 read-only check passed and the bundle was applied to the new separate Downloads test copy. Their transcript proves exact 1,680-file manifest match, clean `front-end` at `82a6f04`, successful .NET build/CoreTests and the bundle's fresh-install document gate. `check_menu_copy` was explicitly `UNCHECKED` on the user's machine. No Unity Play-mode audio test was included. **Next:** open only the test copy in Unity and confirm backward-step footstep audio plays on successful movement and does not play when blocked. P4 remains 8/10 until Unity runtime audio is verified.
 
+**User follow-up:** the test-copy version string confirms `130.183`; the user cannot check audio now and asks to assume cues are in their proper places. This is not a Play-mode/audible test and does not close the audio step. Keep runtime audio marked unverified; resume the test when the user can listen in Unity. See `proof/A54-v130.183-audio-status.md`.
+
 **Nothing in P8 needs new art**, which is why it is worth doing before the next painting round.
