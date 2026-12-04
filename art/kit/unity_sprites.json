@@ -3430,7 +3430,7 @@
       "width": 256,
       "height": 96,
       "ppu": 16,
-      "spriteMode": "Single",
+      "spriteMode": "Multiple",
       "kind": "sweep",
       "sha256_16": "7eb0b4e86c4cf084",
       "import": {
@@ -3441,7 +3441,45 @@
         "alphaIsTransparency": true,
         "meshType": "FullRect",
         "wrapMode": "Clamp"
-      }
+      },
+      "sprites": [
+        {
+          "name": "sweep_walker_side_f0",
+          "rect": [
+            0,
+            0,
+            64,
+            96
+          ]
+        },
+        {
+          "name": "sweep_walker_side_f1",
+          "rect": [
+            64,
+            0,
+            64,
+            96
+          ]
+        },
+        {
+          "name": "sweep_walker_side_f2",
+          "rect": [
+            128,
+            0,
+            64,
+            96
+          ]
+        },
+        {
+          "name": "sweep_walker_side_f3",
+          "rect": [
+            192,
+            0,
+            64,
+            96
+          ]
+        }
+      ]
     }
   ],
   "referenceSheets": [

@@ -211,11 +211,11 @@ namespace HRZeroDay.Game.Interaction
             {
                 _saidFor += Time.unscaledDeltaTime;
                 if (_saidFor >= SaidSeconds) { _saidFor = -1f; _said = null; RepaintHere(); }
+            }
             if (_bubbleFor >= 0f)
             {
                 _bubbleFor += Time.unscaledDeltaTime;
                 if (_bubbleFor >= BubbleSeconds) { _bubbleFor = -1f; _bubbleText = null; RepaintHere(); }
-            }
             }
             // ---- THE WALK MOVES BY ITSELF NOW (v130.73). Terraria movement means gravity and a jump, and gravity
             // is the one thing in this game that happens without a keypress -- so the view owns the clock and the
@@ -395,18 +395,26 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>The walker's own sprite, loaded once. Null when the art is missing -- reported, never guessed.</summary>
         private Sprite _walker;
 
+        private float _walkT;
         private Sprite WalkerSprite()
         {
+            // side-view 4-frame walk: cycle while moving, idle on frame 0
+            bool moving = _place != null && (_place.X != _lastX || !_place.OnFloor || _place.Air > 1f);
+            if (moving) _walkT += UnityEngine.Time.deltaTime * 8f; else _walkT = 0f;
+            int frame = ((int)_walkT) % 4;
+            var f = Resources.Load<UnityEngine.Sprite>("Art/Kit/sweep/sweep_walker_side_64x96_"+frame);
+            if (f != null) return f;
             if (_walker == null)
             {
-                _walker = Resources.Load<Sprite>("Art/Kit/sweep/sweep_walker_side_64x96");
-                if (_walker == null) _walker = Resources.Load<Sprite>("Art/Kit/sweep/sweep_walker_16x24");
+                _walker = Resources.Load<UnityEngine.Sprite>("Art/Kit/sweep/sweep_walker_side_64x96");
+                if (_walker == null) _walker = Resources.Load<UnityEngine.Sprite>("Art/Kit/sweep/sweep_walker_16x24");
                 if (_walker == null)
                     Debug.LogError("SweepView: no walker sprite at Resources/Art/Kit/sweep/sweep_walker_side_64x96 -- " +
                                    "the player will walk an empty room. Run python tools/art/publish_to_unity.py");
             }
             return _walker;
         }
+        private int _lastX;
 
         private void Show()
         {
