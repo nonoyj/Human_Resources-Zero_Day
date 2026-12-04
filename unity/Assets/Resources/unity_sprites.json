@@ -3185,7 +3185,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "769ff6fbed98fba0",
+      "sha256_16": "85afcc95c49845c0",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3242,7 +3242,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "18e11854703c5e25",
+      "sha256_16": "339a50556d041361",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3299,7 +3299,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "4516a2d14cd88dae",
+      "sha256_16": "dd1a0e6fe059c63f",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3356,7 +3356,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "f60fce121549b6a4",
+      "sha256_16": "5e7ea2775f5c942c",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3413,7 +3413,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "5872048ba948b324",
+      "sha256_16": "73eff14e60414208",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3446,12 +3446,12 @@
     {
       "source": "art/kit/sweep/sweep_walker_side_64x96.png",
       "assetPath": "Assets/Art/Kit/sweep/sweep_walker_side_64x96.png",
-      "width": 256,
+      "width": 384,
       "height": 96,
       "ppu": 16,
       "spriteMode": "Multiple",
       "kind": "sweep",
-      "sha256_16": "de2e103e50bba71f",
+      "sha256_16": "8faac58cb1259794",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3493,6 +3493,24 @@
           "name": "sweep_walker_side_f3",
           "rect": [
             192,
+            0,
+            64,
+            96
+          ]
+        },
+        {
+          "name": "sweep_walker_side_prepare",
+          "rect": [
+            256,
+            0,
+            64,
+            96
+          ]
+        },
+        {
+          "name": "sweep_walker_side_reach",
+          "rect": [
+            320,
             0,
             64,
             96

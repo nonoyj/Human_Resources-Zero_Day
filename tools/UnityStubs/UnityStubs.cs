@@ -234,9 +234,9 @@ namespace UnityEngine
     }
     public class Sprite : Object
     {
-        public Rect rect; public Texture2D texture; public float pixelsPerUnit = 16f;
+        public Rect rect; public Texture2D texture; public float pixelsPerUnit = 16f; public Vector2 pivot;
         public static Sprite Create(Texture2D tex, Rect r, Vector2 pivot, float ppu)
-        { return new Sprite { texture = tex, rect = r, pixelsPerUnit = ppu }; }
+        { return new Sprite { texture = tex, rect = r, pixelsPerUnit = ppu, pivot = pivot }; }
     }
     public class TextAsset : Object
     {

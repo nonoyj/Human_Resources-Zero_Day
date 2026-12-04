@@ -82,8 +82,18 @@ RAMPS = {
     # last step", and the light had nowhere to go on the two props the player points at most. steel_3 is the
     # value a cool grey plastic takes under a warm practical: one honest step, still cool, still dark.
     'steel': [(202, .28, .075), (190, .22, .140), (178, .18, .215), (186, .16, .300)],
+    # The walker's fitted blue tuxedo and matching trousers. Keep the shadows/navy dark, but give the
+    # jacket two readable royal-blue steps; at 48x72 display size, large value blocks beat tiny trim.
+    # The hue shifts toward cyan as the cloth catches light, remaining distinctly blue under either room tint.
+    'suit':  [(250, .62, .130), (242, .68, .290), (230, .74, .440), (218, .62, .560)],
     # the phosphor: the screen's own cyan, the room's key. The only ramp allowed to be genuinely cyan
     'teal':  [(210, .64, .050), (200, .66, .100), (190, .62, .175), (180, .54, .290), (172, .44, .450)],
+    # The sweep's fixed environmental spill, deliberately outside the desk's cyan/amber harmony.
+    # These are authored material ramps, not a runtime hue rotation: overhead UV leaks are bruised
+    # violet, while failing fluorescents tint the far aisle a low-saturation sickly green. Both stay
+    # low-key and step by value so the room changes hue without a moving player-follow spotlight.
+    'ultraviolet': [(274, .40, .060), (284, .48, .110), (294, .42, .200), (304, .32, .300)],
+    'mold':        [(72, .40, .060), (82, .48, .110), (92, .42, .200), (102, .32, .300)],
     # the one warm light in the room (the lamp): amber, and the brightest non-emissive material
     'amber': [(14, .60, .085), (22, .62, .180), (30, .56, .300), (38, .46, .430), (46, .32, .600)],
     # SKIN (v127, the player's "the applicant still looks the same").
@@ -171,6 +181,9 @@ EXTRA = {
 AUDIT = [
     ('wall_0', 'floor_0', 'back wall against the floor strip behind the desk'),
     ('wall_2', 'steel_0', "the table's legs against the wall behind them"),
+    ('wall_2', 'suit_1', "the walker's blue trousers against the room wall"),
+    ('wall_2', 'suit_2', "the walker's blue tuxedo jacket against the room wall"),
+    ('skin_2', 'suit_2', "the walker's face against the tuxedo collar"),
     ('wood_3', 'cup_1', 'the coffee cup on the desk'),
     ('wood_1', 'paper_1', 'the forms against the shadowed end of the desk'),
     ('wood_2', 'key_2', 'the keyboard on the desk'),

@@ -110,10 +110,12 @@ def main() -> int:
                         stale.append(pth)
                 if not stale:
                     continue
-            missing.append(os.path.join(sub, filename))
-            if absent or args.check:
+            if args.check:
+                missing.append(os.path.join(sub, filename))
                 continue
 
+            # Missing slices are materialized exactly like stale slices. Skipping `absent` here made a new
+            # action pose impossible to ship: the extractor reported it as missing but refused to create it.
             with _pillow().open(os.path.join(ROOT, 'art', 'kit', sub.split('frames')[0].rstrip('/'), name)) as sheet:
                 sheet = sheet.convert('RGBA')
                 index = [f['name'] for f in entry['sprites']].index(

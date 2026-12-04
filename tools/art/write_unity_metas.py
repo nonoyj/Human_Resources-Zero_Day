@@ -190,7 +190,7 @@ def slice_block(rects) -> tuple:
             '      spriteID: {sid}\n'
             '      internalID: {iid}\n'
             '      vertices: []\n'
-            '      indices: \n'
+            '      indices: []\n'
             '      edges: []\n'
             '      weights: []\n'.format(name=r['name'], x=x, y=y, w=w, h=h,
                                          sid=str(i + 1).zfill(32), iid=21300000 + i))

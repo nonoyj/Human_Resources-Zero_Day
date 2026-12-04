@@ -14,6 +14,12 @@ TextureImporter:
   - first:
       21300003: 42600003
     second: sweep_walker_side_f3
+  - first:
+      21300004: 42600004
+    second: sweep_walker_side_prepare
+  - first:
+      21300005: 42600005
+    second: sweep_walker_side_reach
   externalObjects: {}
   serializedVersion: 12
   mipmaps:
@@ -83,7 +89,7 @@ TextureImporter:
       spriteID: 00000000000000000000000000000001
       internalID: 21300000
       vertices: []
-      indices: 
+      indices: []
       edges: []
       weights: []
     - serializedVersion: 2
@@ -104,7 +110,7 @@ TextureImporter:
       spriteID: 00000000000000000000000000000002
       internalID: 21300001
       vertices: []
-      indices: 
+      indices: []
       edges: []
       weights: []
     - serializedVersion: 2
@@ -125,7 +131,7 @@ TextureImporter:
       spriteID: 00000000000000000000000000000003
       internalID: 21300002
       vertices: []
-      indices: 
+      indices: []
       edges: []
       weights: []
     - serializedVersion: 2
@@ -146,7 +152,49 @@ TextureImporter:
       spriteID: 00000000000000000000000000000004
       internalID: 21300003
       vertices: []
-      indices: 
+      indices: []
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: sweep_walker_side_prepare
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 0
+        width: 64
+        height: 96
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 00000000000000000000000000000005
+      internalID: 21300004
+      vertices: []
+      indices: []
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: sweep_walker_side_reach
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 0
+        width: 64
+        height: 96
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 00000000000000000000000000000006
+      internalID: 21300005
+      vertices: []
+      indices: []
       edges: []
       weights: []
 

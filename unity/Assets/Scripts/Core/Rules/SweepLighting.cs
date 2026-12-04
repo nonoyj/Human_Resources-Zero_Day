@@ -1,0 +1,158 @@
+// HR//0D -- additive fixed-source lighting for the pixel-art after-hours walk.
+// Assembly: HRZeroDay.Core (pure C#: no UnityEngine dependency).
+//
+// The room contains three fixed ceiling emitters: a violet UV tube at world x=195 and two green
+// fluorescents at x=477 and x=763. Sources add in linear RGB; they do not pick a fake "opposite" hue.
+// The sprite/material's own RGB is its reflectance, so a blue tuxedo, pale shirt, skin and steel respond
+// differently to the same light. The caller may mask a blocked source for a shadow: all other unblocked
+// sources and the low neutral fill remain, which is why a shadow is not forced to black or a guessed hue.
+//
+// This is intentionally a small stylised game model, not a claim of physically based spectral rendering.
+// A 5-bit output quantiser keeps the live CPU pass stepped instead of introducing smooth gradients.
+using System;
+
+namespace HRZeroDay.Core.Rules
+{
+    public static class SweepLighting
+    {
+        public const int SourceCount = 3;
+        public const int FirstSourceX = 195;
+        public const int SecondSourceX = 477;
+        public const int ThirdSourceX = 763;
+        public const int SourceY = 31;       // top-down room pixels, aligned with the authored ceiling fixtures
+        public const int FloorY = 460;
+        public const int SourceRadius = 720;
+        public const float AmbientFill = 0.62f;
+        public const float SourceStrength = 0.78f;
+        // A restrained, broad spill layer: under one sixth of direct peak power and shorter range than the key.
+        // It softens the fixtures' local pools without washing out materials or erasing pixel-art shadows.
+        public const int GlowRadius = 560;
+        public const float GlowStrength = 0.12f;
+        public const int WalkerHalfWidth = 24;  // 48 room-pixel draw width
+        public const int WalkerHeight = 72;     // 96 source px at 75% scale
+
+        private static readonly int[] Xs = { FirstSourceX, SecondSourceX, ThirdSourceX };
+        // Relative spectral power for authored violet and green fixtures. These are light colours,
+        // not material tints; contributions are accumulated before the surface reflectance is applied.
+        private static readonly float[,] Spectra =
+        {
+            { 0.50f, 0.22f, 1.00f },
+            { 0.32f, 1.00f, 0.38f },
+            { 0.32f, 1.00f, 0.38f }
+        };
+
+        /// <summary>Soft glow spill only, before surface reflectance. It is deliberately weaker and shorter-range than direct light.</summary>
+        public static void GlowIrradianceAt(int worldX, int worldY, int blockedSources,
+                                            out float red, out float green, out float blue)
+        {
+            red = green = blue = 0f;
+            for (int i = 0; i < SourceCount; i++)
+            {
+                if ((blockedSources & (1 << i)) != 0) continue;
+                double dx = worldX - Xs[i];
+                double dy = worldY - SourceY;
+                double distance = Math.Sqrt(dx * dx + dy * dy);
+                float falloff = 1f - (float)(distance / GlowRadius);
+                if (falloff <= 0f) continue;
+                float power = GlowStrength * falloff;
+                red += power * Spectra[i, 0];
+                green += power * Spectra[i, 1];
+                blue += power * Spectra[i, 2];
+            }
+        }
+
+        /// <summary>Direct fixed-source irradiance only, excluding the ambient floor and soft glow spill.</summary>
+        public static void DirectIrradianceAt(int worldX, int worldY, int blockedSources,
+                                              out float red, out float green, out float blue)
+        {
+            red = green = blue = 0f;
+            for (int i = 0; i < SourceCount; i++)
+            {
+                if ((blockedSources & (1 << i)) != 0) continue;
+                double dx = worldX - Xs[i];
+                double dy = worldY - SourceY;
+                double distance = Math.Sqrt(dx * dx + dy * dy);
+                float falloff = 1f - (float)(distance / SourceRadius);
+                if (falloff <= 0f) continue;
+                float power = SourceStrength * falloff;
+                red += power * Spectra[i, 0];
+                green += power * Spectra[i, 1];
+                blue += power * Spectra[i, 2];
+            }
+        }
+
+        /// <summary>Sum ambient, fixed direct sources and their mild glow layer at a world pixel.</summary>
+        public static void IrradianceAt(int worldX, int worldY, int blockedSources,
+                                        out float red, out float green, out float blue)
+        {
+            DirectIrradianceAt(worldX, worldY, blockedSources, out red, out green, out blue);
+            red += AmbientFill;
+            green += AmbientFill;
+            blue += AmbientFill;
+            float glowR, glowG, glowB;
+            GlowIrradianceAt(worldX, worldY, blockedSources, out glowR, out glowG, out glowB);
+            red += glowR;
+            green += glowG;
+            blue += glowB;
+        }
+
+        /// <summary>
+        /// Apply additive coloured irradiance to one sRGB reflectance pixel. Source colours add in linear
+        /// light first; the material's channels then absorb what they do not reflect. Output is stepped to
+        /// 32 levels per channel for restrained pixel-art shading rather than a smooth URP-style gradient.
+        /// </summary>
+        public static int ShadeRgb(int packedRgb, int worldX, int worldY, int blockedSources)
+        {
+            float lr, lg, lb;
+            IrradianceAt(worldX, worldY, blockedSources, out lr, out lg, out lb);
+            float r = ToLinear((packedRgb >> 16) & 255) * lr;
+            float g = ToLinear((packedRgb >> 8) & 255) * lg;
+            float b = ToLinear(packedRgb & 255) * lb;
+            return (ToFiveBit(ToSrgb(r)) << 16) | (ToFiveBit(ToSrgb(g)) << 8) | ToFiveBit(ToSrgb(b));
+        }
+
+        /// <summary>
+        /// Sources occluded by the walker at a floor pixel (top-down room coordinates). The ray is tested
+        /// where it crosses the actor's mid-body. Bits identify only the blocked emitters; other lights stay
+        /// in the sum and give the shadow its honest residual colour.
+        /// </summary>
+        public static int ShadowMaskAt(int worldX, int worldY, int walkerX, int walkerFeetY)
+        {
+            if (worldY < walkerFeetY || worldY > walkerFeetY + 8) return 0;
+            float actorY = walkerFeetY - WalkerHeight * 0.5f;
+            float denominator = worldY - SourceY;
+            if (denominator <= 0f) return 0;
+            float t = (actorY - SourceY) / denominator;
+            if (t <= 0f || t >= 1f) return 0;
+            int mask = 0;
+            for (int i = 0; i < SourceCount; i++)
+            {
+                float crossingX = Xs[i] + (worldX - Xs[i]) * t;
+                if (crossingX >= walkerX - WalkerHalfWidth && crossingX <= walkerX + WalkerHalfWidth)
+                    mask |= 1 << i;
+            }
+            return mask;
+        }
+
+        private static float ToLinear(int channel)
+        {
+            float c = channel / 255f;
+            return c <= 0.04045f ? c / 12.92f : (float)Math.Pow((c + 0.055f) / 1.055f, 2.4);
+        }
+
+        private static float ToSrgb(float linear)
+        {
+            if (linear < 0f) linear = 0f;
+            if (linear > 1f) linear = 1f;
+            return linear <= 0.0031308f ? 12.92f * linear : 1.055f * (float)Math.Pow(linear, 1.0 / 2.4) - 0.055f;
+        }
+
+        private static int ToFiveBit(float srgb)
+        {
+            int value = (int)Math.Round(srgb * 31f, MidpointRounding.AwayFromZero);
+            if (value < 0) value = 0;
+            if (value > 31) value = 31;
+            return (value * 255 + 15) / 31;
+        }
+    }
+}

@@ -57,10 +57,21 @@ namespace HRZeroDay.Game.Interaction
         private SpriteRenderer _background;
         private SpriteRenderer _walkerLayer;
         private SpriteRenderer _fade;
+        private float _interactionT = -1f; // <0 idle; brief two-pose, interruptible interaction cue
         private IGlyphSource _glyphs;
         private int _cols;
 
         private Texture2D _pageTex;       // the whole page: room art + caption band + strip
+        // Runtime CPU lighting is limited to the readable room raster and one 64x96 actor. It runs only when
+        // the walk repaints, keeps the imported source art intact, and leaves the caption/controls unlit.
+        private Texture2D _litWalkerTexture;
+        private Sprite _litWalkerSprite;
+        private Sprite _litWalkerSource;
+        private int _litWalkerX = int.MinValue, _litWalkerFeet = int.MinValue;
+        private int _litWalkerFace = int.MinValue;
+        private int _litWalkerSourceId;
+        private bool _warnedUnreadableWalker;
+        private static HashSet<int> _emissiveRgb;
         // NOTE (v98): there is no strip texture any more. The strip used to be painted into a Texture2D and
         // then read BACK with GetPixels32 to be composited into the page -- and GetPixels32 returns rows
         // bottom-up while the composer treats every buffer as PNG order (top-down). The strip was flipped
@@ -114,7 +125,6 @@ namespace HRZeroDay.Game.Interaction
             _background.transform.localPosition = PageTransform.CanvasToWorld(SweepScript.PageW * 0.5f,
                                                                              SweepScript.PageH * 0.5f, Ppu);
 
-            BuildRampLadder();          // the light's ladder, built once beside the page it lights (v130.73)
             _root.SetActive(false);
             return true;
         }
@@ -180,9 +190,11 @@ namespace HRZeroDay.Game.Interaction
         private void PlaceWalker()
         {
             if (_walkerLayer == null || _place == null) return;
-            var sprite = WalkerSprite();
-            if (sprite == null) { _walkerLayer.enabled = false; return; }
+            var sourceSprite = WalkerSprite();
+            if (sourceSprite == null) { _walkerLayer.enabled = false; return; }
+            var sprite = LitWalkerSprite(sourceSprite);
             if (_walkerLayer.sprite != sprite) _walkerLayer.sprite = sprite;
+            _walkerLayer.color = Color.white; // per-pixel source lighting replaces the old whole-sprite tint
             _walkerLayer.enabled = IsOpen;
             // DRAWN AT THE RULE'S SCALE: 64x96 source -> 48x72 room pixels at 75%.
             float scale = Core.Rules.WalkState.WalkerScale;
@@ -194,6 +206,8 @@ namespace HRZeroDay.Game.Interaction
                 cx, topDownCentreY, Ppu, SweepScript.PageH);
             float sx = _place.Face == Core.Rules.WalkFace.Left ? -scale : scale;
             _walkerLayer.transform.localScale = new Vector3(sx, scale, 1f);
+            // The source sprite is shaded per pixel in LitWalkerSprite(): shirt, skin, blue suit and trim
+            // each react through their own RGB reflectance. The sample is anchored to room-world x/y.
         }
 
         /// <summary>The row that says the page had more to say than the band can hold (v130.73).</summary>
@@ -213,6 +227,11 @@ namespace HRZeroDay.Game.Interaction
             {
                 _bubbleFor += Time.unscaledDeltaTime;
                 if (_bubbleFor >= BubbleSeconds) { _bubbleFor = -1f; _bubbleText = null; RepaintHere(); }
+            }
+            if (_interactionT >= 0f)
+            {
+                _interactionT += Time.unscaledDeltaTime;
+                if (_interactionT >= 0.28f) _interactionT = -1f;
             }
             // ---- THE WALK MOVES BY ITSELF NOW (v130.73). Terraria movement means gravity and a jump, and gravity
             // is the one thing in this game that happens without a keypress -- so the view owns the clock and the
@@ -290,6 +309,7 @@ namespace HRZeroDay.Game.Interaction
             _place.Build(keys, names, machines);
             _lastX = _place.X;
             _walkerMoving = false;
+            _interactionT = -1f;
             _said = null;
             _saidFor = -1f;
         }
@@ -311,6 +331,7 @@ namespace HRZeroDay.Game.Interaction
             if (_place == null) return null;
             string said;
             var kind = _place.Act(out said);
+            if (kind.HasValue) _interactionT = 0f;
             if (kind == Core.Rules.WalkAnchorKind.Person)
             {
                 _bubbleText = said;
@@ -424,10 +445,11 @@ namespace HRZeroDay.Game.Interaction
         private bool _walkerMoving;
         private Sprite WalkerSprite()
         {
-            // side-view 4-frame walk: cycle while moving, idle on frame 0
+            // Four distinct weight-transfer poses while walking; action uses a short prepare/reach pair.
+            // Walking interrupts the action pose, and the action timer returns to idle without moving the feet.
             bool moving = _place != null && (_walkerMoving || !_place.OnFloor || _place.Air > 1f);
             if (moving) _walkT += UnityEngine.Time.deltaTime * 8f; else _walkT = 0f;
-            int frame = ((int)_walkT) % 4;
+            int frame = !moving && _interactionT >= 0f ? (_interactionT < 0.10f ? 4 : 5) : ((int)_walkT) % 4;
             var f = Resources.Load<UnityEngine.Sprite>(WalkerFrameResourcePath(frame));
             if (f != null) return f;
             if (_walker == null)
@@ -442,8 +464,10 @@ namespace HRZeroDay.Game.Interaction
 
         internal static string WalkerFrameResourcePath(int frame)
         {
-            int i = frame < 0 ? 0 : frame % 4;
-            return "Art/Kit/sweep/frames/sweep_walker_side_64x96__sweep_walker_side_f" + i;
+            int i = frame < 0 ? 0 : frame % 6;
+            string pose = i < 4 ? "sweep_walker_side_f" + i :
+                          (i == 4 ? "sweep_walker_side_prepare" : "sweep_walker_side_reach");
+            return "Art/Kit/sweep/frames/sweep_walker_side_64x96__" + pose;
         }
 
         /// <summary>One movement sample per rendered frame; idle at spawn must stay on frame zero.</summary>
@@ -533,10 +557,11 @@ namespace HRZeroDay.Game.Interaction
             int camY = _place != null ? _place.CameraY : 0;
             var artPixels = ArtToRaster(art, W, H, void_, camX, camY);
 
-            // THE LIGHT AROUND THE PLAYER (v130.73). Applied to the ROOM and only the room, before the caption
-            // band and the strip are painted, so the words never darken or brighten with the view. Integer steps
-            // along each colour's own ramp: no blend, no new colour, the 20-palette promise holds.
-            if (_place != null) LightTheRoom(artPixels, W, H, _place.ScreenX, _place.ScreenFeetRow);
+            // FIXED SOURCE LIGHTING (v130.178 candidate): after sampling the camera's room window, add the three
+            // authored ceiling emitters in room coordinates. The walker's body occludes only the sources
+            // whose rays cross it; other lights remain in the sum, producing coloured residual shadows.
+            // The caption and controls are composed afterward and therefore remain read-critical and unlit.
+            ApplyRoomLighting(artPixels, W, H, camX, camY);
 
             var buf = SweepPageComposer.Compose(artPixels, W, H, bandLines, bandColours,
                                                 null, SweepScript.StripTop, _glyphs, void_, line_);
@@ -607,6 +632,124 @@ namespace HRZeroDay.Game.Interaction
         /// room can be wider, so this copies columns camX..camX+W-1 instead of 0..W-1. That single offset is the
         /// whole camera: there is no second texture, no scrolling layer and no second coordinate space.
         /// </summary>
+        /// <summary>
+        /// Bake the current pose through the same fixed-source light field as the room. Imported frame files
+        /// stay untouched; this small readable 64x96 buffer is reused, and only updated when pose, world
+        /// position, height or facing changes. RGB reflectance makes the blue suit, pale shirt and skin react
+        /// differently without a full-sprite tint.
+        /// </summary>
+        private Sprite LitWalkerSprite(Sprite source)
+        {
+            if (source == null || source.texture == null) return source;
+            int sourceId = source.GetHashCode();
+            int face = _place != null ? (int)_place.Face : 1;
+            int feet = _place != null ? _place.FeetRow : Core.Rules.WalkState.FloorRow;
+            int worldX = _place != null ? _place.X : 0;
+            if (_litWalkerSprite != null && _litWalkerSourceId == sourceId && _litWalkerX == worldX &&
+                _litWalkerFeet == feet && _litWalkerFace == face) return _litWalkerSprite;
+
+            int w = Mathf.RoundToInt(source.rect.width), h = Mathf.RoundToInt(source.rect.height);
+            if (w <= 0 || h <= 0) return source;
+            try
+            {
+                var texture = source.texture;
+                int x0 = Mathf.RoundToInt(source.rect.x), y0 = Mathf.RoundToInt(source.rect.y);
+                var sourcePixels = texture.GetPixels32();
+                var output = new Color32[w * h];
+                float scale = Core.Rules.WalkState.WalkerScale;
+                for (int yTop = 0; yTop < h; yTop++)
+                {
+                    int sourceRow = (y0 + h - 1 - yTop) * texture.width + x0;
+                    int outputRow = (h - 1 - yTop) * w; // SetPixels32 uses bottom-up texture order
+                    int roomY = feet - Mathf.RoundToInt((h - yTop) * scale);
+                    for (int x = 0; x < w; x++)
+                    {
+                        Color32 c = sourcePixels[sourceRow + x];
+                        if (c.a == 0) { output[outputRow + x] = c; continue; }
+                        int roomX = worldX + Mathf.RoundToInt((x - w * 0.5f) * scale * face);
+                        int rgb = (c.r << 16) | (c.g << 8) | c.b;
+                        int shaded = Core.Rules.SweepLighting.ShadeRgb(rgb, roomX, roomY, 0);
+                        output[outputRow + x] = new Color32((byte)(shaded >> 16), (byte)(shaded >> 8), (byte)shaded, c.a);
+                    }
+                }
+
+                if (_litWalkerTexture == null || _litWalkerTexture.width != w || _litWalkerTexture.height != h)
+                {
+                    if (_litWalkerSprite != null) Destroy(_litWalkerSprite);
+                    if (_litWalkerTexture != null) Destroy(_litWalkerTexture);
+                    _litWalkerTexture = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                    _litWalkerTexture.filterMode = FilterMode.Point;
+                    _litWalkerTexture.name = "SweepWalker_LitPixels";
+                    _litWalkerSprite = null;
+                    _litWalkerSource = null;
+                }
+                if (_litWalkerSprite == null || _litWalkerSource != source)
+                {
+                    if (_litWalkerSprite != null) Destroy(_litWalkerSprite);
+                    var pivot = new Vector2(source.pivot.x / w, source.pivot.y / h);
+                    _litWalkerSprite = Sprite.Create(_litWalkerTexture, new Rect(0, 0, w, h), pivot, source.pixelsPerUnit);
+                    _litWalkerSprite.name = source.name + "_Lit";
+                    _litWalkerSource = source;
+                }
+                _litWalkerTexture.SetPixels32(output);
+                _litWalkerTexture.Apply(false, false);
+                _litWalkerSourceId = sourceId;
+                _litWalkerX = worldX;
+                _litWalkerFeet = feet;
+                _litWalkerFace = face;
+                return _litWalkerSprite;
+            }
+            catch (System.Exception e)
+            {
+                if (!_warnedUnreadableWalker)
+                {
+                    _warnedUnreadableWalker = true;
+                    Debug.LogWarning("SweepView: fixed-source character lighting could not read the walker frame (" +
+                                     e.GetType().Name + "); using the unlit source frame for this session.");
+                }
+                return source;
+            }
+        }
+
+        /// <summary>
+        /// Light only the sampled room pixels. Exact emissive fixture, window/glow and warning colours are
+        /// protected; UI is painted after this method. The ray test removes only blocked source contributions,
+        /// leaving the other coloured emitters visible in the shadow.
+        /// </summary>
+        private void ApplyRoomLighting(Color32[] pixels, int w, int h, int camX, int camY)
+        {
+            if (pixels == null || pixels.Length < w * h) return;
+            EnsureEmissiveColours();
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int i = y * w + x;
+                    Color32 c = pixels[i];
+                    if (c.a == 0 || (_emissiveRgb != null && _emissiveRgb.Contains((c.r << 16) | (c.g << 8) | c.b)))
+                        continue;
+                    int worldX = camX + x, worldY = camY + y;
+                    int blocked = _place == null ? 0 : Core.Rules.SweepLighting.ShadowMaskAt(
+                        worldX, worldY, _place.X, _place.FeetRow);
+                    int rgb = Core.Rules.SweepLighting.ShadeRgb((c.r << 16) | (c.g << 8) | c.b,
+                                                                  worldX, worldY, blocked);
+                    pixels[i] = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, c.a);
+                }
+        }
+
+        private static void EnsureEmissiveColours()
+        {
+            if (_emissiveRgb != null) return;
+            _emissiveRgb = new HashSet<int>();
+            var palette = MonitorScreenView.PaletteReadOnly;
+            string[] keys = { "ultraviolet_2", "mold_2", "glow_amber", "glow_red", "glow_teal",
+                              "danger", "dangerdim", "red_1", "red_2", "cyan_2", "cyan_3" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                Color32 c;
+                if (palette.TryGetValue(keys[i], out c)) _emissiveRgb.Add((c.r << 16) | (c.g << 8) | c.b);
+            }
+        }
+
         private static Color32[] ArtToRaster(Sprite art, int W, int H, Color32 fill, int camX = 0, int camY = 0)
         {
             if (art == null || art.texture == null) return null;
@@ -652,127 +795,12 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
-        /// <summary>
-        /// THE LIGHT AROUND THE PLAYER, stepped along each colour's own ramp (v130.73).
-        ///
-        /// The pool's SHAPE is PlayerLight's (rules layer, headless, gated). This method only applies it: for every
-        /// page pixel inside the ellipse it asks the palette which colour is one step brighter, and paints that.
-        /// A colour with no brighter neighbour in the palette is left alone, so the light cannot invent a shade --
-        /// which is the difference between this and a blur.
-        /// </summary>
-        private void LightTheRoom(Color32[] buf, int W, int H, int feetX, int feetRow)
-        {
-            if (buf == null || _rampUp == null) return;
-            int x0 = Mathf.Max(0, feetX - Core.Rules.PlayerLight.RadiusX);
-            int x1 = Mathf.Min(W - 1, feetX + Core.Rules.PlayerLight.RadiusX);
-            int y0 = Mathf.Max(0, feetRow - Core.Rules.PlayerLight.RadiusY);
-            int y1 = Mathf.Min(H - 1, feetRow + Core.Rules.PlayerLight.RadiusDown);
-            for (int y = y0; y <= y1; y++)
-            {
-                for (int x = x0; x <= x1; x++)
-                {
-                    // the level is continuous and the STEP is dithered, so the falloff reads as a ramp instead of
-                    // two hard rings -- the palette's own way of drawing a gradient (v130.73)
-                    float level = Core.Rules.PlayerLight.LevelAt(x - feetX, feetRow - y);
-                    int steps = Core.Rules.PlayerLight.OrderedStep(level, x, y);
-                    if (steps <= 0) continue;
-                    int i = y * W + x;
-                    var c = buf[i];
-                    int packed = (c.r << 16) | (c.g << 8) | c.b;
-                    int lit = Core.Rules.PlayerLight.Lift(packed, steps, _rampUp);
-                    if (lit == packed) continue;
-                    buf[i] = new Color32((byte)((lit >> 16) & 0xFF), (byte)((lit >> 8) & 0xFF), (byte)(lit & 0xFF), c.a);
-                }
-            }
-        }
-
-        /// <summary>
-        /// THE PALETTE'S LADDER: every colour in palette.json mapped to the next one UP its own ramp.
-        ///
-        /// THE RAMPS ARE IN THE KEY NAMES (v130.73). `palette.json` is a flat list of 95 colours and does not carry
-        /// a `ramps` table, but every ramp is spelled out in the names -- `wall_0..wall_3`, `steel_0..steel_3`,
-        /// `amber_0..amber_4`, `floor_0..floor_4` -- authored dark to light by `tools/art/art_palette.py`, which is
-        /// the one author of the palette. So the ladder is built from that ordering rather than from arithmetic on
-        /// colour values: this game never computes a colour, it only ever looks one up (orders/01, docs/06).
-        ///
-        /// A colour whose name carries no ramp index (warn, paper, void...) has no brighter neighbour and is left
-        /// alone by the light, which is the correct behaviour: a light must not invent a shade.
-        /// </summary>
-        private static Dictionary<int, int> _rampUp;
-
-        private void BuildRampLadder()
-        {
-            if (_rampUp != null) return;
-            _rampUp = new Dictionary<int, int>();
-            var text = Resources.Load<TextAsset>("palette");
-            if (text == null)
-            {
-                Debug.LogError("SweepView: no palette.json in Resources, so the walk cannot light anything. " +
-                               "Run python tools/art/publish_to_unity.py");
-                return;
-            }
-            // parse the flat [{"key":..., "value":{"r","g","b","a"}}, ...] by hand: Core's rules have no JSON
-            // dependency and this view must not add one for one array.
-            var byKey = new Dictionary<string, int>();
-            int at = 0;
-            while ((at = text.text.IndexOf("\"key\"", at)) >= 0)
-            {
-                int q1 = text.text.IndexOf('"', at + 5);
-                int q2 = q1 < 0 ? -1 : text.text.IndexOf('"', q1 + 1);
-                if (q1 < 0 || q2 < 0) break;
-                string key = text.text.Substring(q1 + 1, q2 - q1 - 1);
-                int r = ReadIntAfter(text.text, "\"r\"", q2), g = ReadIntAfter(text.text, "\"g\"", q2),
-                    b = ReadIntAfter(text.text, "\"b\"", q2);
-                if (r >= 0 && g >= 0 && b >= 0) byKey[key] = (r << 16) | (g << 8) | b;
-                at = q2 + 1;
-            }
-            // group by ramp name and ladder each group
-            var groups = new Dictionary<string, List<KeyValuePair<int, int>>>();   // ramp -> (index, packed)
-            foreach (var e in byKey)
-            {
-                int us = e.Key.LastIndexOf('_');
-                if (us <= 0 || us == e.Key.Length - 1) continue;
-                int idx;
-                if (!int.TryParse(e.Key.Substring(us + 1), out idx)) continue;
-                string ramp = e.Key.Substring(0, us);
-                if (!groups.ContainsKey(ramp)) groups[ramp] = new List<KeyValuePair<int, int>>();
-                groups[ramp].Add(new KeyValuePair<int, int>(idx, e.Value));
-            }
-            int links = 0;
-            foreach (var g in groups)
-            {
-                g.Value.Sort((x, y) => x.Key.CompareTo(y.Key));
-                for (int i = 0; i + 1 < g.Value.Count; i++)
-                {
-                    int lo = g.Value[i].Value, hi = g.Value[i + 1].Value;
-                    if (lo == hi || _rampUp.ContainsKey(lo)) continue;
-                    _rampUp[lo] = hi;
-                    links++;
-                }
-            }
-            Debug.Log("SweepView: the light's palette ladder has " + links + " steps across " + groups.Count + " ramps");
-        }
-
-        /// <summary>The integer value of `"r": 34` in the text, searching forward from `from`. -1 when absent.</summary>
-        private static int ReadIntAfter(string text, string field, int from)
-        {
-            int at = text.IndexOf(field, from);
-            if (at < 0) return -1;
-            int colon = text.IndexOf(':', at);
-            if (colon < 0) return -1;
-            int i = colon + 1;
-            while (i < text.Length && (text[i] == ' ' || text[i] == '\t' || text[i] == '\n' || text[i] == '\r')) i++;
-            int start = i;
-            while (i < text.Length && char.IsDigit(text[i])) i++;
-            int v;
-            return i > start && int.TryParse(text.Substring(start, i - start), out v) ? v : -1;
-        }
-
         private void OnDestroy()
         {
-            // These two are created here, not imported: an un-destroyed Texture2D leaks for the session
-            // and, in the editor, keeps the play-mode object alive after Stop.
+            // These are created here, not imported: do not leak the page/lighting buffers across Play sessions.
             if (_pageTex != null) Destroy(_pageTex);
+            if (_litWalkerSprite != null) Destroy(_litWalkerSprite);
+            if (_litWalkerTexture != null) Destroy(_litWalkerTexture);
         }
 
         private static Sprite SolidSprite(Color32 c)

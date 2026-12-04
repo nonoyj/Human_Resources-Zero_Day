@@ -34,6 +34,17 @@ def dither(img,x0,y0,x1,y1,a,b):
         for x in range(max(0,x0), min(img.width,x1+1)):
             px[x,y]= ca if (x+y)&1 else cb
 
+def ambient_fixtures(img):
+    """Fixed ceiling fixtures: low violet UV tubes and stale fluorescent panels, never player-following."""
+    for x, color in ((156, 'ultraviolet_2'), (438, 'mold_2'), (724, 'mold_2')):
+        rect(img,x,28,x+78,34,'steel_0')
+        rect(img,x+4,29,x+74,30,'steel_2')
+        rect(img,x+8,31,x+70,32,color)
+
+
+# Room surfaces are left in their authored material colours. The live raster pass applies the three
+# fixed ceiling sources to wall, steel, floors and the walker; baked x-zone recolouring is obsolete.
+
 def base_room(bg='wall_1'):
     img=Image.new('RGBA',(W,H), PAL[bg]+(255,))
     # ceiling beams
@@ -42,6 +53,7 @@ def base_room(bg='wall_1'):
         rect(img,x,CEIL_Y,x+12,CEIL_Y+8,'line')
         rect(img,x,CEIL_Y+8,x+12,CEIL_Y+10,'panel2')
     rect(img,0,CEIL_Y+10,W-1,CEIL_Y+11,'line')
+    ambient_fixtures(img)
     # back wall
     rect(img,0,CEIL_Y+12,W-1,FLOOR_Y,'panel2')
     # windows -- side-view office has tall windows on back wall
@@ -55,8 +67,9 @@ def base_room(bg='wall_1'):
         # city glow inside
         dither(img,wx+4,64,wx+42,90,'void','panel')
         dither(img,wx+48,64,wx+86,90,'void','panel')
+        city_light='ultraviolet_2' if wx < 480 else 'mold_2'
         for bx,by in ((wx+10,100),(wx+30,96),(wx+60,102)):
-            put(img,bx,by,'glow_amber'); put(img,bx+1,by,'glow_amber')
+            put(img,bx,by,city_light); put(img,bx+1,by,city_light)
         # sill highlight
         rect(img,wx,180,wx+90,182,'linehi')
     # floor platform
@@ -132,11 +145,92 @@ def fire_exit(img, x):
     rect(img,x+15,top-14,x+53,top-8,'glow_red')
 
 
+def filing_cabinet(img, x, width=48, height=104):
+    """Recognizable steel filing cabinet: plinth, separate drawers, label pulls and lock."""
+    y=FLOOR_Y-height
+    rect(img,x,y,x+width,y+height,'steel_0'); frame(img,x,y,x+width,y+height,'line')
+    rect(img,x+3,y+3,x+width-3,y+height-3,'steel_1')
+    for row in range(4):
+        top=y+5+row*((height-12)//4)
+        bottom=y+top-y+(height-12)//4-2
+        rect(img,x+5,top,x+width-5,bottom,'steel_2' if row<3 else 'steel_1')
+        rect(img,x+width//2-7,top+4,x+width//2+7,top+5,'linehi')
+        rect(img,x+width//2-1,top+2,x+width//2+1,top+7,'brass')
+    rect(img,x+2,FLOOR_Y-4,x+width-2,FLOOR_Y-1,'line')
+
+
+def paper_stack(img, x, ybase=FLOOR_Y-58, sheets=7):
+    """Uneven, offset paper reams; thin edge stripes and a curled top corner make sheets read as paper."""
+    for i in range(sheets):
+        ox=(i%3)-1
+        yy=ybase-i*2
+        rect(img,x+ox,yy,x+27+ox,yy+2,'paper_1')
+        rect(img,x+ox,yy,x+24+ox,yy,'paper_2')
+        rect(img,x+21+ox,yy,x+27+ox,yy+1,'paper_3')
+    rect(img,x+3,ybase-sheets*2+2,x+15,ybase-sheets*2+2,'ink')
+
+
+def storage_box(img, x, ybase=FLOOR_Y):
+    """Cardboard records carton with folded flaps, a hand-hole and a legible archive label."""
+    y=ybase-38
+    rect(img,x,y,x+44,ybase-2,'wood_1'); frame(img,x,y,x+44,ybase-2,'wood_3')
+    rect(img,x+3,y+3,x+21,y+9,'wood_2'); rect(img,x+23,y+3,x+41,y+9,'wood_2')
+    rect(img,x+15,y+13,x+29,y+18,'paper_2')
+    rect(img,x+17,y+14,x+27,y+15,'ink')
+    rect(img,x+18,y+29,x+26,y+31,'wood_0')
+
+
+def server_rack(img, x, ytop=FLOOR_Y-214, width=82, rear=False):
+    """Rack cabinet with perforated doors, U labels and cooling hardware; front/rear faces alternate by aisle."""
+    rect(img,x,ytop,x+width, FLOOR_Y-2,'steel_0'); frame(img,x,ytop,x+width,FLOOR_Y-2,'line')
+    rect(img,x+4,ytop+4,x+width-4,FLOOR_Y-6,'steel_1')
+    # vertical rack rails and numbered rack units
+    rect(img,x+8,ytop+7,x+10,FLOOR_Y-8,'steel_3')
+    rect(img,x+width-10,ytop+7,x+width-8,FLOOR_Y-8,'steel_3')
+    for y in range(ytop+10,FLOOR_Y-20,20):
+        rect(img,x+12,y,x+width-12,y+13,'panel2')
+        if rear:
+            # rear exhaust: paired fan grilles, not glowing front-facing drive LEDs
+            for gx in (x+22,x+47):
+                frame(img,gx,y+2,gx+15,y+10,'steel_3')
+                put(img,gx+7,y+6,'steel_0')
+            put(img,x+width-17,y+4,'signaldim')
+        else:
+            # front intake: repeated horizontal perforation marks and a small status pair
+            for sy in (y+3,y+6,y+9): rect(img,x+16,sy,x+width-20,sy,'steel_3')
+            put(img,x+width-17,y+3,'signaldim')
+            put(img,x+width-17,y+7,'danger' if y in (ytop+50,ytop+110) else 'muted')
+        # unit number label and screw/rail markers
+        rect(img,x+13,y+11,x+24,y+12,'paper_1')
+        put(img,x+5,y+5,'brass'); put(img,x+width-6,y+5,'brass')
+    # top exhaust/air intake cap and toe kick
+    rect(img,x-2,ytop-4,x+width+2,ytop+2,'steel_2')
+    rect(img,x+2,FLOOR_Y-8,x+width-2,FLOOR_Y-3,'steel_2')
+
+
+def cable_tray(img, x0, x1, y):
+    """Overhead cable tray and restrained bundled drops, kept off the floor circulation route."""
+    rect(img,x0,y,x1,y+3,'steel_0'); rect(img,x0,y+3,x1,y+4,'steel_3')
+    for x in range(x0+8,x1,18):
+        put(img,x,y+1,'red_1'); put(img,x+1,y+1,'cyan_1')
+
+
 def make_desk():
     img=base_room('wall_1')
     img._name='desk'
-    for xd in (40, 260, 480, 680):
+    for xd in (40, 300, 700):
         desk_side(img,xd)
+    # Staff left records on the filing run; paper stacks sit ON desk surfaces, boxes stay against the wall.
+    paper_stack(img,96,ybase=FLOOR_Y-58,sheets=8)
+    paper_stack(img,338,ybase=FLOOR_Y-58,sheets=5)
+    filing_cabinet(img,205,width=54,height=112)
+    filing_cabinet(img,514,width=46,height=96)
+    storage_box(img,584); storage_box(img,632)
+    # An unused office printer and a small shared work table break up the repeated workstation silhouette.
+    rect(img,458,FLOOR_Y-45,500,FLOOR_Y-18,'steel_1'); frame(img,458,FLOOR_Y-45,500,FLOOR_Y-18,'line')
+    rect(img,463,FLOOR_Y-41,495,FLOOR_Y-34,'steel_2'); rect(img,467,FLOOR_Y-32,491,FLOOR_Y-29,'paper_1')
+    rect(img,442,FLOOR_Y-18,516,FLOOR_Y-13,'wood_2')
+    rect(img,447,FLOOR_Y-13,453,FLOOR_Y-1,'wood_1'); rect(img,505,FLOOR_Y-13,511,FLOOR_Y-1,'wood_1')
     fire_exit(img,880)
     img.save(os.path.join(OUT,'sweep_desk_960x540.png'))
     print("wrote desk 960x540")
@@ -147,6 +241,13 @@ def make_corridor():
     # corridor: fewer desks, more doors along back wall
     for xd in (60, 700):
         desk_side(img,xd)
+    # Filing cabinets and a vacant waiting bench make this read as a lived-in office corridor, not a row of desks.
+    filing_cabinet(img,132,width=44,height=100)
+    filing_cabinet(img,612,width=52,height=116)
+    paper_stack(img,716,ybase=FLOOR_Y-58,sheets=6)
+    rect(img,426,FLOOR_Y-26,500,FLOOR_Y-19,'steel_1')
+    rect(img,430,FLOOR_Y-44,435,FLOOR_Y-26,'steel_2'); rect(img,491,FLOOR_Y-44,496,FLOOR_Y-26,'steel_2')
+    rect(img,430,FLOOR_Y-44,496,FLOOR_Y-40,'steel_1')
     # hallway doors -- side view doors set into back wall
     for dx in (180, 360, 540):
         rect(img,dx,FLOOR_Y-120,dx+52,FLOOR_Y,'panel2')
@@ -167,23 +268,23 @@ def make_corridor():
 def make_database():
     img=base_room('panel2')
     img._name='database'
-    # database: no desks, server racks / trays along back
-    for bx in range(20, 700, 160):
-        x0=bx
-        rect(img,x0, FLOOR_Y-180, x0+120, FLOOR_Y,'panel')
-        frame(img,x0, FLOOR_Y-180, x0+120, FLOOR_Y,'line')
-        for y in range(FLOOR_Y-170, FLOOR_Y-10, 10):
-            rect(img,x0+6,y,x0+114,y+6,'steel_1')
-            put(img,x0+10,y+2,'glow_teal')
-        # bay divider
-        rect(img,x0+118, FLOOR_Y-180, x0+120, FLOOR_Y,'line')
-    # open bay lit amber
-    rect(img,700, FLOOR_Y-180, 820, FLOOR_Y,'void')
-    rect(img,702, FLOOR_Y-178, 818, FLOOR_Y-2,'glow_amber')
-    for y in range(FLOOR_Y-170, FLOOR_Y-20,10):
-        rect(img,708,y,812,y+6,'panel2')
-    frame(img,700,FLOOR_Y-180,820,FLOOR_Y,'line')
+    # A records/data room: labeled cabinet drawers, paper archive cartons, and only a few actual compute racks.
+    server_rack(img,28,ytop=FLOOR_Y-196,width=76,rear=False)
+    server_rack(img,136,ytop=FLOOR_Y-196,width=76,rear=True)
+    server_rack(img,244,ytop=FLOOR_Y-196,width=76,rear=False)
+    filing_cabinet(img,370,width=54,height=132)
+    filing_cabinet(img,436,width=54,height=132)
+    paper_stack(img,517,ybase=FLOOR_Y-42,sheets=10)
+    storage_box(img,572); storage_box(img,624); storage_box(img,672)
+    # Open audit station: monitor, keyboard and a loose printout make the room's records purpose readable.
+    rect(img,736,FLOOR_Y-78,840,FLOOR_Y-72,'wood_2')
+    rect(img,748,FLOOR_Y-72,754,FLOOR_Y-2,'wood_1'); rect(img,824,FLOOR_Y-72,830,FLOOR_Y-2,'wood_1')
+    rect(img,774,FLOOR_Y-108,814,FLOOR_Y-79,'steel_1'); frame(img,774,FLOOR_Y-108,814,FLOOR_Y-79,'line')
+    rect(img,779,FLOOR_Y-103,809,FLOOR_Y-84,'teal_1')
+    rect(img,760,FLOOR_Y-80,779,FLOOR_Y-77,'key_1')
+    paper_stack(img,818,ybase=FLOOR_Y-80,sheets=4)
     elevator_shaft(img,880)
+    cable_tray(img,36,344,220)
     img.save(os.path.join(OUT,'sweep_database_960x540.png'))
     print("wrote database")
 
@@ -218,6 +319,8 @@ def make_lift():
         sx=12+i*8; sy=FLOOR_Y-(i+1)*8
         rect(img,sx,sy,sx+8,FLOOR_Y-i*8,'panel')
         rect(img,sx,sy,sx+8,sy+1,'linehi')
+    # Fixed ceiling spill also reaches the one-screen lift; it is room light, not a character effect.
+    ambient_fixtures(img)
     # walkable floor: identical floor datum and finish as the four wide rooms
     rect(img,0,FLOOR_Y,479,539,'floor_1')
     rect(img,0,FLOOR_Y,479,FLOOR_Y+2,'line')
@@ -231,23 +334,18 @@ def make_lift():
 def make_server():
     img=base_room('panel2')
     img._name='server'
-    for bx in range(20, 760, 150):
-        x0=bx
-        rect(img,x0, 80, x0+110, FLOOR_Y,'panel')
-        frame(img,x0,80,x0+110,FLOOR_Y,'line')
-        for y in range(88, FLOOR_Y-10,12):
-            rect(img,x0+6,y,x0+104,y+8,'panel2')
-            put(img,x0+12,y+2,'glow_teal'); put(img,x0+18,y+2,'signaldim')
-    # faulty rack red
-    rect(img,624,80,734,FLOOR_Y,'panel')
-    frame(img,624,80,734,FLOOR_Y,'line')
-    for y in range(88,FLOOR_Y-10,12):
-        rect(img,630,y,728,y+8,'panel2')
-        put(img,636,y+2,'danger'); put(img,642,y+2,'danger')
-    # knocked machine on floor
-    rect(img,800,FLOOR_Y-30, 880, FLOOR_Y-2,'panel2')
-    frame(img,800,FLOOR_Y-30,880,FLOOR_Y-2,'line')
-    put(img,860,FLOOR_Y-20,'glow_red')
+    # Distinct hot/cold aisles: alternate the rack fronts and exhaust backs, with overhead cable containment.
+    for bx,rear in ((24,False),(124,True),(246,False),(346,True),(468,False),(568,True),(690,False)):
+        server_rack(img,bx,ytop=78,width=84,rear=rear)
+    # Open failed rack, restrained red status only (no room-wide alarm wash).
+    server_rack(img,790,ytop=78,width=82,rear=False)
+    for y in range(88,FLOOR_Y-18,20):
+        put(img,854,y+3,'danger'); put(img,854,y+7,'danger')
+    cable_tray(img,24,870,64)
+    # Retired chassis and a coil of cable on a low maintenance cart, kept at the far end of the aisle.
+    rect(img,796,FLOOR_Y-44,864,FLOOR_Y-22,'steel_1'); frame(img,796,FLOOR_Y-44,864,FLOOR_Y-22,'line')
+    rect(img,802,FLOOR_Y-40,858,FLOOR_Y-34,'steel_2')
+    rect(img,802,FLOOR_Y-22,808,FLOOR_Y-18,'steel_0'); rect(img,852,FLOOR_Y-22,858,FLOOR_Y-18,'steel_0')
     elevator_shaft(img,880)
     img.save(os.path.join(OUT,'sweep_server_960x540.png'))
     print("wrote server")

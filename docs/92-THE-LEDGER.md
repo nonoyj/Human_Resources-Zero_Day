@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.77 -- BUG-258 grounding/input candidate uploaded for Unity verification; runtime review pending.
+**Last updated:** v130.178 local source candidate - slim blue-tuxedo walker plus fixed-source colored lighting, shadows, and a restrained glow spill. The 0.12-power, 560 px glow contributes at most 16% of matching direct light and is applied through the same reflectance pass to the player and room materials/objects; emissive fixture cores stay crisp and surrounding pixels receive the source spill. The .NET CoreTests, Unity-stub compile, PowerShell art pipeline and script health, lighting/atmosphere gates, publish/mirror/meta gates, menu-copy, asked-for/docs/workspace gates, and `git diff --check` passed offline. The floor check retains three APPROVED-BUT-STALE notices for legacy assets. Unity Editor import, play, build, and actual-render verification remain unfinished; the candidate is being packaged only after a clean source commit and must not be described as a Unity-verified release.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -131,6 +131,39 @@ The player's v130.76 Unity screenshot showed the walk's `[SPACE] INSPECT DESK` p
 **State:** verification-only candidate; no final/release approval. Fresh Unity evidence remains required: initial stance, Space-triggered desk receipt without a jump, and the complete walk through every floor.
 
 **Delivery receipt:** `HR-ZeroDay-bundle-v130.77.zip` was built from commit `3ec398c` and uploaded to the project Drive folder as file `1m0qn1pS72fZg-kSLitEbmSM8hSDJ3MOZ` (**41,649,136 bytes**, SHA-256 `0b137e344a04bb753c71bf20e72f7e5a4939e5560b5f2fca9213edd3be0be55b`). `README-v130.77-test.txt` is file `1LZOu2dW0bjAJCOhwin7143kQAtgXgJQx`; the preparing-workspace offline gate transcript is `gate-v130.77-agent.log`, file `1N7oJXF3G5knn9zflwqcPeRRQXZ9FpsUn`. Upload metadata reports the expected archive size; no Unity run or downloaded-copy retest has been returned yet.
+
+### v130.178 -- A43: SLIM BLUE TUXEDO WALKER (LOCAL SOURCE CANDIDATE)
+
+This round revises the existing six-pose side-view walker without changing the grounded desk opening, movement rules, action timing, or room anchors. The outfit is a saturated cobalt/navy tuxedo jacket with matching blue trousers, a high-value cool-white shirt/collar, blue satin lapel pixels, a compact dark bow tie and one restrained pocket-square highlight. The trousers use the same authored suit ramp at a darker step so they remain visibly blue while separating from the jacket. The source silhouette is now 11x13 head, 24 px shoulders, tapered 22 px waist, 20 px hips and 6 px trouser legs on a 64x96 slice (about 7.2 head-units over the visible figure); the runtime remains 48x72 at 75% scale.
+
+**Research basis:** the-pixel.art recommends silhouette-first design, material ramps of only a few shades, a signature detail with strong contrast, and checking the sprite at real display size. Comfy Engine likewise emphasizes a limited palette, background contrast and fixed foot placement across frames. The fixed-source lighting pass uses per-pixel RGB reflectance on the actual 64x96 frame, so the blue tuxedo and pale shirt respond separately. It now carries a restrained 0.12-power, 560 px glow spill (capped at 16% of corresponding direct light) across the walker and room objects/materials, with crisp emissive fixture cores. Source-mixing and colored-shadow rationale is recorded in `docs/130.178-colored-light-and-shadows.md`; this is a stylized linear-RGB game model, not physically based Unity rendering.
+
+**Read-back evidence:** `tools/check_sweep_atmosphere.py` reads the actual PNG, manifest, palette JSON, room materials and source proportions. The older `proof/A43-v130.178-*.png` files predate runtime lighting and are historical offline compositions only. `proof/A44-v130.178-fixed-source-glow-offline.png` is a fresh C# compositor render with the glow pass, but still not a Unity screenshot. Existing walk/action slices and the desk anchor were not moved.
+
+**PowerShell handover (only after the v130.178 ZIP has been built and downloaded to Downloads):** from the repository root, first inspect the downloaded bundle without applying it, then apply only after that check is correct:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\orders\HANDOVER.ps1" -Zip "$env:USERPROFILE\Downloads\HR-ZeroDay-bundle-v130.178.zip" -Check
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\orders\HANDOVER.ps1" -Zip "$env:USERPROFILE\Downloads\HR-ZeroDay-bundle-v130.178.zip"
+```
+
+**Evidence boundary:** the .NET CoreTests, Unity-stub compile, PowerShell art pipeline/script-health gates, Python lighting/atmosphere, publish/meta, asked-for/docs/workspace gates and menu-copy gate passed locally. The archive check and downloaded-copy handover still need to run after the source commit. Unity Editor import/play/build and actual light/glow appearance remain unverified. Do not treat this candidate as a playable or release build; use only the v130.178 bundle, not older v130.77/v130.78 archives.
+
+#### Lighting follow-on -- still a local candidate, not Unity-verified
+
+The former baked x-zone room color and uniform walker tint are superseded. `tools/art/make_sideview_office.py` keeps wall/steel art at authored material colors; `SweepLighting.cs` combines three fixed ceiling emitters with a mild short-radius glow spill; `SweepView` applies the same reflectance field to sampled room pixels (including drawn objects) and separate walker pixels, while preserving emissive fixture cores and UI. A projected body shadow blocks only rays that cross the walker, leaving ambient and other sources in the mix. `tools/check_sweep_lighting.py`, `tools/check_sweep_atmosphere.py`, CoreTests including glow falloff, Unity-stub compile, palette/art, 139-sprite publish, 62 frame slices, 213 image-meta and publish-mirror checks passed offline. The A44 C# compositor PNG is not Unity evidence; the older A43 proofs predate lighting. Unity screenshots/Console/build log remain required.
+
+### v130.78 -- A42: FIXED ROOM AMBIENCE, OFFICE DRESSING, AND ACTION POSES (LOCAL CANDIDATE)
+
+This implementation follows the new A42 request while preserving the v130.77-grounded opening coordinates and desk interaction anchor. The new violet and sickly-green ramps are authored in the palette; fixed ambient zones are anchored at world x=480, with an ordered transition. The player renderer takes a discrete tint from the room zone. There is no moving player-following light.
+
+The side-view art now contains fewer repeated workstation silhouettes and adds paper stacks, filing cabinets, archive cartons, a printer/shared table, labeled database racks and server racks with alternating front-intake/rear-exhaust details and overhead cable trays. The walk still uses its four locomotion frames at 8 fps, plus a short prepare/reach pair on action. New named action slices are included in the manifest and both Unity mirrors.
+
+**Offline evidence:** manual 480x270 mocks are `proof/A42-v130.78-player-start-offline.png` and `proof/A42-v130.78-far-zone-offline.png`; the enlarged pose review is `proof/A42-v130.78-motion-review.png`. They are offline compositions, not Unity evidence. Palette/art conformance, `check_sweep_atmosphere.py`, 139-sprite manifest, 62 extracted frame slices in both mirrors, all 213 runtime-image metas, publish verification, build-version check, ask/evidence, phase-board, orders, ghost, menu-copy, workspace, asmdef, handover and project-file gates passed. `check_sweep_floors.py` passed with its existing APPROVED-BUT-STALE notes for three legacy 480x270 assets (lift, mini-walker, keys); these are not the new side-view room assets. The menu palette reports 17 ramps, 13 touching pairs, 74% dark steps. A Rec.709 mean comparison of the two desk-room halves shows the UV side moved 31.57 to 28.41 and the fluorescent side 31.28 to 36.04; these are modest ambient shifts, not a room-wide blackout.
+
+**Not run:** this workspace has no `dotnet`, C# compiler, `pwsh`, or Unity executable, so CoreTests, a Unity-stub compile, PowerShell art pipeline and Unity runtime checks are **not run**. No bundle has been built/uploaded; accordingly `check_publish.py` was not run against an archive. No Unity playtest of the new lighting, props or motion has happened. After the final source/check/document edits, the atmosphere check, palette/art conformance, floor, frame extraction, Unity mirrors/import metadata, version, ASCII, orders, asks/evidence, phase board, ghost, menu-copy, workspace, asmdef, script-copy, handover, project-file and C#-locals gates passed. Floor-check output retains three APPROVED-BUT-STALE notices for legacy files.
+
+**Required next:** run the C# build/CoreTests in an environment with .NET; then create a candidate bundle, run the archive/publish gates, and perform Unity runtime verification. Keep the player's v130.77 opening/desk report limited to that version; it does not validate v130.78.
 
 ### v130.76 -- BUG-257 PATCH: RESOURCES BACKGROUNDS MUST BE SPRITES (TEST CANDIDATE)
 

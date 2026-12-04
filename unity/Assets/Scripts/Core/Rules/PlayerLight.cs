@@ -1,4 +1,4 @@
-// HR//0D -- THE LIGHT AROUND THE PLAYER (v130.73, A40)
+// HR//0D -- LEGACY PLAYER-LIGHT RULE (v130.73, A40; no longer applied by the live walk view in v130.78)
 // Assembly: HRZeroDay.Core  (pure C#: no UnityEngine, so a gate can light a room without an engine)
 //
 // HIS WORDS, AND HOW LONG HE HAS WAITED FOR THIS
@@ -7,32 +7,26 @@
 //     2026-11-26: *"As I said, we should op for terraria style walk instead and change the art used to suit what
 //     our needs want."*
 //
-//     The movement and the people arrived in v130.72. THE LIGHT IS THIS FILE. It is the last third of A40 and it is
-//     the thing that makes a tall room read as dark in the corners and safe where you stand.
+//     The moving-light implementation was written in v130.73 and retained below only as a historical, headless
+//     rule with regression tests. The player's newer preference is fixed environmental color zones instead of
+//     illumination that follows the character. v130.78 implements that in SweepAtmosphere and the authored room art.
 //
-// WHY THIS IS NOT A SHADER, AGAIN (and why that is the right call here)
-//     LightRig.cs already settled this argument for the desk: every pixel in this game comes from a 20-colour
-//     palette with authored ramps, and the look depends on never blending. A URP 2D light gives a smooth radial
-//     gradient; a smooth gradient in a 20-colour image is banding or mud. So light here is an INTEGER operation:
-//
-//         for every pixel:   step = how far inside the pool it is   (0..Steps)
-//                            colour = the pixel's own material, stepped UP `step` times along ITS OWN ramp
-//                            between two steps: a fixed ordered dither, never a blend
-//
-//     This class is LightRig's rule, moved to a moving source, and it shares that class's vocabulary rather than
-//     inventing a second one -- which is orders/01's ruling applied to light.
-//
-// WHAT IT DOES NOT DO
-//     It does not make the room black. The room is already drawn at its own value; the light only raises what is
-//     CLOSE to the player. A game that dims everything except a disc is a different game, and he did not ask for it
-//     (he chose the stepped option over the darkness option, deliberately).
+// WHY THE OLD RULE REMAINS
+//     Its integer ramp lookup and ordered-dither math are still useful regression material, and deleting the class
+//     would erase the record of the earlier design. It is NOT called by SweepView; do not reconnect it unless the
+//     player explicitly reverses the fixed-environment choice. The runtime room colors are baked into the side-view
+//     textures, and the character takes a small, world-X-selected tint.
 using System;
 using System.Collections.Generic;
 
 namespace HRZeroDay.Core.Rules
 {
     /// <summary>
-    /// ONE MOVING LIGHT: the player. A pool of `Steps` integer brightness steps in an ellipse around the feet --
+    /// RETAINED FOR HISTORICAL RULE TESTS ONLY. v130.78 stops applying this player-centred ellipse in SweepView:
+    /// the walk now uses fixed room-world ambience zones so light does not follow the character. Do not reconnect
+    /// this to the runtime compositor without an explicit design reversal.
+    ///
+    /// Historical shape: ONE MOVING LIGHT, a pool of `Steps` integer brightness steps in an ellipse around the feet --
     /// wider than it is tall, because a person standing on a floor lights the floor they are standing on.
     ///
     /// Every number is in canvas pixels at the 480x270 scale the art is drawn at, so the light is the same size on

@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from art_palette import PALETTE as ONE
 PAL={k:tuple(v[:3]) for k,v in ONE.items()}
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..','..','art','kit','sweep')
-W,H,FRAMES=64,96,4
+W,H,FRAMES=64,96,6
 
 def put(img,x,y,k):
     if 0<=x<img.width and 0<=y<img.height and k in PAL: img.load()[x,y]=PAL[k]+(255,)
@@ -160,12 +160,32 @@ def draw_frame(img, ox, fi):
     # sole 1px line
     rect(img, lx+bend2-2, sy+3, lx+bend2+10, sy+3,'line')
 
+def draw_interaction(img, ox, reaching):
+    """A quiet two-pose reach: anticipate with a bent elbow, then extend the hand toward the nearby object."""
+    draw_frame(img, ox, 0)
+    torso_top=22
+    # Forearm is drawn across the near side of the suit so it reads above the torso, never as a detached arm.
+    if not reaching:
+        rect(img,ox+38,torso_top+4,ox+43,torso_top+10,'steel_0')
+        rect(img,ox+42,torso_top+9,ox+49,torso_top+12,'steel_0')
+        rect(img,ox+48,torso_top+9,ox+49,torso_top+12,'line')
+        rect(img,ox+47,torso_top+12,ox+50,torso_top+15,'skin_1')
+    else:
+        rect(img,ox+38,torso_top+3,ox+43,torso_top+8,'steel_0')
+        rect(img,ox+42,torso_top+6,ox+54,torso_top+9,'steel_0')
+        rect(img,ox+42,torso_top+6,ox+54,torso_top+6,'line')
+        rect(img,ox+53,torso_top+7,ox+57,torso_top+10,'skin_1')
+        put(img,ox+56,torso_top+7,'line')
+
+
 def main():
     import os
     out=os.path.normpath(OUT)
     os.makedirs(out,exist_ok=True)
     sheet=Image.new('RGBA',(W*FRAMES,H), PAL['wall_0']+(255,))
-    for i in range(FRAMES): draw_frame(sheet, i*W, i)
+    for i in range(4): draw_frame(sheet, i*W, i)
+    draw_interaction(sheet, 4*W, False)
+    draw_interaction(sheet, 5*W, True)
     # wall_0 -> transparent (bg), void head stays opaque
     px=sheet.load(); bg=PAL['wall_0']
     for y in range(H*FRAMES and sheet.height):
@@ -181,6 +201,6 @@ def main():
             if a and (r,g,b) not in allowed: bad.add((r,g,b))
     if bad: print(f"WARN off-palette {bad}")
     sheet.save(os.path.join(out,'sweep_walker_side_64x96.png'))
-    print(f"wrote sweep_walker_side 256x96 4 frames H{H} head 11x14 (1/7.5)")
+    print(f"wrote sweep_walker_side {W*FRAMES}x{H}, 4 walk + 2 interaction poses, head 11x14 (1/7.5)")
     return 0
 if __name__=='__main__': raise SystemExit(main())

@@ -73,18 +73,20 @@ RULES = {
 }
 
 def sprite_entry_walkerside(path: str, folder: str) -> dict:
-    """256x96 side suit walker: 4x64x96, 1/7.5 head, flat shoulder suit."""
+    """384x96 side suit walker: four locomotion poses plus prepare/reach interaction poses."""
     rel = os.path.relpath(path, ROOT).replace('\\', '/')
     w, h, _pixels = read_rgba(path)
-    if (w, h) != (256, 96):
-        raise SystemExit(f'{rel}: walker strip must be 256x96, got {w}x{h}')
+    if (w, h) != (384, 96):
+        raise SystemExit(f'{rel}: walker strip must be 384x96, got {w}x{h}')
+    names = ['sweep_walker_side_f0', 'sweep_walker_side_f1', 'sweep_walker_side_f2',
+             'sweep_walker_side_f3', 'sweep_walker_side_prepare', 'sweep_walker_side_reach']
     return {
         'source': rel,
         'assetPath': 'Assets/Art/Kit/' + rel.split('art/kit/', 1)[1],
         'width': w, 'height': h, 'ppu': 16,
         'spriteMode': 'Multiple', 'kind': 'sweep', 'sha256_16': digest(path),
         'import': {'textureType': 'Sprite','filterMode': 'Point','compression': 'None','mipmaps': False,'alphaIsTransparency': True,'meshType': 'FullRect','wrapMode': 'Clamp'},
-        'sprites': [{'name': f'sweep_walker_side_f{i}', 'rect': [i*64, 0, 64, 96]} for i in range(4)],
+        'sprites': [{'name': names[i], 'rect': [i*64, 0, 64, 96]} for i in range(6)],
     }
 
 # Screens use these names in code. Keep them stable -- the twin and the scene builder both read them.
@@ -182,7 +184,7 @@ def collect() -> dict:
             # four cells, the bust is one whole-frame sprite.)
             pass
             full = os.path.join(d, f)
-            # side-view walker: 256x96 strip -> 4x64x96 (1/7.5 head suit, same scale as Terraria player)
+            # side-view walker: 384x96 strip -> 4 locomotion + 2 interaction slices, each 64x96.
             if folder == 'sweep' and f == 'sweep_walker_side_64x96.png':
                 sprites.append(sprite_entry_walkerside(full, folder))
             else:

@@ -40,7 +40,9 @@ namespace HRZeroDay.Tests
             r.Add(TheFloorsAreTerrariaProportion());
             r.Add(TheJumpGoesUpAndComesBackDown());
             r.Add(TheCameraFollowsOnBothAxes());
-            r.Add(TheLightIsAPoolAroundThePlayer());
+            r.Add(TheLegacyPlayerLightShapeRemainsGated()); // historical shape only; live view uses fixed ambience
+            r.Add(TheLegacyZoneHelperIsWorldAnchored());
+            r.Add(TheFixedSourcesAddColourAndCastResidualShadows());
             return r;
         }
 
@@ -384,20 +386,22 @@ namespace HRZeroDay.Tests
 
         private static string TheViewLoadsExtractedSideViewFrames()
         {
-            const string relative = "Art/Kit/sweep/frames/sweep_walker_side_64x96__sweep_walker_side_f";
+            var names = new[] { "sweep_walker_side_f0", "sweep_walker_side_f1", "sweep_walker_side_f2",
+                               "sweep_walker_side_f3", "sweep_walker_side_prepare", "sweep_walker_side_reach" };
             var root = HRZeroDay.Tests.HelpPageTests.RepoRoot();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < names.Length; i++)
             {
+                string expected = "Art/Kit/sweep/frames/sweep_walker_side_64x96__" + names[i];
                 string resourcePath = SweepView.WalkerFrameResourcePath(i);
-                True(resourcePath == relative + i,
-                     "walker frame " + i + " resolves to Resources/" + resourcePath + " instead of " + relative + i);
+                True(resourcePath == expected,
+                     "walker frame " + i + " resolves to Resources/" + resourcePath + " instead of " + expected);
                 string file = System.IO.Path.Combine(root, "unity/Assets/Resources/" + resourcePath + ".png");
                 True(System.IO.File.Exists(file), "runtime walker frame is missing: " + file);
                 var size = PngSize(file);
                 True(size.Item1 == 64 && size.Item2 == 96,
                      "runtime walker frame " + i + " is " + size.Item1 + "x" + size.Item2 + ", expected source frame 64x96");
             }
-            return "PASS  all four walker animation frames resolve to the exact extracted Resources path, 64x96 each";
+            return "PASS  all four walk poses and both interaction poses resolve to exact extracted Resources files, 64x96 each";
         }
 
         private static string TheWalkerIdlesAndAnimatesOnMovement()
@@ -729,16 +733,15 @@ namespace HRZeroDay.Tests
 
 
         /// <summary>
-        /// THE LIGHT AROUND THE PLAYER (v130.73, A40). He asked for this on 2026-11-25 in the same sentence as the
-        /// Terraria movement: *"...a lighting around the player and converse with people or AI in the building as
-        /// they roam around."* Two of the three arrived first. This is the third.
+        /// LEGACY PLAYER-LIGHT SHAPE (v130.73, A40). Kept as a math regression only. v130.78 replaces its live
+        /// use with fixed environmental zones, per the user's preference against a light that follows the player.
         ///
         /// What is gated is the SHAPE, because the shape is what he will see: the fullest light is where the
         /// player stands, it fades to nothing at the rim, it is wider than it is tall (a person on a floor lights
         /// the floor), it never lights the ceiling as strongly as the ground, and it is symmetric left to right --
         /// a light that leans is a bug you cannot unsee.
         /// </summary>
-        private static string TheLightIsAPoolAroundThePlayer()
+        private static string TheLegacyPlayerLightShapeRemainsGated()
         {
             // the centre is the brightest thing there is
             int centre = PlayerLight.StepsAt(0, 0);
@@ -791,9 +794,83 @@ namespace HRZeroDay.Tests
                 checkedPairs++;
             }
             True(checkedPairs >= 10, "the light's ladder has only " + checkedPairs + " steps: most of the room cannot be lit");
-            return "PASS  the light is a pool of " + PlayerLight.Steps + " steps, widest at the feet, symmetric, " +
+            return "PASS  legacy player-light math remains separately gated: " + PlayerLight.Steps + " steps, widest at the feet, symmetric, " +
                    "fading to zero at " + PlayerLight.RadiusX + " px, covering " + pct + "% of the screen, " +
                    "climbing only the palette's own " + checkedPairs + " colours";
+        }
+
+        private static string TheLegacyZoneHelperIsWorldAnchored()
+        {
+            var authored = HelpPageTests.RealPalette();
+            var palette = new Dictionary<string, int>();
+            foreach (var e in authored)
+                palette[e.Key] = (e.Value.r << 16) | (e.Value.g << 8) | e.Value.b;
+            int wall = palette["wall_2"];
+            int uv = palette["ultraviolet_2"];
+            int mold = palette["mold_2"];
+            True(SweepAtmosphere.ZoneAt(160) == SweepLightZone.Ultraviolet,
+                 "the confirmed desk-start region is not under the authored UV ambience");
+            True(SweepAtmosphere.ZoneAt(800) == SweepLightZone.SicklyFluorescent,
+                 "the far office aisle is not under the separate fluorescent ambience");
+            True(SweepAtmosphere.GradeArchitecture(wall, 160, 120, palette) == uv,
+                 "the fixed near-room zone does not use its authored ultraviolet ramp");
+            True(SweepAtmosphere.GradeArchitecture(wall, 800, 120, palette) == mold,
+                 "the far-room zone does not use its authored sickly-fluorescent ramp");
+            True(SweepAtmosphere.GradeArchitecture(wall, 160, 120, palette) != wall,
+                 "the fixed ambient pass left wall pixels in the original blue-grey theme");
+            int accent = palette["red_1"];
+            True(SweepAtmosphere.GradeArchitecture(accent, 160, 120, palette) == accent,
+                 "an authored local warning emitter was recoloured by ambient fill");
+            // This helper is retained only for historical/offline comparison. The live path below uses the
+            // three-source additive model and does not invoke the x-boundary remap.
+            int fixedWallBeforeWalk = SweepAtmosphere.GradeArchitecture(wall, 160, 120, palette);
+            int fixedWallAfterCameraScroll = SweepAtmosphere.GradeArchitecture(wall, 140 + 20, 120, palette);
+            True(fixedWallBeforeWalk == fixedWallAfterCameraScroll,
+                 "the same world pixel changed zones when the camera scrolled it to another screen x");
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
+            True(view.Contains("ApplyRoomLighting(artPixels") && view.Contains("LitWalkerSprite(sourceSprite)"),
+                 "the live room or actor bypasses the fixed-source pixel lighting pass");
+            True(!view.Contains("WalkerTintAt(_place.X,") && !view.Contains("PlayerLight.LevelAt"),
+                 "the live view still uses a uniform or player-centred tint instead of fixed material lighting");
+            return "PASS  legacy palette-zone helper remains deterministic in world coordinates; the live fixed-source lighting path is separately guarded";
+        }
+
+        private static string TheFixedSourcesAddColourAndCastResidualShadows()
+        {
+            float vr, vg, vb, gr, gg, gb;
+            SweepLighting.IrradianceAt(195, 400, 0, out vr, out vg, out vb);
+            SweepLighting.IrradianceAt(763, 400, 0, out gr, out gg, out gb);
+            True(vb > vr, "violet fixture contribution is not blue-biased at its own room position");
+            True(gg > gr && gg > gb, "green fluorescent contribution is not green-biased at its own room position");
+
+            float glowR, glowG, glowB, directR, directG, directB;
+            SweepLighting.GlowIrradianceAt(195, SweepLighting.SourceY, 0, out glowR, out glowG, out glowB);
+            SweepLighting.DirectIrradianceAt(195, SweepLighting.SourceY, 0, out directR, out directG, out directB);
+            True(glowB > glowR && glowR > 0f,
+                 "the UV source has no mild blue-biased glow spill around its fixture");
+            True(glowB <= directB * 0.16f,
+                 "the glow layer exceeds the restrained 16% share of direct blue light");
+            SweepLighting.GlowIrradianceAt(195, 424, 0, out glowR, out glowG, out glowB);
+            True(glowB > 0f && glowB < SweepLighting.GlowStrength,
+                 "the walker's room position does not receive a soft, attenuated glow spill");
+
+            int blueSuit = SweepLighting.ShadeRgb(0x1D2B70, 195, 400, 0);
+            int paleShirt = SweepLighting.ShadeRgb(0xBDC6C7, 195, 400, 0);
+            True(blueSuit != 0x1D2B70 && paleShirt != 0xBDC6C7,
+                 "the fixed source field left the suit or pale shirt unchanged");
+            True(blueSuit != paleShirt, "the blue suit and pale shirt collapsed to the same lit material colour");
+
+            int mask = SweepLighting.ShadowMaskAt(195, 460, 195, 460);
+            True(mask != 0 && mask != 7, "the walker shadow did not occlude a subset of its fixed sources: " + mask);
+            float sr, sg, sb, ar, ag, ab;
+            SweepLighting.IrradianceAt(195, 460, mask, out sr, out sg, out sb);
+            SweepLighting.IrradianceAt(195, 460, 7, out ar, out ag, out ab);
+            True(sr > SweepLighting.AmbientFill || sg > SweepLighting.AmbientFill || sb > SweepLighting.AmbientFill,
+                 "a shadow discarded all light instead of retaining ambient and unblocked sources");
+            True(sr != ar || sg != ag || sb != ab,
+                 "blocking a source did not change the floor's coloured light contribution");
+            return "PASS  authored emitters add spectral contributions; pale shirt and blue suit both respond; the floor shadow blocks only occluded sources and retains ambient/other-light colour";
         }
 
         private static string TheLegendNamesKeysThatExist()

@@ -1,6 +1,6 @@
 # Side-view anatomy audit -- walker and NPCs
 
-**Scope:** Audit of the generated 4-frame walker strip and the procedural person silhouettes against `SIDE-VIEW-RESEARCH.md`. The user asked that the body art be double-checked anatomically and that research match what ships.
+**Scope:** Audit of the generated 4-pose locomotion cycle, two action poses, and procedural person silhouettes against `SIDE-VIEW-RESEARCH.md`. The four walk poses retain the audited anatomy; the two additional frames reuse the idle anatomy and add a bent-elbow preparation and forward reach. See `docs/130.78-environmental-lighting-office-dressing-motion.md` for the action-timing rationale and verification caveat.
 
 ## Measured design used by the shipped 64x96 frames
 
@@ -21,7 +21,7 @@ The research's ideal 2-head upper + 2-head lower legs would require about 52 ver
 
 ## Sprite measurement and render checks
 
-- Source: `art/kit/sweep/sweep_walker_side_64x96.png`, 256x96 RGBA, four 64x96 frames.
+- Source: `art/kit/sweep/sweep_walker_side_64x96.png`, 384x96 RGBA, six 64x96 frames (four walk + prepare/reach).
 - Frame 0 rows: head y=1..13; neck/collar y=14..16; jacket y=16..45; belt y=46..47; thigh y=48..70; knee y=71; shin y=72..91; shoes y=92..95. Head bobs by +/-1 px; feet remain anchored.
 - Background remains transparent. Dark `wall_0` trouser pixels remain opaque; generator no longer color-keys a valid trouser color as background.
 - Arms stay attached at the shoulder, articulate at elbow and end at belt/hip; suit has flat shoulders, visible collar/tie and taper to waist. Far and lead legs are separated and have a knee break.

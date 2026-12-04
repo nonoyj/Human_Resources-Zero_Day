@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.IO;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game.Interaction;
+using HRZeroDay.Tests;
 using UnityEngine;
 
 internal static class DumpWalk
@@ -64,23 +65,31 @@ internal static class DumpWalk
             for (int x = 0; x < Math.Min(art.w - camX, W); x++)
                 room[y * W + x] = art.px[((y + camY) * art.w) + x + camX];
 
-        // ---- THE LIGHT AROUND THE PLAYER, applied to the room exactly as SweepView.LightTheRoom does
-        var rampUp = PlayerLight.SweepLadder;
-        int feetX = walk.ScreenX, feetRow = walk.ScreenFeetRow;
-        int litPixels = 0;
-        for (int y = Math.Max(0, feetRow - PlayerLight.RadiusY); y <= Math.Min(H - 1, feetRow + PlayerLight.RadiusDown); y++)
-            for (int x = Math.Max(0, feetX - PlayerLight.RadiusX); x <= Math.Min(W - 1, feetX + PlayerLight.RadiusX); x++)
+        // Mirror the live fixed-source CPU pass over the sampled room. Exact emissive tubes/glows and warning
+        // pixels remain sources; the walker blocks only the rays that cross its body, not every room light.
+        var palette = HelpPageTests.RealPalette();
+        var emissive = new HashSet<int>();
+        foreach (var key in new[] { "ultraviolet_2", "mold_2", "glow_amber", "glow_red", "glow_teal",
+                                    "danger", "dangerdim", "red_1", "red_2", "cyan_2", "cyan_3" })
+            if (palette.ContainsKey(key))
             {
-                int steps = PlayerLight.OrderedStep(PlayerLight.LevelAt(x - feetX, feetRow - y), x, y);
-                if (steps <= 0) continue;
-                var c = room[y * W + x];
-                int packed = (c.r << 16) | (c.g << 8) | c.b;
-                int up = PlayerLight.Lift(packed, steps, rampUp);
-                if (up == packed) continue;
-                room[y * W + x] = new Color32((byte)((up >> 16) & 0xFF), (byte)((up >> 8) & 0xFF), (byte)(up & 0xFF), c.a);
-                litPixels++;
+                var c = palette[key];
+                emissive.Add((c.r << 16) | (c.g << 8) | c.b);
             }
-        Console.WriteLine("light: " + litPixels + " px lifted, ladder " + rampUp.Count + " steps");
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                int i = y * W + x;
+                var c = room[i];
+                int rgb = (c.r << 16) | (c.g << 8) | c.b;
+                if (c.a == 0 || emissive.Contains(rgb)) continue;
+                int wx = camX + x, wy = camY + y;
+                int blocked = SweepLighting.ShadowMaskAt(wx, wy, walk.X, walk.FeetRow);
+                int lit = SweepLighting.ShadeRgb(rgb, wx, wy, blocked);
+                room[i] = new Color32((byte)(lit >> 16), (byte)(lit >> 8), (byte)lit, c.a);
+            }
+        Console.WriteLine("lighting: three fixed ceiling sources in world coordinates; camera=" + camX +
+                          "; walker shadow retains all unblocked source contributions");
 
         // ---- the people layer contains only roster members; architecture lives in the side-view room art
         int drawn = SweepPeople.Draw(room, W, H, walk.Here, camX,
@@ -131,8 +140,13 @@ internal static class DumpWalk
             {
                 int dx = playerLeft + sx, dy = playerTop + sy;
                 if (dx < 0 || dx >= W || dy < 0 || dy >= H) continue;
-                var c = player.px[(sy * player.h / renderH) * player.w + (sx * player.w / renderW)];
-                if (c.a != 0) page[dy * W + dx] = c;
+                int px = sx * player.w / renderW, py = sy * player.h / renderH;
+                var c = player.px[py * player.w + px];
+                if (c.a == 0) continue;
+                int wx = walk.X + (int)Math.Round((px - player.w * 0.5) * WalkState.WalkerScale * (int)walk.Face);
+                int wy = walk.FeetRow - (int)Math.Round((player.h - py) * WalkState.WalkerScale);
+                int rgb = SweepLighting.ShadeRgb((c.r << 16) | (c.g << 8) | c.b, wx, wy, 0);
+                page[dy * W + dx] = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, c.a);
             }
 
         WritePng(outPath, page, W, H);

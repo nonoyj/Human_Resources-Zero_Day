@@ -130,6 +130,16 @@ got", the wall says "how late is it".
 
 ---
 
+## 10. THE AFTER-HOURS WALK: ENVIRONMENTAL LIGHT AND ACTION MOTION
+
+- The walk uses **three fixed ceiling sources** (violet UV at world (195,31), green fluorescent at (477,31) and (763,31)); it does not attach a light to the moving walker. Source RGB adds in linear light, then each surface's reflectance responds, so the pale shirt and blue suit need not take the same color. A separate soft glow spill (0.12 power, 560 px radius) is capped at 16% of the corresponding direct contribution, shares the occlusion mask, and reaches the player, room objects, and surfaces around crisp emissive fixtures. This is a stylized pixel-light model, not physically based rendering.
+- Preserve authored wall/steel colors in the source PNGs and light the sampled room raster at runtime. Quantize output to stepped channels rather than smooth gradients. Keep fixture/glow/warning colors protected; compose captions and controls after the light pass.
+- A walker shadow masks only the source rays that cross its body. Ambient fill and any unblocked source remain in the mix, so the shadow can retain color; never force it black or assign a guessed complementary hue. The same source field shades the walker's readable frame pixels.
+- Server rows should have visible intake fronts and exhaust backs, alternating into cold/hot aisles; route cable trays overhead and keep the walk line to doors and interactions clear. Office disorder is staged as paper, cabinets, cartons and work surfaces, not piles that hide exits or interaction anchors.
+- The walk keeps contact/down/passing/up as its locomotion read. The v130.78 8 fps loop remains stepped; ACTION gets a short prepare/reach pair. Do not convert this into continuous tweening or let the pose move the grounded feet.
+
+**Enforced by:** `unity/Assets/Scripts/Core/Rules/SweepLighting.cs`, `unity/Assets/Scripts/Game/Interaction/SweepView.cs`, `tools/check_sweep_lighting.py`, `tools/check_sweep_atmosphere.py`, `tools/art/make_sideview_office.py`, `tools/art/make_walker_side_v5.py`, and `tools/CoreTests/WalkTests.cs`. Offline Python/art/publish gates passed; C# CoreTests and Unity play verification remain unrun. Research rationale and evidence boundaries: `docs/130.178-colored-light-and-shadows.md`.
+
 ## Sources
 
 [1] Colour theory for pixel art -- value, ramps, hue shifting, warm/cool separation.
