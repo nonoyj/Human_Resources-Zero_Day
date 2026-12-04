@@ -941,5 +941,9 @@ back: 41,246,354 bytes, `PK` header, sha256 verified. A clean checkout of `875fc
 
 **Shipped:** `HR-ZeroDay-bundle-v130.73.zip` -- 41,355,861 B, sha256
 `55d9c0136d116ea863b34b7b777e11b0dedb4fe4c69c0555e35ec4b8fd39bd77`, Drive
-`1iYAFdlyfJEI_dtvOmYoDrrC0p4iKiyNC` (v130.72 trashed). An anonymous client downloaded it back: 41,355,861 bytes,
+`1iYAFdlyfJEI_dtvOmYoDrrC0p4iKiyNC` (superseded and trashed). An anonymous client downloaded it back: 41,355,861 bytes,
 `PK` header, sha256 verified. A clean checkout of `f2ffb7f` verifies itself.
+
+**Shipped:** `HR-ZeroDay-bundle-v130.74.zip` -- **41,525,521 B**, sha256
+`d05d7769760c7454802a5acb708a03d12a644d1d5694216999162384c3f22eea`, Drive
+`1qYU_fgmj8aHobWsmCXoxW2nHpdgPLNVK` ([download](https://drive.google.com/file/d/1qYU_fgmj8aHobWsmCXoxW2nHpdgPLNVK/view?usp=drivesdk)). BuildVersion inside the zip is **130.74**. Anonymous download gate: **41,525,521 bytes, `PK` header, SHA-256 verified**. Older bundles and the earlier mislabeled v130.74 upload are in Drive trash; the folder has exactly one untrashed bundle. The clean checkout gate passed at `6e4a630`.
