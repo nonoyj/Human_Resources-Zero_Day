@@ -6787,3 +6787,12 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Idle:** while grounded and not moving/interacting, the character breathes on a 2.8-second loop (scale factor 0.965-1.035); its centre is recalculated from the animated height to keep the feet at the same row. Walk and interaction poses interrupt the idle.
 - **Regression gates and offline renders:** `WalkTests` checks route length/time, exact-color cue cores and non-plate glow, contrast and painted dialogue ink, two-person corridor cap/dark ramp, and idle range/feet anchoring. `proof/A47-v130.180-desk-idle-cue-offline.png` and `proof/A47-v130.180-corridor-population-offline.png` are offline outputs from the game's painter, not Unity evidence. Player-side Unity verification is still required.
 - **Prevention rule:** *a cue's selected hue must survive the glow; dialogue ink must be contrasted against the surface actually behind it; and closing-shift population must be tested on the corridor floor rather than inferred from the roster size.*
+
+## BUG-260 -- corridor people-count info log repeated on every repaint
+
+- **Found:** 2026-11-25, in the user's v130.180 Unity Console screenshots. **Severity:** P2 (repetitive diagnostic noise; warning/error counters were zero).
+- **Symptom:** the Console repeatedly printed `SweepView: floor 'corridor' has 1 thing(s) drawn on it` during the walk's repaint/update path.
+- **Root cause:** `SweepView` logged a normal `SweepPeople.Draw` count inside the repaint composition path, so the same unchanged state produced the same info entry repeatedly.
+- **Fix (v130.181 source):** removed the per-repaint `Debug.Log`; rendering still calls `SweepPeople.Draw`. Added `WalkTests.TheWalkDoesNotSpamPeopleCountOnRepaint` as a source regression gate.
+- **Regression evidence:** CoreTests passed, including the new check; Unity-stub CompileCheck passed with 0 warnings and 0 errors; Art Pipeline passed. User-side v130.181/Unity verification is still pending.
+- **Prevention rule:** *do not emit a success/count diagnostic from a per-frame or repaint path; log only on state transitions, exceptional conditions, or explicit opt-in diagnostics.*

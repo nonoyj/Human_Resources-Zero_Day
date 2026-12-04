@@ -42,6 +42,7 @@ namespace HRZeroDay.Tests
             r.Add(TheCameraIsTheThingThatMoves());
             r.Add(TheLegendNamesKeysThatExist());
             r.Add(SomebodyIsStandingOnTheFloor());
+            r.Add(TheWalkDoesNotSpamPeopleCountOnRepaint());
             r.Add(TheFloorsAreTerrariaProportion());
             r.Add(TheJumpGoesUpAndComesBackDown());
             r.Add(TheCameraFollowsOnBothAxes());
@@ -782,6 +783,16 @@ namespace HRZeroDay.Tests
         }
 
 
+
+        /// <summary>The Unity Console must not receive a people-count message on every repaint.</summary>
+        private static string TheWalkDoesNotSpamPeopleCountOnRepaint()
+        {
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
+            True(!view.Contains("thing(s) drawn on it") && !view.Contains("SweepView: floor '"),
+                 "SweepView still emits its per-repaint people-count diagnostic into the Unity Console");
+            return "PASS  the walk does not flood the Unity Console with a people-count info log on each repaint";
+        }
 
         /// <summary>
         /// THE FLOORS ARE 16:9, LIKE TERRARIA (v130.73). His instruction: *"we should op for terraria style walk

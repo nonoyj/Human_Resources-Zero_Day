@@ -597,13 +597,11 @@ namespace HRZeroDay.Game.Interaction
             // caption band, at the room's own floor row, through the camera's window.
             if (_place != null && _place.Here != null)
             {
-                int people = SweepPeople.Draw(buf, W, H, _place.Here, camX, camY,
-                                              Colour("suit_3", new Color32(54, 87, 143, 255)),
-                                              Colour("suit_1", new Color32(25, 24, 74, 255)),
-                                              Colour("warn", new Color32(255, 209, 102, 255)),
-                                              Colour("line", new Color32(43, 58, 77, 255)));
-                if (people > 0 && _place.Here.Anchors.Count > 0)
-                    Debug.Log("SweepView: floor '" + _place.FloorKey + "' has " + people + " thing(s) drawn on it");
+                SweepPeople.Draw(buf, W, H, _place.Here, camX, camY,
+                                 Colour("suit_3", new Color32(54, 87, 143, 255)),
+                                 Colour("suit_1", new Color32(25, 24, 74, 255)),
+                                 Colour("warn", new Color32(255, 209, 102, 255)),
+                                 Colour("line", new Color32(43, 58, 77, 255)));
             }
 
             // BUBBLE POPUP over NPC (v130.74, chosen over bar -- keeps eyes on actor)

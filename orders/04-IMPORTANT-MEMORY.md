@@ -6,6 +6,13 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## Current (v130.181 follow-up and command-root correction)
+
+- **"Proceed with next step" / "Check must read files"** -> reread the actual read-first gate, checklist, report format, bundle workflow, current memory, phase board, asked-for list, ledger, standing orders and repo instructions before continuing.
+- The user's Windows repository root is `C:\Users\User\HR-ZeroDay`; their failed MSBuild commands were run from `C:\Users\User`, one directory above the repository. Give repo-root-aware commands and log the tested HEAD/version.
+- Correction to the prior reply: this sandbox does have the repo-pinned .NET SDK 8.0.428 and PowerShell 7.4.6 under `$HOME/.cache/hr0d-tools`; it was merely absent from PATH. Export the cached paths before claiming `dotnet` unavailable.
+- v130.181 source removes the informational people-count log from SweepView repaint and adds a regression check. CoreTests, CompileCheck, Art Pipeline and source/docs gates now pass locally. Do not say this proves Unity runtime or that the user has applied v130.181 until the bundle is delivered and the user's HANDOVER/Unity evidence returns.
+
 ## 2026-12-04 (v130.179 verification handoff)
 
 - **"Proceed with next step" / "Don't forget to check the must read files"** -> reread the actual `AGENTS.md`, `STANDING-ORDERS.md`, `orders/00`, `CHECKLIST.md`, orders 01-07/09/10/11, `HANDOVER.ps1`, `docs/80`, `docs/90`, `docs/92`, and `docs/95` before proceeding. Read contents, not just names.
