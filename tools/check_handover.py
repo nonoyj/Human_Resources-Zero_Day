@@ -125,6 +125,11 @@ def main():
             if needle not in src:
                 problems.append("HANDOVER.ps1 is missing its %s (%r) -- see docs/97" % (name, needle))
 
+        # BUG-262: a static plan entry alone is not enough; the fresh-install integration gate must be
+        # both named in the printed plan and invoked by the handover after applying the bundle.
+        if src.count("check_apply_fresh_install") < 2:
+            problems.append("HANDOVER.ps1 must list and run check_apply_fresh_install (BUG-262)")
+
         for name, needle in REQUIRED_CHOICE:
             if needle not in src:
                 problems.append("HANDOVER.ps1 does not do this: %s (%r is absent)" % (name, needle))

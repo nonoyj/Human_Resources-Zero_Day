@@ -164,7 +164,7 @@ $PLAN = @(
     "the code on disk calls itself the bundle's version (before any verdict)",
     "dotnet build exits 0 (before any test runs)",
     "the C# suite: every gate it prints",
-    "the document gates (python): check_asks, check_asks_evidence, check_phase_board, check_orders, check_ghosts, check_menu_copy"
+    "the document gates (python): check_asks, check_asks_evidence, check_phase_board, check_orders, check_ghosts, check_menu_copy, check_apply_fresh_install"
 )
 foreach ($line in $PLAN) { Write-Host "  -  $line" -ForegroundColor DarkGray }
 Write-Host "  ($($PLAN.Count) steps; if a step you expect is not on this list, this launcher is older than the round)" -ForegroundColor DarkGray
@@ -481,7 +481,7 @@ try {
         # v130.66: check_menu_copy joins them (BUG-237). "Copy the menu -- a call, not a resemblance" was a
         # paste somebody ran by eye for ~55 versions, against a reference that had been stale since v130.11, so
         # it could never fail. It is a document gate now: a fresh render must reproduce HEAD's reference.
-        foreach ($g in @("check_asks", "check_asks_evidence", "check_phase_board", "check_orders", "check_ghosts", "check_menu_copy")) {
+        foreach ($g in @("check_asks", "check_asks_evidence", "check_phase_board", "check_orders", "check_ghosts", "check_menu_copy", "check_apply_fresh_install")) {
             $gateText = (& $py ("tools/" + $g + ".py") 2>&1 | Tee-Object -Variable gateLines | Out-String)
             if ($LASTEXITCODE -ne 0) {
                 Bad ($g + " FAILED -- a document and the tree disagree; the line above names which.")

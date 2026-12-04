@@ -192,11 +192,35 @@ try {
     }
 
     if ($Reinstall -and -not $Clean) {
-        S "discarding local changes (keeping .git)"
-        Invoke-Git @('-C', $WorkingCopy, 'reset', '--hard', 'HEAD') | Out-Null
-        Invoke-Git @('-C', $WorkingCopy, 'clean', '-fd') | Out-Null
-        $rsShort = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
-        OK "working copy reset to HEAD ($rsShort)"
+        # BUG-262: HANDOVER uses -Reinstall for both existing checkouts and fresh installs. With a new target
+        # there is no .git, so `git -C <target> reset/clean` walks UP to an ancestor repository. On the user's
+        # machine that ancestor was C:\Users\User; `git clean -fd` removed the newly created untracked target.
+        # Only discard changes when this exact working copy owns a valid Git worktree. Never infer that from
+        # Git's willingness to operate from a child folder.
+        $ownGit = Test-Path -LiteralPath (Join-Path $WorkingCopy '.git')
+        $repoTop = ''
+        $repoTopCode = -1
+        if ($ownGit) {
+            $repoTop = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--show-toplevel') -Quiet).Trim()
+            $repoTopCode = $script:GitExitCode
+        }
+        $targetFull = [System.IO.Path]::GetFullPath((Resolve-Path -LiteralPath $WorkingCopy).Path).TrimEnd([char[]]@('\', '/'))
+        $repoFull = ''
+        if ($repoTopCode -eq 0 -and $repoTop) {
+            $repoFull = [System.IO.Path]::GetFullPath($repoTop).TrimEnd([char[]]@('\', '/'))
+        }
+        $isOwnRepo = $ownGit -and $repoTopCode -eq 0 -and
+            [string]::Equals($targetFull, $repoFull, [System.StringComparison]::OrdinalIgnoreCase)
+        if ($isOwnRepo) {
+            S "discarding local changes (keeping this working copy's .git)"
+            Invoke-Git @('-C', $WorkingCopy, 'reset', '--hard', 'HEAD') | Out-Null
+            Invoke-Git @('-C', $WorkingCopy, 'clean', '-fd') | Out-Null
+            $rsShort = (Invoke-Git @('-C', $WorkingCopy, 'rev-parse', '--short', 'HEAD') -Quiet).Trim()
+            if ($script:GitExitCode -ne 0 -or -not $rsShort) { D "could not verify this working copy's HEAD after reset" }
+            OK "working copy reset to HEAD ($rsShort)"
+        } else {
+            OK "fresh install or non-repository folder: skipped reset/clean; no Git command was allowed to escape this working-copy root"
+        }
     }
 
     if ($Clean) {
