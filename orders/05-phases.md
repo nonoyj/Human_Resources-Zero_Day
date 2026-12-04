@@ -12,7 +12,7 @@ rows (which I did on 2026-12-02) is a defect, and the player caught it.
 |---|---|---|---|
 | P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[######....]` 6/10 | playable end to end; the letter is legible at 2x (v130.27), is **painted by the HUD** (v130.29, BUG-111) and **turns and closes by touch** (v130.29, BUG-114) |
 | P2 | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[#########.]` 9/10 | arc + 3 endings tested (v101); reason list still short |
-| P3 | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | original spec steps done v97; **A40 runtime retest reopened** after v130.76 grounding/action report; v130.77 verification-only patch pending Unity evidence |
+| P3 | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | original spec steps done v97; **A40 runtime retest reopened** after v130.76 grounding/action report; v130.77 verification-only candidate delivered; Unity evidence pending |
 | P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; spoken intro waits on BE2 |
 | P5 | **Replenish** -- art sweep, look, animation feel | `[########..]` 8/10 | **COMPLETE v119.7** (8 of its 8; the two cells are the two steps it never had -- see the step list below, which did not exist until v130.60) |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[##........]` 2/8 | started v119.6 |

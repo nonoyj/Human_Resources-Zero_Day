@@ -12,6 +12,7 @@ Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 - The player's v130.76 Unity report: **Space jumps; the character floats above the floor; interaction does not work.** Do not tell them to repeat the full walk on v130.76.
 - Root cause measured from the code and starting camera: `ScreenFeetRow` is top-down but `PlaceWalker` passed it to y-up `CanvasToWorld`; the 48x72 sprite landed **62 px above** the floor at the starting pose. Space was also read by both `GameInputRouter.SweepAct()` and `SweepView.Tick(... jumpPressed: true)`. Keep **INSPECT DESK** as the opening action; use Space/Enter/Up for ACTION and J alone for JUMP.
 - v130.77 is **verification-only**, not release/final approval. Keep full-walk runtime verification outstanding until fresh Unity captures and logs are reviewed. A fresh offline painter image is not Unity evidence.
+- Candidate delivery receipt: built from commit `3ec398c`, Drive bundle `1m0qn1pS72fZg-kSLitEbmSM8hSDJ3MOZ`, 41,649,136 bytes, SHA-256 `0b137e344a04bb753c71bf20e72f7e5a4939e5560b5f2fca9213edd3be0be55b`; read-me `1LZOu2dW0bjAJCOhwin7143kQAtgXgJQx`; agent gate transcript `1N7oJXF3G5knn9zflwqcPeRRQXZ9FpsUn`. Upload is not proof of Unity behavior or of a player-side downloaded-copy run.
 - The local shared workspace includes a cached .NET 8 SDK and PowerShell 7 under `.cache/hr0d-tools`; use those existing tools, do not install another SDK or leave build outputs/scratch images in the workspace.
 
 ## 2026-11-25 (workspace cleanup + v130.76 test handover)

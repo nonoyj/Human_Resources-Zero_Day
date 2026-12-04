@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.77 -- BUG-258 grounding/input correction prepared for Unity verification; runtime review pending.
+**Last updated:** v130.77 -- BUG-258 grounding/input candidate uploaded for Unity verification; runtime review pending.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -128,7 +128,9 @@ The player's v130.76 Unity screenshot showed the walk's `[SPACE] INSPECT DESK` p
 
 **Executed offline evidence:** `Test-ArtPipeline.ps1` -> `ART PIPELINE OK`; Unity stubs `CompileCheck` -> `0 Warning(s), 0 Error(s)`; CoreTests -> **440 PASS lines, `ALL TESTS PASSED`**; geometry regression -> `ScreenFeetRow 202` and the 48x72 sprite bottom meet exactly; interaction regression -> desk action leaves `Air = 0`, `VY = 0`; binding regression -> ACTION (Space/Enter/Up) is separate from JUMP (J). `proof/A40-sideview/desk_grounded_130.77.png` is the shared runtime painter's **offline** preview, not Unity proof. Also passed `write_unity_metas.py --check`, `publish_to_unity.py --verify`, `twin_desk.py --verify`, all asked-for/document gates, and the version gate.
 
-**State:** verification-only candidate; no final/release approval. Fresh Unity evidence remains required: initial stance, Space-triggered desk receipt without a jump, and the complete walk through every floor. Bundle receipt will be recorded after the artifact is built and uploaded.
+**State:** verification-only candidate; no final/release approval. Fresh Unity evidence remains required: initial stance, Space-triggered desk receipt without a jump, and the complete walk through every floor.
+
+**Delivery receipt:** `HR-ZeroDay-bundle-v130.77.zip` was built from commit `3ec398c` and uploaded to the project Drive folder as file `1m0qn1pS72fZg-kSLitEbmSM8hSDJ3MOZ` (**41,649,136 bytes**, SHA-256 `0b137e344a04bb753c71bf20e72f7e5a4939e5560b5f2fca9213edd3be0be55b`). `README-v130.77-test.txt` is file `1LZOu2dW0bjAJCOhwin7143kQAtgXgJQx`; the preparing-workspace offline gate transcript is `gate-v130.77-agent.log`, file `1N7oJXF3G5knn9zflwqcPeRRQXZ9FpsUn`. Upload metadata reports the expected archive size; no Unity run or downloaded-copy retest has been returned yet.
 
 ### v130.76 -- BUG-257 PATCH: RESOURCES BACKGROUNDS MUST BE SPRITES (TEST CANDIDATE)
 
