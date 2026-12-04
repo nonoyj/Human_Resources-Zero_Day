@@ -72,6 +72,21 @@ RULES = {
     'sweep':      dict(ppu=16, svc='Single', kind='sweep'),   # glyph atlas; composited at runtime, not sliced
 }
 
+def sprite_entry_walkerside(path: str, folder: str) -> dict:
+    """256×96 side suit walker: 4×64×96, 1/7.5 head, flat shoulder suit."""
+    rel = os.path.relpath(path, ROOT).replace('\\', '/')
+    w, h, _pixels = read_rgba(path)
+    if (w, h) != (256, 96):
+        raise SystemExit(f'{rel}: walker strip must be 256x96, got {w}x{h}')
+    return {
+        'source': rel,
+        'assetPath': 'Assets/Art/Kit/' + rel.split('art/kit/', 1)[1],
+        'width': w, 'height': h, 'ppu': 16,
+        'spriteMode': 'Multiple', 'kind': 'sweep', 'sha256_16': digest(path),
+        'import': {'textureType': 'Sprite','filterMode': 'Point','compression': 'None','mipmaps': False,'alphaIsTransparency': True,'meshType': 'FullRect','wrapMode': 'Clamp'},
+        'sprites': [{'name': f'sweep_walker_side_f{i}', 'rect': [i*64, 0, 64, 96]} for i in range(4)],
+    }
+
 # Screens use these names in code. Keep them stable -- the twin and the scene builder both read them.
 IDLE_FRAME_ORDER = ['neutral', 'breathe', 'breathe_fidget', 'blink']
 
@@ -167,8 +182,12 @@ def collect() -> dict:
             # four cells, the bust is one whole-frame sprite.)
             pass
             full = os.path.join(d, f)
-            sprites.append(whole_entry(full, folder) if f.startswith('bust_')
-                           else sprite_entry(full, folder))
+            # side-view walker: 256x96 strip → 4×64x96 (1/7.5 head suit, same scale as Terraria player)
+            if folder == 'sweep' and f == 'sweep_walker_side_64x96.png':
+                sprites.append(sprite_entry_walkerside(full, folder))
+            else:
+                sprites.append(whole_entry(full, folder) if f.startswith('bust_')
+                               else sprite_entry(full, folder))
 
     reference = []
     refdir = os.path.join(KIT, 'reference')
