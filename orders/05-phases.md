@@ -114,7 +114,7 @@ Closed in v97 and never countable since. Ten, from that round:
 7. [x] resume lands on the same applicant with the same counters
 8. [x] a save refuses a newer version
 9. [ ] the **spoken** intro (waits on BE2)
-10. [ ] audio hooks on the letter, the stamp and the walk (P1 step 8 -- the same item, counted twice on purpose: code cues letter/stamp and lateral walk movement; BUG-261 adds a movement-gated backward step cue. CoreTests/CompileCheck pass; Unity audible check for this candidate remains pending.)
+10. [ ] audio hooks on the letter, the stamp and the walk (P1 step 8 -- the same item, counted twice on purpose: code cues letter/stamp and lateral walk movement; BUG-261 adds a movement-gated backward step cue. CoreTests/CompileCheck pass; the user's v130.182 fresh-copy apply failed in HANDOVER's `-Reinstall` path (BUG-262), so do not rerun that bundle; fix and regression-test the installer before a replacement candidate. Unity audible check remains pending.)
 
 ## P2 -- steps, written down for the first time (v130.60)
 

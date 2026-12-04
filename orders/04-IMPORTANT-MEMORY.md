@@ -1,16 +1,25 @@
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
 
+## CRITICAL RESPONSE RULE -- ALWAYS VISIBLE IN THE REPLY
+
+The player said: **“ALWAYS. PUT. THE. INSTRUCTIONS. IN. YOUR. RESPONSE. RATHER. THAN. IN. A. TEXT. FILE. BECAUSE. ITS. VERY. HARD. TOO. READ. AND. TOO. TIME. CONSUMING.”**
+
+Therefore every requested action, exact command, and what output to return must be written directly in the visible chat response. A workspace/Drive file may be supplementary, but must never substitute for the instructions in the reply. Keep the response actionable inline and do not make the player open a text file to discover what to do.
+
 The player asked for this on 2026-11-28: *"put it in your most important memory that you HAVE to always check
 before making response. In fact make a folder for it that you will always check and it will contain EACH AND
 EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
-## Current (P4 v130.182 test candidate + workspace cleanup)
+## Current (P4 v130.182 apply stopped; HANDOVER fresh-install defect)
+
+- **CRITICAL: instructions and commands belong in the visible response.** The player said: “ALWAYS. PUT. THE. INSTRUCTIONS. IN. YOUR. RESPONSE. RATHER. THAN. IN. A. TEXT. FILE...” Never make a text attachment the only place containing action instructions, an exact command, or the output requested. Put them inline; files are supplementary only.
+- **The user's v130.182 apply attempt failed; do not rerun HANDOVER/apply.** The transcript shows HANDOVER unconditionally invokes `Apply-Bundle.ps1 -Reinstall`; the script executes `git reset --hard HEAD` and `git clean -fd` before confirming the fresh target has its own `.git`. Git can discover an ancestor repository from a new target; `Removing ./` followed by the target path disappearing is consistent with the clean removing that newly created empty folder, after which bundle fetch cannot enter it. The user confirmed the target was absent before apply, so it contained no pre-existing project files. Fix and regression-test the fresh-install guard before any replacement candidate. v130.182 is not safe for fresh-copy apply.
 
 - **"check must read files" / "Clean up workspace ... transfer to google files" / "Proceed with the next step"** -> reread orders, checklist, report, bundle, memory, phase, asked-for list, audio/command handouts, repo rules, and applicable handover before action. v130.181's confirmed `main` push is complete. Treat the user's separate 461 Unity metadata/asset status entries as protected: do not alter them or claim the filtered `.meta` snippets prove every migration equivalent.
 - The user explicitly authorized proceeding to a test-only P4 candidate and Drive transfer. v130.182 commit `c7ed96b6f73770bc9b095444e339bb0c3f1703aa` fixes BUG-261: `SweepStepBack()` cues only a successful `Walk.StepWalker(-1)`. CoreTests, CompileCheck (0 warnings/errors), Art Pipeline, Test-Scripts, source/docs/media gates, fresh clone, bundle shape/manifest and read-only HANDOVER check passed. Unity audio is still unverified; P4 remains 8/10. Do not push to GitHub, do not claim P4 completion, and do not apply over the user's existing dirty working tree.
-- v130.182 bundle is in Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`: ID `1nHlEzmPuSnQO1lrU2aoc1x5P6VUSN2br`, 42,998,279 bytes, SHA-256 `9665a54a98fdd3bfc9b0d35bca1b4cbed2f617c8ca84d1482260ba0d2ba808dd`. A52 review uploaded as Drive file `1fOlEIRw2SMyPdPXopHMWPTuZmIJYpOWu`. README/log upload calls hit Drive rate limit; retain `README-v130.182-test.txt` and `gate-v130.182-agent.log` temporarily and retry in a later turn after cooldown.
+- v130.182 bundle is in Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`: ID `1nHlEzmPuSnQO1lrU2aoc1x5P6VUSN2br`, 42,998,279 bytes, SHA-256 `9665a54a98fdd3bfc9b0d35bca1b4cbed2f617c8ca84d1482260ba0d2ba808dd`. A52 review uploaded as Drive file `1fOlEIRw2SMyPdPXopHMWPTuZmIJYpOWu`. README and gate log uploads later succeeded and were verified on Drive as IDs `1FuvOR1E88NDYMeIHb3Q76-moy-irkZuL` and `1HYCc_A6t69Ibcf75RwkuHSCZGOH9xity`; their local copies were removed.
 - Three `uploads/image-{1..3}.png` files were read; SHA-256 confirms they exactly duplicate tracked `proof/A48-v130.180-unity/06-console-desk.png`, `07-console-corridor.png`, and `08-console-lift.png` (already archived). These duplicate uploads were removed. `uploads/`, `.dotnet/`, `.nuget/`, `.local/`, generated `__pycache__`, `bin/obj`, the local bundle zip, and the 754 MB `.cache/hr0d-tools` SDK/toolchain were cleaned. Do not rely on that toolchain's presence in a later turn; provision only if needed using the repo setup. Preserve tracked `dl_view.png` and `walk_final.png`, and leave `google_drive/Resume` untouched (unrelated personal DOCX). Do not alter `.arena-env` or the remaining `.cache` platform data.
 - Do not force-push or ask for credentials in chat. Any future Unity test should use a new, empty test-copy folder so the existing local Unity changes are not overwritten; run read-only HANDOVER preflight first and review its log before apply.
 
