@@ -278,4 +278,8 @@ is now the only one: fits / moves down whole / marked with `~`, never cut. `Swee
 `LetterView`, `IncidentCard` and `DeskEvidenceOverlay` all call it, and `every_surface_that_prints_shares_one_wrap`
 fails if anyone writes a sixth.
 
+## v130.183 user-side handover received (P4 remains open)
+
+The user's v130.183 read-only check passed and the bundle was applied to the new separate Downloads test copy. Their transcript proves exact 1,680-file manifest match, clean `front-end` at `82a6f04`, successful .NET build/CoreTests and the bundle's fresh-install document gate. `check_menu_copy` was explicitly `UNCHECKED` on the user's machine. No Unity Play-mode audio test was included. **Next:** open only the test copy in Unity and confirm backward-step footstep audio plays on successful movement and does not play when blocked. P4 remains 8/10 until Unity runtime audio is verified.
+
 **Nothing in P8 needs new art**, which is why it is worth doing before the next painting round.
