@@ -306,11 +306,9 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static string HintLine()
         {
-            // v130.72: [TAB] BOARD is on this line because he pressed TAB during the walk and got nothing --
-            // the ALERTS board was unreachable from the one screen where the security state is the reason you
-            // are walking. Every key printed here is driven by a branch in GameInputRouter and read back by
-            // WalkTests.TheLegendNamesKeysThatExist.
-            return "[A][D] WALK  [UP] ACT  [TAB] BOARD  [X] OUT";
+            // [TAB] BOARD and [J] JUMP both name live actions. Jump is J-only so SPACE/ENTER/UP stay an
+            // unambiguous ACTION binding and cannot launch the walker while trying to inspect the desk.
+            return "[A][D] WALK [UP] ACT [J]JUMP [TAB]BOARD [X]OUT";
         }
 
         /// <summary>

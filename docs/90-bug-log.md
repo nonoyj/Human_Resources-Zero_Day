@@ -6763,3 +6763,15 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Regression evidence:** `write_unity_metas.py --check` reports all 211 runtime images have import settings; CoreTests includes `TheRuntimeSideViewFloorsAreSpriteAssets` and passes; `publish_to_unity.py --verify` confirms both byte-identical art mirrors. Unity runtime must be rechecked by the player on v130.76.
 - **Prevention rule:** *a Resources PNG that is loaded with `Resources.Load<Sprite>` must be proven to have Sprite import metadata in the Resources mirror; readable is not the same as a Sprite.*
 
+## BUG-258 -- the walker's feet floated and the action key also launched a jump
+
+**Found:** 2026-11-25, in the player's v130.76 Unity retest. Their screenshot showed `[SPACE] INSPECT DESK`; they reported that Space made the character jump, the character floated above the floor, and they could not interact.
+
+- **Repro:** open the after-hours walk at the desk and inspect the standing pose; press Space once while `[SPACE] INSPECT DESK` is shown.
+- **Root cause (two independent defects behind the one broken start):**
+  1. `WalkState.ScreenFeetRow` and the page raster use rows measured down from the top. `PlaceWalker` passed its computed centre row directly to `CanvasToWorld`, which expects y-up canvas coordinates. At spawn, the camera shows the floor at page row **202**; the intended 72 px sprite centre is top-down row **166**. Treating 166 as y-up put the drawn bottom **62 px above** the floor (the same room/page pixels).
+  2. `GameInputRouter` routed Space to `SweepAct()`, while `SweepView.Update()` also treated Space as a jump press. One keypress therefore invoked the desk action and launched the player in the same frame; the visible jump obscured the interaction response. Up had the same overlapping jump/action ownership.
+- **Fix written for v130.77:** `PageTransform.TopDownToWorld` flips the walker centre through the page height before `SpriteRenderer` placement. Space/Enter/Up remain ACTION; J alone is JUMP, and the strip explicitly distinguishes them. The offline walk painter was also corrected to display the zero-based floor index exactly once.
+- **Regression gates:** `PageTransformTests.CheckWalkerFeetUseTopDownRows`, `PageTransformTests.CheckActionAndJumpBindingsDoNotOverlap`, `WalkTests.TheDeskIsInspectableAtTheStart`, `WalkTests.TheLegendNamesKeysThatExist`, and `TextLayoutTests.CheckWalkStripCopyRenders`. The runtime-source fix is compiled and headlessly rendered; player-side Unity retest is still required.
+- **Prevention rule:** *name each coordinate space at the conversion boundary, and assign a keypress to one gameplay action only. Tests must measure the rendered base row and read the live input source, not just test the underlying rule.*
+

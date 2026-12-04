@@ -8,8 +8,8 @@
 //   in the game, and the reason the walk reads as "not the interview".
 //
 // WHAT THIS IS NOT
-//   Not a game mode. No movement, no timer, no fail state. SPACE turns the page; the last page clocks
-//   out. The rule (which traces exist) lives in Core/Rules/Sweep.cs and the page layout in
+//   Not a timer or fail state. The walk has discrete movement, gravity and an optional J jump; SPACE/ENTER/UP
+//   are action controls only. The rule (which traces exist) lives in Core/Rules/Sweep.cs and the page layout in
 //   Core/Rules/SweepScript.cs; both are tested headlessly. This file only draws and listens.
 //
 // WHY THE TEXT GETS ITS OWN BAND
@@ -174,10 +174,8 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>
         /// PUT THE WALKER WHERE THE RULE SAYS IT IS (v130.70, A40).
         ///
-        /// The y follows the side-view art's row-460 floor and the selected 72 px drawn frame. The x is the rule's,
-        /// in canvas px, so a press of the
-        /// right arrow moves the walker exactly `StepPx` and nothing has to convert twice. The sprite is flipped by
-        /// its own localScale when the player faces left, which is the whole of the "look around" animation.
+        /// ScreenFeetRow is top-down page space; SpriteRenderer positions are bottom-left/y-up world space.
+        /// Convert the sprite centre through the page height before placing it, or the feet float above the art.
         /// </summary>
         private void PlaceWalker()
         {
@@ -186,14 +184,14 @@ namespace HRZeroDay.Game.Interaction
             if (sprite == null) { _walkerLayer.enabled = false; return; }
             if (_walkerLayer.sprite != sprite) _walkerLayer.sprite = sprite;
             _walkerLayer.enabled = IsOpen;
-            // DRAWN AT THE RULE'S SCALE. The published frame is 64x96 source pixels; WalkRules now chooses 0.75x
-            // (48x72 room pixels) from the side-view comparison. The scale is applied here and nowhere else.
+            // DRAWN AT THE RULE'S SCALE: 64x96 source -> 48x72 room pixels at 75%.
             float scale = Core.Rules.WalkState.WalkerScale;
             float cx = _place.ScreenX;
-            // ON THE FEET ROW, WHICH MOVES WHEN THEY JUMP (v130.73). Was FloorRow, a constant, so a jump could not
-            // have been drawn even if the rules had had one.
-            float cy = _place.ScreenFeetRow - Core.Rules.WalkState.WalkerH * scale * 0.5f;
-            _walkerLayer.transform.localPosition = PageTransform.CanvasToWorld(cx, cy, Ppu);
+            float drawnH = Core.Rules.WalkState.WalkerH * scale;
+            // Centre row in the top-down page raster; TopDownToWorld flips it into y-up canvas space.
+            float topDownCentreY = _place.ScreenFeetRow - drawnH * 0.5f;
+            _walkerLayer.transform.localPosition = PageTransform.TopDownToWorld(
+                cx, topDownCentreY, Ppu, SweepScript.PageH);
             float sx = _place.Face == Core.Rules.WalkFace.Left ? -scale : scale;
             _walkerLayer.transform.localScale = new Vector3(sx, scale, 1f);
         }
@@ -225,7 +223,9 @@ namespace HRZeroDay.Game.Interaction
                 var kb = UnityEngine.InputSystem.Keyboard.current;
                 bool left = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed);
                 bool right = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
-                bool jump = kb != null && (kb.spaceKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame);
+                // SPACE/ENTER/UP belong to ACTION in GameInputRouter. Jump is deliberately J-only: one press
+                // cannot trigger both a desk/person interaction and the physics impulse.
+                bool jump = kb != null && kb.jKey.wasPressedThisFrame;
                 bool moved = _place.Tick(Time.unscaledDeltaTime, left, right, jump);
                 if (moved) RepaintHere();
                 _walkerMoving = AdvanceWalkerMotion(_place, ref _lastX);

@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.76 -- BUG-257 correction prepared; Unity runtime review pending.
+**Last updated:** v130.77 -- BUG-258 grounding/input correction prepared for Unity verification; runtime review pending.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -117,6 +117,18 @@ The player confirmed they had applied **v130.73**, not v130.74. This round there
 The four wide walk backgrounds (desk, corridor, database, server) were fully redrawn as 960x540 side-view rooms; the lift was redrawn at 480x540. The user-approved player render is 48x72 px (75% of the 64x96 source), and the approved starting interaction is **INSPECT DESK**. The shared floor datum is row 460. NPC drawing uses the 72 px drawn height, and the desk action surfaces the current walk page's first line.
 
 **Offline evidence only:** CoreTests reports 437 PASS lines and `ALL TESTS PASSED`; a movement-sampling gate confirms idle at spawn and animation only during movement or airtime. Six composer previews are at `proof/A40-sideview/`. Visual inspection found the caption band obscures most of the top ceiling beam in these previews. These are not Unity runtime checks. Starting interaction behavior, room/background loading, player and NPC floor contact, doors, and complete walk remain **unverified in Unity** pending the player's screenshots and logs. Do not call A40 done or ship a final bundle before reviewing that evidence.
+
+### v130.77 -- BUG-258: GROUNDING AND ACTION/JUMP INPUT (VERIFICATION-ONLY)
+
+The player's v130.76 Unity screenshot showed the walk's `[SPACE] INSPECT DESK` prompt, but Space jumped, the walker appeared to float, and the player could not interact. This is a report from the Unity runtime, not a passing retest.
+
+**Measured causes:** the start pose has `ScreenFeetRow = 202` and a 72 px drawn sprite, so its centre is at top-down row 166. `PlaceWalker` treated 166 as y-up canvas, leaving the 48x72 sprite's bottom **62 px above** the floor's y-up coordinate (68). Independently, Space was routed to `SweepAct()` and also read by the physics tick as jump; one press performed both.
+
+**v130.77 source correction:** `PageTransform.TopDownToWorld` converts the sprite centre through the page height, keeping its bottom at screen row 202; Space/Enter/Up are ACTION and J alone is JUMP. The compact strip legend names both. `DumpWalk` now uses the same zero-based floor index convention as the live view.
+
+**Executed offline evidence:** `Test-ArtPipeline.ps1` -> `ART PIPELINE OK`; Unity stubs `CompileCheck` -> `0 Warning(s), 0 Error(s)`; CoreTests -> **440 PASS lines, `ALL TESTS PASSED`**; geometry regression -> `ScreenFeetRow 202` and the 48x72 sprite bottom meet exactly; interaction regression -> desk action leaves `Air = 0`, `VY = 0`; binding regression -> ACTION (Space/Enter/Up) is separate from JUMP (J). `proof/A40-sideview/desk_grounded_130.77.png` is the shared runtime painter's **offline** preview, not Unity proof. Also passed `write_unity_metas.py --check`, `publish_to_unity.py --verify`, `twin_desk.py --verify`, all asked-for/document gates, and the version gate.
+
+**State:** verification-only candidate; no final/release approval. Fresh Unity evidence remains required: initial stance, Space-triggered desk receipt without a jump, and the complete walk through every floor. Bundle receipt will be recorded after the artifact is built and uploaded.
 
 ### v130.76 -- BUG-257 PATCH: RESOURCES BACKGROUNDS MUST BE SPRITES (TEST CANDIDATE)
 

@@ -45,6 +45,15 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
+        /// World position for a point measured from the page's top-left (y grows down). SpriteRenderer
+        /// positions use a bottom-left/y-up world, so a top-down row must be flipped through pageHeight.
+        /// </summary>
+        public static Vector3 TopDownToWorld(float x, float topDownY, float ppu, int pageHeight)
+        {
+            return CanvasToWorld(x, pageHeight - topDownY, ppu);
+        }
+
+        /// <summary>
         /// World position for a sprite whose pivot is (0,1) -- "put my top-left corner here" -- where
         /// (x, topDownY) is a canvas x and a y measured DOWN from the top of the page. This is the
         /// conversion the key band needed and did not get.

@@ -395,9 +395,8 @@ namespace HRZeroDay.Game.Interaction
             //
             // LEFT / RIGHT walk. UP takes the lift when you are standing at it, and does nothing anywhere else --
             // the strip says so, which is why a press at a wall is not a dead key. DOWN goes back the way you came.
-            // E (or SPACE) is ACTION: talk, watch, take the lift, out the fire door. ESC keeps its old job of
-            // clocking out, and SPACE keeps its old job of turning a page -- so a save made mid-walk before this
-            // round, and a player who never touches an arrow key, both still finish the walk instead of sticking.
+            // SPACE / ENTER / UP is ACTION: inspect, talk, watch, use the lift or stairs, or exit. J is the
+            // optional jump key only. Keep those paths disjoint so Space cannot jump instead of inspecting.
             if (game.ShowingSweep && kb != null)
             {
                 // THE LEGEND ON THE STRIP IS A PROMISE (v130.71, BUG-246). It used to print
@@ -407,10 +406,10 @@ namespace HRZeroDay.Game.Interaction
                 // strip in `SweepScript.HintLine()` -- the same words, because the gate drives this router.
                 //
                 //   [A]/[LEFT]  walk left          [D]/[RIGHT] walk right
-                //   [W]/[UP]    use what is in reach: talk, watch, lift, stairs, fire door
+                //   [W]/[UP]    ACTION in reach; SPACE/ENTER are the same action (including INSPECT DESK)
                 //   [S]/[DOWN]  step back the way you came (a look back, never off the floor)
-                //   SPACE/ENTER same as UP, kept because it is the key every earlier round trained him to press
-                //   [X] / ESC   clock out. This is the ONLY way to end the walk, and it now exists.
+                //   [J]         jump, read only by SweepView's physics tick; it never calls SweepAct
+                //   [X] / ESC   clock out. TAB reads the board. The strip names these controls.
                 if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
                 { game.SweepStep(-1); return; }
                 if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)

@@ -18,6 +18,8 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> RunAll()
         {
             yield return CheckCanvasOriginMatchesTheDesk();
+            yield return CheckWalkerFeetUseTopDownRows();
+            yield return CheckActionAndJumpBindingsDoNotOverlap();
             yield return CheckKeyBandLandsOnItsBand();
             yield return CheckCaptionBandLandsAtTheTop();
             yield return CheckTopLeftPivotIsRecognised();
@@ -41,6 +43,38 @@ namespace HRZeroDay.Tests
             True(System.Math.Abs(p.x - 10f) < 0.001f && System.Math.Abs(p.y - 5f) < 0.001f,
                  "canvas (160,80) px should be world (10,5), got (" + p.x + "," + p.y + ")");
             return "PASS  a canvas pixel converts to the same world point the desk builder uses";
+        }
+
+        private static string CheckWalkerFeetUseTopDownRows()
+        {
+            // Start pose: feet row 202 on the 270 px page, 72 px drawn height, centre pivot.
+            // Convert the centre row (166, top-down) through page height: bottom edge must map back to
+            // canvas y=68, which is the same pixel as feet row 202, not 62 px above it.
+            const float feetTopDown = 202f;
+            const float drawnHeight = 72f;
+            float centreTopDown = feetTopDown - drawnHeight * 0.5f;
+            var centre = PageTransform.TopDownToWorld(160f, centreTopDown, 16f, 270);
+            float bottomCanvasY = centre.y * 16f - drawnHeight * 0.5f;
+            float expectedCanvasY = 270f - feetTopDown;
+            True(System.Math.Abs(bottomCanvasY - expectedCanvasY) < 0.001f,
+                 "walker bottom lands at canvas y=" + bottomCanvasY + ", floor is y=" + expectedCanvasY);
+            return "PASS  top-down feet row 202 converts to the world-space floor; 48x72 walker bottom sits on it";
+        }
+
+        private static string CheckActionAndJumpBindingsDoNotOverlap()
+        {
+            string router = System.IO.File.ReadAllText(
+                "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs");
+            string view = System.IO.File.ReadAllText(
+                "unity/Assets/Scripts/Game/Interaction/SweepView.cs");
+            True(router.Contains("kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame"),
+                 "the walk router no longer sends Space/Enter to ACTION");
+            True(view.Contains("bool jump = kb != null && kb.jKey.wasPressedThisFrame;"),
+                 "the walk jump is not bound to J only");
+            True(!view.Contains("bool jump = kb != null && (kb.spaceKey.wasPressedThisFrame") &&
+                 !view.Contains("bool jump = kb != null && (kb.spaceKey.wasPressedThisFrame || kb.upArrowKey"),
+                 "Space still overlaps ACTION and JUMP");
+            return "PASS  walk ACTION (Space/Enter/Up) and JUMP (J) have separate runtime bindings";
         }
 
         private static string CheckKeyBandLandsOnItsBand()
@@ -124,6 +158,10 @@ namespace HRZeroDay.Tests
             int promptCols = SweepScript.PageW / (MonitorScreen.GlyphW + MonitorScreen.LetterGap);
             True(SweepScript.HintLine().Length <= promptCols,
                  "the hint line is " + SweepScript.HintLine().Length + " cols, the strip holds " + promptCols);
+            True(SweepScript.HintLine().IndexOf("[J]JUMP", System.StringComparison.Ordinal) >= 0 &&
+                 SweepScript.HintLine().IndexOf("[UP] ACT", System.StringComparison.Ordinal) >= 0 &&
+                 SweepScript.HintLine().Length <= 46,
+                 "the legend must fit and keep jump (J) distinct from action (UP/SPACE): " + SweepScript.HintLine());
             True(!string.IsNullOrEmpty(SweepScript.HintLine()), "the walk has no hint line");
             var pages = SweepScript.Build(new List<SweepTrace>
             {

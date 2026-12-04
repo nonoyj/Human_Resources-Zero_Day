@@ -108,7 +108,8 @@ internal static class DumpWalk
         var page = SweepPageComposer.Compose(room, W, H, bandLines, bandColours, null,
                                              SweepScript.StripTop, glyphs, voidCol, lineCol);
         string verb = walk.InReach != null ? walk.InReach.Verb : null;
-        var rows = SweepScript.StripRows(SweepScript.KeyLine(walk.Floor + 1, walk.FloorCount, verb), SweepScript.HintLine());
+        // WalkState.Floor is zero-based already; KeyLine adds one for the displayed ordinal, like the live view.
+        var rows = SweepScript.StripRows(SweepScript.KeyLine(walk.Floor, walk.FloorCount, verb), SweepScript.HintLine());
         SweepPageComposer.ComposeStrip(page, W, H, rows, glyphs, voidCol, lineCol, SweepScript.StripTop);
 
         // The SpriteRenderer sits over the composed room page. Read frame 0 from the exact Resources path the

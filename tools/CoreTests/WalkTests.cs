@@ -108,7 +108,9 @@ namespace HRZeroDay.Tests
             True(s.Act(out result) == WalkAnchorKind.Desk, "ACTION did not inspect the desk");
             True(result == "YOUR DESK", "desk action returned '" + result + "' instead of its label");
             True(s.X == beforeX && s.Floor == beforeFloor, "inspecting the desk moved the player");
-            return "PASS  ACTION inspects the painted desk at x 124 from spawn x 160 without moving floors";
+            True(s.OnFloor && s.Air == 0f && s.VY == 0f,
+                 "INSPECT DESK left the walker airborne: air=" + s.Air + " vy=" + s.VY);
+            return "PASS  ACTION inspects the painted desk at x 124 from spawn x 160 without moving or jumping";
         }
 
         private static string StructuralAnchorsStayInTheBackground()
@@ -798,9 +800,9 @@ namespace HRZeroDay.Tests
         {
             string legend = SweepScript.HintLine();
             True(legend.Length > 0, "the walk prints no key legend at all");
-            // every bracketed token must be a key the router answers: A, D, LEFT, RIGHT, W, UP, S, DOWN, SPACE,
-            // ENTER, X or ESC. Anything else is a promise with no code behind it.
-            var allowed = new List<string> { "A", "D", "LEFT", "RIGHT", "W", "UP", "S", "DOWN", "SPACE", "ENTER", "X", "ESC", "TAB" };
+            // Every bracketed token must have a live owner: movement/actions in GameInputRouter, J jump in
+            // SweepView.Update, and TAB's board read in GameInputRouter. A legend is a promise, not decoration.
+            var allowed = new List<string> { "A", "D", "LEFT", "RIGHT", "W", "UP", "S", "DOWN", "SPACE", "ENTER", "J", "X", "ESC", "TAB" };
             int at = 0;
             int keys = 0;
             while ((at = legend.IndexOf('[', at)) >= 0)

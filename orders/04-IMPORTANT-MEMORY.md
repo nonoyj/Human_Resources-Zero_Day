@@ -6,6 +6,14 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-25 (v130.76 Unity retest; v130.77 correction in progress)
+
+- **"Proceed"** / **"Don't forget to check the must read files"** -> reread the actual `orders/00`, `01`, `02`, `03`, `04`, `05`, `09`, `10`, `11`, `CHECKLIST.md`, `docs/95`, `docs/92`, `docs/90`, and `orders/HANDOVER.ps1` before continuing. Inspect file contents, not file presence.
+- The player's v130.76 Unity report: **Space jumps; the character floats above the floor; interaction does not work.** Do not tell them to repeat the full walk on v130.76.
+- Root cause measured from the code and starting camera: `ScreenFeetRow` is top-down but `PlaceWalker` passed it to y-up `CanvasToWorld`; the 48x72 sprite landed **62 px above** the floor at the starting pose. Space was also read by both `GameInputRouter.SweepAct()` and `SweepView.Tick(... jumpPressed: true)`. Keep **INSPECT DESK** as the opening action; use Space/Enter/Up for ACTION and J alone for JUMP.
+- v130.77 is **verification-only**, not release/final approval. Keep full-walk runtime verification outstanding until fresh Unity captures and logs are reviewed. A fresh offline painter image is not Unity evidence.
+- The local shared workspace includes a cached .NET 8 SDK and PowerShell 7 under `.cache/hr0d-tools`; use those existing tools, do not install another SDK or leave build outputs/scratch images in the workspace.
+
 ## 2026-11-25 (workspace cleanup + v130.76 test handover)
 
 - **"Clean up workspace"** -> upload the current v130.76 test candidate, read-me and gate log to the project Drive folder; remove the superseded v130.75 bundle, temporary logs/read-me, user screenshots after reading, generated build outputs, and local SDK leftovers. Preserve source-controlled project assets, the reusable `proof/dumpmail` source (read and confirmed it is not a one-off probe), and the excluded `.cache/hr0d-tools` toolchain cache.
