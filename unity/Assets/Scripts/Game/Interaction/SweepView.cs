@@ -174,8 +174,8 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>
         /// PUT THE WALKER WHERE THE RULE SAYS IT IS (v130.70, A40).
         ///
-        /// The y is the ART's business: `WalkState.FloorRow` is 226 because every shipped room's floor starts
-        /// there, and the sprite's 24 px of body stand on it. The x is the rule's, in canvas px, so a press of the
+        /// The y follows the side-view art's row-460 floor and the selected 72 px drawn frame. The x is the rule's,
+        /// in canvas px, so a press of the
         /// right arrow moves the walker exactly `StepPx` and nothing has to convert twice. The sprite is flipped by
         /// its own localScale when the player faces left, which is the whole of the "look around" animation.
         /// </summary>
@@ -186,9 +186,8 @@ namespace HRZeroDay.Game.Interaction
             if (sprite == null) { _walkerLayer.enabled = false; return; }
             if (_walkerLayer.sprite != sprite) _walkerLayer.sprite = sprite;
             _walkerLayer.enabled = IsOpen;
-            // DRAWN AT THE RULE'S SCALE, NOT AT 1x (v130.71). 16x24 against a 190 px door was a mouse in a
-            // corridor built for people; 4x is 64x96 and reads as a person. The scale is a CONSTANT in WalkRules
-            // so the gate can measure it against the art, and it is applied here and nowhere else.
+            // DRAWN AT THE RULE'S SCALE. The published frame is 64x96 source pixels; WalkRules now chooses 0.75x
+            // (48x72 room pixels) from the side-view comparison. The scale is applied here and nowhere else.
             float scale = Core.Rules.WalkState.WalkerScale;
             float cx = _place.ScreenX;
             // ON THE FEET ROW, WHICH MOVES WHEN THEY JUMP (v130.73). Was FloorRow, a constant, so a jump could not
@@ -229,6 +228,7 @@ namespace HRZeroDay.Game.Interaction
                 bool jump = kb != null && (kb.spaceKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame);
                 bool moved = _place.Tick(Time.unscaledDeltaTime, left, right, jump);
                 if (moved) RepaintHere();
+                _walkerMoving = AdvanceWalkerMotion(_place, ref _lastX);
             }
             PlaceWalker();
             if (_fade == null) return;
@@ -288,6 +288,8 @@ namespace HRZeroDay.Game.Interaction
             if (machines == null) machines = new List<bool>();
             _place = new Core.Rules.WalkState();
             _place.Build(keys, names, machines);
+            _lastX = _place.X;
+            _walkerMoving = false;
             _said = null;
             _saidFor = -1f;
         }
@@ -318,6 +320,12 @@ namespace HRZeroDay.Game.Interaction
             }
             else
             {
+                // INSPECT DESK reads the first line already generated for this floor from the closed-day sweep;
+                // it surfaces the real trace rather than inventing a second clue or scoring effect.
+                if (kind == Core.Rules.WalkAnchorKind.Desk && _pages != null &&
+                    _index >= 0 && _index < _pages.Count && _pages[_index].Lines != null &&
+                    _pages[_index].Lines.Count > 0)
+                    said = _pages[_index].Lines[0];
                 _said = said;
                 _saidFor = 0f;
                 _bubbleText = null; _bubbleFor = -1f;
@@ -384,10 +392,27 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>Repaint the current page -- the cheap path, no fade, because a step is not a page change.</summary>
+        private string BackgroundKeyFor(SweepPage page)
+        {
+            return SelectBackgroundKey(page, _place != null ? _place.FloorKey : null,
+                                       _place != null && _place.Here != null ? _place.Here.BackgroundKey : null);
+        }
+
+        internal static string SelectBackgroundKey(SweepPage page, string liveFloorKey, string liveBackgroundKey)
+        {
+            // SweepScript still carries the legacy 480x270 page key for its offline reading preview. The live
+            // place owns the full side-view room key (960x540, or the narrow 480x540 lift). Prefer that art only
+            // when this page and the current floor agree; never silently show the old postcard in the walk.
+            if (page != null && !string.IsNullOrEmpty(liveBackgroundKey) && liveFloorKey == page.Floor)
+                return liveBackgroundKey;
+            return page != null ? page.BackgroundKey : null;
+        }
+
         private void RepaintHere()
         {
             if (_index < 0 || _pages == null || _index >= _pages.Count) return;
-            var sprite = Resources.Load<Sprite>("Art/Kit/" + _pages[_index].BackgroundKey);
+            var key = BackgroundKeyFor(_pages[_index]);
+            var sprite = string.IsNullOrEmpty(key) ? null : Resources.Load<Sprite>("Art/Kit/" + key);
             if (sprite == null) return;
             Repaint(_pages[_index], sprite);
         }
@@ -396,33 +421,50 @@ namespace HRZeroDay.Game.Interaction
         private Sprite _walker;
 
         private float _walkT;
+        private bool _walkerMoving;
         private Sprite WalkerSprite()
         {
             // side-view 4-frame walk: cycle while moving, idle on frame 0
-            bool moving = _place != null && (_place.X != _lastX || !_place.OnFloor || _place.Air > 1f);
+            bool moving = _place != null && (_walkerMoving || !_place.OnFloor || _place.Air > 1f);
             if (moving) _walkT += UnityEngine.Time.deltaTime * 8f; else _walkT = 0f;
             int frame = ((int)_walkT) % 4;
-            var f = Resources.Load<UnityEngine.Sprite>("Art/Kit/sweep/sweep_walker_side_64x96_"+frame);
+            var f = Resources.Load<UnityEngine.Sprite>(WalkerFrameResourcePath(frame));
             if (f != null) return f;
             if (_walker == null)
             {
                 _walker = Resources.Load<UnityEngine.Sprite>("Art/Kit/sweep/sweep_walker_side_64x96");
-                if (_walker == null) _walker = Resources.Load<UnityEngine.Sprite>("Art/Kit/sweep/sweep_walker_16x24");
                 if (_walker == null)
-                    Debug.LogError("SweepView: no walker sprite at Resources/Art/Kit/sweep/sweep_walker_side_64x96 -- " +
-                                   "the player will walk an empty room. Run python tools/art/publish_to_unity.py");
+                    Debug.LogError("SweepView: side-view walker frame not found at Resources/" + WalkerFrameResourcePath(frame) +
+                                   "; the walk will not substitute the old 16x24 mini sprite. Run python tools/art/extract_frames.py");
             }
             return _walker;
         }
+
+        internal static string WalkerFrameResourcePath(int frame)
+        {
+            int i = frame < 0 ? 0 : frame % 4;
+            return "Art/Kit/sweep/frames/sweep_walker_side_64x96__sweep_walker_side_f" + i;
+        }
+
+        /// <summary>One movement sample per rendered frame; idle at spawn must stay on frame zero.</summary>
+        internal static bool AdvanceWalkerMotion(Core.Rules.WalkState place, ref int lastX)
+        {
+            if (place == null) return false;
+            bool moving = place.X != lastX || !place.OnFloor || place.Air > 1f;
+            lastX = place.X;
+            return moving;
+        }
+
         private int _lastX;
 
         private void Show()
         {
             var page = _pages[_index];
-            var sprite = Resources.Load<Sprite>("Art/Kit/" + page.BackgroundKey);
+            var backgroundKey = BackgroundKeyFor(page);
+            var sprite = string.IsNullOrEmpty(backgroundKey) ? null : Resources.Load<Sprite>("Art/Kit/" + backgroundKey);
             if (sprite == null)
                 throw new InvalidOperationException(
-                    "sweep background not found at Resources/Art/Kit/" + page.BackgroundKey +
+                    "sweep background not found at Resources/Art/Kit/" + backgroundKey +
                     ". It ships in art/kit/sweep/ -- run: python tools/art/publish_to_unity.py");
 
             // WHERE THE PAGE DRAWS (v97). The sprite and the position are set in ONE place, Repaint(),

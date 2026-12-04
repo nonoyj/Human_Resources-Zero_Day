@@ -24,7 +24,7 @@
     "menu": 9,
     "fx": 3,
     "fonts": 1,
-    "sweep": 16
+    "sweep": 17
   },
   "sprites": [
     {
@@ -3185,7 +3185,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "61ba182a7156a882",
+      "sha256_16": "769ff6fbed98fba0",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3242,7 +3242,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "e8347dbdf097d5f4",
+      "sha256_16": "18e11854703c5e25",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3299,7 +3299,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "ee7f7fb05976f473",
+      "sha256_16": "4516a2d14cd88dae",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3338,6 +3338,25 @@
       "spriteMode": "Single",
       "kind": "sweep",
       "sha256_16": "1aac0a79affdfe02",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/sweep/sweep_lift_480x540.png",
+      "assetPath": "Assets/Art/Kit/sweep/sweep_lift_480x540.png",
+      "width": 480,
+      "height": 540,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "sweep",
+      "sha256_16": "f60fce121549b6a4",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3394,7 +3413,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "0d4b202d56e3138b",
+      "sha256_16": "5872048ba948b324",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",

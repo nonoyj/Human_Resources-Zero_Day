@@ -6,6 +6,12 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-25 (A40 side-view test candidate)
+
+- **"Have you made the buddle yet and the powershell command or you're about to make it? Check must read files."** -> read the bundle workflow and project checklist before answering about delivery.
+- The player authorized **a test-only bundle** so they can run Unity and share captures/logs. This is not approval for a final/release bundle; runtime evidence must be reviewed first.
+- **"I can run unity then share captures and share logs/build output"** -> collect screenshots plus the complete handover/build log; identify the exact version from the runtime dump. They previously applied v130.73, so never claim they tested v130.74.
+
 ## 2026-12-03 (v130.64) -- "Where's the bundle or the powershell command? There's no clarity on last response"
 
 - **"Where's the bundle or the powershell command? There's no clarity on last response."** -> the round that

@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game.Interaction;
 
 namespace HRZeroDay.Tests
 {
@@ -17,6 +18,8 @@ namespace HRZeroDay.Tests
             var r = new List<string>();
             r.Add(TheFloorLineIsTheArt());
             r.Add(YouStartOnTheFloorYouAreStanding());
+            r.Add(TheDeskIsInspectableAtTheStart());
+            r.Add(StructuralAnchorsStayInTheBackground());
             r.Add(WalkingIsThePlayersOwnPace());
             r.Add(TheWallsStopYou());
             r.Add(FacingIsNotMoving());
@@ -27,6 +30,9 @@ namespace HRZeroDay.Tests
             r.Add(TheWalkBuildsTheSameBuildingTheRulesDeal());
             r.Add(ThePlateDBusinessIsAD());
             r.Add(TheWalkerIsAPersonAgainstTheArt());
+            r.Add(TheViewLoadsExtractedSideViewFrames());
+            r.Add(TheWalkerIdlesAndAnimatesOnMovement());
+            r.Add(TheLiveFloorSelectsItsSideViewBackground());
             r.Add(TheCameraIsTheThingThatMoves());
             r.Add(TheLegendNamesKeysThatExist());
             r.Add(SomebodyIsStandingOnTheFloor());
@@ -55,30 +61,23 @@ namespace HRZeroDay.Tests
             return s;
         }
 
-        /// <summary>
-        /// THE FLOOR LINE IS A PROPERTY OF THE ART, NOT A PREFERENCE (v130.70).
-        ///
-        /// All five sweep rooms were measured: the lit floor band is canvas rows 226..262 and NOTHING is drawn
-        /// below it in any room. A walker drawn anywhere else is drawn either floating or through the floor, and
-        /// both read as a broken game rather than as a style. If a future room moves its floor, this gate goes
-        /// red with the row in the message so the number is re-measured instead of re-guessed.
-        /// </summary>
+        /// <summary>The native side-view rooms share a measured floor line at row 460.</summary>
         private static string TheFloorLineIsTheArt()
         {
-            // THE FLOOR IS AT 217, NOT 226 (v130.71). v130.70 shipped 226, which is a row where the band had
-            // already begun: the walker stood 9 px INSIDE the floor. Measured: rows 217..269 carry one flat value
-            // (40.3 luma) in all five rooms and nothing above 217 is floor. This gate caught the correction, which
-            // is exactly what it is for -- so it is updated WITH the measurement, never to make a number pass.
             True(WalkState.FloorRow == 460,
-                 "the floor line is " + WalkState.FloorRow + " but side-view rooms' floor is 460 (was 217 front-view)");
+                 "the floor line is " + WalkState.FloorRow + " but side-view rooms' floor is 460");
             int spriteTop = WalkState.FloorRow - WalkState.WalkerDrawH;
-            True(spriteTop == 460 - 96, "the walker's top row is " + spriteTop + " -- it should be 364 (460 - 96 at 4x)");
-            True(WalkState.WalkerW > 0 && WalkState.WalkerH > 0, "the walker has no size");
-            // and it has to fit inside the page, feet and all
-            True(WalkState.FloorRow <= 540, "the floor line is below the room: " + WalkState.FloorRow + " > 540");
-            True(spriteTop > 0, "the walker's head is cut off by the top of the page");
-            return "PASS  the walker stands on the art's floor: feet at row " + WalkState.FloorRow +
-                   ", head at row " + spriteTop + ", drawn " + WalkState.WalkerDrawW + "x" + WalkState.WalkerDrawH;
+            True(spriteTop == 388, "the walker's top row is " + spriteTop + " -- expected 388 (460 - 72)");
+            True(WalkState.WalkerW == 64 && WalkState.WalkerH == 96,
+                 "the source frame size is " + WalkState.WalkerW + "x" + WalkState.WalkerH + ", not 64x96");
+            True(WalkState.FloorRow <= WalkState.RoomH, "the floor line is below the room: " + WalkState.FloorRow + " > " + WalkState.RoomH);
+            True(spriteTop > 0, "the walker's head is cut off by the top of the room");
+            var camera = new WalkState();
+            camera.Build(new List<string> { "desk" }, null, null);
+            int cameraY = camera.CameraY;
+            True(cameraY == 258 && WalkState.FloorRow - cameraY == 202,
+                 "standing view cameraY=" + cameraY + " puts the feet at row " + (WalkState.FloorRow - cameraY) + ", expected 202");
+            return "PASS  48x72 drawn walker feet meet the side-view floor at row 460; standing camera shows feet at page row 202";
         }
 
         private static string YouStartOnTheFloorYouAreStanding()
@@ -86,10 +85,44 @@ namespace HRZeroDay.Tests
             var s = Build(5, 9);
             True(s.Floor == 0, "the walk starts on floor " + s.Floor + ", not your own");
             True(s.FloorKey == "desk", "the walk starts on '" + s.FloorKey + "' instead of your desk");
-            True(s.X == s.Here.StartX, "the walker starts at x " + s.X + " but the floor starts at " + s.Here.StartX);
+            True(s.X == s.Here.StartX && s.X == 160,
+                 "the walker starts at x " + s.X + "; side-view spawn should be x 160, clear of desk art ending at x 126");
             True(s.AtBottom && !s.AtTop, "the walk does not know it starts at the bottom");
             True(s.FloorCount == 5, "five floors were asked for and the walk built " + s.FloorCount);
-            return "PASS  a five-floor walk starts at the desk (floor 1 of 5) at x " + s.X;
+            True(s.InReach != null && s.InReach.Kind == WalkAnchorKind.Desk,
+                 "the start position offers " + (s.InReach == null ? "nothing" : s.InReach.Kind.ToString()) + " instead of INSPECT DESK");
+            return "PASS  a five-floor walk starts beside the workstation at x 160 with INSPECT DESK in reach";
+        }
+
+        private static string TheDeskIsInspectableAtTheStart()
+        {
+            var s = Build(3, 4);
+            var desk = s.InReach;
+            True(desk != null && desk.Kind == WalkAnchorKind.Desk && desk.Verb == "INSPECT DESK",
+                 "at x " + s.X + " the desk prompt is " + (desk == null ? "(none)" : desk.Verb));
+            True(desk.X == 124 && desk.Reach == 40 && Math.Abs(s.X - desk.X) == 36,
+                 "desk anchor/reach/spawn are " + desk.X + "/" + desk.Reach + "/" + s.X + "; expected 124/40/160");
+            int beforeX = s.X, beforeFloor = s.Floor;
+            string result;
+            True(s.Act(out result) == WalkAnchorKind.Desk, "ACTION did not inspect the desk");
+            True(result == "YOUR DESK", "desk action returned '" + result + "' instead of its label");
+            True(s.X == beforeX && s.Floor == beforeFloor, "inspecting the desk moved the player");
+            return "PASS  ACTION inspects the painted desk at x 124 from spawn x 160 without moving floors";
+        }
+
+        private static string StructuralAnchorsStayInTheBackground()
+        {
+            var s = Build(1, 0);
+            var buf = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
+            int drawn = HRZeroDay.Game.Interaction.SweepPeople.Draw(
+                buf, WalkState.ScreenW, WalkState.ScreenH, s.Here, s.CameraX, s.CameraY,
+                new UnityEngine.Color32(169,199,228,255), new UnityEngine.Color32(43,58,77,255),
+                new UnityEngine.Color32(255,209,102,255), new UnityEngine.Color32(11,14,19,255));
+            int ink = 0;
+            for (int i = 0; i < buf.Length; i++) if (buf[i].a != 0) ink++;
+            True(drawn == 0 && ink == 0,
+                 "the empty desk floor's Desk/Exit anchors added " + drawn + " counted object(s) and " + ink + " overlay pixels");
+            return "PASS  desk and exit anchors stay in the side-view background; the people layer adds no duplicate architecture";
         }
 
         /// <summary>
@@ -317,30 +350,86 @@ namespace HRZeroDay.Tests
 
 
         /// <summary>
-        /// THE WALKER IS A PERSON, MEASURED AGAINST THE ROOM (v130.71).
+        /// THE WALKER'S SIZE IS MEASURED AGAINST THE REDRAWN SIDE-VIEW ART.
         ///
-        /// His words: *"there is a very small person on the text above which moves left and right ... a mini
-        /// character which does not match the screen art you made for the walk routine"*. He was right: 16x24
-        /// against a 190 px door is a mouse in a corridor built for people. The room's own proportions decide the
-        /// floor here -- a person is two thirds the height of a door, and the walker must land inside that band.
+        /// `make_sideview_office.py` puts corridor doors from floor-120 through the floor row. The source frame is
+        /// 64x96; after the player's selected 75% render scale, it draws 48x72 px (60% of a 120px door). The
+        /// camera copies a 480x270 crop 1:1; there is no second scale factor.
         /// </summary>
         private static string TheWalkerIsAPersonAgainstTheArt()
         {
-            const int doorHeight = 190;         // measured: the corridor's lit door frames run rows 26..216
-            const int deskSlab = 44;            // measured: the desk room's wood is rows 170..213
+            const int corridorDoorHeight = 120; // measured: make_sideview_office.py y=FloorRow-120..FloorRow
+            const int liftDoorHeight = 140;     // measured: elevator shaft y=FloorRow-140..FloorRow
             int h = WalkState.WalkerDrawH;
-            True(h >= doorHeight * 0.5,
-                 "the walker is " + h + " px against a " + doorHeight + " px door -- less than half a person");
-            True(h <= doorHeight * 0.9,
-                 "the walker is " + h + " px against a " + doorHeight + " px door -- taller than the doorway");
-            True(WalkState.WalkerScale >= 3, "at " + WalkState.WalkerScale + "x the walker is still a speck");
-            True(h > deskSlab, "the walker is " + h + " px, no taller than the desk slab at " + deskSlab);
-            return "PASS  the walker is drawn " + WalkState.WalkerDrawW + "x" + h + " (" + WalkState.WalkerScale +
-                   "x) against a " + doorHeight + " px door and a " + deskSlab + " px desk -- a person, not a mouse";
+            True(WalkState.WalkerW == 64 && WalkState.WalkerH == 96,
+                 "published walker frame is 64x96 px, rules say " + WalkState.WalkerW + "x" + WalkState.WalkerH);
+            var framePath = System.IO.Path.Combine(HRZeroDay.Tests.HelpPageTests.RepoRoot(),
+                "art/kit/sweep/sweep_walker_side_64x96.png");
+            True(System.IO.File.Exists(framePath), "the actual side-view player strip is missing: " + framePath);
+            var frameSize = PngSize(framePath);
+            True(frameSize.Item1 >= WalkState.WalkerW && frameSize.Item2 >= WalkState.WalkerH,
+                 "the side-view player strip " + frameSize.Item1 + "x" + frameSize.Item2 + " cannot contain a " + WalkState.WalkerW + "x" + WalkState.WalkerH + " frame");
+            True(WalkState.WalkerScale == 0.75f,
+                 "the 64x96 source should render at the selected 0.75x, not " + WalkState.WalkerScale + "x");
+            True(WalkState.WalkerDrawW == 48 && h == 72,
+                 "the rendered walker is " + WalkState.WalkerDrawW + "x" + h + " px, expected 48x72");
+            True(h * 100 / corridorDoorHeight == 60,
+                 "the walker is " + h + " px against the measured " + corridorDoorHeight + " px corridor door");
+            True(h < liftDoorHeight, "the walker is taller than the " + liftDoorHeight + " px lift doorway");
+            return "PASS  72px walker is 60% of the 120px side-view door, below the 140px lift doorway";
         }
 
-        /// <summary>
-        /// THE CAMERA IS THE THING THAT MOVES (v130.72, BUG-249). His words, twice:
+        private static string TheViewLoadsExtractedSideViewFrames()
+        {
+            const string relative = "Art/Kit/sweep/frames/sweep_walker_side_64x96__sweep_walker_side_f";
+            var root = HRZeroDay.Tests.HelpPageTests.RepoRoot();
+            for (int i = 0; i < 4; i++)
+            {
+                string resourcePath = SweepView.WalkerFrameResourcePath(i);
+                True(resourcePath == relative + i,
+                     "walker frame " + i + " resolves to Resources/" + resourcePath + " instead of " + relative + i);
+                string file = System.IO.Path.Combine(root, "unity/Assets/Resources/" + resourcePath + ".png");
+                True(System.IO.File.Exists(file), "runtime walker frame is missing: " + file);
+                var size = PngSize(file);
+                True(size.Item1 == 64 && size.Item2 == 96,
+                     "runtime walker frame " + i + " is " + size.Item1 + "x" + size.Item2 + ", expected source frame 64x96");
+            }
+            return "PASS  all four walker animation frames resolve to the exact extracted Resources path, 64x96 each";
+        }
+
+        private static string TheWalkerIdlesAndAnimatesOnMovement()
+        {
+            var place = Build(2, 0);
+            int lastX = place.X;
+            True(!SweepView.AdvanceWalkerMotion(place, ref lastX), "the walker is marked moving at the desk start while idle");
+            int parked = place.X;
+            True(place.Step(WalkFace.Right), "the test step did not move");
+            True(SweepView.AdvanceWalkerMotion(place, ref lastX), "a changed x did not start the walk animation");
+            True(!SweepView.AdvanceWalkerMotion(place, ref lastX), "the same x change was treated as movement twice");
+            True(place.X == parked + WalkState.StepPx, "the animation sample changed the walker's position");
+            True(place.Tick(1f / 60f, false, false, true), "the test jump did not start");
+            True(SweepView.AdvanceWalkerMotion(place, ref lastX), "airborne motion did not animate");
+            return "PASS  the walker idles at spawn, animates on x movement and while airborne, then consumes each x change once";
+        }
+
+        private static string TheLiveFloorSelectsItsSideViewBackground()
+        {
+            var page = new SweepPage { Floor = "corridor", BackgroundKey = "sweep/sweep_corridor_480x270" };
+            string selected = SweepView.SelectBackgroundKey(page, "corridor", "sweep/sweep_corridor_960x540");
+            True(selected == "sweep/sweep_corridor_960x540",
+                 "live corridor selected '" + selected + "' instead of the side-view room background");
+            page.Floor = "lift";
+            page.BackgroundKey = "sweep/sweep_lift_480x270";
+            selected = SweepView.SelectBackgroundKey(page, "lift", "sweep/sweep_lift_480x540");
+            True(selected == "sweep/sweep_lift_480x540",
+                 "live lift selected '" + selected + "' instead of the 480x540 cutaway");
+            selected = SweepView.SelectBackgroundKey(page, "corridor", "sweep/sweep_server_960x540");
+            True(selected == page.BackgroundKey,
+                 "mismatched page/floor silently borrowed '" + selected + "' instead of its own page key");
+            return "PASS  matching live floors use their side-view background, including the lift; mismatched pages keep their own key";
+        }
+
+        /// <summary>THE CAMERA IS THE THING THAT MOVES (v130.72, BUG-249). His words, twice:
         ///
         ///   "I thought our idea is that the camera is the one that moves ... I thought our player could walk
         ///    and look around."   "I said it should be the player's camera that's supposed to move, not a
@@ -405,13 +494,16 @@ namespace HRZeroDay.Tests
             for (int i = 0; i < 400; i++) s.Step(WalkFace.Left);
             True(s.CameraX == 0, "at the near wall the window is at " + s.CameraX + ", not 0");
 
-            // ---- the one-screen room is honest about being one screen (the lift car)
+            // ---- the lift is one screen wide, but shares the side-view height and floor row
             var lift = new WalkState();
             var keys = new List<string> { "desk", "lift" };
             lift.Build(keys, null, null);
             lift.Climb(1);
-            True(lift.Here.RoomW == WalkState.ScreenW, "the lift car is " + lift.Here.RoomW + " px, not one screen");
-            True(lift.CameraTravel == 0, "the lift car claims a camera travel of " + lift.CameraTravel);
+            True(lift.Here.RoomW == WalkState.ScreenW && lift.Here.RoomH == 540,
+                 "the lift room is " + lift.Here.RoomW + "x" + lift.Here.RoomH + "; expected 480x540");
+            True(lift.CameraTravel == 0, "the lift car claims horizontal travel of " + lift.CameraTravel);
+            True(lift.CameraTravelY == 270 && lift.CameraY == 258,
+                 "the lift vertical camera travels " + lift.CameraTravelY + " and starts at " + lift.CameraY + "; expected 270 and 258");
             return "PASS  the camera travels " + s.CameraTravel + " px across the corridor, both ways, holding the walker " +
                    "still on screen for " + heldStill + " of 40 steps, and stops at both walls";
         }
@@ -458,7 +550,7 @@ namespace HRZeroDay.Tests
             if (camY <0) camY=0; if (camY > floor.RoomH-270) camY=floor.RoomH-270;
             var buf = new UnityEngine.Color32[W * H];
             int drawn = HRZeroDay.Game.Interaction.SweepPeople.Draw(buf, W, H, floor, camX, camY, ink, dim, warm, cold);
-            True(drawn > 1, "the anchor layer drew " + drawn + " thing(s) on a floor with " + floor.Anchors.Count);
+            True(drawn > 0, "the people layer drew " + drawn + " roster person(s) even though this floor has " + floor.Anchors.Count + " anchors");
 
             int sx = person.X - camX;
             int columnInk = 0;
@@ -524,13 +616,18 @@ namespace HRZeroDay.Tests
                      "floor '" + f.FloorKey + "' says " + f.RoomW + "x" + f.RoomH + " but its art is " +
                      size.Item1 + "x" + size.Item2);
             }
-            // the lift is the one honest exception, and it says so
+            // The lift is one screen wide, but shares the 540 px cutaway height so its floor and camera remain valid.
             var liftOnly = new WalkState();
             liftOnly.Build(new List<string> { "desk", "lift" }, null, null);
             liftOnly.Climb(1);
-            True(liftOnly.Here.RoomW == WalkState.ScreenW && liftOnly.Here.RoomH <= WalkState.ScreenH,
-                 "the lift car is " + liftOnly.Here.RoomW + "x" + liftOnly.Here.RoomH + ": a car is one screen and it must stay one");
-            return "PASS  every walkable floor is 960x540 (16:9) with matching art on disk; the lift car stays one screen";
+            True(liftOnly.Here.RoomW == WalkState.ScreenW && liftOnly.Here.RoomH == 540,
+                 "the lift room is " + liftOnly.Here.RoomW + "x" + liftOnly.Here.RoomH + ": expected one screen wide by 540 high");
+            var liftArt = System.IO.Path.Combine(root, "art/kit", liftOnly.Here.BackgroundKey + ".png");
+            True(System.IO.File.Exists(liftArt), "the lift names art that is not on disk: " + liftArt);
+            var liftSize = PngSize(liftArt);
+            True(liftSize.Item1 == 480 && liftSize.Item2 == 540,
+                 "the side-view lift art is " + liftSize.Item1 + "x" + liftSize.Item2 + ", expected 480x540");
+            return "PASS  four building floors are 960x540 and the side-view lift is 480x540, all matched to art on disk";
         }
 
         /// <summary>

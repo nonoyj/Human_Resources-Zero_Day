@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SIDE-VIEW 2D OFFICE -- true side cutaway (v130.74)
+"""SIDE-VIEW 2D OFFICE -- true side cutaway (v130.75 test candidate)
 
 Replaces flat front-wall rooms with platformer side-view.
 Floor at y=460 (FloorRow), ceiling beams above, back wall with windows,
@@ -116,34 +116,28 @@ def elevator_shaft(img, x):
     elif '_server' in getattr(img,'_name',''):
         rect(img,ex+26,ey-12,ex+44,ey-6,'danger')
 
-def npc_idle(img, x):
-    """Simple NPC -- suit silhouette matching walker but smaller/calm idle."""
-    nx=x; ny=FLOOR_Y-96
-    # head oval void
-    for dy in range(16):
-        for dx in range(16):
-            nx2=(dx-8)/8; ny2=(dy-8)/8
-            if nx2*nx2+ny2*ny2<=1:
-                put(img, nx+10+dx, ny+dy, 'void' if nx2*nx2+ny2*ny2>0.7 else 'void')
-    put(img,nx+6,ny+8,'skin_1') # ear
-    # neck/collar
-    rect(img,nx+14,ny+16,nx+20,ny+18,'skin_1')
-    rect(img,nx+10,ny+17,nx+24,ny+18,'paper')
-    # torso suit
-    rect(img,nx+6,ny+18,nx+26,ny+42,'steel_2')
-    rect(img,nx+6,ny+18,nx+26,ny+19,'steel_3')
-    rect(img,nx+14,ny+22,nx+16,ny+30,'paper') # shirt
-    # legs
-    rect(img,nx+9,ny+42,nx+16,ny+64,'wall_1')
-    rect(img,nx+17,ny+42,nx+24,ny+64,'wall_0')
-    put(img,nx+28,ny+32,'sky' if 'sky' in PAL else 'text') # lapel pin
+def fire_exit(img, x):
+    """The desk floor ends at a fire exit, not a lift that does not exist on this floor."""
+    top=FLOOR_Y-140
+    rect(img,x-2,top,x+70,FLOOR_Y,'panel')
+    frame(img,x-2,top,x+70,FLOOR_Y,'line')
+    rect(img,x,top+3,x+68,FLOOR_Y-2,'wood_1')
+    rect(img,x+5,top+8,x+63,FLOOR_Y-40,'panel2')
+    frame(img,x+5,top+8,x+63,FLOOR_Y-40,'line')
+    # panic bar and warm exit marker, both readable as hardware rather than a lift control
+    rect(img,x+18,FLOOR_Y-62,x+60,FLOOR_Y-57,'steel_3')
+    rect(img,x+18,FLOOR_Y-64,x+60,FLOOR_Y-63,'line')
+    rect(img,x+10,top-18,x+58,top-4,'panel')
+    frame(img,x+10,top-18,x+58,top-4,'line')
+    rect(img,x+15,top-14,x+53,top-8,'glow_red')
+
 
 def make_desk():
     img=base_room('wall_1')
     img._name='desk'
     for xd in (40, 260, 480, 680):
         desk_side(img,xd)
-    elevator_shaft(img,880)
+    fire_exit(img,880)
     img.save(os.path.join(OUT,'sweep_desk_960x540.png'))
     print("wrote desk 960x540")
 
@@ -162,9 +156,6 @@ def make_corridor():
         put(img,dx+40,FLOOR_Y-80,'linehi') # handle
         # room number
         rect(img,dx+12,FLOOR_Y-116,dx+40,FLOOR_Y-112,'void')
-    # NPCs in corridor
-    for xx in (200, 420, 620):
-        npc_idle(img,xx)
     elevator_shaft(img,880)
     # also stairs down at left
     # stairs icon -- simple zigzag
@@ -192,11 +183,50 @@ def make_database():
     for y in range(FLOOR_Y-170, FLOOR_Y-20,10):
         rect(img,708,y,812,y+6,'panel2')
     frame(img,700,FLOOR_Y-180,820,FLOOR_Y,'line')
-    npc_idle(img,300)
-    npc_idle(img,500)
     elevator_shaft(img,880)
     img.save(os.path.join(OUT,'sweep_database_960x540.png'))
     print("wrote database")
+
+def make_lift():
+    """A one-screen-wide elevator LANDING in side elevation, not the old front-on cab graphic."""
+    img=Image.new('RGBA',(480,540), PAL['wall_1']+(255,))
+    # ceiling and back wall, with a structural shaft running up beyond the crop
+    rect(img,0,0,479,24,'panel')
+    for x in range(0,480,80):
+        rect(img,x,24,x+10,34,'line')
+        rect(img,x,34,x+10,36,'panel2')
+    rect(img,0,36,479,FLOOR_Y-8,'panel2')
+    for x in (96,192,288):
+        rect(img,x,44,x+2,FLOOR_Y-10,'panel')
+        rect(img,x+4,44,x+5,FLOOR_Y-10,'line')
+    # far-right shaft opening and double-panel lift doors, seen edge-on in the room's side cutaway
+    rect(img,372,FLOOR_Y-140,468,FLOOR_Y-1,'panel')
+    frame(img,372,FLOOR_Y-140,468,FLOOR_Y-1,'line')
+    rect(img,378,FLOOR_Y-134,460,FLOOR_Y-3,'steel_1')
+    rect(img,418,FLOOR_Y-132,420,FLOOR_Y-4,'line')
+    rect(img,382,FLOOR_Y-130,414,FLOOR_Y-128,'steel_3')
+    rect(img,424,FLOOR_Y-130,456,FLOOR_Y-128,'steel_3')
+    # call plate and floor indicator sit on the wall beside the doors
+    rect(img,348,FLOOR_Y-92,364,FLOOR_Y-62,'panel')
+    frame(img,348,FLOOR_Y-92,364,FLOOR_Y-62,'line')
+    rect(img,353,FLOOR_Y-82,359,FLOOR_Y-74,'glow_amber')
+    rect(img,382,FLOOR_Y-158,430,FLOOR_Y-144,'void')
+    frame(img,382,FLOOR_Y-158,430,FLOOR_Y-144,'line')
+    rect(img,398,FLOOR_Y-154,414,FLOOR_Y-148,'glow_teal')
+    # stair landing is visible at the opposite end, matching the WalkState stairs anchor at x=28
+    for i in range(5):
+        sx=12+i*8; sy=FLOOR_Y-(i+1)*8
+        rect(img,sx,sy,sx+8,FLOOR_Y-i*8,'panel')
+        rect(img,sx,sy,sx+8,sy+1,'linehi')
+    # walkable floor: identical floor datum and finish as the four wide rooms
+    rect(img,0,FLOOR_Y,479,539,'floor_1')
+    rect(img,0,FLOOR_Y,479,FLOOR_Y+2,'line')
+    rect(img,0,FLOOR_Y+2,479,FLOOR_Y+3,'linehi')
+    for x in range(0,480,44): rect(img,x,FLOOR_Y+8,x,539,'floor_0')
+    rect(img,0,FLOOR_Y-6,479,FLOOR_Y-1,'panel')
+    rect(img,0,FLOOR_Y-1,479,FLOOR_Y,'line')
+    img.save(os.path.join(OUT,'sweep_lift_480x540.png'))
+    print("wrote lift 480x540")
 
 def make_server():
     img=base_room('panel2')
@@ -218,14 +248,13 @@ def make_server():
     rect(img,800,FLOOR_Y-30, 880, FLOOR_Y-2,'panel2')
     frame(img,800,FLOOR_Y-30,880,FLOOR_Y-2,'line')
     put(img,860,FLOOR_Y-20,'glow_red')
-    npc_idle(img,400)
     elevator_shaft(img,880)
     img.save(os.path.join(OUT,'sweep_server_960x540.png'))
     print("wrote server")
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    make_desk(); make_corridor(); make_database(); make_server()
-    print("side-view offices done, floor at", FLOOR_Y)
+    make_desk(); make_corridor(); make_database(); make_server(); make_lift()
+    print("side-view rooms done, floor at", FLOOR_Y)
     return 0
 if __name__=='__main__': raise SystemExit(main())

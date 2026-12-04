@@ -19,7 +19,7 @@ is:
 | **BLOCKED** | Waiting on you: a paste, a screenshot, or a decision. |
 | **NOT DECIDED** | Needs your choice before it can be scheduled. |
 
-**Last updated:** v130.74 -- 2026-11-25.
+**Last updated:** v130.75 -- A40 test candidate; Unity runtime review pending.
 
 ### THE DELIVERY RULES, changed 2026-12-01 (docs/97)
 
@@ -109,6 +109,14 @@ unterminated here-string.
 **Evidence:** `docs/SIDE-VIEW-ANATOMY-AUDIT.md`, `docs/SIDE-VIEW-WALKER-PREVIEW.png`, `tools/art/make_walker_side_final.py`; four frames sliced in the 138-sprite manifest. `Test-ArtPipeline.ps1`: ART PIPELINE OK; CompileCheck: 0 errors; CoreTests: ALL TESTS PASSED; `Test-Scripts.ps1`: All scripts healthy; `check_ascii.py`: PASS; `verify_fresh_clone.py`: clean clone of 423a9ec verifies.
 
 **Delivery note:** `orders/HANDOVER.ps1` is the required player launcher. A previous v130.74 archive label was produced while `RuntimeStateDump.BuildVersion` still read 130.73; this was corrected in commit 423a9ec before the final archive. The final SHA and Drive receipt are recorded below after upload.
+
+### v130.75 -- A40 FULL SIDE-VIEW WALK: TEST CANDIDATE ONLY
+
+The player confirmed they had applied **v130.73**, not v130.74. This round therefore has its own build identity: **v130.75**. It is a **temporary verification candidate**, not a final/release bundle.
+
+The four wide walk backgrounds (desk, corridor, database, server) were fully redrawn as 960x540 side-view rooms; the lift was redrawn at 480x540. The user-approved player render is 48x72 px (75% of the 64x96 source), and the approved starting interaction is **INSPECT DESK**. The shared floor datum is row 460. NPC drawing uses the 72 px drawn height, and the desk action surfaces the current walk page's first line.
+
+**Offline evidence only:** CoreTests reports 437 PASS lines and `ALL TESTS PASSED`; a movement-sampling gate confirms idle at spawn and animation only during movement or airtime. Six composer previews are at `proof/A40-sideview/`. Visual inspection found the caption band obscures most of the top ceiling beam in these previews. These are not Unity runtime checks. Starting interaction behavior, room/background loading, player and NPC floor contact, doors, and complete walk remain **unverified in Unity** pending the player's screenshots and logs. Do not call A40 done or ship a final bundle before reviewing that evidence.
 
 ### v130.73 -- TERRARIA PROPORTION, A JUMP, AND THE LIGHT HE HAS BEEN ASKING FOR
 

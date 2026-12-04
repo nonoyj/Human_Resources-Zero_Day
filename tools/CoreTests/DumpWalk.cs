@@ -5,7 +5,7 @@
 // calls SweepPageComposer, SweepPeople and SweepScript, the same three things SweepView calls at runtime, and
 // writes the buffer they produce. If this image is wrong, the game is wrong.
 //
-//   dotnet run --project tools/CoreTests -c Release -- --dump-walk <out.png> [floorKey] [camX]
+//   dotnet run --project tools/CoreTests -c Release -- --dump-walk <out.png> [floorKey] [camX] [walkerScalePercent]
 //
 // It is a gate-adjacent tool, not a gate: it prints what it did and exits non-zero if it could not draw.
 using System;
@@ -21,7 +21,6 @@ internal static class DumpWalk
     {
         string outPath = args.Length > 1 ? args[1] : "walk.png";
         string floorKey = args.Length > 2 ? args[2] : "corridor";
-        int camX = args.Length > 3 ? int.Parse(args[3]) : 240;
 
         // the glyph atlas the game draws copy with
         var glyphs = HRZeroDay.Tests.HelpPageTests.RealAtlas();
@@ -31,24 +30,43 @@ internal static class DumpWalk
         var voidCol = new Color32(11, 14, 19, 255);
         var lineCol = new Color32(43, 58, 77, 255);
 
-        // ---- the room, sampled through the camera, exactly as SweepView.ArtToRaster does
-        string artPath = Path.Combine("art", "kit", "sweep", "sweep_" + floorKey + "_960x540.png");
-        if (!File.Exists(artPath)) artPath = Path.Combine("art", "kit", "sweep", "sweep_" + floorKey + "_960x270.png");
-        if (!File.Exists(artPath)) artPath = Path.Combine("art", "kit", "sweep", "sweep_" + floorKey + "_480x270.png");
-        if (!File.Exists(artPath)) { Console.Error.WriteLine("no art at " + artPath); return 2; }
+        // ---- the place, the same building prefix and two-axis camera the live view uses
+        var allKeys = new List<string> { "desk", "corridor", "database", "server", "lift" };
+        int targetFloor = allKeys.IndexOf(floorKey);
+        if (targetFloor < 0) { Console.Error.WriteLine("unknown floor '" + floorKey + "'"); return 2; }
+        var keys = allKeys.GetRange(0, targetFloor + 1);
+        var walk = new WalkState();
+        var names = new List<string> { "JOSEFINA TAN", "MARLON REYES", "A. CRUZ", "D. LIM", "R. SANTOS", "K. UY" };
+        var machines = new List<bool> { false, true, false, false, true, false };
+        walk.Build(keys, targetFloor == 0 ? null : names, targetFloor == 0 ? null : machines);
+        for (int i = 0; i < targetFloor; i++) walk.Climb(1);
+        int requestedCamX = args.Length > 3 ? int.Parse(args[3]) : 0;
+        if (floorKey == "desk") walk.X = walk.Here.StartX;
+        else
+        {
+            int wantedX = requestedCamX + W / 2;
+            if (wantedX < walk.Here.MinX) wantedX = walk.Here.MinX;
+            if (wantedX > walk.Here.MaxX) wantedX = walk.Here.MaxX;
+            walk.X = wantedX;
+        }
+        int camX = walk.CameraX, camY = walk.CameraY;
+        string artName = floorKey == "lift" ? "sweep_lift_480x540.png" : "sweep_" + floorKey + "_960x540.png";
+        string artPath = Path.Combine("art", "kit", "sweep", artName);
+        if (!File.Exists(artPath)) { Console.Error.WriteLine("no side-view art at " + artPath); return 2; }
         var art = ReadPng(artPath);
         var room = new Color32[W * H];
         for (int i = 0; i < room.Length; i++) room[i] = voidCol;
         int maxCam = Math.Max(0, art.w - W);
         if (camX > maxCam) camX = maxCam;
-        int camY = 0;                                  // the vertical window; standing on the floor it is 0
+        int maxCamY = Math.Max(0, art.h - H);
+        if (camY > maxCamY) camY = maxCamY;
         for (int y = 0; y < Math.Min(art.h - camY, H); y++)
             for (int x = 0; x < Math.Min(art.w - camX, W); x++)
                 room[y * W + x] = art.px[((y + camY) * art.w) + x + camX];
 
         // ---- THE LIGHT AROUND THE PLAYER, applied to the room exactly as SweepView.LightTheRoom does
-        var rampUp = PlayerLight.SweepLadder;   // the rules' own ladder: one author, as orders/01 demands
-        int feetX = W / 2, feetRow = WalkState.FloorRow;
+        var rampUp = PlayerLight.SweepLadder;
+        int feetX = walk.ScreenX, feetRow = walk.ScreenFeetRow;
         int litPixels = 0;
         for (int y = Math.Max(0, feetRow - PlayerLight.RadiusY); y <= Math.Min(H - 1, feetRow + PlayerLight.RadiusDown); y++)
             for (int x = Math.Max(0, feetX - PlayerLight.RadiusX); x <= Math.Min(W - 1, feetX + PlayerLight.RadiusX); x++)
@@ -64,13 +82,7 @@ internal static class DumpWalk
             }
         Console.WriteLine("light: " + litPixels + " px lifted, ladder " + rampUp.Count + " steps");
 
-        // ---- the floor the rules would build, and the people on it
-        var keys = new List<string> { "desk", floorKey };
-        var walk = new WalkState();
-        walk.Build(keys,
-                   new List<string> { "JOSEFINA TAN", "MARLON REYES", "A. CRUZ", "D. LIM", "R. SANTOS", "K. UY" },
-                   new List<bool> { false, true, false, false, true, false });
-        walk.Climb(1);
+        // ---- the people layer contains only roster members; architecture lives in the side-view room art
         int drawn = SweepPeople.Draw(room, W, H, walk.Here, camX,
                                      new Color32(169, 199, 228, 255), new Color32(43, 58, 77, 255),
                                      new Color32(255, 209, 102, 255), voidCol);
@@ -96,12 +108,36 @@ internal static class DumpWalk
         var page = SweepPageComposer.Compose(room, W, H, bandLines, bandColours, null,
                                              SweepScript.StripTop, glyphs, voidCol, lineCol);
         string verb = walk.InReach != null ? walk.InReach.Verb : null;
-        var rows = SweepScript.StripRows(SweepScript.KeyLine(1, 4, verb), SweepScript.HintLine());
+        var rows = SweepScript.StripRows(SweepScript.KeyLine(walk.Floor + 1, walk.FloorCount, verb), SweepScript.HintLine());
         SweepPageComposer.ComposeStrip(page, W, H, rows, glyphs, voidCol, lineCol, SweepScript.StripTop);
 
+        // The SpriteRenderer sits over the composed room page. Read frame 0 from the exact Resources path the
+        // runtime requests; the optional percent only reproduces the earlier size comparison. Keep feet planted.
+        string walkerPath = Path.Combine("unity", "Assets", "Resources",
+                                         SweepView.WalkerFrameResourcePath(0) + ".png");
+        if (!File.Exists(walkerPath)) { Console.Error.WriteLine("no extracted runtime walker frame at " + walkerPath); return 2; }
+        var player = ReadPng(walkerPath);
+        if (player.w != WalkState.WalkerW || player.h != WalkState.WalkerH)
+        { Console.Error.WriteLine("runtime walker frame is " + player.w + "x" + player.h + ", expected " + WalkState.WalkerW + "x" + WalkState.WalkerH); return 2; }
+        int walkerScale = args.Length > 4 ? int.Parse(args[4]) : (int)(WalkState.WalkerScale * 100);
+        if (walkerScale < 25 || walkerScale > 200) { Console.Error.WriteLine("walker scale must be 25..200 percent"); return 2; }
+        int renderW = Math.Max(1, WalkState.WalkerW * walkerScale / 100);
+        int renderH = Math.Max(1, WalkState.WalkerH * walkerScale / 100);
+        int playerLeft = walk.ScreenX - renderW / 2;
+        int playerTop = walk.ScreenFeetRow - renderH;
+        for (int sy = 0; sy < renderH; sy++)
+            for (int sx = 0; sx < renderW; sx++)
+            {
+                int dx = playerLeft + sx, dy = playerTop + sy;
+                if (dx < 0 || dx >= W || dy < 0 || dy >= H) continue;
+                var c = player.px[(sy * player.h / renderH) * player.w + (sx * player.w / renderW)];
+                if (c.a != 0) page[dy * W + dx] = c;
+            }
+
         WritePng(outPath, page, W, H);
-        Console.WriteLine("wrote " + outPath + "  floor=" + floorKey + "  camX=" + camX + "/" + maxCam +
-                          "  people drawn=" + drawn + "  verb=" + (verb ?? "(nothing in reach)"));
+        Console.WriteLine("wrote " + outPath + "  floor=" + floorKey + "  camera=" + camX + "," + camY +
+                          "  people drawn=" + drawn + "  walker=" + renderW + "x" + renderH + " (" + walkerScale + "%)" +
+                          "  verb=" + (verb ?? "(nothing in reach)"));
         return 0;
     }
 

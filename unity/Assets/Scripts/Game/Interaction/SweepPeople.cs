@@ -11,11 +11,11 @@
 //     steps from a person, could press ACTION on the space that person occupied, and read a sentence about
 //     somebody who was not on the screen. A place you can talk to is a place you can see.
 //
-//     So this paints the anchors the RULES already placed. It decides no position and no name: it reads
-//     `WalkFloor.Anchors` and draws each one where the rule put it, at the same 4x scale as the walker, on the same
-//     floor row. One silhouette and one palette, because a person and the player are the same kind of thing in a
-//     side-on room, and the whole style promise of the sweep is flat two-tone masses with a 1 px edge.
+//     It paints roster-owned people only. Doors, stairs, the lift and the desk are already part of the side-view
+//     background; drawing them again as generic overlays hid the art and could invent locations. Every person is
+//     anchored by the rules at the 72 px drawn height and the measured side-view floor row.
 
+using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Rules;
 using UnityEngine;
@@ -25,8 +25,8 @@ namespace HRZeroDay.Game.Interaction
     public static class SweepPeople
     {
         /// <summary>
-        /// Draws every anchor on the floor, in room coordinates MINUS the camera, onto a top-down page raster.
-        /// Returns the number of anchors drawn so a gate can prove the floor is not empty.
+        /// Draws the roster-owned people on the floor, in room coordinates MINUS the camera, onto the page raster.
+        /// Structural anchors (desk, exit, stairs, lift) are already drawn in the background and are not repeated.
         ///
         /// `camX` is the camera's window origin: an anchor at room x 700 is drawn at screen x 700 - camX, and an
         /// anchor outside the window is skipped rather than clamped, because a person clamped to the screen edge
@@ -44,47 +44,37 @@ namespace HRZeroDay.Game.Interaction
             for (int i = 0; i < floor.Anchors.Count; i++)
             {
                 var a = floor.Anchors[i];
+                if (a.Kind != WalkAnchorKind.Person) continue;
                 int sx = a.X - camX;
-                // the figure is 24 px wide at 4x, like the player; keep it fully on screen or do not draw it
+                // Keep figures fully in frame rather than clamping them to the wall.
                 if (sx < -12 || sx > w + 12) continue;
-                switch (a.Kind)
-                {
-                    case WalkAnchorKind.Person: Figure(buf, w, h, sx, floorRow, ink, dim, a.IsMachine, warm, cold); break;
-                    case WalkAnchorKind.Lift:   Doorway(buf, w, h, sx, floorRow, warm, 88, 8); break;
-                    case WalkAnchorKind.Stairs: Stairs(buf, w, h, sx, floorRow, dim); break;
-                    case WalkAnchorKind.Door:   Doorway(buf, w, h, sx, floorRow, cold, 74, 20); break;
-                }
+                Figure(buf, w, h, sx, floorRow, ink, dim, a.IsMachine, warm, cold);
                 drawn++;
             }
             return drawn;
         }
 
         /// <summary>
-        /// A PERSON: 24x60 at 4x -- shorter than the player on purpose (the player is 96 px because their feet and
-        /// their head both matter to the one animation the walk has). A machine standing where a person should be
-        /// is drawn in the warm colour with a flat top, because the walk's WATCH verb exists so that walking into
-        /// somebody is a second chance to NOTICE -- never a label that gives the answer away for free.
+        /// A PERSON: a procedural side-view silhouette at the player's 72 px drawn height. A machine standing
+        /// where a person should be uses the warm eye strip, so walking into somebody is a second chance to NOTICE,
+        /// never a label that gives the answer away for free.
         /// </summary>
         private static void Figure(Color32[] buf, int w, int h, int cx, int floorRow,
                                    Color32 ink, Color32 dim, bool machine, Color32 warm, Color32 cold)
         {
-            // THE SAME HEIGHT AS THE PLAYER, BECAUSE THEY ARE THE SAME KIND OF THING (v130.72). The first draft
-            // of this drew people 60 px tall next to a 96 px player -- which is the "mini character" fault he
-            // reported, just aimed at somebody else. Every number below is a FRACTION of the walker's own drawn
-            // height, so changing WalkerScale moves the whole cast together and cannot drift apart again:
-            //     head ~ 1/7.5 of total height, visible neck, jacket to hip, jointed legs and shoes.
-            int H = WalkState.WalkerDrawH;                 // 96 px, shared with the player
-            // Anatomical ledger, scaled from the researched 96px figure. Includes 1px top margin:
-            // head 13 + neck 2 + jacket 30 + belt 2 + upper leg 23 + knee 1 + lower leg 20 + shoe 4 + margin 1 = 96.
-            int topPad = H / 96;
-            int headH = H * 13 / 96;                       // ~ 1/7.4, nearest pixel to 96/7.5
-            int neckH = H * 2 / 96;                        // visible neck between head and collar
-            int bodyH = H * 30 / 96;                       // ~ 2.3 head-units; shoulder-to-hip jacket
-            int beltH = H * 2 / 96;
-            int upperH = H * 23 / 96;                      // ~1.8 head units to knee
-            int kneeH = H * 1 / 96;
+            // Use the player's drawn height and keep the proportional anatomy continuous at the 72 px choice.
+            // Independent integer truncation used to leave 4 px of empty space above the feet. Allocate the
+            // rounded head/neck/belt/knee first, then let the jacket take the exact remainder to floor contact.
+            int H = WalkState.WalkerDrawH;
+            int topPad = 0;
+            int headH = (H * 13 + 48) / 96;
+            int neckH = Math.Max(1, (H * 2 + 48) / 96);
+            int beltH = Math.Max(1, (H * 2 + 48) / 96);
+            int upperH = H * 23 / 96;
+            int kneeH = Math.Max(1, H / 96);
             int lowerH = H * 20 / 96;
             int shoeH = H * 4 / 96;
+            int bodyH = H - topPad - headH - neckH - beltH - upperH - kneeH - lowerH - shoeH;
             int bodyW = H * 24 / 96;                       // readable suit, flat shoulder, slight waist taper
             int legW = H * 9 / 96;                         // straight trousers, no skinny taper
             int headW = H * 11 / 96;                       // head width close to side-profile pixel art
@@ -144,28 +134,6 @@ namespace HRZeroDay.Game.Interaction
             Fill(buf, w, h, cx - bodyW / 2 - 4, floorRow - 1, bodyW + 8, 1, cold);
         }
 
-        /// <summary>
-        /// A LIFT OR A FIRE DOOR: a lit doorway, drawn at the anchor rather than relying on the room's own art to
-        /// happen to have one there. The room art is scenery; an anchor is a thing you can press ACTION on, and it
-        /// must be visible wherever the rules choose to put it.
-        /// </summary>
-        private static void Doorway(Color32[] buf, int w, int h, int cx, int floorRow, Color32 light, int tall, int wide)
-        {
-            int half = wide / 2;
-            // the frame
-            Fill(buf, w, h, cx - half - 1, floorRow - tall - 1, wide + 2, tall + 1, light);
-            // the opening: darker than the frame, so the frame reads as an edge and not as a slab
-            Fill(buf, w, h, cx - half, floorRow - tall, wide, tall - 1, Darken(light, 0.55f));
-        }
-
-        /// <summary>The way down: three steps, each one a solid block. Nothing subtle -- it is a landmark.</summary>
-        private static void Stairs(Color32[] buf, int w, int h, int cx, int floorRow, Color32 ink)
-        {
-            int s = 4;
-            for (int i = 0; i < 4; i++)
-                Fill(buf, w, h, cx - 6 * s + i * 2 * s, floorRow - (i + 1) * s, 14 * s - i * 2 * s, s, ink);
-        }
-
         private static void Fill(Color32[] buf, int w, int h, int x, int y, int cw, int ch, Color32 c)
         {
             for (int yy = y; yy < y + ch; yy++)
@@ -178,12 +146,6 @@ namespace HRZeroDay.Game.Interaction
                     buf[row + xx] = c;
                 }
             }
-        }
-
-        /// <summary>One flat step darker, the only shading this style allows: two tones per mass.</summary>
-        private static Color32 Darken(Color32 c, float k)
-        {
-            return new Color32((byte)(c.r * k), (byte)(c.g * k), (byte)(c.b * k), c.a);
         }
     }
 }

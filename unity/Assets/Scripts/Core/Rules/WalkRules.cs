@@ -28,6 +28,7 @@ namespace HRZeroDay.Core.Rules
     public enum WalkAnchorKind
     {
         Person,     // somebody to talk to: a real employee, or one of the machines wearing a face
+        Desk,       // inspect your own workstation at the start; the room art paints it
         Lift,       // the elevation: stands at the right end of every floor but your own
         Stairs,     // the way back down, from any floor that is not the ground
         Door        // the fire door out: the only way to end the walk without the lift
@@ -58,6 +59,7 @@ namespace HRZeroDay.Core.Rules
                 switch (Kind)
                 {
                     case WalkAnchorKind.Person: return IsMachine ? "WATCH" : "TALK";
+                    case WalkAnchorKind.Desk: return "INSPECT DESK";
                     case WalkAnchorKind.Lift: return "TAKE THE LIFT";
                     case WalkAnchorKind.Stairs: return "GO DOWN";
                     default: return "OUT THE FIRE DOOR";
@@ -77,12 +79,12 @@ namespace HRZeroDay.Core.Rules
         /// This is the number that was missing, and its absence is why he said the walk "has a character on the
         /// screen" instead of a camera: every room was 480 px and the screen is 480 px, so a whole floor fitted
         /// and a camera had nothing to travel over. The floors are 960 now -- two screens -- and the screen is a
-        /// WINDOW into them. The lift is the one exception and it is 480 on purpose: a lift car IS one screen,
-        /// and pretending otherwise would be a corridor painted to look like a lift.
+        /// WINDOW into them. The lift is the one exception in width: 480 px across, but it still uses the same
+        /// 540 px side-view height and floor datum so the player can stand on the same floor row.
         /// </summary>
         public int RoomW = 480;   // one screen by default; the wide floors set 960 in Build()
-        /// <summary>The room's height in pixels (v130.73). The lift car is 270 -- one screen, no sky.</summary>
-        public int RoomH = 270;
+        /// <summary>The room's height in pixels. Walkable side-view rooms share the 540 px height.</summary>
+        public int RoomH = 540;
         public int StartX;
         public int MinX, MaxX;               // the walkable span: the wall to the wall, measured in the art
         public readonly List<WalkAnchor> Anchors = new List<WalkAnchor>();
@@ -111,21 +113,18 @@ namespace HRZeroDay.Core.Rules
     public sealed class WalkState
     {
         /// <summary>
-        /// THE FLOOR LINE: 217 (v130.71, corrected). Every side-view room's floor is at canvas row 460 (side cutaway), was 217 front-view; v130.70 used 226, which was the row where the band had already started, so the walker
-        /// stood 9 px INTO the floor rather than on it. The measure: rows 217..269 carry one flat value (40.3 luma)
-        /// in all five rooms, and nothing above 217 is floor.
+        /// THE FLOOR LINE: every fully reworked side-view room meets the floor at canvas row 460. This replaces
+        /// the old 217/226 front-view row; the actor's drawn 72 px height places its feet exactly on that line.
         /// </summary>
         public const int FloorRow = 460;          // side-view: floor near bottom of 540h room (was 217 top-third front-view)
         /// <summary>
-        /// THE WALKER IS DRAWN AT 4x (v130.71). He said it plainly: "there is a very small person on the text above
-        /// which moves left and right ... a mini character which does not match the screen art". He is right, and
-        /// the render says why: 16x24 against a 190 px door is a mouse in a corridor built for people. Against the
-        /// art: 4x makes the walker 64x96, hip-height against a 190 px door and head-and-shoulders over the 44 px
-        /// desk slab on his own floor. 3x reads as a child and 5x fills the corridor. Measured, then chosen.
+        /// WALKER SPRITE SOURCE IS 64x96; draw at 75% after the player's scale comparison. The art/camera crop
+        /// is 1:1, so this explicitly yields a 48x72 room-pixel figure. Keep source dimensions for sprite slicing
+        /// and use draw dimensions for feet placement and room-space sizing.
         /// </summary>
-        public const int WalkerScale = 4;
-        public const int WalkerW = 16, WalkerH = 24;
-        public const int WalkerDrawW = WalkerW * WalkerScale, WalkerDrawH = WalkerH * WalkerScale;
+        public const float WalkerScale = 0.75f;
+        public const int WalkerW = 64, WalkerH = 96;
+        public const int WalkerDrawW = (int)(WalkerW * WalkerScale), WalkerDrawH = (int)(WalkerH * WalkerScale);
         /// <summary>How far one press moves the walker. 12 px is one and a half of the walker's own widths.</summary>
         public const int StepPx = 12;
 
@@ -167,7 +166,7 @@ namespace HRZeroDay.Core.Rules
         // ---- TERRARIA MOVEMENT (v130.73). His instruction, in his words: *"we should op for terraria style walk
         // instead and change the art used to suit what our needs want"*. Terraria's feel is three things and no
         // more: you accelerate rather than teleport, gravity is constant, and the jump is a fixed impulse you can
-        // steer. Numbers below are in canvas px and px/s, chosen against the art: a 96 px walker should clear its
+        // steer. Numbers below are in canvas px and px/s, chosen against the art: a 72 px drawn walker should clear its
         // own height with a little to spare, and the corridor's 44 px chairs are the smallest ledge a jump must
         // not get stuck on.
         public const float WalkSpeed = 96f;        // px/s while a direction is held (1.5 walker-widths a second)
@@ -202,7 +201,7 @@ namespace HRZeroDay.Core.Rules
             }
         }
 
-        /// <summary>How far the window CAN travel up and down on this floor: 0 on the lift, 270 on a 960x540 room.</summary>
+        /// <summary>How far the window can travel vertically: 270 px on every 540 px side-view room.</summary>
         public int CameraTravelY { get { var f = Here; return f == null ? 0 : Math.Max(0, f.RoomH - ScreenH); } }
 
         /// <summary>The walker's feet as the player sees them, after the camera took its window.</summary>
@@ -345,15 +344,15 @@ namespace HRZeroDay.Core.Rules
                 // fails on art that is very much in use. A literal cannot be misread.
                 switch (key)
                 {
-                    // TERRARIA PROPORTION (v130.73): 960x540, drawn at the same pixel density as the art he
-                    // approved -- the ROOM got bigger, the player did not. The lift car stays 480x270: a car is
-                    // one screen, and it is the one room with no sky above it.
+                    // SIDE-VIEW ROOMS (v130.75): 960x540 in the building, with a 480x540 lift shaft/cutaway.
+                    // The lift stays one screen wide; it shares the 540 px height and row-460 floor so the same
+                    // actor, gravity, and vertical camera work there without a special off-room coordinate.
                     case "desk":
-                        f.RoomW = 960; f.RoomH = 540; f.MinX = 24; f.MaxX = 936; f.StartX = 40;
+                        f.RoomW = 960; f.RoomH = 540; f.MinX = 24; f.MaxX = 936; f.StartX = 160;
                         f.BackgroundKey = "sweep/sweep_desk_960x540"; break;
                     case "lift":
-                        f.RoomW = 480; f.RoomH = 270; f.MinX = 20; f.MaxX = 460; f.StartX = 28;
-                        f.BackgroundKey = "sweep/sweep_lift_480x270"; break;
+                        f.RoomW = 480; f.RoomH = 540; f.MinX = 20; f.MaxX = 460; f.StartX = 28;
+                        f.BackgroundKey = "sweep/sweep_lift_480x540"; break;
                     case "corridor":
                         f.RoomW = 960; f.RoomH = 540; f.MinX = 20; f.MaxX = 940; f.StartX = 32;
                         f.BackgroundKey = "sweep/sweep_corridor_960x540"; break;
@@ -392,6 +391,12 @@ namespace HRZeroDay.Core.Rules
                 var f = _floors[i];
                 if (i == 0)
                 {
+                    // THE START IS BESIDE THE WORKSTATION, NOT INSIDE IT (v130.75). In the side-view art the
+                    // first desk spans x=40..126. The player stands at x=160 with a 48x72 drawn sprite; the desk
+                    // anchor is 36 px from the player centre and the 12 px visual gap keeps the two silhouettes clear.
+                    var desk = new WalkAnchor(WalkAnchorKind.Desk, 124, "YOUR DESK");
+                    desk.Reach = 40;
+                    f.Anchors.Add(desk);
                     f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Door, f.MaxX - 6, "FIRE DOOR"));
                 }
                 else
@@ -464,6 +469,9 @@ namespace HRZeroDay.Core.Rules
                 case WalkAnchorKind.Person:
                     result = a.IsMachine ? "YOU WATCH " + a.Name + " FOR A WHILE. NOTHING IT DOES COMES IN A PAIR." 
                                          : a.Name + " SAYS THEY ARE FINE. THEY MEAN IT.";
+                    break;
+                case WalkAnchorKind.Desk:
+                    result = a.Name;
                     break;
                 case WalkAnchorKind.Lift:
                 case WalkAnchorKind.Stairs:
