@@ -6,6 +6,13 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
+## 2026-11-25 (workspace cleanup + v130.76 test handover)
+
+- **"Clean up workspace"** -> upload the current v130.76 test candidate, read-me and gate log to the project Drive folder; remove the superseded v130.75 bundle, temporary logs/read-me, user screenshots after reading, generated build outputs, and local SDK leftovers. Preserve source-controlled project assets, the reusable `proof/dumpmail` source (read and confirmed it is not a one-off probe), and the excluded `.cache/hr0d-tools` toolchain cache.
+- **"Check must read files"** -> read the actual standing orders, asked-for list, current handover, relevant ledger, hygiene rules and scratch-file contents before cleanup.
+- **"Send powershell command, you have not been consistent with your reply structure"** -> use the four required headings and the three-line status box; provide the exact `HANDOVER.ps1` commands, read-only check first, then apply.
+- v130.76 Drive receipt: bundle `1Vv7BAYdTFfLaAH287aG81pwFqvcaFap-` (41,624,723 bytes; SHA-256 `de86de23ec9ee7a870ea965005f73cbdd83bb5756ef679dc6ebe0e3cd4263d1b`); agent gate log `1DOFdLdQM1e3ubBsjKZx-nshfhvQz-lc-`; player read-me `14n-xGPRqZMmYanwWPs4ZSxsqDAuzVYWF`. Superseded Drive bundle v130.74 moved to trash. Unity runtime verification remains pending.
+
 ## 2026-11-25 (BUG-257: v130.75 Unity failure)
 
 - **"Check must read files"** -> reread the relevant workflow/checklist and project files before each response.
