@@ -17,6 +17,8 @@ OUT=os.path.join(os.path.dirname(__file__), '..','..','art','kit','sweep')
 W,H=960,540
 FLOOR_Y=460
 CEIL_Y=24
+DATABASE_RACK_HEIGHT=110
+SERVER_ROOM_RACK_HEIGHT=110
 
 def put(img,x,y,k):
     if 0<=x<img.width and 0<=y<img.height and k in PAL: img.load()[x,y]=PAL[k]+(255,)
@@ -189,7 +191,7 @@ def paper_stack(img, x, ybase=FLOOR_Y-58, sheets=7):
 def storage_box(img, x, ybase=FLOOR_Y):
     """Cardboard records carton with folded flaps, a hand-hole and a legible archive label."""
     y=ybase-38
-    rect(img,x,y,x+44,ybase-2,'wood_1'); frame(img,x,y,x+44,ybase-2,'wood_3')
+    rect(img,x,y,x+44,ybase-1,'wood_1'); frame(img,x,y,x+44,ybase-1,'wood_3')
     top_edge_glints(img,x+2,y+1,40,'wood_4')
     rect(img,x+3,y+3,x+21,y+9,'wood_2'); rect(img,x+23,y+3,x+41,y+9,'wood_2')
     rect(img,x+15,y+13,x+29,y+18,'paper_2')
@@ -198,13 +200,13 @@ def storage_box(img, x, ybase=FLOOR_Y):
 
 
 def server_rack(img, x, ytop=FLOOR_Y-214, width=82, rear=False):
-    """Rack cabinet with perforated doors, U labels and cooling hardware; front/rear faces alternate by aisle."""
-    rect(img,x,ytop,x+width, FLOOR_Y-2,'steel_0'); frame(img,x,ytop,x+width,FLOOR_Y-2,'line')
-    rect(img,x+4,ytop+4,x+width-4,FLOOR_Y-6,'steel_1')
+    """Rack cabinet with a floor-contact base; front/rear faces alternate by aisle."""
+    rect(img,x,ytop,x+width,FLOOR_Y-1,'steel_0'); frame(img,x,ytop,x+width,FLOOR_Y-1,'line')
+    rect(img,x+4,ytop+4,x+width-4,FLOOR_Y-5,'steel_1')
     # vertical rack rails and numbered rack units
-    rect(img,x+8,ytop+7,x+10,FLOOR_Y-8,'steel_3')
-    rect(img,x+width-10,ytop+7,x+width-8,FLOOR_Y-8,'steel_3')
-    for y in range(ytop+10,FLOOR_Y-20,20):
+    rect(img,x+8,ytop+7,x+10,FLOOR_Y-7,'steel_3')
+    rect(img,x+width-10,ytop+7,x+width-8,FLOOR_Y-7,'steel_3')
+    for y in range(ytop+10,FLOOR_Y-18,20):
         rect(img,x+12,y,x+width-12,y+13,'panel2')
         if rear:
             # rear exhaust: paired fan grilles, not glowing front-facing drive LEDs
@@ -223,7 +225,7 @@ def server_rack(img, x, ytop=FLOOR_Y-214, width=82, rear=False):
     # top exhaust/air intake cap and toe kick
     rect(img,x-2,ytop-4,x+width+2,ytop+2,'steel_2')
     top_edge_glints(img,x+2,ytop-4,width-4,'steel_3')
-    rect(img,x+2,FLOOR_Y-8,x+width-2,FLOOR_Y-3,'steel_2')
+    rect(img,x+2,FLOOR_Y-8,x+width-2,FLOOR_Y-1,'steel_2')
 
 
 def cable_tray(img, x0, x1, y):
@@ -231,6 +233,24 @@ def cable_tray(img, x0, x1, y):
     rect(img,x0,y,x1,y+3,'steel_0'); rect(img,x0,y+3,x1,y+4,'steel_3')
     for x in range(x0+8,x1,18):
         put(img,x,y+1,'red_1'); put(img,x+1,y+1,'cyan_1')
+
+
+def cable_drop(img, x, y0, y1):
+    """A narrow service bundle links the overhead tray to a rack without spanning open floor."""
+    rect(img,x,y0,x+2,y1,'steel_0')
+    put(img,x,y0,'red_1'); put(img,x+1,y0,'cyan_1')
+
+
+def waiting_bench(img):
+    """Wall-side waiting bench with back supports and two legs planted on the floor datum."""
+    rect(img,426,FLOOR_Y-26,500,FLOOR_Y-19,'steel_1')
+    rect(img,430,FLOOR_Y-44,435,FLOOR_Y-26,'steel_2')
+    rect(img,491,FLOOR_Y-44,496,FLOOR_Y-26,'steel_2')
+    rect(img,430,FLOOR_Y-44,496,FLOOR_Y-40,'steel_1')
+    rect(img,430,FLOOR_Y-18,435,FLOOR_Y-1,'steel_2')
+    rect(img,491,FLOOR_Y-18,496,FLOOR_Y-1,'steel_2')
+    rect(img,429,FLOOR_Y-2,436,FLOOR_Y-1,'steel_3')
+    rect(img,490,FLOOR_Y-2,497,FLOOR_Y-1,'steel_3')
 
 
 def make_desk():
@@ -259,13 +279,11 @@ def make_corridor():
     # corridor: fewer desks, more doors along back wall
     for xd in (60, 700):
         desk_side(img,xd)
-    # Filing cabinets and a vacant waiting bench make this read as a lived-in office corridor, not a row of desks.
+    # Filing cabinets and a waiting bench make this read as a lived-in corridor, not a row of desks.
     filing_cabinet(img,132,width=44,height=100)
     filing_cabinet(img,612,width=52,height=116)
-    paper_stack(img,716,ybase=FLOOR_Y-58,sheets=6)
-    rect(img,426,FLOOR_Y-26,500,FLOOR_Y-19,'steel_1')
-    rect(img,430,FLOOR_Y-44,435,FLOOR_Y-26,'steel_2'); rect(img,491,FLOOR_Y-44,496,FLOOR_Y-26,'steel_2')
-    rect(img,430,FLOOR_Y-44,496,FLOOR_Y-40,'steel_1')
+    paper_stack(img,716,ybase=FLOOR_Y-56,sheets=6)  # base row meets the desk top at y=406
+    waiting_bench(img)
     # hallway doors -- side view doors set into back wall
     for dx in (180, 360, 540):
         rect(img,dx,FLOOR_Y-120,dx+52,FLOOR_Y,'panel2')
@@ -287,12 +305,14 @@ def make_database():
     img=base_room('panel2')
     img._name='database'
     # A records/data room: labeled cabinet drawers, paper archive cartons, and only a few actual compute racks.
-    server_rack(img,28,ytop=FLOOR_Y-196,width=76,rear=False)
-    server_rack(img,136,ytop=FLOOR_Y-196,width=76,rear=True)
-    server_rack(img,244,ytop=FLOOR_Y-196,width=76,rear=False)
+    rack_top=FLOOR_Y-DATABASE_RACK_HEIGHT
+    server_rack(img,28,ytop=rack_top,width=76,rear=False)
+    server_rack(img,136,ytop=rack_top,width=76,rear=True)
+    server_rack(img,244,ytop=rack_top,width=76,rear=False)
     filing_cabinet(img,370,width=54,height=132)
     filing_cabinet(img,436,width=54,height=132)
-    paper_stack(img,517,ybase=FLOOR_Y-42,sheets=10)
+    # This stack was suspended above the empty aisle. Sit it on the filing cabinet at x=436, top y=328.
+    paper_stack(img,448,ybase=FLOOR_Y-132-2,sheets=10)
     storage_box(img,572); storage_box(img,624); storage_box(img,672)
     # Open audit station: monitor, keyboard and a loose printout make the room's records purpose readable.
     rect(img,736,FLOOR_Y-78,840,FLOOR_Y-72,'wood_2')
@@ -302,7 +322,9 @@ def make_database():
     rect(img,760,FLOOR_Y-80,779,FLOOR_Y-77,'key_1')
     paper_stack(img,818,ybase=FLOOR_Y-80,sheets=4)
     elevator_shaft(img,880)
-    cable_tray(img,36,344,220)
+    cable_tray(img,36,344,270)
+    for x in (66,174,282):
+        cable_drop(img,x,275,rack_top-4)
     img.save(os.path.join(OUT,'sweep_database_960x540.png'))
     print("wrote database")
 
@@ -352,18 +374,25 @@ def make_lift():
 def make_server():
     img=base_room('panel2')
     img._name='server'
-    # Distinct hot/cold aisles: alternate the rack fronts and exhaust backs, with overhead cable containment.
-    for bx,rear in ((24,False),(124,True),(246,False),(346,True),(468,False),(568,True),(690,False)):
-        server_rack(img,bx,ytop=78,width=84,rear=rear)
+    # The live camera starts at y=258. At the runtime 0.75 scale, the 96px walker draws 72px tall.
+    # A 110px rack is 1.53x that actor in the crop, 46% shorter than the old 202 visible rows.
+    rack_top=FLOOR_Y-SERVER_ROOM_RACK_HEIGHT
+    # Distinct hot/cold aisles: alternate the rack fronts and exhaust backs.
+    rack_positions=((24,False),(124,True),(246,False),(346,True),(468,False),(568,True),(690,False))
+    for bx,rear in rack_positions:
+        server_rack(img,bx,ytop=rack_top,width=84,rear=rear)
     # Open failed rack, restrained red status only (no room-wide alarm wash).
-    server_rack(img,790,ytop=78,width=82,rear=False)
-    for y in range(88,FLOOR_Y-18,20):
+    server_rack(img,790,ytop=rack_top,width=82,rear=False)
+    for y in range(rack_top+10,FLOOR_Y-18,20):
         put(img,854,y+3,'danger'); put(img,854,y+7,'danger')
-    cable_tray(img,24,870,64)
-    # Retired chassis and a coil of cable on a low maintenance cart, kept at the far end of the aisle.
-    rect(img,796,FLOOR_Y-44,864,FLOOR_Y-22,'steel_1'); frame(img,796,FLOOR_Y-44,864,FLOOR_Y-22,'line')
-    rect(img,802,FLOOR_Y-40,858,FLOOR_Y-34,'steel_2')
-    rect(img,802,FLOOR_Y-22,808,FLOOR_Y-18,'steel_0'); rect(img,852,FLOOR_Y-22,858,FLOOR_Y-18,'steel_0')
+    # The tray runs just above the shorter racks; short drops visibly connect it to each cabinet.
+    cable_tray(img,24,870,284)
+    for bx,_rear in rack_positions+((790,False),):
+        cable_drop(img,bx+40,289,rack_top-4)
+    # Retired chassis and a coil of cable on a low maintenance cart. Its wheels now meet the floor line.
+    rect(img,796,FLOOR_Y-26,864,FLOOR_Y-4,'steel_1'); frame(img,796,FLOOR_Y-26,864,FLOOR_Y-4,'line')
+    rect(img,802,FLOOR_Y-22,858,FLOOR_Y-16,'steel_2')
+    rect(img,802,FLOOR_Y-4,808,FLOOR_Y-1,'steel_0'); rect(img,852,FLOOR_Y-4,858,FLOOR_Y-1,'steel_0')
     elevator_shaft(img,880)
     img.save(os.path.join(OUT,'sweep_server_960x540.png'))
     print("wrote server")

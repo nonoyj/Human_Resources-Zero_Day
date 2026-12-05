@@ -1,3 +1,12 @@
+# !!! STOP - READ THIS FIRST: BUNDLE + POWERSHELL COMMAND REQUIRED !!!
+## **FIRST RULE FOR EVERY DELIVERY: SEND THE VERSIONED ZIP, SHA-256, AND EXACT APPLY COMMAND.**
+
+Every source change intended for the player must be accompanied by the official versioned `HR-ZeroDay-bundle-vNNN.zip`, its SHA-256, and the exact PowerShell command to apply it to the **original** `C:\\Users\\User\\HR-ZeroDay` repo. Put the command in the visible response. Do not ask for a post-update screenshot before supplying the bundle/command. Label screenshots explicitly as **before update** or **after update**. Never create or use a separate Unity test project/copy. If the official builder cannot run, state why and do not claim a bundle exists or replace it with a hand-built zip.
+
+The user emphasized this in the latest message after receiving a request for screenshots without the expected v130.189 bundle/PowerShell command. Their five new images are the **before-update baseline**; do not ask them to recapture them.
+
+---
+
 # Standing orders
 
 **Read this before touching anything. It is not documentation -- it is the operating procedure.**
@@ -9,9 +18,15 @@ added here *first*, and only then acted on, so the same mistake cannot be made t
 
 Last updated: 2026-11-29 (v129 -- the folder exists and is walked).
 
+## New correction -- use the original Unity repo, no more test copies
+
+The user corrected the workflow: **"Again, why do we keep on using another unity test file. It's a waste of time. This is the last time we will use a test file. From now on do everything in the Unity from repo or our original unity file."** This supersedes the older instruction below that required a separate test copy. Work in the repository root (`C:\\Users\\User\\HR-ZeroDay`, Unity project `unity\\`) and do not create/apply to another test project or copy. The user has confirmed v130.188's sparse NPC behavior in Unity and supplied screenshots plus the handover output. Future Unity checks must use the original Unity project; never tell them to create another test copy.
+
+The same report asks for a visual object-placement audit and says **"Servers looks too tall"**. Check contact with the floor/desk and actual camera crop, not only full asset dimensions. Current source/art repair: shorten the server/database racks against the runtime-scaled walker (110px rack versus 72px drawn actor), plant the corridor waiting bench, put the database paper on a real support, and ground the maintenance-cart wheels. This is source/art evidence, not a new Unity runtime confirmation; the next install, if needed, targets the original repo only.
+
 ## New correction -- after-hours population density (2026-12-05)
 
-The user: *"Maybe lessen the amount of employees scattered around to make it look more creepy, only 1-2 per floor".* This was initially treated as a hard cap of two per upper floor, but the user then said it still looked overcrowded and selected **only one or two total across the entire walk**. The prototype is capped at two total, one per occupied floor; do not remove people from run data. The user's pose acceptance is task-specific silhouettes (checking a wall/window, working at servers, or huddling/surviving), not identical standing figures. Test and preview in a separate copy; do not modify `C:\\Users\\User\\HR-ZeroDay`.
+The user: *"Maybe lessen the amount of employees scattered around to make it look more creepy, only 1-2 per floor".* This was initially treated as a hard cap of two per upper floor, but the user then said it still looked overcrowded and selected **only one or two total across the entire walk**. The current source is capped at two total, one per occupied floor; do not remove people from run data. The user's pose acceptance is task-specific silhouettes (checking a wall/window, working at servers, or huddling/surviving), not identical standing figures. The user later explicitly rejected separate Unity test projects/copies: **all future work and Unity verification must use the original repository project at `C:\\Users\\User\\HR-ZeroDay\\unity`**. No separate test copy, bundle, or project is to be created.
 
 ---
 

@@ -117,7 +117,7 @@ def main() -> int:
     server_w, server_h, server_px = read_rgba(os.path.join(ROOT, "art", "kit", "sweep", "sweep_server_960x540.png"))
     actual_glints = ((desk_px[349 * desk_w + 211][:3], palette["steel_3"]),
                      (desk_px[423 * desk_w + 591][:3], palette["wood_4"]),
-                     (server_px[74 * server_w + 30][:3], palette["steel_3"]))
+                     (server_px[346 * server_w + 30][:3], palette["steel_3"]))
     if any(actual != expected for actual, expected in actual_glints):
         return fail("generated desk/server art lost its measured 1px metal/wood top-edge glints")
     if "WalkerTintAt(_place.X," in view:

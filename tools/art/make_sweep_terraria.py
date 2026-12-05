@@ -230,13 +230,9 @@ def server_960x540():
 
 
 def main():
-    print('sweep terraria floors 960x540 -> ' + os.path.normpath(OUT))
-    desk_960x540()
-    corridor_960x540()
-    database_960x540()
-    server_960x540()
-    print('the lift stays 480x270: a lift car IS one screen, and a car is the one room with no sky above it')
-    return 0
+    print('RETIRED: make_sweep_terraria.py can overwrite the live side-view assets.')
+    print('Use tools/art/make_sideview_office.py; it is the sole writer of the 960x540 room files.')
+    return 2
 
 
 if __name__ == '__main__':
