@@ -217,15 +217,15 @@ namespace HRZeroDay.Core.Rules
         // ---- THE DAY SUMMARY'S TRANSITION (v119.7, P5's last animation-feel item) ----------------------
         //
         // The day summary is an END-OF-DAY MOMENT, not a block that is simply there. The card list is built
-        // from the closed day and its receipts; this pure timeline makes each card fade in, hold long enough
-        // to read, and fade out before the next one. Its length is data-driven, so an added receipt does not
-        // disappear behind a hard-coded beat count and the player never has to press Continue to advance.
+        // from the closed day and its receipts; this pure timeline gives every card a full 2.0 seconds, including
+        // eased fade-in, reading hold, and fade-out before the next one. Its length is data-driven, so an added
+        // receipt does not disappear behind a hard-coded beat count and the player never has to press Continue.
         //
         // The arithmetic lives HERE, in Core, for one reason: the HUD must not own a timeline. A view that
         // decides when the next card appears is a view that can disagree with the copy. The rule is headless
         // and tested for all phases, boundaries, opacity range, and final automatic completion.
-        public const float SummaryFadeSeconds = 0.30f;
-        public const float SummaryHoldSeconds = 0.70f;
+        public const float SummaryFadeSeconds = 0.35f;
+        public const float SummaryHoldSeconds = 1.30f;
         public const float SummaryLineSeconds = SummaryFadeSeconds * 2f + SummaryHoldSeconds;
 
         /// <summary>Which summary card is active. Each card fades out before the next one starts.</summary>

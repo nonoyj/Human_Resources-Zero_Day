@@ -128,6 +128,8 @@ namespace HRZeroDay.Tests
         {
             int cards = 4;
             float line = RunLedger.SummaryLineSeconds;
+            True(Math.Abs(line - 2f) < 0.001f && RunLedger.SummaryDuration(cards) == 8f,
+                 "each summary card is not paced at two seconds (" + line + " s per card)");
             True(RunLedger.SummaryFadeSeconds > 0f && RunLedger.SummaryFadeSeconds < line,
                  "the summary fade duration is invalid");
             True(RunLedger.SummaryLineIndex(0f, cards) == 0, "the day-number card is missing at the start");
@@ -155,7 +157,7 @@ namespace HRZeroDay.Tests
                 True(RunLedger.SummaryLineIndex(at, cards) == i, "card " + i + " is skipped");
                 True(RunLedger.SummaryLineAlpha(at, cards) == 1f, "card " + i + " does not reach full opacity");
             }
-            return "PASS  day-summary cards fade in, hold, fade out in sequence, then auto-advance";
+            return "PASS  each day-summary card gets 2.0 seconds, fades in/holds/fades out, then auto-advances";
         }
 
         private static string CheckDaySummaryAutoAdvanceIsWired()

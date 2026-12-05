@@ -6871,3 +6871,11 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Fix:** use the repository's official `scripts/Build-Bundle.ps1`, which creates a fresh history bundle from the current branch. Extend `tools/check_bundle_shape.py` to fetch the embedded branch into a temporary bare repository and compare every manifest path and SHA-256 with that Git tree before delivery.
 - **Regression evidence:** the new gate passes the correctly-built bundle and prints the branch/commit/file count. A fixture that replaces only `history.bundle` with the stale b4b45f8 bundle is rejected even though all ZIP manifest hashes still pass: `history/project mismatch: project files do not match history tree`. `tools/check_apply_fresh_install.py` also passes. The user's original project is still awaiting reapply of the corrected bundle; the failed copy did not reach build or Unity verification.
 - **Prevention rule:** *a bundle is not deliverable because its ZIP and manifest agree; its embedded Git ref must describe those exact files, and only the official clean-tree builder may create release bundles.*
+
+## BUG-269 -- day-summary cards advanced before the player could read them comfortably
+
+- **Found:** in the user's original-project review after the v130.201 HANDOVER, with the explicit feedback: "the day summary is too fast, it should be 1-2 seconds long."
+- **Symptom:** each summary card used a 1.30-second timeline (0.30s fade-in + 0.70s hold + 0.30s fade-out), so the sequence moved on too quickly for the player.
+- **Fix (v130.202):** set each card to exactly 2.00 seconds: 0.35s fade-in, 1.30s fully visible hold, 0.35s fade-out. Preserve the centered text, opaque-black backscreen, day-number card, sequence order and automatic advance without Continue.
+- **Regression evidence:** `ArcTests.CheckTheSummaryArrivesInBeatsAndFinishes` asserts 2.00s per card and an 8.00s run for four cards, while retaining the fade-boundary and auto-advance checks. CoreTests pass; Release CompileCheck passes with 0 warnings and 0 errors. v130.202 original-project apply and Unity pacing review are pending.
+- **Prevention rule:** *a timed summary card must remain fully visible long enough to read; assert the per-card duration numerically and keep view transitions driven by the shared timeline.*
