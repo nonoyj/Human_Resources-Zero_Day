@@ -235,6 +235,9 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public int CameraOrigin { get { return CameraX; } }
 
+        /// <summary>At most two visible employees/machine-people per floor: sparse occupancy for the after-hours walk.</summary>
+        public const int MaxPeoplePerFloor = 2;
+
         /// <summary>How long a walked step takes to animate. Walking is the player's pace, not the game's clock.</summary>
         public const float StepSeconds = 0.09f;
 
@@ -318,9 +321,11 @@ namespace HRZeroDay.Core.Rules
         /// BUILD THE BUILDING. `floorKeys` is `Sweep.Floors(corruption)` -- the same prefix of the same list
         /// the pages are built from, so the walk can never offer a floor the damage does not reach.
         ///
-        /// `names` is the day's roster, in the order the player met them; a name is placed on a floor so the
-        /// building has somebody in it. `machines` marks which of those names hired a machine -- the walk's
-        /// WATCH verb exists so that walking into somebody is a second chance to notice, never a free answer.
+        /// `names` is the day's roster, in the order the player met them. Only one or two of those people are
+        /// placed on each inhabited floor, spread evenly from the front of the roster; the rest are not
+        /// assigned visible walk anchors tonight and remain in the run data. `machines` marks which visible names
+        /// hired a machine -- the walk's WATCH verb exists so that walking into somebody is a second chance to
+        /// notice, never a free answer.
         /// </summary>
         public void Build(IList<string> floorKeys, IList<string> names, IList<bool> machines)
         {
@@ -381,8 +386,8 @@ namespace HRZeroDay.Core.Rules
         /// <summary>
         /// WHAT IS STANDING WHERE. The lift is at the right end of every floor that is not your own; the fire
         /// door is at the right end of yours. The stairs back down sit at the LEFT end of every floor above
-        /// the ground. People are spread across the floors above your own, in the order you met them, never on
-        /// top of a lift or a door and never overlapping each other.
+        /// the ground. At most two roster figures are spread across each upper floor, one per floor before any
+        /// second person is added; anchors never overlap a lift or a door.
         /// </summary>
         private void BuildAnchors(IList<string> names, IList<bool> machines)
         {
@@ -410,34 +415,38 @@ namespace HRZeroDay.Core.Rules
             }
 
             if (names == null || names.Count == 0) return;
-            // people live on the floors above your own. If the building has only your floor there is nobody
-            // to meet, which is correct: a clean run walks its own empty office.
-            int inhabited = _floors.Count - 1;
-            if (inhabited <= 0) return;
+            // The player's own office is excluded. If there are no upper floors, the quiet office stays empty.
+            if (_floors.Count <= 1) return;
 
-            // Closing shift: only a couple of people remain in the public corridor. Any additional roster
-            // members are placed deeper in the building rather than crowding the hallway scene.
+            // Give each available upper floor one figure before adding a second anywhere. This keeps the building
+            // sparsely and evenly occupied even when only a few roster members remain after hours. Any remainder
+            // beyond two per floor stays in the roster/run data but is not drawn in the walk tonight.
             int taken = 0;
-            var corridor = _floors.Count > 1 ? _floors[1] : null;
-            if (corridor != null)
-                taken = AddPeople(corridor, names, machines, taken, Math.Min(2, names.Count));
-
-            for (int i = 2; i < _floors.Count && taken < names.Count; i++)
-            {
-                int floorsLeft = _floors.Count - i;
-                int slots = (names.Count - taken + floorsLeft - 1) / floorsLeft;
-                taken = AddPeople(_floors[i], names, machines, taken, slots);
-            }
+            for (int pass = 0; pass < MaxPeoplePerFloor && taken < names.Count; pass++)
+                for (int i = 1; i < _floors.Count && taken < names.Count; i++)
+                    taken = AddPeople(_floors[i], names, machines, taken, 1);
         }
 
         private static int AddPeople(WalkFloor floor, IList<string> names, IList<bool> machines, int taken, int slots)
         {
             if (floor == null || names == null) return taken;
+            int existing = 0;
+            for (int i = 0; i < floor.Anchors.Count; i++)
+                if (floor.Anchors[i].Kind == WalkAnchorKind.Person) existing++;
+            int count = Math.Min(Math.Min(slots, names.Count - taken), MaxPeoplePerFloor - existing);
+            if (count <= 0) return taken;
+
+            // Re-space already-placed figures when a second person arrives, so the two anchors do not stack at
+            // the single-person midpoint. Use the room's measured inner span and keep 40 px clear of each wall.
+            int total = existing + count;
             int lo = floor.MinX + 40, hi = floor.MaxX - 40;
-            int count = Math.Min(slots, names.Count - taken);
+            int position = 0;
+            for (int i = 0; i < floor.Anchors.Count; i++)
+                if (floor.Anchors[i].Kind == WalkAnchorKind.Person)
+                    floor.Anchors[i].X = total == 1 ? (lo + hi) / 2 : lo + (hi - lo) * position++ / (total - 1);
             for (int s = 0; s < count; s++)
             {
-                int x = count == 1 ? (lo + hi) / 2 : lo + (hi - lo) * s / (count - 1);
+                int x = total == 1 ? (lo + hi) / 2 : lo + (hi - lo) * position++ / (total - 1);
                 var a = new WalkAnchor(WalkAnchorKind.Person, x, names[taken]);
                 a.IsMachine = machines != null && taken < machines.Count && machines[taken];
                 floor.Anchors.Add(a);

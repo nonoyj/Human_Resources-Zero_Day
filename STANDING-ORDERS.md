@@ -9,6 +9,10 @@ added here *first*, and only then acted on, so the same mistake cannot be made t
 
 Last updated: 2026-11-29 (v129 -- the folder exists and is walked).
 
+## New correction -- after-hours population density (2026-12-05)
+
+The user: *"Maybe lessen the amount of employees scattered around to make it look more creepy, only 1-2 per floor".* Treat this as a hard cap of **two visible humanoid figures per upper floor**, with sparse spread (one on each available floor before a second), for the after-hours walk. Do not remove people from run data; only limit the visible walk anchors. The player's own office remains empty. Test in a separate Unity copy and do not modify `C:\\Users\\User\\HR-ZeroDay`.
+
 ---
 
 ## 0. The report format -- MANDATORY, every single delivery

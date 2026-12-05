@@ -31,6 +31,7 @@ namespace HRZeroDay.Tests
             r.Add(TheLiftIsAPlace());
             r.Add(TheLiftIsInReachOrItIsNot());
             r.Add(PeopleStandOnTheFloorsAboveYours());
+            r.Add(PeopleStaySparseAcrossTheBuilding());
             r.Add(NobodyStandsOnTheStairsOrTheLift());
             r.Add(TheWalkBuildsTheSameBuildingTheRulesDeal());
             r.Add(ThePlateDBusinessIsAD());
@@ -427,14 +428,50 @@ namespace HRZeroDay.Tests
                         found++;
                         True(i > 0, "somebody is standing in the player's own office: " + s.Floors[i].Anchors[j].Name);
                     }
-            True(found == 12, "12 people were placed and " + found + " are standing in the building");
+            int expected = (s.FloorCount - 1) * WalkState.MaxPeoplePerFloor;
+            True(found == expected,
+                 "the five-floor walk placed " + found + " people; the requested sparse cap allows " + expected);
             // and a one-floor walk has nobody in it, because a clean run is an empty office
             var clean = Build(1, 8);
             int inClean = 0;
             for (int j = 0; j < clean.Here.Anchors.Count; j++)
                 if (clean.Here.Anchors[j].Kind == WalkAnchorKind.Person) inClean++;
             True(inClean == 0, "a walk of your own floor alone has " + inClean + " stranger(s) in your office");
-            return "PASS  all 12 of the day's people are upstairs and none is in your office; a one-floor walk is empty";
+            return "PASS  the five-floor walk shows only 8 of 12 roster people (2 per upper floor); the player's own office stays empty";
+        }
+
+        private static string PeopleStaySparseAcrossTheBuilding()
+        {
+            for (int floors = 1; floors <= 5; floors++)
+                for (int roster = 0; roster <= 15; roster++)
+                {
+                    var s = Build(floors, roster);
+                    int total = 0, min = int.MaxValue, max = 0;
+                    for (int i = 0; i < s.Floors.Count; i++)
+                    {
+                        int onFloor = 0;
+                        for (int j = 0; j < s.Floors[i].Anchors.Count; j++)
+                            if (s.Floors[i].Anchors[j].Kind == WalkAnchorKind.Person) onFloor++;
+                        if (i == 0)
+                            True(onFloor == 0, "the player's own office has " + onFloor + " roaming employee(s)");
+                        else
+                        {
+                            True(onFloor <= WalkState.MaxPeoplePerFloor,
+                                 s.FloorKeys[i] + " has " + onFloor + " people; cap is " + WalkState.MaxPeoplePerFloor);
+                            if (roster >= floors - 1)
+                                True(onFloor >= 1, s.FloorKeys[i] + " is empty despite enough roster people to spread one per floor");
+                            if (onFloor < min) min = onFloor;
+                            if (onFloor > max) max = onFloor;
+                        }
+                        total += onFloor;
+                    }
+                    int capacity = (floors - 1) * WalkState.MaxPeoplePerFloor;
+                    True(total == Math.Min(roster, capacity),
+                         floors + " floors / " + roster + " roster members produced " + total + "; expected " + Math.Min(roster, capacity));
+                    if (floors > 1) True(max - min <= 1,
+                         floors + " floors / " + roster + " people were not evenly spread (range " + min + ".." + max + ")");
+                }
+            return "PASS  across 1-5 floors and 0-15 roster people, occupancy is evenly spread, 0 on the player's floor and at most 2 per upper floor";
         }
 
         private static string NobodyStandsOnTheStairsOrTheLift()
