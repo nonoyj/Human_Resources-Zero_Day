@@ -20,6 +20,7 @@ namespace HRZeroDay.Tests
             yield return Check("save_mid_day_keeps_day_counters", SaveMidDayKeepsDayCounters);
             yield return Check("save_refuses_newer_version", SaveRefusesNewerVersion);
             yield return Check("save_resume_keeps_tool_budget_day", SaveResumeKeepsToolBudgetDay);
+            yield return Check("save_resume_keeps_identity_investigation", SaveResumeKeepsIdentityInvestigation);
             yield return Check("save_overwrites_an_existing_save", SaveOverwritesAnExistingSave);
         }
 
@@ -153,6 +154,16 @@ namespace HRZeroDay.Tests
             var save = FreshSave(7);
             save.saveVersion = SaveData.CurrentVersion + 1;
             True(save.Migrate() == false, "a save from a newer build was accepted");
+        }
+
+        private static void SaveResumeKeepsIdentityInvestigation()
+        {
+            var save = FreshSave(197);
+            save.identityInvestigationStage = 1;
+            save.identityInvestigationLead = "BADGE AND CHAIR DISAGREE. CHECK OVERNIGHT RECORDS.";
+            var back = RoundTrip(save);
+            True(back.identityInvestigationStage == 1, "the unresolved identity case was lost on resume");
+            True(back.identityInvestigationLead == save.identityInvestigationLead, "the carried clue changed on resume");
         }
 
         private static void SaveResumeKeepsToolBudgetDay()

@@ -22,7 +22,7 @@ namespace HRZeroDay.Tests
             yield return CheckTheRatingOnlyFallsWhenItShould();
             yield return CheckTheBandsAreTheDecidedWords();
             yield return CheckTheDashboardAddsUp();
-            yield return CheckAlertsAreTheFourDecidedKinds();
+            yield return CheckAlertsAreTheDecidedKinds();
             yield return CheckCorrectCallsGiveSomethingBack();
             yield return CheckThePanelAlwaysAddsUp();
             yield return CheckThePanelNeverInventsAPart();
@@ -272,20 +272,18 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>Q3: exactly four alert kinds, each with a line, a cost and a severity.</summary>
-        private static string CheckAlertsAreTheFourDecidedKinds()
+        private static string CheckAlertsAreTheDecidedKinds()
         {
             var kinds = (AlertKind[])Enum.GetValues(typeof(AlertKind));
-            // v130.16: FIVE now. The fourth was CorruptionRose; the fifth is HumanContained (docs/20 section 6),
-            // and it is not a fifth flavour of the same news -- it is the only alert that is a mistake the
-            // player made WITH A TOOL, which is why it outranks every other kind. The count is asserted rather
-            // than derived so that adding a kind is a decision, not a side effect.
-            True(kinds.Length == 5, "there are " + kinds.Length + " alert kinds, not the five agreed");
+            // v130.196 adds two zero-delta identity-investigation notices. They are narrative receipts, not
+            // security-score events. The count is asserted so each new alert remains an explicit decision.
+            True(kinds.Length == 7, "there are " + kinds.Length + " alert kinds, not the seven agreed");
             foreach (var k in kinds)
             {
                 var a = SecurityRules.Alert(k, 3, "app_01");
                 True(!string.IsNullOrEmpty(a.Line), "alert " + k + " has no line to show");
                 True(a.Severity >= 1 && a.Severity <= 4, "alert " + k + " has severity " + a.Severity);
-                True(a.Delta < 0, "alert " + k + " does not cost the rating anything");
+                True(a.Delta <= 0, "alert " + k + " unexpectedly improves the rating");
                 True(a.Day == 3, "alert " + k + " lost its day");
                 // the line must be paintable with the 5x7 atlas: capitals, digits, plain punctuation
                 True(IntroScriptRulesRules_Paintable(a.Line), "alert " + k + " has unpaintable characters: " + a.Line);
@@ -301,7 +299,7 @@ namespace HRZeroDay.Tests
             True(SecurityRules.Alert(AlertKind.DoubleMismatch, 1, null).Severity
                  < SecurityRules.Alert(AlertKind.VerifiedLie, 1, null).Severity,
                  "an inference is as loud as a fact");
-            return "PASS  five alert kinds, all paintable, all costing points, fact louder than inference, a contained person loudest";
+            return "PASS  seven alert kinds, all paintable; investigation notices have zero delta and human containment remains loudest";
         }
 
         /// <summary>The helper the test needs to reuse the intro's paintability check without duplicating it.</summary>

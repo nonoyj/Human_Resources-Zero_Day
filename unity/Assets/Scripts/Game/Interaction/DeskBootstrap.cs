@@ -214,6 +214,9 @@ namespace HRZeroDay.Game.Interaction
 
             Session.ApplicantChanged += OnApplicantChanged;
             Session.BeginCurrent();            // the constructor fired before we subscribed
+            // A carried lead survives quit/resume. Rebuild its visible alert from the saved case state.
+            if (Save != null && HRZeroDay.Core.Rules.IdentityInvestigation.HasUnresolvedLead(Save.identityInvestigationStage))
+                RaiseAlert(SecurityRules.IdentityLeadAlert(Save.identityInvestigationLead, Session.Day));
         }
 
         private void Start()
@@ -567,6 +570,7 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>Called by SweepView when the last page clocks out.</summary>
         public void OnSweepFinished()
         {
+            AdvanceIdentityInvestigation();
             // THE WALK IS OVER, SO THE NIGHT MAY START (v130.21, BUG-100). This is the one place that knows the
             // day's receipt has been read, which is the condition HudRules.NightMayBegin states. If a night is
             // owed, it is raised HERE instead of on the frame the day closed, so the card and the walk are never
@@ -581,6 +585,39 @@ namespace HRZeroDay.Game.Interaction
             _showingDaySummary = true;
             _summaryElapsed = 0f;
             Hud.RefreshNow();          // the summary must appear with the walk's line on the first frame
+        }
+
+        /// <summary>
+        /// Carries one non-identifying lead into the newly-opened shift. A subsequent completed walk is the
+        /// corroborating investigation event; only then is the AI presence identified. No movement, TALK, or
+        /// WATCH state is changed here.
+        /// </summary>
+        private void AdvanceIdentityInvestigation()
+        {
+            if (Save == null || _sweepTraces == null || _sweepTraces.Count == 0) return;
+            SweepTrace evidence = null;
+            for (int i = 0; i < _sweepTraces.Count; i++)
+            {
+                var candidate = _sweepTraces[i];
+                if (HRZeroDay.Core.Rules.IdentityInvestigation.HasSubstantiveEvidence(candidate) &&
+                    (evidence == null || candidate.Severity > evidence.Severity)) evidence = candidate;
+            }
+            if (evidence == null) return;
+
+            int stage = Save.identityInvestigationStage;
+            int next = HRZeroDay.Core.Rules.IdentityInvestigation.StageAfterWalk(stage, true);
+            if (next == stage) return;
+            Save.identityInvestigationStage = next;
+            if (next == HRZeroDay.Core.Rules.IdentityInvestigation.LeadCarried)
+            {
+                Save.identityInvestigationLead = HRZeroDay.Core.Rules.IdentityInvestigation.LeadFor(evidence);
+                RaiseAlert(SecurityRules.IdentityLeadAlert(Save.identityInvestigationLead, Session == null ? 0 : Session.Day));
+            }
+            else if (next == HRZeroDay.Core.Rules.IdentityInvestigation.Corroborated)
+            {
+                RaiseAlert(SecurityRules.Alert(AlertKind.IdentityConfirmed, Session == null ? 0 : Session.Day, null));
+            }
+            PersistSave();
         }
 
         /// <summary>

@@ -50,6 +50,7 @@
     <Compile Include="HudTests.cs" />
     <Compile Include="DeskReadTests.cs" />
     <Compile Include="SecurityTests.cs" />
+    <Compile Include="IdentityInvestigationTests.cs" />
     <Compile Include="IntroTests.cs" />
     <Compile Include="../../unity/Assets/Scripts/Core/**/*.cs" />
     <!-- The interaction layer is pure C#: the headless runner compiles the same files Unity uses. -->

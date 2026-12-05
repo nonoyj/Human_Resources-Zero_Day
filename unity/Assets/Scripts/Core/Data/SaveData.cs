@@ -83,6 +83,11 @@ namespace HRZeroDay.Core.Data
         public int peopleContained;
         public int incidentCorruption;
 
+        // v130.196: the slow-burn identity investigation. 0 = none, 1 = prior-walk clue carried to next
+        // shift, 2 = a later investigation event has corroborated it. The lead text is non-identifying.
+        public int identityInvestigationStage;
+        public string identityInvestigationLead = "";
+
         public List<string> approvedIds = new List<string>();
         public List<string> rejectedIds = new List<string>();
         public List<string> pendingApplicantIds = new List<string>();

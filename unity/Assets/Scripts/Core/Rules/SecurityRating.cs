@@ -41,7 +41,11 @@ namespace HRZeroDay.Core.Rules
         /// v130.16 (docs/20 section 6): a REAL PERSON was contained. Deliberately the loudest kind, and the
         /// only one whose name is a mistake the player made with a tool rather than a decision about a file.
         /// </summary>
-        HumanContained
+        HumanContained,
+        /// <summary>A non-identifying follow-up lead carried from the previous after-hours walk.</summary>
+        IdentityLead,
+        /// <summary>A later investigation corroborated the lead and identifies an AI presence.</summary>
+        IdentityConfirmed
     }
 
     /// <summary>One alert: what happened, how much it cost the rating, and how loudly to say it.</summary>
@@ -208,6 +212,16 @@ namespace HRZeroDay.Core.Rules
         }
 
         // ---- alerts (Q3) --------------------------------------------------------------------------
+        public static SecurityAlert IdentityLeadAlert(string clueLine, int day)
+        {
+            return new SecurityAlert
+            {
+                Kind = AlertKind.IdentityLead, Day = day,
+                Line = string.IsNullOrEmpty(clueLine) ? IdentityInvestigation.LeadAlertLine : clueLine,
+                Delta = 0, Severity = 3
+            };
+        }
+
         public static SecurityAlert Alert(AlertKind kind, int day, string applicantId)
         {
             var a = new SecurityAlert { Kind = kind, Day = day, ApplicantId = applicantId };
@@ -236,6 +250,14 @@ namespace HRZeroDay.Core.Rules
                     // desk: the classifier was wrong and a person paid for it.
                     a.Line = "YOU CONTAINED A PERSON.";
                     a.Delta = -10; a.Severity = 4;
+                    break;
+                case AlertKind.IdentityLead:
+                    a.Line = IdentityInvestigation.LeadAlertLine;
+                    a.Delta = 0; a.Severity = 3;
+                    break;
+                case AlertKind.IdentityConfirmed:
+                    a.Line = IdentityInvestigation.ConfirmedAlertLine;
+                    a.Delta = 0; a.Severity = 3;
                     break;
             }
             return a;
