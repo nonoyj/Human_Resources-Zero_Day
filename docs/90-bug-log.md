@@ -6823,3 +6823,13 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Regression evidence:** `IntroTests.CheckAVoicedIntroGetsMoreTime` asserts metadata survives validation. The integration probe confirmed 30.5 seconds can fit the voiced cap while correctly failing the silent fallback cap. Current five-beat content passes `preview_intro.py --check` at 21.1 seconds; CoreTests, CompileCheck, Art Pipeline, Test-Scripts, and the Resources publish verifier pass.
 - **Still unverified:** Unity runtime playback and audible behavior; the backward-step footstep remains a separate runtime check. The user auditioned and approved the five DISPATCH clips; approval does not constitute Unity runtime evidence.
 - **Prevention rule:** *validate optional audio as an independent enhancement, but prove the silent path against its own budget; preserve hashes when validation copies authored metadata.*
+
+## BUG-264 -- an agent-local absolute evidence path passed locally and failed on the player's Windows repo
+
+**Found:** 2026-11-25, in the player's v130.191 HANDOVER. Build and CoreTests passed; `check_asks_evidence` failed.
+
+- **Symptom:** the A08 evidence row cited `/home/user/uploads/image-22.png`. That file exists in the agent's Linux workspace, so the local document gate passed, but not in `C:\Users\User\HR-ZeroDay`.
+- **Root cause:** `check_asks_evidence.py` accepted any path that happened to exist on the machine running it. An agent-local absolute path made the gate environment-dependent and concealed a broken deliverable citation.
+- **Fix (v130.192):** archive the supplied screenshot as `proof/A08-v130.190-window-rejection.png`, use that repo-relative path in the ledger and asked-for list, and make `check_asks_evidence.py` reject absolute Unix/Windows evidence paths with an explicit diagnostic.
+- **Regression evidence:** `python tools/check_asks_evidence.py` passes on the corrected row; an absolute path is now always rejected, even when it exists locally. The window art/runtime appearance remains awaiting the user's post-update Unity screenshot.
+- **Prevention rule:** *evidence cited by a repository document must travel with that repository; do not accept a machine-local absolute path as evidence.*

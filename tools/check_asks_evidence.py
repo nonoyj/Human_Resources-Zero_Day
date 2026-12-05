@@ -119,6 +119,12 @@ def main(argv):
         # 1. a file it cites must exist
         cited = re.findall(r"`([A-Za-z0-9_./\\-]+\.(?:cs|py|json|md|ps1|png))`", line)
         for c in cited:
+            # Evidence has to travel with the repository. An agent-local absolute path can exist here and
+            # make this gate pass, then fail on the player's Windows checkout (BUG-264).
+            if os.path.isabs(c) or re.match(r"^[A-Za-z]:[\\\\/]", c):
+                problems.append(rid + ": cites machine-specific absolute evidence path: " + c +
+                                " -- use a repo-relative path")
+                continue
             if exists_loosely(c, paths):
                 continue
             base = os.path.basename(c)
