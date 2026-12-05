@@ -53,7 +53,8 @@ namespace HRZeroDay.Game.Interaction
                 int sx = a.X - camX;
                 // Keep figures fully in frame rather than clamping them to the wall.
                 if (sx < -12 || sx > w + 12) continue;
-                DrawFigurePose(buf, w, h, sx, floorRow, a.Pose, a.Facing, ink, dim, a.IsMachine, warm, cold);
+                DrawFigurePose(buf, w, h, sx, floorRow, a.Pose, a.Facing, ink, dim, a.IsMachine, warm, cold,
+                               a.Action, a.AnimationPhase);
                 drawn++;
             }
             return drawn;
@@ -114,9 +115,12 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         private static void DrawFigurePose(Color32[] buf, int w, int h, int cx, int floorRow,
                                            WalkFigurePose pose, int facing, Color32 ink, Color32 dim,
-                                           bool machine, Color32 warm, Color32 cold)
+                                           bool machine, Color32 warm, Color32 cold,
+                                           WalkFigureAction action, float animationPhase)
         {
             int f = facing < 0 ? -1 : 1;
+            // A restrained, slow breath: two-pixel stepped rise/fall over several seconds, not a bobbing loop.
+            int breath = (int)System.Math.Round((System.Math.Sin(animationPhase * 0.72f) + 1.0) * 0.5);
             int headX, headY;
             // Shoes/feet first: their dark contact points sit exactly on the room floor. Thick stepped strokes
             // are intentionally few-frame pixel-art key poses, not smooth skeleton animation.
@@ -127,11 +131,11 @@ namespace HRZeroDay.Game.Interaction
                 Stroke(buf, w, h, cx - 6, floorRow - 25, cx + 1 * f, floorRow - 31, 5, dim);
                 Stroke(buf, w, h, cx + 4, floorRow - 23, cx + 10 * f, floorRow - 29, 5, dim);
                 // Lean into the wall; the shoulders are not level and one foot braces behind the body.
-                Stroke(buf, w, h, cx - 3 * f, floorRow - 30, cx + 7 * f, floorRow - 50, 12, ink);
+                Stroke(buf, w, h, cx - 3 * f, floorRow - 30 - breath, cx + 7 * f, floorRow - 50 - breath, 12, ink);
                 Stroke(buf, w, h, cx + 1 * f, floorRow - 45, cx + 17 * f, floorRow - 43, 5, dim);
                 Stroke(buf, w, h, cx + 17 * f, floorRow - 43, cx + 24 * f, floorRow - 48, 4, warm);
                 Stroke(buf, w, h, cx - 3 * f, floorRow - 43, cx - 15 * f, floorRow - 35, 5, dim);
-                headX = cx + 8 * f; headY = floorRow - 58;
+                headX = cx + 8 * f; headY = floorRow - 58 - breath;
             }
             else if (pose == WalkFigurePose.RepairServer)
             {
@@ -140,11 +144,11 @@ namespace HRZeroDay.Game.Interaction
                 Stroke(buf, w, h, cx - 10 * f, floorRow - 17, cx + 2 * f, floorRow - 20, 6, ink);
                 Stroke(buf, w, h, cx + 9 * f, floorRow - 2, cx + 5 * f, floorRow - 22, 6, ink);
                 Stroke(buf, w, h, cx + 5 * f, floorRow - 22, cx - 3 * f, floorRow - 27, 5, dim);
-                Stroke(buf, w, h, cx - 4 * f, floorRow - 24, cx - 12 * f, floorRow - 45, 12, ink);
+                Stroke(buf, w, h, cx - 4 * f, floorRow - 24 - breath, cx - 12 * f, floorRow - 45 - breath, 12, ink);
                 Stroke(buf, w, h, cx - 7 * f, floorRow - 39, cx - 23 * f, floorRow - 39, 5, dim);
                 Stroke(buf, w, h, cx - 23 * f, floorRow - 39, cx - 28 * f, floorRow - 34, 4, warm);
                 Stroke(buf, w, h, cx - 2 * f, floorRow - 38, cx + 10 * f, floorRow - 31, 5, dim);
-                headX = cx - 12 * f; headY = floorRow - 52;
+                headX = cx - 12 * f; headY = floorRow - 52 - breath;
             }
             else
             {
@@ -153,13 +157,25 @@ namespace HRZeroDay.Game.Interaction
                 Stroke(buf, w, h, cx - 10, floorRow - 15, cx + 3, floorRow - 13, 6, ink);
                 Stroke(buf, w, h, cx + 9, floorRow - 2, cx + 12, floorRow - 14, 6, dim);
                 Stroke(buf, w, h, cx + 12, floorRow - 14, cx + 3, floorRow - 18, 6, ink);
-                Stroke(buf, w, h, cx - 2, floorRow - 16, cx + 1, floorRow - 37, 12, ink);
+                Stroke(buf, w, h, cx - 2, floorRow - 16 - breath, cx + 1, floorRow - 37 - breath, 12, ink);
                 Stroke(buf, w, h, cx - 3, floorRow - 29, cx + 11, floorRow - 22, 5, dim);
                 Stroke(buf, w, h, cx + 11, floorRow - 22, cx + 6, floorRow - 34, 4, warm);
                 Stroke(buf, w, h, cx + 1, floorRow - 34, cx - 10, floorRow - 24, 5, dim);
-                headX = cx - 4; headY = floorRow - 45;
+                headX = cx - 4; headY = floorRow - 45 - breath;
             }
 
+            // Each slow beat has a different readable intent while retaining the pose that belongs to this room.
+            // LookBack turns the asymmetric head; Reach and Withdraw move one arm; Listen raises a hand to the ear.
+            if (action == WalkFigureAction.LookBack)
+                headX -= 5 * f;
+            if (action == WalkFigureAction.Reach)
+                Stroke(buf, w, h, cx + 2 * f, floorRow - 39, cx + 21 * f, floorRow - 43, 4, dim);
+            else if (action == WalkFigureAction.Listen)
+                Stroke(buf, w, h, cx - 2 * f, floorRow - 38, cx + 7 * f, floorRow - 52, 4, dim);
+            else if (action == WalkFigureAction.Withdraw)
+                Stroke(buf, w, h, cx - 7 * f, floorRow - 36, cx + 9 * f, floorRow - 41, 5, dim);
+            else if (action == WalkFigureAction.Freeze)
+                Fill(buf, w, h, cx + 12 * f, floorRow - 56, 2, 2, warm);
             DrawHead(buf, w, h, headX, headY, ink, dim, machine, warm);
             // A small broken floor shadow, not a bright underline; keep the feet grounded without making a halo.
             Fill(buf, w, h, cx - 13, floorRow - 1, 10, 1, cold);

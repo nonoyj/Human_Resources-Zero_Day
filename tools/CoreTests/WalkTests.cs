@@ -395,6 +395,32 @@ namespace HRZeroDay.Tests
                 if (buf[i].r == body.r && buf[i].g == body.g && buf[i].b == body.b) bodyPixels++;
             True(drawn == 1 && bodyPixels > 0,
                  "the archive camera draws " + drawn + " figure(s) and " + bodyPixels + " suit pixels; expected one contextual silhouette");
+            var actionBuffer = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
+            var savedAction = archive.Action;
+            archive.Action = WalkFigureAction.Reach;
+            SweepPeople.Draw(actionBuffer, WalkState.ScreenW, WalkState.ScreenH,
+                s.Floors[2], camX, s.CameraY, body, shade, warm, cold);
+            archive.Action = savedAction;
+            bool actionDrawDiffers = false;
+            for (int i = 0; i < buf.Length; i++)
+                if (buf[i].a != actionBuffer[i].a || buf[i].r != actionBuffer[i].r ||
+                    buf[i].g != actionBuffer[i].g || buf[i].b != actionBuffer[i].b)
+                { actionDrawDiffers = true; break; }
+            True(actionDrawDiffers,
+                 "changing the machine's action does not change any pixels in SweepPeople.Draw");
+            var breathBuffer = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
+            float savedPhase = archive.AnimationPhase;
+            archive.AnimationPhase = savedPhase + 2f;
+            SweepPeople.Draw(breathBuffer, WalkState.ScreenW, WalkState.ScreenH,
+                s.Floors[2], camX, s.CameraY, body, shade, warm, cold);
+            archive.AnimationPhase = savedPhase;
+            bool breathDrawDiffers = false;
+            for (int i = 0; i < buf.Length; i++)
+                if (buf[i].a != breathBuffer[i].a || buf[i].r != breathBuffer[i].r ||
+                    buf[i].g != breathBuffer[i].g || buf[i].b != breathBuffer[i].b)
+                { breathDrawDiffers = true; break; }
+            True(breathDrawDiffers,
+                 "changing the machine's animation phase does not change any pixels in SweepPeople.Draw");
 
             var serverBuffer = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
             camX = server.X - WalkState.ScreenW / 2;
@@ -553,20 +579,29 @@ namespace HRZeroDay.Tests
                 if (level == 0) True(roaming == null, "a clean building contains a roaming AI");
                 if (level > 0)
                 {
-                    True(roaming != null && roaming.RoamRange == 24 * level,
-                         "corruption " + level + " has no level-scaled patrol range");
-                    True(roaming.RoamRate > 0f, "the AI has no patrol rate");
+                    True(roaming != null && roaming.RoamRange == 14 * level,
+                         "corruption " + level + " has no restrained level-scaled patrol range");
+                    True(roaming.RoamSpeed >= 1f && roaming.RoamSpeed <= 1.7f,
+                         "the AI crawl speed is not within the deliberate 1.0-1.7 px/s range");
                     int home = roaming.RoamHomeX;
                     int min = home - roaming.RoamRange, max = home + roaming.RoamRange;
                     bool moved = false;
-                    for (int t = 0; t < 60; t++)
+                    var actionsSeen = new HashSet<WalkFigureAction>();
+                    float lastPosition = roaming.RoamPosition;
+                    for (int t = 0; t < 600; t++)
                     {
                         walk.TickRoaming(0.1f);
                         True(roaming.X >= min && roaming.X <= max,
                              "corruption " + level + " patrol escaped its authored range at x=" + roaming.X);
+                        True(Math.Abs(roaming.RoamPosition - lastPosition) <= roaming.RoamSpeed * 0.1f + 0.001f,
+                             "corruption " + level + " patrol exceeded its slow crawl speed");
+                        lastPosition = roaming.RoamPosition;
                         if (roaming.X != home) moved = true;
+                        actionsSeen.Add(roaming.Action);
                     }
                     True(moved, "corruption " + level + " AI never roamed from its contextual home");
+                    True(actionsSeen.Count >= 4,
+                         "corruption " + level + " AI repeats one action instead of changing contextual beats");
                 }
                 if (level > 1)
                 {
@@ -577,8 +612,8 @@ namespace HRZeroDay.Tests
                         for (int a = 0; a < lower.Floors[f].Anchors.Count; a++)
                             if (lower.Floors[f].Anchors[a].Kind == WalkAnchorKind.Person && lower.Floors[f].Anchors[a].IsMachine)
                             { lowerAi = lower.Floors[f].Anchors[a]; break; }
-                    True(lowerAi != null && roaming.RoamRange > lowerAi.RoamRange && roaming.RoamRate > lowerAi.RoamRate,
-                         "corruption " + level + " did not increase roaming range and pace over level " + (level - 1));
+                    True(lowerAi != null && roaming.RoamRange > lowerAi.RoamRange && roaming.RoamSpeed > lowerAi.RoamSpeed,
+                         "corruption " + level + " did not increase its bounded roam envelope/pace over level " + (level - 1));
                 }
             }
             var interactionWalk = new WalkState();
@@ -590,10 +625,29 @@ namespace HRZeroDay.Tests
                     interactionAi = interactionWalk.Here.Anchors[i];
             True(interactionAi != null, "the corridor has no actual AI to interact with");
             interactionWalk.X = interactionAi.X;
+            string interactionText;
+            True(interactionWalk.Act(out interactionText) == WalkAnchorKind.Person &&
+                 interactionText.IndexOf("WATCH", StringComparison.Ordinal) >= 0,
+                 "the slow machine figure no longer answers WATCH: " + interactionText);
             int heldAt = interactionAi.X;
+            var heldAction = interactionAi.Action;
+            float heldPhase = interactionAi.AnimationPhase;
             for (int i = 0; i < 30; i++) interactionWalk.TickRoaming(0.1f);
-            True(interactionAi.X == heldAt,
-                 "the AI patrol moved while the player was in interaction range");
+            True(interactionAi.X == heldAt && interactionAi.Action == heldAction &&
+                 Math.Abs(interactionAi.AnimationPhase - heldPhase) < 0.0001f,
+                 "the AI patrol/action animation moved while the player was using the interaction range");
+            var humanWalk = new WalkState();
+            humanWalk.Build(Sweep.Floors(1), new List<string> { "REAL COLLEAGUE" }, new List<bool> { false }, 1);
+            humanWalk.Climb(1);
+            WalkAnchor human = null;
+            for (int i = 0; i < humanWalk.Here.Anchors.Count; i++)
+                if (humanWalk.Here.Anchors[i].Kind == WalkAnchorKind.Person && !humanWalk.Here.Anchors[i].IsMachine)
+                    human = humanWalk.Here.Anchors[i];
+            True(human != null, "the clean human colleague is missing from the corruption-level walk fixture");
+            humanWalk.X = human.X;
+            True(humanWalk.Act(out interactionText) == WalkAnchorKind.Person &&
+                 interactionText.IndexOf("SAYS", StringComparison.Ordinal) >= 0,
+                 "the slow human figure no longer answers TALK: " + interactionText);
 
             string root = HelpPageTests.RepoRoot();
             string bootstrap = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
@@ -606,7 +660,13 @@ namespace HRZeroDay.Tests
             True(view.Contains("_place.Build(keys, names, machines, corruption)") &&
                  view.Contains("_place.TickRoaming(dt)"),
                  "the live view does not pass corruption into the walk rules and tick AI patrols");
-            return "PASS  actual-corruption cast scales 0/1/2; AI patrol range/pace rise by level, patrol stays bounded and pauses in interaction reach, and the whole-building cap stays 2";
+            string people = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
+                "unity/Assets/Scripts/Game/Interaction/SweepPeople.cs"));
+            True(people.Contains("WalkFigureAction action, float animationPhase") &&
+                 people.Contains("WalkFigureAction.Listen") && people.Contains("WalkFigureAction.Reach") &&
+                 people.Contains("WalkFigureAction.LookBack") && people.Contains("WalkFigureAction.Withdraw"),
+                 "the live figure renderer does not draw distinct slow contextual action poses");
+            return "PASS  actual-corruption cast scales 0/1/2; bounded 1.0-1.7 px/s crawl, slow action cycle, interaction pause and global two-figure cap";
         }
 
         private static string NobodyStandsOnTheStairsOrTheLift()

@@ -42,6 +42,17 @@ namespace HRZeroDay.Core.Rules
         RepairServer = 2
     }
 
+    /// <summary>A slow, deliberately interrupted action cycle for a machine impersonating a coworker.</summary>
+    public enum WalkFigureAction
+    {
+        Work = 0,
+        Listen = 1,
+        LookBack = 2,
+        Reach = 3,
+        Withdraw = 4,
+        Freeze = 5
+    }
+
     /// <summary>
     /// ONE THING STANDING ON A FLOOR. `X` is where its feet are; `Reach` is how close the walker has to be
     /// before it can be used, in canvas px. Talking and using the lift are the same interaction with a
@@ -56,12 +67,17 @@ namespace HRZeroDay.Core.Rules
         public string Name;      // a person's name, or the floor's label for a door/lift
         public bool IsMachine;   // only ever true for a Person
         public WalkFigurePose Pose;
+        public WalkFigureAction Action = WalkFigureAction.Work;
         public int Facing = 1;   // -1 = left, +1 = right
         public int RoamHomeX;
         public int RoamRange;
-        public float RoamRate;
-        public float RoamPhase;
+        public float RoamSpeed;  // maximum intentional crawl speed, in room pixels per second
+        public float RoamPosition;
+        public float RoamOffsetSeconds;
+        public float ActionOffsetSeconds;
+        public float AnimationPhase;
         public float RoamPausedTime;
+        public float ActionPausedTime;
 
         public WalkAnchor(WalkAnchorKind kind, int x, string name)
         {
@@ -485,9 +501,14 @@ namespace HRZeroDay.Core.Rules
                 if (anchor.IsMachine && corruption > 0)
                 {
                     anchor.RoamHomeX = x;
-                    anchor.RoamRange = 24 * CorruptionLevel;
-                    anchor.RoamRate = 0.75f + 0.4f * CorruptionLevel;
-                    anchor.RoamPhase = taken * 1.7f;
+                    // Speeds are room pixels/second (not radians/second): even deep corruption is a measured,
+                    // hesitant crawl. A long periodic easing keeps turns deliberate rather than jittery.
+                    anchor.RoamRange = 14 * CorruptionLevel;
+                    anchor.RoamSpeed = 1.0f + 0.35f * (CorruptionLevel - 1);
+                    anchor.RoamPosition = x;
+                    anchor.RoamOffsetSeconds = taken * 4.7f;
+                    anchor.ActionOffsetSeconds = taken * 11.3f + (x % 7) * 0.4f;
+                    anchor.Action = WalkFigureAction.Work;
                 }
                 floor.Anchors.Add(anchor);
                 taken++;
@@ -531,7 +552,7 @@ namespace HRZeroDay.Core.Rules
         {
             if (deltaTime <= 0f || CorruptionLevel <= 0 || _floors == null) return false;
             _roamClock += deltaTime;
-            bool currentFloorMoved = false;
+            bool currentFloorChanged = false;
             for (int f = 0; f < _floors.Count; f++)
             {
                 var floor = _floors[f];
@@ -543,18 +564,37 @@ namespace HRZeroDay.Core.Rules
                     // Excluding paused time preserves the patrol phase, so leaving reach never snaps the actor.
                     bool pausedForInteraction = f == Floor && OnFloor &&
                         System.Math.Abs(actor.X - X) <= actor.Reach + 24;
-                    if (pausedForInteraction) actor.RoamPausedTime += deltaTime;
+                    if (pausedForInteraction)
+                    {
+                        actor.RoamPausedTime += deltaTime;
+                        actor.ActionPausedTime += deltaTime;
+                    }
                     int before = actor.X;
-                    float actorTime = _roamClock - actor.RoamPausedTime;
-                    int want = actor.RoamHomeX + (int)System.Math.Round(
-                        System.Math.Sin(actorTime * actor.RoamRate + actor.RoamPhase) * actor.RoamRange);
-                    if (want < floor.MinX) want = floor.MinX;
-                    if (want > floor.MaxX) want = floor.MaxX;
-                    actor.X = want;
-                    if (f == Floor && want != before) currentFloorMoved = true;
+                    float actorTime = _roamClock - actor.RoamPausedTime - actor.RoamOffsetSeconds;
+                    // The target drifts through a wide, slow arc; position is eased toward it with a hard
+                    // pixels-per-second cap so changing direction never produces a sudden slide or snap.
+                    float target = actor.RoamHomeX +
+                        (float)System.Math.Sin(actorTime * 0.025f) * actor.RoamRange;
+                    if (target < floor.MinX) target = floor.MinX;
+                    if (target > floor.MaxX) target = floor.MaxX;
+                    float maxStep = actor.RoamSpeed * deltaTime;
+                    if (target > actor.RoamPosition + maxStep) actor.RoamPosition += maxStep;
+                    else if (target < actor.RoamPosition - maxStep) actor.RoamPosition -= maxStep;
+                    else actor.RoamPosition = target;
+                    actor.X = (int)System.Math.Round(actor.RoamPosition);
+                    actor.AnimationPhase = _roamClock - actor.RoamPausedTime - actor.RoamOffsetSeconds;
+                    if (actor.X < floor.MinX) actor.X = floor.MinX;
+                    if (actor.X > floor.MaxX) actor.X = floor.MaxX;
+
+                    float actionTime = _roamClock - actor.ActionPausedTime + actor.ActionOffsetSeconds;
+                    // Six distinct, context-readable beats; each holds for seven seconds so the figure never
+                    // becomes a fast looping sprite. Pose movement is independent from the patrol.
+                    int beat = (int)(actionTime / 7f) % 6;
+                    actor.Action = (WalkFigureAction)beat;
+                    if (f == Floor && (actor.X != before || actor.IsMachine)) currentFloorChanged = true;
                 }
             }
-            return currentFloorMoved;
+            return currentFloorChanged;
         }
 
         /// <summary>One step left or right. Stops at the wall rather than walking through it.</summary>
