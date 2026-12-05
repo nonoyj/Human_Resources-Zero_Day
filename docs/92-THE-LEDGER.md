@@ -1,5 +1,7 @@
 # 92 -- THE LEDGER: everything finished, everything open, everything next
 
+**Latest workspace-archive action (2026-11-25):** listed the approved HR-ZeroDay Drive archive and found the verified v136 bundle plus prior A16 handover/evidence; read the v136 handover and gate summary before proceeding. Archived the four current unversioned user screenshots to that Drive folder and compared Drive MD5/byte size to each local file. Drive IDs and evidence limitations are recorded in `proof/workspace-intake-review-v136.md` and the matching Drive note `workspace-intake-review-v136.md` (ID `1ewKJ-vCe1uFXRuURGn93YOhDyDMHaoXb`). No local screenshot or source files were deleted. The screenshots are not substitutes for Unity/phone/player acceptance. The platform warning screenshots still do not identify which 4/60 files were unsaved; the local workspace gate's 17.6 MB / 1,784-file result is not a reconciliation of platform session totals. No game source or bundle changed; official v136 remains commit `6ce69c04`, Drive bundle `1G-e-4Wca-5wk6DewOTo2bmH-mxAVjRGO`, 49,480,307 bytes, SHA-256 `df79638584534e2866c1b1147a5d290d9636a360bffaac73261319496fedf1cd`.
+
 **What this file is.** You asked for *"a file in which you update at every end of a task... all finished parts
 on the game, implemented instructions, recommendations, suggestions, fixes, to fix, phases, steps in each
 phase, and to do."*
