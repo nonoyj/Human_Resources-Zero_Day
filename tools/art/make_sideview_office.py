@@ -11,7 +11,6 @@ from PIL import Image
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from art_palette import PALETTE as ONE
-import make_menu_room as menu_art
 PAL={k:tuple(v[:3]) for k,v in ONE.items()}
 OUT=os.path.join(os.path.dirname(__file__), '..','..','art','kit','sweep')
 W,H=960,540
@@ -62,15 +61,23 @@ def base_room(bg='wall_1'):
     ambient_fixtures(img)
     # back wall
     rect(img,0,CEIL_Y+12,W-1,FLOOR_Y,'panel2')
-    # Bare night-city silhouettes, rendered by the approved menu window generator (not redrawn here).
-    # These openings deliberately have no concrete reveal, mullions, transom, or sill.
-    top, bottom = 282, 402  # keep the city scene inside the opening camera crop
-    city_opening = menu_art.window(90, 120, silhouette=True)
-    for index, wx in enumerate((80, 340, 600, 820)):
-        if wx + city_opening.width > W:
-            continue
-        opening = city_opening if index % 2 == 0 else city_opening.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        img.alpha_composite(opening, (wx, top))
+    # windows -- restore the prior framed side-view office treatment after the menu silhouettes read
+    # as a painted mural in the player's post-update Unity view. Keep the openings in the camera crop.
+    for wx in (80, 340, 600, 820):
+        if wx+90 > W: continue
+        top, bottom = 282, 402
+        rect(img,wx, top, wx+90, bottom, 'void')
+        frame(img,wx,top,wx+90,bottom,'line')
+        # mullion and transom
+        rect(img,wx+44,top,wx+46,bottom,'line')
+        rect(img,wx,340,wx+90,342,'line')
+        # Deep city glass: staggered neighboring towers and a restrained handful of lit office windows.
+        dither(img,wx+4,top+4,wx+42,bottom-3,'void','wall_0')
+        dither(img,wx+48,top+4,wx+86,bottom-3,'void','wall_0')
+        for bx, tower_top, tower_w in ((wx+5,366,14),(wx+22,350,18),(wx+51,362,15),(wx+69,334,15)):
+            rect(img,bx,tower_top,bx+tower_w, bottom-4,'panel')
+            rect(img,bx,tower_top,bx+tower_w,tower_top+2,'panel2')
+            row= tower_top+8
     # floor platform
     rect(img,0,FLOOR_Y,W-1,H-1,'floor_1')
     rect(img,0,FLOOR_Y,W-1,FLOOR_Y+2,'line')

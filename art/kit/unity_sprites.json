@@ -3185,7 +3185,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "a310bee7b5d87609",
+      "sha256_16": "8645a7b852550969",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3242,7 +3242,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "df315336a0213119",
+      "sha256_16": "91e919108f392d56",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3299,7 +3299,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "64c9c4ab725d3c43",
+      "sha256_16": "92e3a1efb477de2a",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3413,7 +3413,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "sweep",
-      "sha256_16": "aa11c852fa11ccd7",
+      "sha256_16": "e496d29f96977590",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
