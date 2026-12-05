@@ -103,10 +103,14 @@ namespace HRZeroDay.Game.Interaction
         public DayResult LastDay { get; private set; }
         public bool HelpVisible { get { return _helpVisible; } }
         private bool _clipboardOpen;
-        private string _clipboardCompareLine = string.Empty;
+        private string _clipboardObservation = string.Empty;
+        private bool _clipboardKeyboardLowered;
+        private int _clipboardPhotoRegion;
+        public bool ClipboardKeyboardLowered { get { return _clipboardKeyboardLowered; } }
+        public int ClipboardPhotoRegion { get { return _clipboardPhotoRegion; } }
         public int ClipboardToggleCount { get; private set; }
         public bool ClipboardOpen { get { return _clipboardOpen; } }
-        public string ClipboardCompareLine { get { return _clipboardCompareLine; } }
+        public string ClipboardObservation { get { return _clipboardObservation; } }
         public ApplicantViewData ClipboardApplicant { get { return Session == null ? null : Session.Current; } }
 
         /// <summary>
@@ -321,7 +325,7 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
-        // --------------------------------------------------------------- THE APPLICATION / ID CLIPBOARD (v131)
+        // --------------------------------------------------------------- THE APPLICATION / ID CLIPBOARD (v132)
         public void ToggleClipboard()
         {
             ClipboardToggleCount++;
@@ -330,7 +334,8 @@ namespace HRZeroDay.Game.Interaction
             if (_helpVisible || LetterOpen || _inboxOpen) { DenyCue(); return; }
             if (_clipboardOpen) { CloseClipboard(); return; }
             if (ClipboardApplicant == null || StampedToday) { DenyCue(); return; }
-            _clipboardCompareLine = string.Empty;
+            _clipboardObservation = string.Empty;
+            _clipboardPhotoRegion = 0;
             _clipboardOpen = true;
             Cue(Sfx.Page);
         }
@@ -339,15 +344,28 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!_clipboardOpen) return;
             _clipboardOpen = false;
+            _clipboardKeyboardLowered = false;
             Cue(Sfx.Page);
         }
 
-        /// <summary>A free, honest confirmation only; never opens evidence or changes a score/budget.</summary>
-        public void ConfirmClipboardFace()
+        /// <summary>Hold state for the keyboard equivalent of the visible lower/release control.</summary>
+        public void SetClipboardKeyboardLowered(bool lowered) { _clipboardKeyboardLowered = _clipboardOpen && lowered; }
+
+        /// <summary>A free, descriptive art observation only; it never opens evidence or changes a score/budget.</summary>
+        public void SelectClipboardRegion(int delta)
+        {
+            if (!_clipboardOpen) return;
+            _clipboardPhotoRegion = (_clipboardPhotoRegion + delta + 4) % 4;
+        }
+
+        public void InspectSelectedClipboardRegion() { InspectClipboardRegion(_clipboardPhotoRegion); }
+
+        public void InspectClipboardRegion(int region)
         {
             if (!_clipboardOpen || Session == null || Session.Shift == null || Session.Shift.Current == null) return;
-            var result = ClipboardComparisonRules.Compare(Session.Shift.Current);
-            _clipboardCompareLine = ClipboardComparisonRules.Feedback(result);
+            _clipboardPhotoRegion = Math.Max(0, Math.Min(3, region));
+            _clipboardObservation = ClipboardObservationRules.Observation(
+                Appearances.KeyFor(Session.Shift.Current), _clipboardPhotoRegion);
             Cue(Sfx.Page);
         }
 
@@ -1834,7 +1852,7 @@ namespace HRZeroDay.Game.Interaction
         private void OnApplicantChanged(ApplicantViewData view)
         {
             CloseClipboard();
-            _clipboardCompareLine = string.Empty;
+            _clipboardObservation = string.Empty;
             _showingDebrief = false;
             _lastStampedIndex = -1;
             // the file is slapped down on the desk

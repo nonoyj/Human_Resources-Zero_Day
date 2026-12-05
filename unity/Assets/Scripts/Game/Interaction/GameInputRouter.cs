@@ -575,13 +575,17 @@ namespace HRZeroDay.Game.Interaction
                         game.CueDeniedHold();
                     return;
                 }
-                // ---- THE CLIPBOARD OWNS THE DESK KEYS WHILE IT IS UP (v131).
+                // ---- THE CLIPBOARD OWNS THE DESK KEYS WHILE IT IS UP (v132).
                 if (game.ClipboardOpen)
                 {
+                    game.SetClipboardKeyboardLowered(kb.spaceKey.isPressed);
+                    if (kb.spaceKey.isPressed || kb.spaceKey.wasReleasedThisFrame) return;
                     if (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame || kb.vKey.wasPressedThisFrame)
-                    { game.CloseClipboard(); return; }
-                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                    { game.ConfirmClipboardFace(); return; }
+                    { game.SetClipboardKeyboardLowered(false); game.CloseClipboard(); return; }
+                    if (kb.leftArrowKey.wasPressedThisFrame) { game.SelectClipboardRegion(-1); return; }
+                    if (kb.rightArrowKey.wasPressedThisFrame) { game.SelectClipboardRegion(1); return; }
+                    if (kb.enterKey.wasPressedThisFrame)
+                    { game.InspectSelectedClipboardRegion(); return; }
                     game.CueDeniedHold();
                     return;
                 }
@@ -656,7 +660,7 @@ namespace HRZeroDay.Game.Interaction
                 if (kb.hKey.wasPressedThisFrame) game.ToggleHelp();
                 // I = the inbox (v130.50, docs/95 row A07): the plate's own letter, next to H for help.
                 if (kb.iKey.wasPressedThisFrame) game.ToggleInbox();
-                // V = view this applicant's application/ID clipboard (the face target also answers Space/Enter).
+                // V = secondary access to the applicant's application/ID clipboard.
                 if (kb.vKey.wasPressedThisFrame) game.ToggleClipboard();
                 // F = the monitor's power switch (v130.4). The player asked how to turn it on; this is how.
                 if (kb.fKey.wasPressedThisFrame) game.ToggleMonitor();
@@ -885,8 +889,7 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
 
-            // The clipboard prop on the desk is a second way to reach its ID plaque; same canvas-space target,
-            // and the HUD remains the discoverable touch control for users who do not hit the small prop exactly.
+            // The physical clipboard on the desk is the primary page affordance. V remains a secondary keyboard route.
             if (hx >= 208 && hx < 246 && hy >= 168 && hy < 214)
             {
                 bootstrap.ToggleClipboard();

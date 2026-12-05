@@ -14,34 +14,43 @@ namespace HRZeroDay.Tests
     {
         public static IEnumerable<string> RunAll()
         {
-            yield return ComparisonIsAuthoredAndHonest();
+            yield return ObservationIsLocalizedAndNonVerdict();
             yield return ConfirmationIsFreeAndNeverProof();
             yield return ClipboardControlsAreAvailableAndSeparated();
             yield return ClipboardKeyboardActionsAreRoutedAndScoped();
             yield return ClipboardPagePaintsApplicationAndIdCopy();
         }
 
-        private static string ComparisonIsAuthoredAndHonest()
+        private static string ObservationIsLocalizedAndNonVerdict()
         {
-            var clone = new ApplicantRecord { archetypeRaw = (int)Archetype.SyntheticCloned, spriteKey = "synthetic_cloned_a" };
-            var normal = new ApplicantRecord { spriteKey = "human_solid_b" };
-            if (ClipboardComparisonRules.Compare(clone) != ClipboardComparison.Differs)
-                return "FAIL  the authored different-person portrait was reported as matching";
-            if (ClipboardComparisonRules.Compare(normal) != ClipboardComparison.Matches)
-                return "FAIL  a same-character crop was reported as different";
-            if (ClipboardComparisonRules.Compare(null) != ClipboardComparison.Unchecked)
-                return "FAIL  a missing applicant produced an invented comparison";
-            if (!ClipboardComparisonRules.Feedback(ClipboardComparison.Differs).Contains("DIFFERENT PERSON") ||
-                !ClipboardComparisonRules.Feedback(ClipboardComparison.Matches).Contains("MATCHES"))
-                return "FAIL  feedback did not answer the player's comparison directly";
-            return "PASS  comparison feedback follows the shipped authored portrait pairing";
+            string authored = ClipboardObservationRules.Observation("synthetic_cloned_a", 0);
+            string ordinary = ClipboardObservationRules.Observation("human_solid_b", 0);
+            if (string.IsNullOrEmpty(authored) || !authored.Contains("HAIRLINE") ||
+                !ordinary.Contains("HAIRLINE"))
+                return "FAIL  photo inspection did not return a localized art observation";
+            var observations = new[]
+            {
+                ClipboardObservationRules.Observation("human_solid_b", 1),
+                ClipboardObservationRules.Observation("human_solid_b", 2),
+                ClipboardObservationRules.Observation("human_solid_b", 3)
+            };
+            if (!observations[0].Contains("TEMPLE") || !observations[1].Contains("CHEEK") ||
+                !observations[2].Contains("JAW"))
+                return "FAIL  photo quadrants do not produce region-local observations";
+            string[] all = new[] { authored, ordinary, observations[0], observations[1], observations[2] };
+            foreach (string text in all)
+                if (text.Contains("MATCH") || text.Contains("DIFFERENT") || text.Contains("DEFECT") ||
+                    text.Contains("PERSON") || text.Contains(" AI ") || text.StartsWith("AI "))
+                    return "FAIL  photo observation states an identity/defect/AI verdict";
+            return "PASS  photo inspection gives authored local observations without a comparison verdict";
         }
 
         private static string ConfirmationIsFreeAndNeverProof()
         {
-            if (ClipboardComparisonRules.CostsTime || ClipboardComparisonRules.IsProof)
-                return "FAIL  the face confirmation acquired a cost or evidentiary weight";
-            return "PASS  the face confirmation is free and cannot count as proof";
+            if (ClipboardObservationRules.CostsTime || ClipboardObservationRules.IsProof ||
+                ClipboardObservationRules.ChangesDecision)
+                return "FAIL  photo inspection acquired a cost, evidentiary weight, or decision effect";
+            return "PASS  photo inspection is free and has no proof or decision effect";
         }
 
         private static string ClipboardKeyboardActionsAreRoutedAndScoped()
@@ -57,15 +66,20 @@ namespace HRZeroDay.Tests
             if (!owner.Contains("kb.escapeKey.wasPressedThisFrame") || !owner.Contains("kb.xKey.wasPressedThisFrame") ||
                 !owner.Contains("kb.vKey.wasPressedThisFrame") || !owner.Contains("game.CloseClipboard()"))
                 return "FAIL  Escape, X, or V does not close the clipboard";
-            if (!owner.Contains("kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame") ||
-                !owner.Contains("game.ConfirmClipboardFace()"))
-                return "FAIL  Space/Enter does not confirm the face comparison";
+            if (!owner.Contains("kb.spaceKey.isPressed") || !owner.Contains("SetClipboardKeyboardLowered") ||
+                !owner.Contains("kb.enterKey.wasPressedThisFrame") || !owner.Contains("game.InspectSelectedClipboardRegion()") ||
+                !owner.Contains("game.SelectClipboardRegion(-1)") || !owner.Contains("game.SelectClipboardRegion(1)"))
+                return "FAIL  Space hold, arrow selection, or Enter inspection is not routed";
             if (!router.Contains("if (kb.vKey.wasPressedThisFrame) game.ToggleClipboard();"))
                 return "FAIL  V does not open the clipboard from the desk";
-            if (!rules.Contains("case HudId.Clipboard:") || !rules.Contains("case HudId.ClipboardClose:") ||
-                !rules.Contains("case HudId.ClipboardFace:"))
-                return "FAIL  clipboard controls are missing keyboard-action eligibility in HudRules";
-            return "PASS  V opens; Escape/X/V close; Space/Enter confirms, with clipboard keys scoped to its page";
+            if (rules.Contains("Make(HudId.Clipboard, PlateX"))
+                return "FAIL  a generic on-screen clipboard open button remains";
+            if (!router.Contains("if (hx >= 208 && hx < 246 && hy >= 168 && hy < 214)"))
+                return "FAIL  the physical desk prop no longer opens the clipboard";
+            if (!rules.Contains("case HudId.ClipboardClose:") || !rules.Contains("case HudId.ClipboardFace:") ||
+                !rules.Contains("case HudId.ClipboardLower:"))
+                return "FAIL  clipboard page controls are missing";
+            return "PASS  desk prop opens; V remains secondary; Space holds lower; Enter inspects; Escape/X/V close";
         }
 
         private static string ClipboardPagePaintsApplicationAndIdCopy()
@@ -89,8 +103,40 @@ namespace HRZeroDay.Tests
             if (painted <= 0) return "FAIL  the clipboard page produced no ink";
             int changed = MonitorScreenRaster.InkPixelCount(pixels, new Color32(30, 36, 46, 255));
             if (changed < 500) return "FAIL  application/ID page painted too little content: " + changed;
+            if (Contrast(palette["ink"], palette["paper"]) < 4.5)
+                return "FAIL  clipboard text does not reach 4.5:1 contrast on paper";
+            int darkInk = 0;
+            foreach (var px in pixels) if (px.r == palette["ink"].r && px.g == palette["ink"].g && px.b == palette["ink"].b) darkInk++;
+            if (darkInk < 100) return "FAIL  the page did not use the high-contrast ink for its text";
             if (pixels.Length != 480 * 270) return "FAIL  clipboard surface changed its canvas bounds";
-            return "PASS  the clipboard painter renders its application/ID surface within the 480x270 canvas";
+            var raised = new Color32[480 * 270];
+            ClipboardPage.Draw(raised, 480, 270, palette, HelpPageTests.RealAtlas(), person, "", false);
+            var lowered = new Color32[480 * 270];
+            ClipboardPage.Draw(lowered, 480, 270, palette, HelpPageTests.RealAtlas(), person, "", true);
+            if (lowered[5 * 480 + 5].a != 0 || raised[5 * 480 + 5].a == 0)
+                return "FAIL  lowering does not create a transparent reveal strip above the clipboard";
+            if (ClipboardPage.RegionAt(25, 61) != 0 || ClipboardPage.RegionAt(119, 155) != 3 ||
+                ClipboardPage.RegionAt(10, 10) != -1)
+                return "FAIL  photo regions do not map to their four localized tap areas";
+            return "PASS  clipboard painter is readable, has four selectable photo regions, and lowers to reveal the scene";
+        }
+
+        private static double Contrast(Color32 a, Color32 b)
+        {
+            double x = Luminance(a), y = Luminance(b);
+            if (x < y) { double t = x; x = y; y = t; }
+            return (x + 0.05) / (y + 0.05);
+        }
+
+        private static double Luminance(Color32 c)
+        {
+            double r = Linear(c.r / 255.0), g = Linear(c.g / 255.0), b = Linear(c.b / 255.0);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+
+        private static double Linear(double v)
+        {
+            return v <= 0.04045 ? v / 12.92 : System.Math.Pow((v + 0.055) / 1.055, 2.4);
         }
 
         private static string ClipboardControlsAreAvailableAndSeparated()
@@ -101,22 +147,25 @@ namespace HRZeroDay.Tests
             bool opens = false;
             foreach (var o in deskObjects)
                 if (o.Id == HudId.Clipboard && o.Clickable) opens = true;
-            if (!opens) return "FAIL  the desk has no live ID clipboard control";
+            if (opens) return "FAIL  the generic desk ID button remains instead of the physical prop";
 
             var page = new HudModel { ClipboardOpen = true, ClipboardApplicant = applicant };
             var objects = HudRules.Objects(page);
-            HudObject face = null, close = null;
+            HudObject face = null, close = null, lower = null;
             foreach (var o in objects)
             {
                 if (o.Id == HudId.ClipboardFace) face = o;
                 if (o.Id == HudId.ClipboardClose) close = o;
+                if (o.Id == HudId.ClipboardLower) lower = o;
             }
             if (face == null || !face.Clickable || face.W < 24 || face.H < 24 || !face.Flat)
                 return "FAIL  the face needs one broad, invisible-to-the-art hit target";
             if (close == null || !close.Clickable || face.X + face.W > close.X)
                 return "FAIL  close and face controls are missing or overlap";
-            if (objects.Count != 2) return "FAIL  the clipboard page left unrelated desk actions live";
-            return "PASS  clipboard opens, offers a broad face target, and keeps only face/close controls live";
+            if (lower == null || !lower.Clickable || lower.W < 160 || lower.H < 24 || lower.Label != "LOWER")
+                return "FAIL  the page lacks a prominent hold-to-lower control";
+            if (objects.Count != 3) return "FAIL  the clipboard page left unrelated desk actions live";
+            return "PASS  clipboard page provides a broad photo target, close, and large hold-to-lower control";
         }
     }
 }

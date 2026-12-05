@@ -26,7 +26,7 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "131";
+        public const string BuildVersion = "132";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -84,7 +84,7 @@ namespace HRZeroDay.Game.Interaction
             sb.AppendLine("--- the scene ----------------------------------------------------------------");
             sb.AppendLine("DeskBootstrap   " + (game != null ? "present" : "MISSING"));
             sb.AppendLine("LetterOpen      " + game.LetterOpen);
-            sb.AppendLine("ClipboardOpen   " + game.ClipboardOpen + "   compare: " + game.ClipboardCompareLine);
+            sb.AppendLine("ClipboardOpen   " + game.ClipboardOpen + "   observation: " + game.ClipboardObservation);
             sb.AppendLine("Clipboard asks  x" + game.ClipboardToggleCount + "   no cost / no proof");
             sb.AppendLine("HelpVisible     " + game.HelpVisible + "   page " + game.HelpPageIndex);
             sb.AppendLine("Letter page     " + game.LetterPageIndex + " of " + game.LetterPageCount);

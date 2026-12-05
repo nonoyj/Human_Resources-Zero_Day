@@ -1,4 +1,4 @@
-// HR//0D -- the v131 application/ID clipboard, painted in the game's one-pixel raster style.
+// HR//0D -- the v132 application/ID clipboard, painted in the game's one-pixel raster style.
 using System.Collections.Generic;
 using HRZeroDay.Game.Interaction;
 using UnityEngine;
@@ -8,24 +8,35 @@ namespace HRZeroDay.Game.Desk
     public static class ClipboardPage
     {
         private static readonly Dictionary<string, Texture2D> Portraits = new Dictionary<string, Texture2D>();
+        private static Color32[] LowerScratch;
 
         public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
-                              IGlyphSource glyphs, ApplicantViewData applicant, string compareLine)
+                              IGlyphSource glyphs, ApplicantViewData applicant, string observation)
+        {
+            return Draw(pixels, w, h, palette, glyphs, applicant, observation, false, 0);
+        }
+
+        public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
+                              IGlyphSource glyphs, ApplicantViewData applicant, string observation, bool lowered)
+        {
+            return Draw(pixels, w, h, palette, glyphs, applicant, observation, lowered, 0);
+        }
+
+        public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
+                              IGlyphSource glyphs, ApplicantViewData applicant, string observation, bool lowered,
+                              int selectedRegion)
         {
             if (pixels == null || w <= 0 || h <= 0 || palette == null || glyphs == null || applicant == null) return 0;
             var paper = Colour(palette, "paper");
             var panel = Colour(palette, "panel");
             var ink = Colour(palette, "ink");
             var line = Colour(palette, "line");
-            var text = Colour(palette, "text");
-            var muted = Colour(palette, "textdim");
-            var accent = Colour(palette, "warn");
             Fill(pixels, w, h, 0, 0, w, h, panel);
             Fill(pixels, w, h, 10, 10, w - 20, h - 20, paper);
             Frame(pixels, w, h, 10, 10, w - 20, h - 20, ink);
             Fill(pixels, w, h, 18, 18, w - 36, 1, line);
-            Text(pixels, w, h, glyphs, "APPLICATION AND ID RECORD", 24, 25, "warn");
-            Text(pixels, w, h, glyphs, "PERSON / ISSUED IDENTIFICATION", 24, 43, "textdim");
+            Text(pixels, w, h, glyphs, "APPLICATION AND ID RECORD", 24, 25, "ink");
+            Text(pixels, w, h, glyphs, "PERSON / ISSUED IDENTIFICATION", 24, 43, "ink");
 
             // Existing 96x96 nearest-neighbour crop, from this applicant's stored deterministic appearance key.
             Fill(pixels, w, h, 22, 58, 100, 100, line);
@@ -47,11 +58,13 @@ namespace HRZeroDay.Game.Desk
             }
             else
             {
-                Text(pixels, w, h, glyphs, "PHOTO", 57, 103, "textdim");
+                Text(pixels, w, h, glyphs, "PHOTO", 57, 103, "ink");
             }
-            Text(pixels, w, h, glyphs, "TAP PHOTO", 40, 163, "warn");
-            Text(pixels, w, h, glyphs, "TO CONFIRM", 37, 173, "warn");
-            Text(pixels, w, h, glyphs, "OR SPACE/ENTER", 31, 183, "textdim");
+            FrameRegion(pixels, w, h, selectedRegion, line);
+            Text(pixels, w, h, glyphs, "TAP PHOTO REGION", 29, 163, "ink");
+            Text(pixels, w, h, glyphs, "ENTER INSPECTS", 31, 173, "ink");
+            Text(pixels, w, h, glyphs, "SPACE: HOLD TO LOWER", 24, 183, "ink");
+            Text(pixels, w, h, glyphs, "ARROWS SELECT REGION", 24, 193, "ink");
 
             int x = 154, y = 60, pitch = 12;
             var rows = new List<string>
@@ -68,13 +81,41 @@ namespace HRZeroDay.Game.Desk
                 "REF   " + Safe(applicant.Referral)
             };
             for (int i = 0; i < rows.Count; i++)
-                Text(pixels, w, h, glyphs, Fit(rows[i], 43), x, y + i * pitch, i < 2 ? "text" : "textdim");
+                Text(pixels, w, h, glyphs, Fit(rows[i], 43), x, y + i * pitch, "ink");
 
             Fill(pixels, w, h, 154, 190, w - 178, 1, line);
-            string feedback = string.IsNullOrEmpty(compareLine) ? "TAP PHOTO TO COMPARE." : compareLine;
-            Text(pixels, w, h, glyphs, Fit(feedback, 43), 154, 199, string.IsNullOrEmpty(compareLine) ? "textdim" : "warn");
-            Text(pixels, w, h, glyphs, "THIS IS A FREE CONFIRMATION, NOT PROOF.", 24, 221, "textdim");
+            string feedback = string.IsNullOrEmpty(observation) ? "TAP A PHOTO REGION TO INSPECT." : observation;
+            Text(pixels, w, h, glyphs, Fit(feedback, 43), 154, 199, "ink");
+            Text(pixels, w, h, glyphs, "HOLD TO LOWER", 24, 221, "ink");
+            Text(pixels, w, h, glyphs, "NO VERDICT OR PROOF", 256, 221, "ink");
+            if (lowered)
+            {
+                // Move the paper down, not the scene: the transparent upper strip reveals the applicant's face
+                // behind it. The fixed HOLD TO LOWER plate is composed afterwards by the HUD object painter.
+                if (LowerScratch == null || LowerScratch.Length != pixels.Length) LowerScratch = new Color32[pixels.Length];
+                System.Array.Copy(pixels, LowerScratch, pixels.Length);
+                for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(0, 0, 0, 0);
+                const int shift = 120;
+                for (int sy = 0; sy < h - shift; sy++)
+                    System.Array.Copy(LowerScratch, sy * w, pixels, (sy + shift) * w, w);
+            }
             return 1;
+        }
+
+        /// <summary>Returns the photo quadrant at a clipboard-page canvas point, or -1 outside the crop.</summary>
+        public static int RegionAt(int x, int yTopDown)
+        {
+            if (x < 24 || x >= 120 || yTopDown < 60 || yTopDown >= 156) return -1;
+            bool right = x >= 72, lower = yTopDown >= 108;
+            return (lower ? 2 : 0) + (right ? 1 : 0);
+        }
+
+        private static void FrameRegion(Color32[] b, int w, int h, int region, Color32 c)
+        {
+            if (region < 0 || region > 3) region = 0;
+            int x = 24 + (region % 2) * 48;
+            int y = 60 + (region / 2) * 48;
+            Frame(b, w, h, x, y, 48, 48, c);
         }
 
         private static Texture2D Portrait(string spriteKey)

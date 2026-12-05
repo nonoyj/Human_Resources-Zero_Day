@@ -198,8 +198,10 @@ namespace HRZeroDay.Game.Interaction
             m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
             m.ClipboardOpen = _game.ClipboardOpen;
+            m.ClipboardLowered = _game.ClipboardKeyboardLowered;
+            m.ClipboardPhotoRegion = _game.ClipboardPhotoRegion;
             m.ClipboardApplicant = _game.ClipboardApplicant;
-            m.ClipboardCompareLine = _game.ClipboardCompareLine;
+            m.ClipboardObservation = _game.ClipboardObservation;
             // v130.29: the letter is a PAGE THE HUD DRAWS, not a sprite beside it (BUG-111).
             m.LetterPage = _game.LetterOpen && _game.Letter != null ? _game.Letter : null;
             m.LetterPageIndex = _game.LetterPageIndex;
@@ -291,7 +293,8 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.LetterOpen ? 'P' : '-').Append(m.LetterPage != null ? 'p' : '-')
               .Append(m.LetterPageIndex).Append('/').Append(m.LetterPageCount)
               .Append(m.HelpPageIndex).Append('/').Append(m.HelpPageCount)
-              .Append(m.ClipboardOpen ? 'C' : '-').Append(m.ClipboardCompareLine)
+              .Append(m.ClipboardOpen ? 'C' : '-').Append(m.ClipboardLowered ? 'L' : '-')
+              .Append(m.ClipboardPhotoRegion).Append(m.ClipboardObservation)
               .Append(m.ClipboardApplicant == null ? "-" : ((ApplicantViewData)m.ClipboardApplicant).Id)
               // v130.50: the inbox changes the screen in four ways at once -- open, which email, whether it is
               // answered, and what its pad is called -- and every one of them has to repaint. This is BUG-105's
@@ -353,11 +356,12 @@ namespace HRZeroDay.Game.Interaction
             //
             // This deletion is the whole point of the round: a second surface for the same mail was the bug.
 
-            // ---- THE CLIPBOARD (v131): one composition, with its own close and broad face/photo target.
+            // ---- THE CLIPBOARD (v132): one composition, with close, selectable photo quadrants and a hold control.
             if (m.ClipboardOpen)
             {
                 int painted = ClipboardPage.Draw(buffer, w, h, palette, glyphs,
-                    m.ClipboardApplicant as ApplicantViewData, m.ClipboardCompareLine);
+                    m.ClipboardApplicant as ApplicantViewData, m.ClipboardObservation,
+                    m.ClipboardLowered || m.Pressed == HudId.ClipboardLower, m.ClipboardPhotoRegion);
                 return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
             }
 
@@ -449,7 +453,9 @@ namespace HRZeroDay.Game.Interaction
         {
             var hit = HudRules.Hit(_objects, canvasX, canvasYTopDown);
             if (hit == null) return false;
-            Act(hit.Id);
+            if (hit.Id == HudId.ClipboardFace && _game != null)
+                _game.InspectClipboardRegion(ClipboardPage.RegionAt(canvasX, canvasYTopDown));
+            else Act(hit.Id);
             return true;
         }
 
@@ -517,7 +523,8 @@ namespace HRZeroDay.Game.Interaction
                     break;
                 case HudId.Clipboard: _game.ToggleClipboard(); break;
                 case HudId.ClipboardClose: _game.CloseClipboard(); break;
-                case HudId.ClipboardFace: _game.ConfirmClipboardFace(); break;
+                case HudId.ClipboardFace: _game.InspectSelectedClipboardRegion(); break;
+                case HudId.ClipboardLower: break; // hold state is read continuously; release raises the page
                 case HudId.Flag1: _game.NumberKey(1); break;
                 case HudId.Flag2: _game.NumberKey(2); break;
                 case HudId.Flag3: _game.NumberKey(3); break;

@@ -291,7 +291,8 @@ namespace HRZeroDay.Tests
                 case HudId.Letter: return "L";
                 case HudId.Clipboard: return "V / ID";
                 case HudId.ClipboardClose: return "ESC / X";
-                case HudId.ClipboardFace: return "SPACE / ENTER";
+                case HudId.ClipboardFace: return "ENTER";
+                case HudId.ClipboardLower: return "SPACE (HOLD)";
                 case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4: case HudId.Flag5:
                     return "1-5";
                 case HudId.Approve: return "A";
