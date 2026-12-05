@@ -6843,3 +6843,13 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Fix (v130.193):** pass `Session.CorruptionLevel` through sweep traces/floors and into the runtime `WalkState`. The visible cast scales with actual corruption, actual synthetic roster members get bounded patrol paths whose range and pace rise with corruption, and a patrol pauses within interaction reach. The existing whole-building two-figure maximum and contextual poses remain.
 - **Regression evidence:** `WalkTests.TheRoamingCastScalesWithActualInfiltration` checks corruption 0-3, the 0/1/2 visible cast scale, AI-only roaming, bounded movement, increasing range/pace, interaction pause, source wiring and global cap. CoreTests: `ALL TESTS PASSED`; CompileCheck: 0 warnings / 0 errors; Art Pipeline, art publish verification, twin renderer, menu-copy and ask-evidence checks passed locally. Original Unity Play review is pending and is not claimed.
 - **Prevention rule:** *walk depth and NPC behavior read the corruption count, never the day number; runtime visual claims remain pending until reviewed in the original Unity project.*
+
+
+## BUG-266 -- P3 progress bar claimed a step that its checklist did not close
+
+- **Found:** in the user's v130.193 HANDOVER, after the original-repo apply, build and full C# suite passed.
+- **Symptom:** the document gate `check_phase_board` failed: `P3 ticks 8 of 10 steps but its bar says 9`. The v130.193 summary row had advanced the bar to 9/10 when steps 9 (Unity-visible walk review) and 10 (infiltration plus next-shift identity acceptance) remained unchecked.
+- **Root cause:** I advanced the phase summary on source/headless evidence alone and did not reconcile the numbered phase checklist before packaging.
+- **Fix (v130.194):** keep P3 at 8/10, explicitly record that corruption-scaled roaming is implemented/headless-gated but the Unity visibility review is pending, and keep next-shift identity separate and open. This is a documentation/version correction only; no gameplay code changes.
+- **Regression evidence:** `python tools/check_phase_board.py` now requires the board fraction to match its checked steps; full HANDOVER re-run is required to verify all document gates on the user's machine. The user-side `check_menu_copy` in v130.193 was explicitly `UNCHECKED`; a prior separate agent-side pass does not change that status.
+- **Prevention rule:** *never increment a phase bar from source completion alone; update it only when the numbered checklist has the same count, and keep runtime review steps open until the user supplies that evidence.*
