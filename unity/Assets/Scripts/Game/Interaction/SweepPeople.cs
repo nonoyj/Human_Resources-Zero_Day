@@ -53,7 +53,7 @@ namespace HRZeroDay.Game.Interaction
                 int sx = a.X - camX;
                 // Keep figures fully in frame rather than clamping them to the wall.
                 if (sx < -12 || sx > w + 12) continue;
-                Figure(buf, w, h, sx, floorRow, ink, dim, a.IsMachine, warm, cold);
+                DrawFigurePose(buf, w, h, sx, floorRow, a.Pose, a.Facing, ink, dim, a.IsMachine, warm, cold);
                 drawn++;
             }
             return drawn;
@@ -107,83 +107,92 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>
-        /// A PERSON: a procedural side-view silhouette at the player's 72 px drawn height. A machine standing
-        /// where a person should be uses the warm eye strip, so walking into somebody is a second chance to NOTICE,
-        /// never a label that gives the answer away for free.
+        /// A PERSON: a small, readable environmental vignette rather than a generic upright employee. The chosen
+        /// pose is tied to the room affordance: reach toward the corridor glass, curl beside the archive cartons,
+        /// or kneel into a server rack. Asymmetric silhouettes and empty gaps between limbs carry the action at
+        /// gameplay scale. Machine-people keep the warm eye strip so the player still has to notice them.
         /// </summary>
-        private static void Figure(Color32[] buf, int w, int h, int cx, int floorRow,
-                                   Color32 ink, Color32 dim, bool machine, Color32 warm, Color32 cold)
+        private static void DrawFigurePose(Color32[] buf, int w, int h, int cx, int floorRow,
+                                           WalkFigurePose pose, int facing, Color32 ink, Color32 dim,
+                                           bool machine, Color32 warm, Color32 cold)
         {
-            // Use the player's drawn height and keep the proportional anatomy continuous at the 72 px choice.
-            // Independent integer truncation used to leave 4 px of empty space above the feet. Allocate the
-            // rounded head/neck/belt/knee first, then let the jacket take the exact remainder to floor contact.
-            int H = WalkState.WalkerDrawH;
-            int topPad = 0;
-            int headH = (H * 13 + 48) / 96;
-            int neckH = Math.Max(1, (H * 2 + 48) / 96);
-            int beltH = Math.Max(1, (H * 2 + 48) / 96);
-            int upperH = H * 23 / 96;
-            int kneeH = Math.Max(1, H / 96);
-            int lowerH = H * 20 / 96;
-            int shoeH = H * 4 / 96;
-            int bodyH = H - topPad - headH - neckH - beltH - upperH - kneeH - lowerH - shoeH;
-            int bodyW = H * 24 / 96;                       // readable suit, flat shoulder, slight waist taper
-            int legW = H * 9 / 96;                         // straight trousers, no skinny taper
-            int headW = H * 11 / 96;                       // head width close to side-profile pixel art
-            int top = floorRow - H;
-            int headX = cx - headW / 2;
-            int headY = top + topPad;
-            Color32 body = machine ? dim : ink;
-
-            // Rounded head (top and chin rows narrower than the middle); machine is a deliberate flat slab.
-            if (machine)
+            int f = facing < 0 ? -1 : 1;
+            int headX, headY;
+            // Shoes/feet first: their dark contact points sit exactly on the room floor. Thick stepped strokes
+            // are intentionally few-frame pixel-art key poses, not smooth skeleton animation.
+            if (pose == WalkFigurePose.InspectWall)
             {
-                Fill(buf, w, h, headX, headY, headW, headH, body);
-                Fill(buf, w, h, headX, headY, headW, headH / 6, dim);
-                Fill(buf, w, h, cx - headW / 3, headY + headH / 2 - 1, (headW / 3) * 2, 3, warm);
+                Stroke(buf, w, h, cx - 8, floorRow - 2, cx - 6, floorRow - 25, 6, ink);
+                Stroke(buf, w, h, cx + 8, floorRow - 2, cx + 4, floorRow - 23, 6, ink);
+                Stroke(buf, w, h, cx - 6, floorRow - 25, cx + 1 * f, floorRow - 31, 5, dim);
+                Stroke(buf, w, h, cx + 4, floorRow - 23, cx + 10 * f, floorRow - 29, 5, dim);
+                // Lean into the wall; the shoulders are not level and one foot braces behind the body.
+                Stroke(buf, w, h, cx - 3 * f, floorRow - 30, cx + 7 * f, floorRow - 50, 12, ink);
+                Stroke(buf, w, h, cx + 1 * f, floorRow - 45, cx + 17 * f, floorRow - 43, 5, dim);
+                Stroke(buf, w, h, cx + 17 * f, floorRow - 43, cx + 24 * f, floorRow - 48, 4, warm);
+                Stroke(buf, w, h, cx - 3 * f, floorRow - 43, cx - 15 * f, floorRow - 35, 5, dim);
+                headX = cx + 8 * f; headY = floorRow - 58;
+            }
+            else if (pose == WalkFigurePose.RepairServer)
+            {
+                // One knee down, one boot planted; torso and arm reach into the rack's lower service bay.
+                Stroke(buf, w, h, cx - 10 * f, floorRow - 2, cx - 10 * f, floorRow - 17, 6, dim);
+                Stroke(buf, w, h, cx - 10 * f, floorRow - 17, cx + 2 * f, floorRow - 20, 6, ink);
+                Stroke(buf, w, h, cx + 9 * f, floorRow - 2, cx + 5 * f, floorRow - 22, 6, ink);
+                Stroke(buf, w, h, cx + 5 * f, floorRow - 22, cx - 3 * f, floorRow - 27, 5, dim);
+                Stroke(buf, w, h, cx - 4 * f, floorRow - 24, cx - 12 * f, floorRow - 45, 12, ink);
+                Stroke(buf, w, h, cx - 7 * f, floorRow - 39, cx - 23 * f, floorRow - 39, 5, dim);
+                Stroke(buf, w, h, cx - 23 * f, floorRow - 39, cx - 28 * f, floorRow - 34, 4, warm);
+                Stroke(buf, w, h, cx - 2 * f, floorRow - 38, cx + 10 * f, floorRow - 31, 5, dim);
+                headX = cx - 12 * f; headY = floorRow - 52;
             }
             else
             {
-                Fill(buf, w, h, headX + 2, headY, headW - 4, 2, body);
-                Fill(buf, w, h, headX + 1, headY + 2, headW - 2, headH - 4, body);
-                Fill(buf, w, h, headX, headY + 4, headW, headH - 8, body);
-                // single rear ear notch; keep the face featureless like the side-view research silhouette
-                Fill(buf, w, h, headX, headY + headH / 2, 1, 2, dim);
+                // Curled low beside the paper cartons: knees drawn inward, chin tucked, arms locked around the body.
+                Stroke(buf, w, h, cx - 11, floorRow - 2, cx - 10, floorRow - 15, 6, dim);
+                Stroke(buf, w, h, cx - 10, floorRow - 15, cx + 3, floorRow - 13, 6, ink);
+                Stroke(buf, w, h, cx + 9, floorRow - 2, cx + 12, floorRow - 14, 6, dim);
+                Stroke(buf, w, h, cx + 12, floorRow - 14, cx + 3, floorRow - 18, 6, ink);
+                Stroke(buf, w, h, cx - 2, floorRow - 16, cx + 1, floorRow - 37, 12, ink);
+                Stroke(buf, w, h, cx - 3, floorRow - 29, cx + 11, floorRow - 22, 5, dim);
+                Stroke(buf, w, h, cx + 11, floorRow - 22, cx + 6, floorRow - 34, 4, warm);
+                Stroke(buf, w, h, cx + 1, floorRow - 34, cx - 10, floorRow - 24, 5, dim);
+                headX = cx - 4; headY = floorRow - 45;
             }
-            // neck, then broad-shouldered jacket to the hip. Shoulder stays flat; waist narrows by 2px.
-            int neckY = headY + headH;
-            Fill(buf, w, h, cx - 2, neckY, 4, neckH, dim);
-            int bodyY = neckY + neckH;
-            Fill(buf, w, h, cx - bodyW / 2, bodyY, bodyW, bodyH - 3, body);
-            Fill(buf, w, h, cx - bodyW / 2 + 2, bodyY + bodyH - 3, bodyW - 4, 3, body);
-            // visible lapel/tie and a two-joint hanging sleeve; cuff and hand finish at the belt/hip line.
-            Fill(buf, w, h, cx - 1, bodyY + 3, 2, 4, cold);
-            Fill(buf, w, h, cx, bodyY + 7, 1, bodyH / 3, dim);
-            int armX = cx - bodyW / 2 - 4;
-            Fill(buf, w, h, armX, bodyY + 6, 4, bodyH / 3, dim);       // upper sleeve to elbow
-            Fill(buf, w, h, armX, bodyY + 16, 4, bodyH / 3, dim);      // forearm
-            Fill(buf, w, h, armX, bodyY + 26, 4, 2, warm);              // cuff
-            Fill(buf, w, h, armX + 1, bodyY + 28, 2, 2, warm);          // hand at hip
-            // waist belt, articulated upper/lower legs with knee break, and shoes.
-            int beltY = bodyY + bodyH;
-            Fill(buf, w, h, cx - bodyW / 2 + 1, beltY, bodyW - 2, beltH, dim);
-            int legY = beltY + beltH;
-            int leftX = cx - bodyW / 2 + 2;
-            int rightX = cx + bodyW / 2 - 2 - legW;
-            int kneeY = legY + upperH;
-            Fill(buf, w, h, leftX, legY, legW, upperH, body);
-            Fill(buf, w, h, rightX, legY, legW, upperH, body);
-            // a dark 1px separation at each knee makes the two leg segments legible at 4x display.
-            Fill(buf, w, h, leftX, kneeY, legW, kneeH, dim);
-            Fill(buf, w, h, rightX, kneeY, legW, kneeH, dim);
-            int lowerY = kneeY + kneeH;
-            Fill(buf, w, h, leftX, lowerY, legW, lowerH, body);
-            Fill(buf, w, h, rightX, lowerY, legW, lowerH, body);
-            int shoeY = lowerY + lowerH;
-            Fill(buf, w, h, leftX - 1, shoeY, legW + 2, shoeH, dim);
-            Fill(buf, w, h, rightX - 1, shoeY, legW + 3, shoeH, dim);
-            // a 1 px contact shadow so the feet are ON the floor
-            Fill(buf, w, h, cx - bodyW / 2 - 4, floorRow - 1, bodyW + 8, 1, cold);
+
+            DrawHead(buf, w, h, headX, headY, ink, dim, machine, warm);
+            // A small broken floor shadow, not a bright underline; keep the feet grounded without making a halo.
+            Fill(buf, w, h, cx - 13, floorRow - 1, 10, 1, cold);
+            Fill(buf, w, h, cx + 4, floorRow - 1, 8, 1, cold);
+        }
+
+        private static void DrawHead(Color32[] buf, int w, int h, int cx, int cy,
+                                     Color32 body, Color32 dim, bool machine, Color32 warm)
+        {
+            Fill(buf, w, h, cx - 3, cy - 7, 7, 2, body);
+            Fill(buf, w, h, cx - 5, cy - 5, 10, 8, body);
+            Fill(buf, w, h, cx - 4, cy + 3, 8, 3, body);
+            Fill(buf, w, h, cx - 4, cy + 2, 2, 2, dim); // a single asymmetrical ear/shadow notch
+            if (machine)
+                Fill(buf, w, h, cx - 3, cy - 1, 7, 2, warm);
+            else
+                Fill(buf, w, h, cx + 3, cy - 2, 1, 1, dim);
+        }
+
+        private static void Stroke(Color32[] buf, int w, int h, int x0, int y0, int x1, int y1,
+                                   int thickness, Color32 color)
+        {
+            int dx = Math.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+            int dy = -Math.Abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+            int err = dx + dy;
+            while (true)
+            {
+                Fill(buf, w, h, x0 - thickness / 2, y0 - thickness / 2, thickness, thickness, color);
+                if (x0 == x1 && y0 == y1) break;
+                int e2 = 2 * err;
+                if (e2 >= dy) { err += dy; x0 += sx; }
+                if (e2 <= dx) { err += dx; y0 += sy; }
+            }
         }
 
         private static void Fill(Color32[] buf, int w, int h, int x, int y, int cw, int ch, Color32 c)

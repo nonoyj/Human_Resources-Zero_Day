@@ -34,10 +34,19 @@ namespace HRZeroDay.Core.Rules
         Door        // work-room exit into the required hallway/elevator lobby
     }
 
+    /// <summary>One authored environmental-action silhouette for a sparse after-hours scene.</summary>
+    public enum WalkFigurePose
+    {
+        InspectWall = 0,
+        Huddle = 1,
+        RepairServer = 2
+    }
+
     /// <summary>
     /// ONE THING STANDING ON A FLOOR. `X` is where its feet are; `Reach` is how close the walker has to be
     /// before it can be used, in canvas px. Talking and using the lift are the same interaction with a
-    /// different word on the strip, so they share one type.
+    /// different word on the strip, so they share one type. People also carry a visible pose, facing and
+    /// contextual action so the room can stage them against a real affordance rather than painting an idle crowd.
     /// </summary>
     public sealed class WalkAnchor
     {
@@ -46,10 +55,13 @@ namespace HRZeroDay.Core.Rules
         public int Reach = 18;
         public string Name;      // a person's name, or the floor's label for a door/lift
         public bool IsMachine;   // only ever true for a Person
+        public WalkFigurePose Pose;
+        public int Facing = 1;   // -1 = left, +1 = right
 
         public WalkAnchor(WalkAnchorKind kind, int x, string name)
         {
             Kind = kind; X = x; Name = name;
+            Pose = WalkFigurePose.InspectWall;
         }
 
         public string Verb
@@ -235,8 +247,10 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public int CameraOrigin { get { return CameraX; } }
 
-        /// <summary>At most two visible employees/machine-people per floor: sparse occupancy for the after-hours walk.</summary>
-        public const int MaxPeoplePerFloor = 2;
+        /// <summary>Hard whole-building cap: the after-hours walk has at most two visible roster figures total.</summary>
+        public const int MaxVisiblePeopleTotal = 2;
+        /// <summary>Only one staged figure may occupy a floor; this is a per-room ceiling, not the whole cap.</summary>
+        public const int MaxPeoplePerFloor = 1;
 
         /// <summary>How long a walked step takes to animate. Walking is the player's pace, not the game's clock.</summary>
         public const float StepSeconds = 0.09f;
@@ -321,11 +335,10 @@ namespace HRZeroDay.Core.Rules
         /// BUILD THE BUILDING. `floorKeys` is `Sweep.Floors(corruption)` -- the same prefix of the same list
         /// the pages are built from, so the walk can never offer a floor the damage does not reach.
         ///
-        /// `names` is the day's roster, in the order the player met them. Only one or two of those people are
-        /// placed on each inhabited floor, spread evenly from the front of the roster; the rest are not
-        /// assigned visible walk anchors tonight and remain in the run data. `machines` marks which visible names
-        /// hired a machine -- the walk's WATCH verb exists so that walking into somebody is a second chance to
-        /// notice, never a free answer.
+        /// `names` is the day's roster, in the order the player met them. At most two total receive walk anchors
+        /// across the entire building; the rest remain in run data and are not displayed in this walk. `machines`
+        /// marks which selected names hired a machine -- the walk's WATCH verb exists so that walking into
+        /// somebody is a second chance to notice, never a free answer.
         /// </summary>
         public void Build(IList<string> floorKeys, IList<string> names, IList<bool> machines)
         {
@@ -384,10 +397,9 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
-        /// WHAT IS STANDING WHERE. The lift is at the right end of every floor that is not your own; the fire
-        /// door is at the right end of yours. The stairs back down sit at the LEFT end of every floor above
-        /// the ground. At most two roster figures are spread across each upper floor, one per floor before any
-        /// second person is added; anchors never overlap a lift or a door.
+        /// WHAT IS STAGED WHERE. Structural anchors remain at the room edges. The people are no longer distributed
+        /// like staffing: at most TWO exist across the whole building, one per occupied floor, and each is placed
+        /// at the prop it appears to be investigating. This deliberate negative space is part of the horror pacing.
         /// </summary>
         private void BuildAnchors(IList<string> names, IList<bool> machines)
         {
@@ -396,63 +408,66 @@ namespace HRZeroDay.Core.Rules
                 var f = _floors[i];
                 if (i == 0)
                 {
-                    // THE START IS BESIDE THE WORKSTATION, NOT INSIDE IT (v130.75). In the side-view art the
-                    // first desk spans x=40..126. The player stands at x=160 with a 48x72 drawn sprite; the desk
-                    // anchor is 36 px from the player centre and the 12 px visual gap keeps the two silhouettes clear.
                     var desk = new WalkAnchor(WalkAnchorKind.Desk, 124, "YOUR DESK");
                     desk.Reach = 40;
                     f.Anchors.Add(desk);
-                    // The authored fire-exit centre is x=834; the walkable edge is 14 px before it, still within reach.
                     f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Door, 834, "HALLWAY DOOR"));
                 }
                 else
                 {
                     f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Lift, f.MaxX - 8, "LIFT"));
-                    // the lift is a lift on the top floor and a stairs-down on the way there: both are the
-                    // same edge of the building, and the walker uses whichever the floor has.
                     f.Anchors.Add(new WalkAnchor(WalkAnchorKind.Stairs, f.MinX + 8, "STAIRS DOWN"));
                 }
             }
 
-            if (names == null || names.Count == 0) return;
-            // The player's own office is excluded. If there are no upper floors, the quiet office stays empty.
-            if (_floors.Count <= 1) return;
+            if (names == null || names.Count == 0 || _floors.Count <= 1) return;
 
-            // Give each available upper floor one figure before adding a second anywhere. This keeps the building
-            // sparsely and evenly occupied even when only a few roster members remain after hours. Any remainder
-            // beyond two per floor stays in the roster/run data but is not drawn in the walk tonight.
+            // Prefer the two work areas that tell a story with a single silhouette: records first, then servers.
+            // If those floors are absent, the corridor's wall/window becomes the lone odd encounter. The player
+            // office stays empty; extra roster names remain untouched in the run data and receive no walk anchor.
+            string[] priorities = { "database", "server", "corridor" };
             int taken = 0;
-            for (int pass = 0; pass < MaxPeoplePerFloor && taken < names.Count; pass++)
-                for (int i = 1; i < _floors.Count && taken < names.Count; i++)
-                    taken = AddPeople(_floors[i], names, machines, taken, 1);
-        }
-
-        private static int AddPeople(WalkFloor floor, IList<string> names, IList<bool> machines, int taken, int slots)
-        {
-            if (floor == null || names == null) return taken;
-            int existing = 0;
-            for (int i = 0; i < floor.Anchors.Count; i++)
-                if (floor.Anchors[i].Kind == WalkAnchorKind.Person) existing++;
-            int count = Math.Min(Math.Min(slots, names.Count - taken), MaxPeoplePerFloor - existing);
-            if (count <= 0) return taken;
-
-            // Re-space already-placed figures when a second person arrives, so the two anchors do not stack at
-            // the single-person midpoint. Use the room's measured inner span and keep 40 px clear of each wall.
-            int total = existing + count;
-            int lo = floor.MinX + 40, hi = floor.MaxX - 40;
-            int position = 0;
-            for (int i = 0; i < floor.Anchors.Count; i++)
-                if (floor.Anchors[i].Kind == WalkAnchorKind.Person)
-                    floor.Anchors[i].X = total == 1 ? (lo + hi) / 2 : lo + (hi - lo) * position++ / (total - 1);
-            for (int s = 0; s < count; s++)
+            for (int p = 0; p < priorities.Length && taken < names.Count && taken < MaxVisiblePeopleTotal; p++)
             {
-                int x = total == 1 ? (lo + hi) / 2 : lo + (hi - lo) * position++ / (total - 1);
-                var a = new WalkAnchor(WalkAnchorKind.Person, x, names[taken]);
-                a.IsMachine = machines != null && taken < machines.Count && machines[taken];
-                floor.Anchors.Add(a);
+                WalkFloor floor = null;
+                for (int i = 1; i < _floors.Count; i++)
+                    if (_floors[i].FloorKey == priorities[p]) { floor = _floors[i]; break; }
+                if (floor == null) continue;
+
+                WalkFigurePose pose;
+                int x, facing;
+                ContextFor(floor.FloorKey, out pose, out x, out facing);
+                var anchor = new WalkAnchor(WalkAnchorKind.Person, x, names[taken]);
+                anchor.Pose = pose;
+                anchor.Facing = facing;
+                anchor.IsMachine = machines != null && taken < machines.Count && machines[taken];
+                floor.Anchors.Add(anchor);
                 taken++;
             }
-            return taken;
+        }
+
+        private static void ContextFor(string floorKey, out WalkFigurePose pose, out int x, out int facing)
+        {
+            // Coordinates are aligned to visible props in make_sideview_office.py:
+            // corridor window/mullion x=340; database archive cartons x=572..716; server rack x=346..430.
+            if (floorKey == "database")
+            {
+                pose = WalkFigurePose.Huddle;
+                x = 700;       // crouched beside the low archive cartons and papers
+                facing = -1;
+            }
+            else if (floorKey == "server")
+            {
+                pose = WalkFigurePose.RepairServer;
+                x = 440;       // one step from the rack face ending at x=430
+                facing = -1;
+            }
+            else
+            {
+                pose = WalkFigurePose.InspectWall;
+                x = 320;       // reaches toward the corridor window/mullion beginning at x=340
+                facing = 1;
+            }
         }
 
         // ---------------------------------------------------------------- the verbs

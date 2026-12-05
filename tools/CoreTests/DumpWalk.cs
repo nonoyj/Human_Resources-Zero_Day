@@ -5,7 +5,7 @@
 // calls SweepPageComposer, SweepPeople and SweepScript, the same three things SweepView calls at runtime, and
 // writes the buffer they produce. If this image is wrong, the game is wrong.
 //
-//   dotnet run --project tools/CoreTests -c Release -- --dump-walk <out.png> [floorKey] [camX] [walkerScalePercent]
+//   dotnet run --project tools/CoreTests -c Release -- --dump-walk <out.png> [floorKey] [camX] [walkerScalePercent] [walkerWorldX]
 //
 // It is a gate-adjacent tool, not a gate: it prints what it did and exits non-zero if it could not draw.
 using System;
@@ -49,6 +49,14 @@ internal static class DumpWalk
             if (wantedX < walk.Here.MinX) wantedX = walk.Here.MinX;
             if (wantedX > walk.Here.MaxX) wantedX = walk.Here.MaxX;
             walk.X = wantedX;
+            // Optional staging override for a silhouette review: keep the player near the NPC but not on top of it.
+            if (args.Length > 5)
+            {
+                int actorX = int.Parse(args[5]);
+                if (actorX < walk.Here.MinX) actorX = walk.Here.MinX;
+                if (actorX > walk.Here.MaxX) actorX = walk.Here.MaxX;
+                walk.X = actorX;
+            }
         }
         int camX = walk.CameraX, camY = walk.CameraY;
         string artName = floorKey == "lift" ? "sweep_lift_480x540.png" : "sweep_" + floorKey + "_960x540.png";
@@ -106,10 +114,10 @@ internal static class DumpWalk
         // allows. A render that skips the wrapping shows copy bleeding past the band and blames the game for it.
         var raw = new List<string>
         {
-            "SOMEBODY IS STANDING AT THE FAR END AND THEY ARE NOT LOOKING AT YOU.",
-            "THE RECORDS ROOM WAS OPENED AT 00:12 BY A BADGE THAT CLOCKED OUT AT 22:40.",
-            "ONE CABLE TRAY IS NEW. IT RUNS PAST THE LIFT TO THE STAIRS.",
-            "NOTHING HERE IS BROKEN. SOMETHING HERE IS DIFFERENT.",
+            "ONE OR TWO FIGURES.",
+            "THEY KEEP TO THEIR TASKS.",
+            "THE LIGHTS HUM.",
+            "NO ONE LOOKS BACK.",
         };
         var body = new List<string>();
         for (int i = 0; i < raw.Count && body.Count < SweepScript.MaxRows - 1; i++)

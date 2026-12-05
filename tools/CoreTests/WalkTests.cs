@@ -27,7 +27,7 @@ namespace HRZeroDay.Tests
             r.Add(TheDeskToDoorRouteIsShorter());
             r.Add(InspectableTargetsHaveContextualCues());
             r.Add(DialogueBubblesAreReadable());
-            r.Add(CorridorPeopleAreSparseAndDark());
+            r.Add(FiguresAreSparseAndContextual());
             r.Add(TheLiftIsAPlace());
             r.Add(TheLiftIsInReachOrItIsNot());
             r.Add(PeopleStandOnTheFloorsAboveYours());
@@ -337,32 +337,83 @@ namespace HRZeroDay.Tests
 
         private static double Linear(double c) { return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
 
-        private static string CorridorPeopleAreSparseAndDark()
+        private static string FiguresAreSparseAndContextual()
         {
             var s = Build(5, 15);
-            var corridor = s.Floors[1];
-            int count = 0;
-            for (int i = 0; i < corridor.Anchors.Count; i++)
-                if (corridor.Anchors[i].Kind == WalkAnchorKind.Person) count++;
-            True(count == 2, "the closing-shift corridor has " + count + " NPCs; expected the two-person cap");
+            int total = 0;
+            WalkAnchor archive = null, server = null;
+            for (int f = 0; f < s.Floors.Count; f++)
+                for (int i = 0; i < s.Floors[f].Anchors.Count; i++)
+                {
+                    var a = s.Floors[f].Anchors[i];
+                    if (a.Kind != WalkAnchorKind.Person) continue;
+                    total++;
+                    if (s.Floors[f].FloorKey == "database") archive = a;
+                    if (s.Floors[f].FloorKey == "server") server = a;
+                }
+            True(total == WalkState.MaxVisiblePeopleTotal,
+                 "the five-floor walk has " + total + " visible people; whole-building cap is " + WalkState.MaxVisiblePeopleTotal);
+            True(archive != null && archive.Pose == WalkFigurePose.Huddle && archive.X == 700 && archive.Facing == -1,
+                 "the archive figure is not crouched beside the cartons: " +
+                 (archive == null ? "missing" : archive.Pose + " at " + archive.X));
+            True(server != null && server.Pose == WalkFigurePose.RepairServer && server.X == 440 && server.Facing == -1,
+                 "the server figure is not kneeling toward its rack: " +
+                 (server == null ? "missing" : server.Pose + " at " + server.X));
+
+            var fallback = Build(2, 5);
+            WalkAnchor corridor = null;
+            for (int i = 0; i < fallback.Floors[1].Anchors.Count; i++)
+                if (fallback.Floors[1].Anchors[i].Kind == WalkAnchorKind.Person) corridor = fallback.Floors[1].Anchors[i];
+            True(corridor != null && corridor.Pose == WalkFigurePose.InspectWall && corridor.X == 320 && corridor.Facing == 1,
+                 "without archive/server floors, the corridor fallback is " +
+                 (corridor == null ? "missing" : corridor.Pose + " at " + corridor.X));
+            var shortBuilding = Build(3, 5);
+            bool shortHasArchive = false, shortHasServer = false, shortHasCorridor = false;
+            for (int i = 0; i < shortBuilding.Floors.Count; i++)
+                for (int j = 0; j < shortBuilding.Floors[i].Anchors.Count; j++)
+                    if (shortBuilding.Floors[i].Anchors[j].Kind == WalkAnchorKind.Person)
+                    {
+                        string key = shortBuilding.Floors[i].FloorKey;
+                        if (key == "database") shortHasArchive = true;
+                        if (key == "server") shortHasServer = true;
+                        if (key == "corridor") shortHasCorridor = true;
+                    }
+            True(shortHasArchive && shortHasCorridor && !shortHasServer,
+                 "when the server floor is absent, sparse staging should prefer database plus corridor");
 
             var buf = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
             var body = new UnityEngine.Color32(54,87,143,255); // palette suit_3
             var shade = new UnityEngine.Color32(25,24,74,255); // palette suit_1
+            var warm = new UnityEngine.Color32(255,209,102,255);
+            var cold = new UnityEngine.Color32(43,58,77,255);
+            int camX = archive.X - WalkState.ScreenW / 2;
             int drawn = SweepPeople.Draw(buf, WalkState.ScreenW, WalkState.ScreenH,
-                corridor, 416, s.CameraY, body, shade,
-                new UnityEngine.Color32(255,209,102,255), new UnityEngine.Color32(43,58,77,255));
+                s.Floors[2], camX, s.CameraY, body, shade, warm, cold);
             int bodyPixels = 0;
             for (int i = 0; i < buf.Length; i++)
                 if (buf[i].r == body.r && buf[i].g == body.g && buf[i].b == body.b) bodyPixels++;
             True(drawn == 1 && bodyPixels > 0,
-                 "the visible corridor NPC count/body pixels are " + drawn + "/" + bodyPixels + "; expected one visible dark figure");
+                 "the archive camera draws " + drawn + " figure(s) and " + bodyPixels + " suit pixels; expected one contextual silhouette");
+
+            var serverBuffer = new UnityEngine.Color32[WalkState.ScreenW * WalkState.ScreenH];
+            camX = server.X - WalkState.ScreenW / 2;
+            drawn = SweepPeople.Draw(serverBuffer, WalkState.ScreenW, WalkState.ScreenH,
+                s.Floors[3], camX, s.CameraY, body, shade, warm, cold);
+            int serverInk = 0;
+            for (int i = 0; i < serverBuffer.Length; i++) if (serverBuffer[i].a != 0) serverInk++;
+            True(drawn == 1 && serverInk > 200,
+                 "the server camera draws " + drawn + " figure(s) and " + serverInk + " nontransparent pixels");
+            bool differentSilhouette = false;
+            for (int i = 0; i < buf.Length; i++)
+                if ((buf[i].a == 0) != (serverBuffer[i].a == 0)) { differentSilhouette = true; break; }
+            True(differentSilhouette,
+                 "the archive huddle and the server-repair pose have the same silhouette mask");
             string root = HelpPageTests.RepoRoot();
             string view = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
                 "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
             True(view.Contains("Colour(\"suit_3\"") && view.Contains("Colour(\"suit_1\""),
                  "live NPCs no longer use the darker blue suit ramp");
-            return "PASS  at most two NPCs remain in the corridor; the visible human silhouette uses the darker blue ramp";
+            return "PASS  only two figures appear across the whole five-floor building: one curled beside archives, one kneeling at a server rack, both on the darker blue ramp";
         }
 
         private static string TheLiftIsAPlace()
@@ -428,16 +479,16 @@ namespace HRZeroDay.Tests
                         found++;
                         True(i > 0, "somebody is standing in the player's own office: " + s.Floors[i].Anchors[j].Name);
                     }
-            int expected = (s.FloorCount - 1) * WalkState.MaxPeoplePerFloor;
+            int expected = Math.Min(WalkState.MaxVisiblePeopleTotal, s.FloorCount - 1);
             True(found == expected,
-                 "the five-floor walk placed " + found + " people; the requested sparse cap allows " + expected);
+                 "the five-floor walk placed " + found + " people; the whole-building cap allows " + expected);
             // and a one-floor walk has nobody in it, because a clean run is an empty office
             var clean = Build(1, 8);
             int inClean = 0;
             for (int j = 0; j < clean.Here.Anchors.Count; j++)
                 if (clean.Here.Anchors[j].Kind == WalkAnchorKind.Person) inClean++;
             True(inClean == 0, "a walk of your own floor alone has " + inClean + " stranger(s) in your office");
-            return "PASS  the five-floor walk shows only 8 of 12 roster people (2 per upper floor); the player's own office stays empty";
+            return "PASS  the five-floor walk shows at most 2 people TOTAL across the entire building; the player's own office stays empty";
         }
 
         private static string PeopleStaySparseAcrossTheBuilding()
@@ -446,32 +497,31 @@ namespace HRZeroDay.Tests
                 for (int roster = 0; roster <= 15; roster++)
                 {
                     var s = Build(floors, roster);
-                    int total = 0, min = int.MaxValue, max = 0;
+                    int total = 0;
+                    int[] counts = new int[floors];
                     for (int i = 0; i < s.Floors.Count; i++)
                     {
-                        int onFloor = 0;
                         for (int j = 0; j < s.Floors[i].Anchors.Count; j++)
-                            if (s.Floors[i].Anchors[j].Kind == WalkAnchorKind.Person) onFloor++;
-                        if (i == 0)
-                            True(onFloor == 0, "the player's own office has " + onFloor + " roaming employee(s)");
-                        else
                         {
-                            True(onFloor <= WalkState.MaxPeoplePerFloor,
-                                 s.FloorKeys[i] + " has " + onFloor + " people; cap is " + WalkState.MaxPeoplePerFloor);
-                            if (roster >= floors - 1)
-                                True(onFloor >= 1, s.FloorKeys[i] + " is empty despite enough roster people to spread one per floor");
-                            if (onFloor < min) min = onFloor;
-                            if (onFloor > max) max = onFloor;
+                            var a = s.Floors[i].Anchors[j];
+                            if (a.Kind != WalkAnchorKind.Person) continue;
+                            counts[i]++; total++;
+                            True(i > 0, "the player's own office has a roaming employee: " + a.Name);
+                            True(a.Pose == WalkFigurePose.InspectWall || a.Pose == WalkFigurePose.Huddle ||
+                                 a.Pose == WalkFigurePose.RepairServer,
+                                 s.FloorKeys[i] + " has no task-specific action pose for " + a.Name);
                         }
-                        total += onFloor;
+                        True(counts[i] <= WalkState.MaxPeoplePerFloor,
+                             s.FloorKeys[i] + " has " + counts[i] + " people; per-floor ceiling is " + WalkState.MaxPeoplePerFloor);
                     }
-                    int capacity = (floors - 1) * WalkState.MaxPeoplePerFloor;
-                    True(total == Math.Min(roster, capacity),
-                         floors + " floors / " + roster + " roster members produced " + total + "; expected " + Math.Min(roster, capacity));
-                    if (floors > 1) True(max - min <= 1,
-                         floors + " floors / " + roster + " people were not evenly spread (range " + min + ".." + max + ")");
+                    int possible = Math.Min(floors - 1, WalkState.MaxVisiblePeopleTotal);
+                    int expected = Math.Min(roster, possible);
+                    True(total == expected,
+                         floors + " floors / " + roster + " roster members produced " + total + "; expected " + expected);
+                    True(total <= WalkState.MaxVisiblePeopleTotal,
+                         floors + " floors / " + roster + " roster members exceeded the whole-building cap with " + total);
                 }
-            return "PASS  across 1-5 floors and 0-15 roster people, occupancy is evenly spread, 0 on the player's floor and at most 2 per upper floor";
+            return "PASS  across 1-5 floors and 0-15 roster people, at most 2 contextual figures appear in the whole walk and none occupy the player's office";
         }
 
         private static string NobodyStandsOnTheStairsOrTheLift()
@@ -774,12 +824,12 @@ namespace HRZeroDay.Tests
         private static string SomebodyIsStandingOnTheFloor()
         {
             var s = Build(4, 6);
-            s.Climb(1);
+            s.Climb(2); // sparse staging selects the records floor before the corridor
             var floor = s.Here;
             WalkAnchor person = null;
             for (int i = 0; i < floor.Anchors.Count; i++)
                 if (floor.Anchors[i].Kind == WalkAnchorKind.Person) { person = floor.Anchors[i]; break; }
-            True(person != null, "the corridor above the desk has nobody on it to draw");
+            True(person != null, "the selected records floor has nobody on it to draw");
 
             int W = WalkState.ScreenW, H = 270;
             var ink = new UnityEngine.Color32(169, 199, 228, 255);
@@ -818,7 +868,7 @@ namespace HRZeroDay.Tests
             for (int y = 0; y < H; y++)
                 if (away[y * W].a != 0) atWall++;
             True(atWall == 0, "with the camera at the far wall " + atWall + " rows have ink in column 0: somebody was clamped into the wall");
-            return "PASS  " + drawn + " thing(s) drawn on the corridor, the person at x " + person.X + " stands with their feet on row " +
+            return "PASS  " + drawn + " contextual figure(s) drawn in the records room, the figure at x " + person.X + " reaches the same floor row " +
                    WalkState.FloorRow + ", and nobody is clamped into a wall (" + drawnAway + " drawn at the far wall)";
         }
 
@@ -1072,8 +1122,10 @@ namespace HRZeroDay.Tests
             var cold = new UnityEngine.Color32(11,14,19,255);
             SweepPeople.Draw(raw, W, H, floor, 0, camY, ink, dim, warm, cold);
             int drawn = SweepPeople.DrawLit(lit, W, H, floor, 0, camY, ink, dim, warm, cold);
-            int topRow = WalkState.FloorRow - camY - WalkState.WalkerDrawH;
-            int topIndex = topRow * W + 195;
+            int roomTopY = WalkState.FloorRow - 65; // the top contour of the head in the InspectWall key pose
+            int screenTopY = roomTopY - camY;
+            int topX = 203; // anchor x 195, head shifted 8 px toward the inspected wall
+            int topIndex = screenTopY * W + topX;
             True(drawn == 1 && raw[topIndex].a != 0 && lit[topIndex].a != 0,
                  "the NPC's measured top silhouette pixel was not drawn in both raw and lit buffers");
             True(lit[topIndex].r != raw[topIndex].r || lit[topIndex].g != raw[topIndex].g || lit[topIndex].b != raw[topIndex].b,
@@ -1081,13 +1133,13 @@ namespace HRZeroDay.Tests
             True(lit[topIndex].r != ink.r || lit[topIndex].g != ink.g || lit[topIndex].b != ink.b,
                  "the live NPC edge is still unshaded flat palette ink");
             int material = (ink.r << 16) | (ink.g << 8) | ink.b;
-            int roomY = WalkState.FloorRow - WalkState.WalkerDrawH;
-            int withoutEdge = SweepLighting.ShadeRgb(material, 195, roomY, 0);
-            int withEdge = SweepLighting.ShadeRgbWithEdge(material, 195, roomY, 0, 0f, -1f);
+            int roomY = roomTopY;
+            int withoutEdge = SweepLighting.ShadeRgb(material, topX, roomY, 0);
+            int withEdge = SweepLighting.ShadeRgbWithEdge(material, topX, roomY, 0, 0f, -1f);
             True(RelativeLuminance(new UnityEngine.Color32((byte)(withEdge >> 16), (byte)(withEdge >> 8), (byte)withEdge, 255)) >
                  RelativeLuminance(new UnityEngine.Color32((byte)(withoutEdge >> 16), (byte)(withoutEdge >> 8), (byte)withoutEdge, 255)),
                  "the procedural NPC's top edge is not brighter than normal fixed-source shading");
-            return "PASS  procedural NPC top edge at room (195," + roomY + ") steps from #" + withoutEdge.ToString("X6") +
+            return "PASS  procedural NPC head contour at room (" + topX + "," + roomY + ") steps from #" + withoutEdge.ToString("X6") +
                    " to #" + withEdge.ToString("X6") + " under the overhead source; fixed-source, one-pixel edge, no halo";
         }
 

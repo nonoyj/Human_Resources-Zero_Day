@@ -11,7 +11,7 @@ Last updated: 2026-11-29 (v129 -- the folder exists and is walked).
 
 ## New correction -- after-hours population density (2026-12-05)
 
-The user: *"Maybe lessen the amount of employees scattered around to make it look more creepy, only 1-2 per floor".* Treat this as a hard cap of **two visible humanoid figures per upper floor**, with sparse spread (one on each available floor before a second), for the after-hours walk. Do not remove people from run data; only limit the visible walk anchors. The player's own office remains empty. Test in a separate Unity copy and do not modify `C:\\Users\\User\\HR-ZeroDay`.
+The user: *"Maybe lessen the amount of employees scattered around to make it look more creepy, only 1-2 per floor".* This was initially treated as a hard cap of two per upper floor, but the user then said it still looked overcrowded and selected **only one or two total across the entire walk**. The prototype is capped at two total, one per occupied floor; do not remove people from run data. The user's pose acceptance is task-specific silhouettes (checking a wall/window, working at servers, or huddling/surviving), not identical standing figures. Test and preview in a separate copy; do not modify `C:\\Users\\User\\HR-ZeroDay`.
 
 ---
 
