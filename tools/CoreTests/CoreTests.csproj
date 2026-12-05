@@ -50,6 +50,7 @@
     <Compile Include="HudTests.cs" />
     <Compile Include="ClipboardTests.cs" />
     <Compile Include="DeskReadTests.cs" />
+    <Compile Include="ControlAffordanceTests.cs" />
     <Compile Include="SecurityTests.cs" />
     <Compile Include="IdentityInvestigationTests.cs" />
     <Compile Include="IntroTests.cs" />

@@ -76,6 +76,7 @@ internal static class Program
         Run(lines, ref failed, () => HudTests.RunAll());
         Run(lines, ref failed, () => ClipboardTests.RunAll());
         Run(lines, ref failed, () => DeskReadTests.RunAll());
+        Run(lines, ref failed, () => ControlAffordanceTests.RunAll());
         Run(lines, ref failed, () => LightRigTests.RunAll());
 
         foreach (var line in lines)

@@ -91,10 +91,23 @@ namespace HRZeroDay.Game.Desk
             {
                 for (int x = o.X + 1; x < o.X + o.W - 1; x++) Plot(buffer, w, h, x, o.Y + 1, edge);
                 for (int y = o.Y + 1; y < o.Y + o.H - 1; y++) Plot(buffer, w, h, o.X + 1, y, edge);
+                // Focus is a complete shape cue, not only a glow on the top and left. Keep the existing lit
+                // bevel, then close its right and bottom edges so it survives busy paper and dark room art.
+                if (o.State == HudState.Hover)
+                {
+                    for (int x = o.X + 1; x < o.X + o.W - 1; x++) Plot(buffer, w, h, x, o.Y + o.H - 2, edge);
+                    for (int y = o.Y + 1; y < o.Y + o.H - 1; y++) Plot(buffer, w, h, o.X + o.W - 2, y, edge);
+                }
             }
 
-            // ---- the label: one painter, one scale (see DrawLabel)
-            painted += DrawLabel(buffer, w, h, o, ink, glyphs, true);
+            // Semantic marks are redundant with the label, never a replacement for it. They sit in reserved
+            // right-side padding only when the measured label span leaves room; narrow tabs keep their current
+            // name/geometry untouched. Disabled marks use the same muted ink as their words.
+            string cue = SemanticCueFor(o.Id, o.Label);
+            bool showCue = CanFitSemanticCue(o, cue);
+            int cueReserve = showCue ? 13 : 0;
+            painted += DrawLabel(buffer, w, h, o, ink, glyphs, true, cueReserve);
+            if (showCue) painted += DrawSemanticCue(buffer, w, h, o, cue, ink);
             // ---- a flag tab shows its own state as a tick, not as a colour only (rule 2: shape first)
             if (IsFlag(o.Id) && flagged)
             {
@@ -124,13 +137,78 @@ namespace HRZeroDay.Game.Desk
             return arm * 8;
         }
 
+        /// <summary>Short, redundant pixel signifier for a labeled control. The existing word remains authoritative.</summary>
+        public static string SemanticCueFor(HudId id, string label = null)
+        {
+            // Several physical targets change role while a page owns the screen: the letter/inbox plaque becomes
+            // CLOSE rather than OPEN. Read its live label before assigning the redundant semantic mark.
+            if (label == "CLOSE" || label == "CLOSE FILE" || label == "CLOSE PAGE") return "CLOSE";
+            switch (id)
+            {
+                case HudId.Letter: case HudId.Inbox: return "PAGE";
+                case HudId.Alerts: case HudId.InboxReport: return "ALERT";
+                case HudId.Help: return "MANUAL";
+                case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4: case HudId.Flag5: return "FLAG";
+                case HudId.Approve: case HudId.InboxAllow: return "CHECK";
+                case HudId.Reject: case HudId.InboxRefuse: return "CROSS";
+                case HudId.Contain: return "SHIELD";
+                case HudId.Hint: return "EYE";
+                case HudId.Continue: return "FORWARD";
+                case HudId.HelpPage: case HudId.InboxClose: case HudId.ClipboardClose: return "CLOSE";
+                case HudId.PrevPage: case HudId.HelpPrev: case HudId.InboxPrev: return "PREV";
+                case HudId.NextPage: case HudId.HelpNext: case HudId.InboxNext: return "NEXT";
+                case HudId.ClipboardLower: return "LOWER";
+                default: return null;
+            }
+        }
+
+        /// <summary>Whether a 3x5 sign can sit at the right edge without reducing or touching the label.</summary>
+        public static bool CanFitSemanticCue(HudObject o, string cue)
+        {
+            if (o == null || string.IsNullOrEmpty(cue) || o.Flat || o.W < 12 || o.H < 11) return false;
+            int scale = o.Scale < 1 ? 1 : o.Scale;
+            int labelSpan = string.IsNullOrEmpty(o.Label) ? 0 : o.Label.Length * HudRules.ControlRow.LabelPitch -
+                            (HudRules.ControlRow.LabelPitch - MonitorScreen.GlyphW);
+            return labelSpan * scale + 17 <= o.W;
+        }
+
+        /// <summary>Paints a tiny 3x5 pixel mark; coordinates are clipped by Plot just like the plate.</summary>
+        private static int DrawSemanticCue(Color32[] buffer, int w, int h, HudObject o, string cue, Color32 ink)
+        {
+            string[] rows;
+            switch (cue)
+            {
+                case "PAGE": rows = new[] { "###", "#.#", "###", "#..", "#.." }; break;
+                case "ALERT": rows = new[] { ".#.", ".#.", ".#.", "...", ".#." }; break;
+                case "MANUAL": rows = new[] { "#.#", "#.#", "#.#", "#.#", "###" }; break;
+                case "FLAG": rows = new[] { "##.", "#.#", "##.", "#..", "#.." }; break;
+                case "CHECK": rows = new[] { "..#", ".#.", "#.#", "..#", "..." }; break;
+                case "CROSS": rows = new[] { "#.#", ".#.", "#.#", ".#.", "#.#" }; break;
+                case "SHIELD": rows = new[] { "###", "#.#", "###", ".#.", ".#." }; break;
+                case "EYE": rows = new[] { ".#.", "#.#", "#.#", ".#.", "..." }; break;
+                case "FORWARD": rows = new[] { "#..", "##.", "###", "##.", "#.." }; break;
+                case "CLOSE": rows = new[] { "#.#", ".#.", "...", ".#.", "#.#" }; break;
+                case "PREV": rows = new[] { "..#", ".##", "###", ".##", "..#" }; break;
+                case "NEXT": rows = new[] { "#..", "##.", "###", "##.", "#.." }; break;
+                case "LOWER": rows = new[] { "#.#", "#.#", "###", ".#.", ".#." }; break;
+                default: return 0;
+            }
+            int left = o.X + o.W - 5;
+            int top = o.Y + (o.H - 5) / 2;
+            int painted = 0;
+            for (int y = 0; y < rows.Length; y++)
+                for (int x = 0; x < rows[y].Length; x++)
+                    if (rows[y][x] == '#' && Plot(buffer, w, h, left + x, top + y, ink)) painted++;
+            return painted;
+        }
+
         /// <summary>
         /// ONE OBJECT'S WORDS (v130.23, BUG-102). Centred when the object is a plate; left-aligned when it is
         /// flat type. The scale comes from the object, so the words and the rect they are centred in can never
         /// disagree -- which is what the doubled, smeared answer rows were.
         /// </summary>
         private static int DrawLabel(Color32[] buffer, int w, int h, HudObject o, Color32 ink,
-                                     IGlyphSource glyphs, bool centre)
+                                     IGlyphSource glyphs, bool centre, int reserveRight = 0)
         {
             if (o == null || glyphs == null || string.IsNullOrEmpty(o.Label)) return 0;
             int s = o.Scale;
@@ -145,7 +223,9 @@ namespace HRZeroDay.Game.Desk
             int pitch = HudRules.ControlRow.LabelPitch, cellW = MonitorScreen.GlyphW, ch = glyphs.CellH;
             int cols = o.Label.Length;
             int span = cols * pitch - (pitch - cellW);
-            int startX = centre ? o.X + (o.W - span * s) / 2 : o.X;
+            int labelWidth = span * s;
+            int labelAreaWidth = o.W - reserveRight - 4;
+            int startX = centre ? o.X + 2 + (labelAreaWidth - labelWidth) / 2 : o.X;
             int startY = o.Y + (o.H - ch * s) / 2;
             int painted = 0;
             for (int c = 0; c < cols; c++)
