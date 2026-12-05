@@ -170,7 +170,9 @@ namespace HRZeroDay.Game.Interaction
                 if (!show) return;
                 if (summary)
                 {
-                    _panel.color = new Color(0.015f, 0.02f, 0.035f, 0.94f);
+                    // This is a solid blackout, not a translucent dimmer: the player asked for a fully black
+                    // backscreen. The text is a separate layer above it and keeps its own fade.
+                    _panel.color = new Color(0f, 0f, 0f, 1f);
                     _panel.transform.localPosition = new Vector3(15f, 8.4375f, -2.1f);
                     _panel.transform.localScale = new Vector3(30f, 16.875f, 1f);
                 }

@@ -180,7 +180,9 @@ namespace HRZeroDay.Tests
             True(view.Contains("new Vector3(15f, 8.4375f, -2f)") &&
                  view.Contains("new Vector3(30f, 16.875f, 1f)"),
                  "the backscreen does not cover the full 480x270 canvas at 16 pixels per unit");
-            return "PASS  centered full-screen summary cards fade and auto-advance without a Continue control";
+            True(view.Contains("_panel.color = new Color(0f, 0f, 0f, 1f);"),
+                 "the summary backscreen is not fully opaque black");
+            return "PASS  centered full-screen summary cards fade over opaque black and auto-advance without a Continue control";
         }
 
         private static void True(bool condition, string message)
