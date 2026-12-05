@@ -10,7 +10,7 @@
 //     were right; the screen was wrong. So the next question cannot be asked of the rules any more. It has
 //     to be asked of PIXELS THE GAME ITSELF PAINTS.
 //
-//     This harness paints the two pages through the game's own painters, in the game's own order --
+//     This harness paints pages through the game's own painters, in the game's own order --
 //     `GameHudObjects.PaintPage` (content, then PageSurface.Compose -> ObjectPlate.DrawObjects) -- into a
 //     480x270 buffer, and writes it out. A gate then reads the buffer and asks the questions the player
 //     asked: is a stamp pad's plate visible where the desk would have drawn it? is a 2x pad's rect bigger
@@ -19,6 +19,8 @@
 //
 // Build:  dotnet build tools/UnityStubs/PageDump.csproj -c Release -o /tmp/pd
 // Run:    /tmp/pd/PageDump help docs/renders/v130.32-help-p1.png
+//         /tmp/pd/PageDump help2 docs/renders/v130.32-help-p2.png
+//         /tmp/pd/PageDump help3 docs/renders/v130.32-help-p3.png
 //         /tmp/pd/PageDump letter docs/renders/v130.32-letter-p1.png
 using System;
 using System.Collections.Generic;
@@ -64,12 +66,22 @@ public static class PageDump
                     "REFERENCE DOES NOT MATCH THE RECORD", "NO SIGNATURE / NO CONTACT DETAILS"
                 }
             };
-            if (mode.StartsWith("help"))
+            if (mode.StartsWith("help", StringComparison.OrdinalIgnoreCase))
             {
                 m.HelpVisible = true;
                 m.HelpPageCount = HelpCopy.PageCount;
                 m.HelpPageIndex = 0;
-                if (mode == "help2") m.HelpPageIndex = 1;
+                string suffix = mode.Substring("help".Length);
+                int requestedPage;
+                if (suffix.Length > 0)
+                {
+                    if (!int.TryParse(suffix, out requestedPage) || requestedPage < 1 || requestedPage > m.HelpPageCount)
+                    {
+                        Console.WriteLine("help mode must be help, or help2 through help" + m.HelpPageCount);
+                        return 7;
+                    }
+                    m.HelpPageIndex = requestedPage - 1;
+                }
             }
             else
             {

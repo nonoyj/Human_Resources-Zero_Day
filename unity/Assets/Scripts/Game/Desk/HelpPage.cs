@@ -125,11 +125,17 @@ namespace HRZeroDay.Game.Desk
         // and like the letter it prints its own way out on its last row.
         public const int PageX = 12, PageY = 12, PageW = 456, PageH = 246;
         public const int Pad = 8;
-        /// <summary>2x: the same size the letter prints at, because it is read sitting down (BUG-109).</summary>
+        /// <summary>Body text stays at the letter's established 2x pixel scale (BUG-109).</summary>
         public const int Scale = 2;
+        /// <summary>Headings use the same atlas at 3x; this is scale, not a new typeface.</summary>
+        public const int TitleScale = 3;
+        public const int TitleGap = 8;
+        public const int BodyGlyphH = MonitorScreen.GlyphH * Scale;       // 14 px
+        public const int TitleGlyphH = MonitorScreen.GlyphH * TitleScale; // 21 px
         public const int CellW = (MonitorScreen.GlyphW + MonitorScreen.LetterGap) * Scale;   // 14
-        public const int LineH = (MonitorScreen.GlyphH + MonitorScreen.LineGap) * Scale;     // 20
-        /// <summary>Characters across the page at this scale (31, the letter's own budget).</summary>
+        /// <summary>2x body line advance: 14 px glyph + 8 px leading, increased from 6 px.</summary>
+        public const int LineH = BodyGlyphH + 8;                           // 22
+        /// <summary>Characters across the page at body scale (31, the letter's own budget).</summary>
         public const int Cols = 31;
         /// <summary>
         /// Full lines the page prints (10, not 11 -- v130.32, BUG-127).
@@ -165,13 +171,17 @@ namespace HRZeroDay.Game.Desk
             // a third control -- and it was drawn 20 px ABOVE the pads that do the job. A sheet number belongs
             // on the sheet's first line, and the same rule as the letter's letterhead puts it there.
             var lines = new List<string>(pages[index]);
-            if (lines.Count > 0)
-                lines[0] = Headline(lines[0], index + 1, pages.Count);
-            return Draw(buffer, w, h, palette, glyphs, lines);
+            return DrawPage(buffer, w, h, palette, glyphs, lines, index + 1, pages.Count);
         }
 
         public static int Draw(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette,
                                IGlyphSource glyphs, IList<string> lines)
+        {
+            return DrawPage(buffer, w, h, palette, glyphs, lines, 0, 0);
+        }
+
+        private static int DrawPage(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette,
+                                    IGlyphSource glyphs, IList<string> lines, int page, int pageCount)
         {
             if (buffer == null || palette == null || glyphs == null || lines == null) return 0;
             int painted = 0;
@@ -179,7 +189,6 @@ namespace HRZeroDay.Game.Desk
             Color32 frame = ObjectPlate.Key(palette, "line");
             Color32 paper = ObjectPlate.Key(palette, "paper");
             Color32 ink = ObjectPlate.Key(palette, "ink");
-            Color32 dim = ObjectPlate.Key(palette, "paperdim");
 
             // the paper: the desk disappears under it, which is what "a page" means
             for (int y = PageY; y < PageY + PageH; y++)
@@ -188,17 +197,50 @@ namespace HRZeroDay.Game.Desk
                                                               x == PageX + PageW - 1 || y == PageY + PageH - 1)
                                                              ? frame : paper)) painted++;
 
-            // the type: the game's one face, at the letter's own scale, and a heading is the dim ink so the
-            // eye can find the four blocks without a rule between them
             int left = PageX + Pad;
             int top = PageY + Pad;
-            for (int i = 0; i < lines.Count && i < Rows; i++)
+            int firstBodyLine = 0;
+            if (lines.Count > 0 && IsHeading(lines[0]))
+            {
+                // A first-time reader gets one unmistakable landing point: a 3x title, the same atlas and
+                // integer pixel blocks as the body. The page number is a separate, explicit label, not packed
+                // into the title's tracking where it can look like stray text.
+                string title = lines[0] ?? string.Empty;
+                painted += Text(buffer, w, h, left, top, title, glyphs, ink, TitleScale);
+                string indicator = PageIndicator(page, pageCount);
+                if (!string.IsNullOrEmpty(indicator))
+                {
+                    int indicatorW = TextWidth(indicator, glyphs, Scale);
+                    int right = PageX + PageW - Pad;
+                    painted += Text(buffer, w, h, right - indicatorW, top +
+                                     (TitleGlyphH - BodyGlyphH) / 2, indicator, glyphs, ink, Scale);
+                }
+                top += TitleGlyphH + TitleGap;
+                firstBodyLine = lines.Count > 1 && string.IsNullOrEmpty(lines[1]) ? 2 : 1;
+            }
+
+            // Body copy stays at 2x. 8 px of leading separates 14 px glyphs; the authored blank under each
+            // title is represented by the explicit title gap above. Page 3's final line is gated above the rail.
+            int bodyLines = 0;
+            for (int i = firstBodyLine; i < lines.Count && bodyLines < Rows - 1; i++, bodyLines++)
             {
                 string line = lines[i] ?? string.Empty;
-                painted += Text(buffer, w, h, left, top, line, glyphs, IsHeading(line) ? dim : ink, Scale);
+                painted += Text(buffer, w, h, left, top, line, glyphs, ink, Scale);
                 top += LineH;
             }
             return painted;
+        }
+
+        public static string PageIndicator(int page, int pageCount)
+        {
+            return page > 0 && pageCount > 1 ? "PAGE " + page + "/" + pageCount : string.Empty;
+        }
+
+        /// <summary>Width of a scaled atlas line using that atlas's actual pitch, not a copied cell-width guess.</summary>
+        public static int TextWidth(string text, IGlyphSource glyphs, int scale)
+        {
+            if (string.IsNullOrEmpty(text) || glyphs == null || scale < 1) return 0;
+            return (text.Length * glyphs.Pitch - (glyphs.Pitch - glyphs.CellW)) * scale;
         }
 
         /// <summary>

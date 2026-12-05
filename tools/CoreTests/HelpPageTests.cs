@@ -20,6 +20,7 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> Run()
         {
             yield return ThePageDrawsAtAll();
+            yield return VisualHierarchyUsesTheSameAtlasAndAddsLeading();
             yield return EveryLineFitsThePaper();
             yield return EveryPagePrintsItsWayOut();
             yield return ThePageCoversTheDeskWhileItIsUp();
@@ -81,6 +82,115 @@ namespace HRZeroDay.Tests
                     return $"FAIL  help_page_ink_escapes_the_paper  page {page + 1} inks {minX}..{maxX} x {minY}..{maxY}";
             }
             return $"PASS  every help page paints ink inside the paper ({HelpCopy.PageCount} page(s))";
+        }
+
+        /// <summary>
+        /// A16: make the help page easier to scan without replacing the approved pixel face. The shipped atlas
+        /// must draw a larger title, a separate page marker, body copy at 2x, and real leading; the last line
+        /// must remain clear of the shared control row. This reads back the actual painted pixels.
+        /// </summary>
+        private static string VisualHierarchyUsesTheSameAtlasAndAddsLeading()
+        {
+            var glyphs = RealAtlas();
+            var palette = RealPalette();
+            const int w = 480, h = 270;
+            var buffer = new Color32[w * h];
+            int painted = HelpPage.Draw(buffer, w, h, palette, glyphs, 0);
+            if (painted <= 0) return "FAIL  help_type_hierarchy_painted_nothing";
+
+            Color32 paper = palette["paper"], ink = palette["ink"];
+            int left = HelpPage.PageX + HelpPage.Pad;
+            int titleTop = HelpPage.PageY + HelpPage.Pad;
+            int titleWidth = HelpPage.TextWidth(HelpCopy.Pages()[0][0], glyphs, HelpPage.TitleScale);
+            int bodyTop = titleTop + HelpPage.TitleGlyphH + HelpPage.TitleGap;
+            int titleH = InkHeight(buffer, w, left, titleTop, left + titleWidth, titleTop + HelpPage.TitleGlyphH, ink);
+            int bodyWidth = HelpPage.TextWidth(HelpCopy.Pages()[0][2], glyphs, HelpPage.Scale);
+            int bodyH = InkHeight(buffer, w, left, bodyTop, left + bodyWidth, bodyTop + HelpPage.BodyGlyphH, ink);
+            if (titleH < 18 || titleH <= bodyH)
+                return "FAIL  help_title_not_prominent  title ink height " + titleH + ", body " + bodyH;
+            if (HasInk(buffer, w, left, titleTop + HelpPage.TitleGlyphH,
+                       left + titleWidth, bodyTop, ink))
+                return "FAIL  help_heading_gutter_has_ink  expected " + HelpPage.TitleGap + " px of clear space";
+            if (bodyH < 12)
+                return "FAIL  help_body_not_readable  body ink height " + bodyH;
+
+            var pages = HelpCopy.Pages();
+            int lastBodyEnd = 0;
+            for (int pageIndex = 0; pageIndex < pages.Count; pageIndex++)
+            {
+                var pageBuffer = new Color32[w * h];
+                HelpPage.Draw(pageBuffer, w, h, palette, glyphs, pageIndex);
+                string pageTitle = pages[pageIndex][0];
+                int pageTitleWidth = HelpPage.TextWidth(pageTitle, glyphs, HelpPage.TitleScale);
+                int pageLabelX = HelpPage.PageX + HelpPage.PageW - HelpPage.Pad -
+                                 HelpPage.TextWidth(HelpPage.PageIndicator(pageIndex + 1, pages.Count), glyphs, HelpPage.Scale);
+                if (!HasInk(pageBuffer, w, pageLabelX, titleTop, w - HelpPage.Pad, titleTop + HelpPage.BodyGlyphH, ink))
+                    return "FAIL  help_page_indicator_not_painted  page " + (pageIndex + 1);
+                if (pageLabelX < left + pageTitleWidth + 4)
+                    return "FAIL  help_title_and_page_indicator_overlap  page " + (pageIndex + 1) +
+                           ", gap " + (pageLabelX - left - pageTitleWidth) + " px";
+
+                string lastBody = pages[pageIndex][pages[pageIndex].Count - 1];
+                int pageLastTop = bodyTop + (pages[pageIndex].Count - 3) * HelpPage.LineH;
+                int lastWidth = HelpPage.TextWidth(lastBody, glyphs, HelpPage.Scale);
+                if (!HasInk(pageBuffer, w, left, pageLastTop, left + lastWidth,
+                            pageLastTop + HelpPage.BodyGlyphH, ink))
+                    return "FAIL  help_last_body_line_not_painted  page " + (pageIndex + 1) +
+                           ": '" + lastBody + "'";
+                lastBodyEnd = pageLastTop + HelpPage.BodyGlyphH;
+                if (lastBodyEnd > HudRules.ControlRow.Y)
+                    return "FAIL  help_last_line_enters_control_rail  page " + (pageIndex + 1) +
+                           ", ends at " + lastBodyEnd + ", rail starts at " + HudRules.ControlRow.Y;
+            }
+
+            double ratio = Contrast(ink, paper);
+            if (ratio < 4.5)
+                return "FAIL  help_body_contrast_below_floor  " + ratio.ToString("0.00") + ":1";
+
+            return "PASS  help page keeps one 5x7 atlas: title " + HelpPage.TitleScale + "x/" + titleH +
+                   " px, body " + HelpPage.Scale + "x/" + bodyH + " px, " + HelpPage.TitleGap +
+                   " px title gap, " + HelpPage.LineH + " px body advance, contrast " + ratio.ToString("0.00") +
+                   ":1, all " + pages.Count + " page markers and final lines paint; last ends at " + lastBodyEnd +
+                   " before the control rail at " + HudRules.ControlRow.Y;
+        }
+
+        private static bool HasInk(Color32[] buffer, int w, int x0, int y0, int x1, int y1, Color32 ink)
+        {
+            x0 = Math.Max(0, x0); y0 = Math.Max(0, y0);
+            x1 = Math.Min(w, x1); y1 = Math.Min(buffer.Length / w, y1);
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
+                {
+                    Color32 c = buffer[y * w + x];
+                    if (c.r == ink.r && c.g == ink.g && c.b == ink.b && c.a != 0) return true;
+                }
+            return false;
+        }
+
+        private static int InkHeight(Color32[] buffer, int w, int x0, int y0, int x1, int y1, Color32 ink)
+        {
+            int min = int.MaxValue, max = int.MinValue;
+            for (int y = y0; y < y1; y++)
+                if (HasInk(buffer, w, x0, y, x1, y + 1, ink))
+                { min = Math.Min(min, y); max = Math.Max(max, y); }
+            return min == int.MaxValue ? 0 : max - min + 1;
+        }
+
+        private static double Contrast(Color32 a, Color32 b)
+        {
+            double la = Luminance(a), lb = Luminance(b);
+            double hi = Math.Max(la, lb), lo = Math.Min(la, lb);
+            return (hi + 0.05) / (lo + 0.05);
+        }
+
+        private static double Luminance(Color32 c)
+        {
+            Func<byte, double> linear = v =>
+            {
+                double s = v / 255.0;
+                return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
         }
 
         /// <summary>
