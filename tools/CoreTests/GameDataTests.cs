@@ -12,6 +12,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using HRZeroDay.Core.Data;
+using HRZeroDay.Core.Rules;
 
 namespace HRZeroDay.Tests
 {
@@ -44,6 +45,7 @@ namespace HRZeroDay.Tests
             yield return DeskLayoutMatchesBrief();
             yield return PublishedArtIsCurrent();
             yield return EveryArtifactReachesATell();
+            yield return EveryDeskArtifactIsInTheManual();
             yield return DeskFrontLayerSortsAboveApplicant();
         }
 
@@ -267,6 +269,31 @@ namespace HRZeroDay.Tests
                     return "FAIL  artifact_to_tell  " + id + " has no Field Manual concept";
             }
             return "PASS  Every_artifact_reaches_a_tell";
+        }
+
+        private static string EveryDeskArtifactIsInTheManual()
+        {
+            var results = new List<string>();
+            using var doc = LoadJson("unity/Assets/Content/desk_layout.json", results);
+            if (doc == null) return results[0];
+
+            var manual = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in ManualRules.Entries)
+            {
+                if (!manual.Add(entry.Artifact)) return "FAIL  manual_duplicate  " + entry.Artifact;
+                if (!MenuRules.LabelIsPaintable(entry.Label)) return "FAIL  manual_label  " + entry.Label;
+            }
+            var desk = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var h in doc.RootElement.GetProperty("hotspots").EnumerateArray())
+            {
+                string id = h.GetProperty("artifact").GetString();
+                if (!desk.Add(id)) return "FAIL  desk_artifact_duplicate  " + id;
+            }
+            foreach (var id in desk)
+                if (!manual.Contains(id)) return "FAIL  manual_missing  " + id;
+            foreach (var id in manual)
+                if (!desk.Contains(id)) return "FAIL  manual_extra  " + id;
+            return "PASS  the Field Manual covers each of the " + desk.Count + " shipped inspection artifacts exactly once";
         }
 
         /// <summary>Artifacts that are art-only for now (documented in art/kit/README.md).</summary>

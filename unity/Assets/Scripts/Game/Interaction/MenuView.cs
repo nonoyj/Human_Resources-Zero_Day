@@ -52,6 +52,7 @@ namespace HRZeroDay.Game.Interaction
         private MenuScreen _screen = MenuScreen.Root;
         private List<MenuItem> _items = new List<MenuItem>();
         private int _index;
+        private int _manualPage;
         private bool _open;
 
         private GameObject _root;
@@ -932,6 +933,9 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!_open) return;
             int row = MenuLayout.RowAt(x, y, rowCount);
+            // A printed manual note is information, not a row-shaped control. Disabled rows neither select nor
+            // catch a tap, so the description cannot accidentally choose the previously armed action.
+            if (row >= 0 && row < _items.Count && !_items[row].Enabled) row = -1;
             int cell = MenuLayout.StackCellAt(x, y);
             bool lamp = MenuLayout.InLamp(x, y);
             bool kb = MenuLayout.InKeyboard(x, y);
@@ -1084,7 +1088,13 @@ namespace HRZeroDay.Game.Interaction
 
         public bool Step(int delta)
         {
-            if (!_open || _screen != MenuScreen.Settings) return false;
+            if (!_open) return false;
+            if (_screen == MenuScreen.Manual)
+            {
+                if (delta != 0) SetManualPage(_manualPage + (delta < 0 ? -1 : 1));
+                return true;
+            }
+            if (_screen != MenuScreen.Settings) return false;
             if (_index == 0) _roomVolume = MenuRules.StepVolume(_roomVolume, delta);
             else if (_index == 1) _sfxVolume = MenuRules.StepVolume(_sfxVolume, delta);
             else if (_index == 2) { if (delta != 0) _muted = !_muted; }
@@ -1094,6 +1104,14 @@ namespace HRZeroDay.Game.Interaction
             _items = MenuRules.Settings(_muted);
             Paint();
             return true;
+        }
+
+        private void SetManualPage(int page)
+        {
+            _manualPage = ManualRules.ClampPage(page);
+            _items = MenuScreenText.ManualRows(_manualPage);
+            _index = _manualPage > 0 ? 2 : 3; // select an available navigation action, never an observation
+            Paint();
         }
 
         public bool Choose()
@@ -1127,9 +1145,18 @@ namespace HRZeroDay.Game.Interaction
 
                 case MenuAction.OpenManual:
                     _screen = MenuScreen.Manual;
-                    _items = MenuScreenText.ManualRows();
-                    _index = 0;
+                    _manualPage = 0;
+                    _items = MenuScreenText.ManualRows(_manualPage);
+                    _index = 3; // NEXT PAGE is the first available navigation row
                     Paint();
+                    return false;
+
+                case MenuAction.ManualPrev:
+                    if (_screen == MenuScreen.Manual) SetManualPage(_manualPage - 1);
+                    return false;
+
+                case MenuAction.ManualNext:
+                    if (_screen == MenuScreen.Manual) SetManualPage(_manualPage + 1);
                     return false;
 
                 case MenuAction.Back:
@@ -2011,13 +2038,15 @@ namespace HRZeroDay.Game.Interaction
         {
             if (_screen == MenuScreen.Root) return MenuScreenText.Tagline;
             if (_screen == MenuScreen.Consent) return "RECORDS DECISIONS, NEVER YOUR NAME";
-            if (_screen == MenuScreen.Manual) return "L INSPECT  A APPROVE  S REJECT";
+            if (_screen == MenuScreen.Manual) return "ONE DETAIL NEVER DECIDES";
             if (_screen == MenuScreen.Credits) return "MADE WITH THE ARENA AGENT";
             return "";
         }
 
         private string Footer_()
         {
+            if (_screen == MenuScreen.Manual)
+                return "PAGE " + (_manualPage + 1).ToString() + "/" + ManualRules.PageCount.ToString() + "  PREV / NEXT";
             if (_screen == MenuScreen.Settings) return "[LEFT/RIGHT] CHANGE   [ESC] BACK";
             if (_screen == MenuScreen.Consent)
                 return MenuRules.ConsentState(_consentGranted, _consentDecided);

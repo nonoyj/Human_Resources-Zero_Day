@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game;
+using HRZeroDay.Game.Interaction;
 using UnityEngine;
 
 namespace HRZeroDay.Tests
@@ -19,6 +20,7 @@ namespace HRZeroDay.Tests
         {
             yield return CheckContinueOnlyExistsWithASave();
             yield return CheckEveryLabelCanBePainted();
+            yield return CheckManualPagesAndNavigation();
             yield return CheckTheSelectionCannotGetStuck();
             yield return CheckSilenceIsNotConsent();
             yield return CheckTheNoticeIsHonestAndPainting();
@@ -109,6 +111,34 @@ namespace HRZeroDay.Tests
             True(!MenuRules.LabelIsPaintable(new string('A', MenuRules.MaxLabelChars + 1)),
                  "an over-long label was accepted");
             return "PASS  all " + checkedCount + " labels are upper-case and <= 24 chars";
+        }
+
+        /// <summary>The nine-artifact manual is paged, readable, and only its navigation rows act.</summary>
+        private static string CheckManualPagesAndNavigation()
+        {
+            True(ManualRules.Entries.Length == 9, "the manual teaches " + ManualRules.Entries.Length + " entries, expected nine");
+            True(ManualRules.PageCount == 5, "nine entries at two per page should make five pages");
+            True(MenuRules.LabelIsPaintable("ONE DETAIL NEVER DECIDES"), "the manual's fairness line does not fit");
+            string timedPrompt = "NO BLINK: WATCH " + ((int)EvidenceMap.NoBlinkObserveSeconds).ToString() + " SEC";
+            True(ManualRules.Entry(EvidenceMap.NoBlinkArtifact).Label == timedPrompt,
+                 "the manual's watch duration drifted from the timed observation rule");
+            for (int page = 0; page < ManualRules.PageCount; page++)
+            {
+                var rows = MenuScreenText.ManualRows(page);
+                True(rows.Count == 5, "manual page " + page + " has " + rows.Count + " rows, expected 5");
+                True(!rows[0].Enabled && !rows[1].Enabled && rows[0].Action == MenuAction.None && rows[1].Action == MenuAction.None,
+                     "manual observations became actionable buttons on page " + page);
+                True(rows[2].Action == MenuAction.ManualPrev && rows[2].Enabled == (page > 0),
+                     "PREV page availability is wrong at " + page);
+                True(rows[3].Action == MenuAction.ManualNext && rows[3].Enabled == (page + 1 < ManualRules.PageCount),
+                     "NEXT page availability is wrong at " + page);
+                True(rows[4].Action == MenuAction.Back && rows[4].Enabled, "manual page has no live way out");
+                for (int i = 0; i < rows.Count; i++)
+                    True(MenuRules.LabelIsPaintable(rows[i].Label), "manual row does not fit the atlas: " + rows[i].Label);
+            }
+            True(ManualRules.ClampPage(-1) == 0 && ManualRules.ClampPage(99) == 4,
+                 "manual page selection can leave the page range");
+            return "PASS  FIELD MANUAL: nine observations across five readable pages; only PREV/NEXT/BACK act";
         }
 
         /// <summary>A menu that can park the cursor on a dead row is a menu that looks broken.</summary>

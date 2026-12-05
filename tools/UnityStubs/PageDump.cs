@@ -49,6 +49,8 @@ public static class PageDump
             if (glyphs == null) { Console.WriteLine("no glyphs"); return 5; }
             if (mode.StartsWith("clipboard", StringComparison.OrdinalIgnoreCase))
                 return DumpClipboard(mode, outPath, palette, glyphs);
+            if (mode.StartsWith("manual", StringComparison.OrdinalIgnoreCase))
+                return DumpManual(mode, outPath, palette, glyphs);
 
             var m = new HudModel
             {
@@ -151,6 +153,45 @@ public static class PageDump
         var view = new LetterView();
         view.SetSessionForTest(session);
         return view;
+    }
+
+    private static int DumpManual(string mode, string outPath, IDictionary<string, Color32> palette,
+                                  IGlyphSource glyphs)
+    {
+        int page = 0;
+        if (mode.Length > "manual".Length &&
+            !int.TryParse(mode.Substring("manual".Length), out page))
+        {
+            Console.WriteLine("manual mode must be manual0 through manual" + (ManualRules.PageCount - 1));
+            return 7;
+        }
+        page = ManualRules.ClampPage(page);
+
+        var view = new MenuView();
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(MenuView).GetField("_glyphs", flags).SetValue(view, glyphs);
+        typeof(MenuView).GetMethod("BuildRoom", flags).Invoke(view, null);
+        typeof(MenuView).GetField("_tex", flags).SetValue(view,
+            new Texture2D(MenuLayout.W, MenuLayout.H, TextureFormat.RGBA32, false));
+        typeof(MenuView).GetField("_frame", flags).SetValue(view,
+            new Color32[MenuLayout.W * MenuLayout.H]);
+        typeof(MenuView).GetField("_screen", flags).SetValue(view, MenuScreen.Manual);
+        typeof(MenuView).GetField("_manualPage", flags).SetValue(view, page);
+        typeof(MenuView).GetField("_items", flags).SetValue(view, MenuScreenText.ManualRows(page));
+        typeof(MenuView).GetField("_index", flags).SetValue(view, page > 0 ? 2 : 3);
+        typeof(MenuView).GetField("_open", flags).SetValue(view, true);
+        typeof(MenuView).GetField("_bootReveal", flags).SetValue(view, 1f);
+        typeof(MenuView).GetMethod("Paint", flags).Invoke(view, null);
+        var frame = typeof(MenuView).GetField("_frame", flags).GetValue(view) as Color32[];
+        if (frame == null) { Console.WriteLine("menu paint produced no frame"); return 9; }
+        // Unity's Texture2D buffer is bottom-up; PNG rows are top-down.
+        var topDown = new Color32[frame.Length];
+        for (int y = 0; y < MenuLayout.H; y++)
+            Array.Copy(frame, y * MenuLayout.W, topDown, (MenuLayout.H - 1 - y) * MenuLayout.W, MenuLayout.W);
+        Write(topDown, MenuLayout.W, MenuLayout.H, outPath);
+        Console.WriteLine("wrote " + outPath + " (FIELD MANUAL page " + (page + 1) + "/" +
+                          ManualRules.PageCount + ", menu rows=" + view.Count + ")");
+        return 0;
     }
 
     private static int DumpClipboard(string mode, string outPath, IDictionary<string, Color32> palette,

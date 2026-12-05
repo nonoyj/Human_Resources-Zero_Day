@@ -26,7 +26,9 @@ namespace HRZeroDay.Core.Rules
         OpenSettings,    // audio
         OpenConsent,     // data & consent
         OpenCredits,
-        OpenManual,      // FIELD MANUAL: the controls, on the same screen as everything else
+        OpenManual,      // FIELD MANUAL: the nine inspection observations
+        ManualPrev,
+        ManualNext,
         Back,
         QuitApp
     }

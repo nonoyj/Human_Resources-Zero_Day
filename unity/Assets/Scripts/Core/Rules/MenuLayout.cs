@@ -746,17 +746,23 @@ namespace HRZeroDay.Core.Rules
             return rows;
         }
 
-        /// <summary>The controls page: the desk's own keys, written down where a player can find them.</summary>
-        public static List<MenuItem> ManualRows()
+        /// <summary>
+        /// Two short artifact prompts and three real navigation rows. Explanations are not clickable pseudo-buttons;
+        /// PREV/NEXT/BACK are the only choices, and page bounds are reflected as disabled rows.
+        /// </summary>
+        public static List<MenuItem> ManualRows(int page)
         {
+            page = ManualRules.ClampPage(page);
+            int first = ManualRules.StartIndex(page);
+            int count = ManualRules.CountOnPage(page);
+            string a = count > 0 ? ManualRules.Entries[first].Label : string.Empty;
+            string b = count > 1 ? ManualRules.Entries[first + 1].Label : "CHECK CONTEXT FIRST";
             return new List<MenuItem>
             {
-                new MenuItem(MenuAction.None, "CLICK A PERSON  INSPECT", false),
-                new MenuItem(MenuAction.None, "L  OPEN THE LETTER", false),
-                new MenuItem(MenuAction.None, "A  APPROVE", false),
-                new MenuItem(MenuAction.None, "S  REJECT", false),
-                new MenuItem(MenuAction.None, "SPACE  NEXT APPLICANT", false),
-                new MenuItem(MenuAction.None, "H  HELP    ESC  MENU", false),
+                new MenuItem(MenuAction.None, a, false),
+                new MenuItem(MenuAction.None, b, false),
+                new MenuItem(MenuAction.ManualPrev, "PREV PAGE", page > 0),
+                new MenuItem(MenuAction.ManualNext, "NEXT PAGE", page + 1 < ManualRules.PageCount),
                 new MenuItem(MenuAction.Back, "BACK", true)
             };
         }

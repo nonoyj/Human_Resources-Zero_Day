@@ -66,8 +66,10 @@ This is the list that caused the two budget warnings.
 | **`.dotnet` / `.dn` / any SDK** | **772 MB, ~8,000 files** (BUG-208) | a compiler is a tool, never an artifact. It belongs in a snapshot-excluded path -- `.local/` -- and is deleted when the round ends |
 | **`.git/objects/` loose blobs** | **203 MB of unreachable SDK blobs** survived a reverted commit and were counted in the budget | never `git add` a build tool. If it happens: `git reflog expire --expire=now --all && git gc --prune=now` |
 | **`bin/`, `obj/`, `Library/`, `Temp/`** | build output | gitignored, removed before any snapshot |
-| **the bundle zip in the repo root** | 22 MB | it lives on **Drive**; the workspace keeps the manifest, never the artifact |
-| **screenshots in `uploads/`** | 1.3 MB and growing | read them, note what they show, then remove the file |
+| **the bundle zip in the repo root** | 22+ MB | upload the official versioned bundle to the approved **Drive** folder, verify it there, then remove the local ZIP; the active workspace keeps the tracked source tree and manifest, not a duplicate delivery ZIP |
+| **screenshots in `uploads/`** | 1.3 MB and growing | inspect/read each image, upload user-relevant evidence to its Drive round folder, verify the uploaded file, record what it shows, then remove only the confirmed duplicate; keep the original if it has not been read or verified |
+| **dependency caches / tool outputs** | variable; rebuildable | remove `.cache`, `.local`, `.dotnet`, `.nuget`, `bin/`, `obj/`, `__pycache__/` after tests; never mistake these for source |
+| **untracked user/personal files** | contents may be unique or sensitive | never bulk-delete or blindly upload; read/identify first, retain unrelated personal material outside project archives, and preserve project evidence before cleanup |
 
 **After cleanup this workspace is 31 MB / 1,586 files**, against a 128 MB / 10,000-file budget. That is the number
 to keep.
@@ -108,3 +110,50 @@ of putting the list in a gate rather than in a sentence.
 This file cannot stop a future round from deleting something. It can only make the deletion fail a gate in the same
 minute. That is a real limit, and the reason the list above is paired with checks rather than trusted: **the
 previous version of this idea was a bug-log entry, and it did not survive contact with the next round.**
+
+---
+
+## 8. DRIVE IS THE ARCHIVE; THE WORKSPACE IS THE EDITING COPY (player-approved 2026-11-25)
+
+Google Drive can preserve and return files, but it is not a mounted working tree: code cannot be edited, built, or
+Unity-tested in-place there. Keep one active Git checkout in the workspace for source edits and tests; use the
+user-approved Drive project folder as the archive for complete versioned bundles, reviewed evidence, and round
+notes. The official bundle contains the complete tracked repository snapshot and Git history, so do not upload
+thousands of tracked source files as unrelated duplicates unless the player specifically asks for that layout.
+
+### Archive structure and lifecycle
+
+- Work only under the approved parent folder `v130.203-original-project-review` (Drive folder ID
+  `1fny-poVYyAEJV-DL7Yzn8pRJB5ozjfsZ`) unless the player authorizes another. The player has authorized creating
+  subfolders there. Existing children group current delivery (`v133-current-delivery`) and the old round
+  (`v130.203-previous-round`); continue with one versioned current-delivery folder and an archive folder per
+  superseded round. Keep screenshots/review notes with the round they describe.
+- Build the official ZIP from a clean commit. Run its manifest, bundle-shape, publish and HANDOVER checks before
+  upload. Upload the exact ZIP; record its name, Drive link, size and locally computed SHA-256 in the reply/round
+  ledger (not inside the ZIP itself, which would make the hash self-referential).
+- After upload, retrieve the Drive file's metadata and verify its ID, parent, exact name, byte size, and MD5
+  against a locally computed MD5 when available. For a claim of byte-for-byte SHA verification of the Drive copy,
+  download that exact Drive ID and recompute SHA-256; metadata/listing alone is not content verification.
+- Only after the final Drive copy is verified may the local delivery ZIP or a duplicate evidence file be removed.
+  Keep a previous official bundle until the replacement is uploaded and verified; then move it into its archived
+  round folder, or trash it only when the user explicitly requested cleanup and the current archive is confirmed.
+
+### Read-before-claim rule
+
+- **A check must read the file it claims to check.** A Drive listing, name, description, size, MD5, search snippet,
+  or a prior note is not a content review. For text/Markdown/PDF/Office, read the actual file with the Drive read
+  tool and inspect the relevant content. For images, open/read the image and inspect what it depicts. For ZIP/code,
+  download the exact version, verify its manifest/hash, then inspect or test the files from that extracted copy.
+- When bringing an archived code file back for work, identify it by exact Drive file ID and path/name, download it
+  into the active checkout, verify it against the archived bundle's manifest, and read it locally before editing.
+  Never patch a source based only on a file's Drive name or a remembered earlier version.
+- Do not upload `.arena-env`, credentials, tokens, `.git/config`, caches, build outputs, or unrelated personal
+  files into the project archive. The player's request to transfer project files means all needed tracked source,
+  docs, proof and version history are retained in the complete bundle, not indiscriminate copying of every local
+  cache or private file.
+
+**Budget closeout:** after a verified Drive upload, remove only known-rebuildable caches and verified duplicate
+artifacts. Run `python tools/check_workspace.py`, inspect `git status --short`, and report raw workspace size as
+well as the gate's snapshot count. If a platform warning names files that were not saved but does not list their
+paths, say the exact paths cannot be recovered from that warning; audit current tracked files and nontracked user
+files separately rather than claiming the missing list was identified.
