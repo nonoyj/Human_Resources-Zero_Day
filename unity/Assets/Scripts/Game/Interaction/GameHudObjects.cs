@@ -59,6 +59,7 @@ namespace HRZeroDay.Game.Interaction
         private HudId? _hovered;
         private HudId? _armed;
         private string _paintedSignature;      // the state we last painted, so repaint is once per change
+        private float _clipboardLowerProgress;
         private bool _lastPaintEmpty = true;
 
         public static GameHudObjects Attach(DeskBootstrap game)
@@ -247,6 +248,13 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!_ready || _game == null) return;
             var m = BuildModel();
+            bool wantsLower = m.ClipboardOpen && (m.ClipboardLowered || _pressed == HudId.ClipboardLower);
+            float target = wantsLower ? 1f : 0f;
+            const float LowerMotionSeconds = 0.18f;
+            float step = (float)System.Math.Max(0.0, Time.unscaledDeltaTime) / LowerMotionSeconds;
+            if (_clipboardLowerProgress < target) _clipboardLowerProgress = System.Math.Min(target, _clipboardLowerProgress + step);
+            else if (_clipboardLowerProgress > target) _clipboardLowerProgress = System.Math.Max(target, _clipboardLowerProgress - step);
+            m.ClipboardLowerProgress = _clipboardLowerProgress;
             var list = HudRules.Objects(m);
             _objects.Clear();
             _objects.AddRange(list);
@@ -294,7 +302,7 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.LetterPageIndex).Append('/').Append(m.LetterPageCount)
               .Append(m.HelpPageIndex).Append('/').Append(m.HelpPageCount)
               .Append(m.ClipboardOpen ? 'C' : '-').Append(m.ClipboardLowered ? 'L' : '-')
-              .Append(m.ClipboardPhotoRegion).Append(m.ClipboardObservation)
+              .Append((int)(m.ClipboardLowerProgress * 120f)).Append(m.ClipboardPhotoRegion).Append(m.ClipboardObservation)
               .Append(m.ClipboardApplicant == null ? "-" : ((ApplicantViewData)m.ClipboardApplicant).Id)
               // v130.50: the inbox changes the screen in four ways at once -- open, which email, whether it is
               // answered, and what its pad is called -- and every one of them has to repaint. This is BUG-105's
@@ -361,7 +369,7 @@ namespace HRZeroDay.Game.Interaction
             {
                 int painted = ClipboardPage.Draw(buffer, w, h, palette, glyphs,
                     m.ClipboardApplicant as ApplicantViewData, m.ClipboardObservation,
-                    m.ClipboardLowered || m.Pressed == HudId.ClipboardLower, m.ClipboardPhotoRegion);
+                    m.ClipboardLowerProgress, m.ClipboardPhotoRegion);
                 return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
             }
 

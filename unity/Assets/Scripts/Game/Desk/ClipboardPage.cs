@@ -13,17 +13,17 @@ namespace HRZeroDay.Game.Desk
         public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
                               IGlyphSource glyphs, ApplicantViewData applicant, string observation)
         {
-            return Draw(pixels, w, h, palette, glyphs, applicant, observation, false, 0);
+            return Draw(pixels, w, h, palette, glyphs, applicant, observation, 0f, 0);
         }
 
         public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
                               IGlyphSource glyphs, ApplicantViewData applicant, string observation, bool lowered)
         {
-            return Draw(pixels, w, h, palette, glyphs, applicant, observation, lowered, 0);
+            return Draw(pixels, w, h, palette, glyphs, applicant, observation, lowered ? 1f : 0f, 0);
         }
 
         public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
-                              IGlyphSource glyphs, ApplicantViewData applicant, string observation, bool lowered,
+                              IGlyphSource glyphs, ApplicantViewData applicant, string observation, float lowerProgress,
                               int selectedRegion)
         {
             if (pixels == null || w <= 0 || h <= 0 || palette == null || glyphs == null || applicant == null) return 0;
@@ -88,14 +88,16 @@ namespace HRZeroDay.Game.Desk
             Text(pixels, w, h, glyphs, Fit(feedback, 43), 154, 199, "ink");
             Text(pixels, w, h, glyphs, "HOLD TO LOWER", 24, 221, "ink");
             Text(pixels, w, h, glyphs, "NO VERDICT OR PROOF", 256, 221, "ink");
-            if (lowered)
+            lowerProgress = (float)System.Math.Max(0.0, System.Math.Min(1.0, lowerProgress));
+            int shift = (int)System.Math.Round(120.0 * lowerProgress * lowerProgress * (3.0 - 2.0 * lowerProgress));
+            if (shift > 0)
             {
                 // Move the paper down, not the scene: the transparent upper strip reveals the applicant's face
-                // behind it. The fixed HOLD TO LOWER plate is composed afterwards by the HUD object painter.
+                // behind it. Smoothstep eases both the press-down and release-raise; the fixed LOWER plate is
+                // composed afterwards by the HUD object painter and remains under the thumb.
                 if (LowerScratch == null || LowerScratch.Length != pixels.Length) LowerScratch = new Color32[pixels.Length];
                 System.Array.Copy(pixels, LowerScratch, pixels.Length);
                 for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(0, 0, 0, 0);
-                const int shift = 120;
                 for (int sy = 0; sy < h - shift; sy++)
                     System.Array.Copy(LowerScratch, sy * w, pixels, (sy + shift) * w, w);
             }

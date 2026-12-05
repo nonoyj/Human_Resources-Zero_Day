@@ -199,6 +199,7 @@ namespace HRZeroDay.Core.Rules
         /// <summary>v132: the application/ID clipboard owns the frame while open.</summary>
         public bool ClipboardOpen;
         public bool ClipboardLowered;
+        public float ClipboardLowerProgress;
         public int ClipboardPhotoRegion;
         /// <summary>Player-safe applicant details for the clipboard painter; deliberately typed object.</summary>
         public object ClipboardApplicant;

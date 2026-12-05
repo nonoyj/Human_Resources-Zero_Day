@@ -112,9 +112,13 @@ namespace HRZeroDay.Tests
             var raised = new Color32[480 * 270];
             ClipboardPage.Draw(raised, 480, 270, palette, HelpPageTests.RealAtlas(), person, "", false);
             var lowered = new Color32[480 * 270];
-            ClipboardPage.Draw(lowered, 480, 270, palette, HelpPageTests.RealAtlas(), person, "", true);
+            ClipboardPage.Draw(lowered, 480, 270, palette, HelpPageTests.RealAtlas(), person, "", 1f, 0);
             if (lowered[5 * 480 + 5].a != 0 || raised[5 * 480 + 5].a == 0)
                 return "FAIL  lowering does not create a transparent reveal strip above the clipboard";
+            var mid = new Color32[480 * 270];
+            ClipboardPage.Draw(mid, 480, 270, palette, HelpPageTests.RealAtlas(), person, "", 0.5f, 0);
+            if (mid[50 * 480 + 5].a != 0 || raised[50 * 480 + 5].a == 0)
+                return "FAIL  the clipboard lower motion has no intermediate eased state";
             if (ClipboardPage.RegionAt(25, 61) != 0 || ClipboardPage.RegionAt(119, 155) != 3 ||
                 ClipboardPage.RegionAt(10, 10) != -1)
                 return "FAIL  photo regions do not map to their four localized tap areas";
