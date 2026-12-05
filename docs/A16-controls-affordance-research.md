@@ -1,6 +1,6 @@
 # A16 - Controls and affordances: source audit and research-to-design map
 
-**Status:** source and shipped-art inventory completed; the first all-controls affordance source pass is now implemented and headless-tested. Offline renders exist; this is not a Unity runtime, device, or first-time-player review. The authored hit rectangles, labels, interaction semantics, and page ownership were deliberately left unchanged. Actual in-engine appearance and phone-scale target behavior still require runtime review.
+**Status:** source and shipped-art inventory completed; v136's first all-controls cue pass was reported applied, but the user says the controls still read as keyboard-labelled controls rather than obvious touch objects. v137 now turns shared HUD/page action plates into recognizable tiny diegetic props (paper, alarm bell, open manual, mail tray, stamp, shield, latch, page-turner and lowering control), with a visible idle silhouette and lifted/pressed states. Headless tests and offline renders pass. This is not a Unity runtime, device, or first-time-player review. Authored hit rectangles, labels, interaction semantics, and page ownership remain unchanged.
 
 ## Scope and boundaries
 
@@ -124,6 +124,16 @@ The same painter now closes the right and bottom edges of the existing hover hig
 `tools/CoreTests/ControlAffordanceTests.cs` checks measured icon fit, the changed Letter-to-CLOSE label behavior, representative idle/hover/held/keyboard/disabled raster differences, complete hover frame edges, and passive-reading/flat-copy/clipboard distinctions. Offline outputs from the existing `RenderDump` harness are `proof/A16-controls-idle.png`, `proof/A16-controls-hover.png`, `proof/A16-controls-letter.png`, and `proof/A16-controls-alerts.png`; these prove only the source painter raster in the harness, not Unity.
 
 The authored small-target geometry remains unchanged by design (menu row 148x13; letter desk plate 74x16; 12 px plaques/flat hint; ear target 16 px wide). Since the user required preserving current hit areas, this batch does not add touch slop or expand rectangles. Measure these at actual Unity/device scale and ask before any future hitbox change.
+
+## v137 follow-up: controls read as objects, not keyboard prompts
+
+The user supplied a screenshot of the desk and reiterated that this is intended for Android touch: Letter, Alerts, Help, Inbox, and every other action should read as tappable in-world objects, not as controls whose use depends on a keyboard.
+
+`ObjectPlate` now uses compact pixel-art prop silhouettes beside the unchanged label for every shared action family that has measured label room: paper/file, alarm bell, open manual, mail tray, stamp (approve/reject), shield/contain, latch/close, page-turn arrows, forward lever, and the held-lower control. The picture is left of the verb, shadowed against the plate, with a light-facing surface; large controls get a 2x pixel-art rendering where it fits, compact upper-right plaques get 4-5 px-wide shapes, and compact labels shift only enough to preserve their measured margins. Labels stay intact and are never replaced by a keyboard key. Hover lifts the prop/label, pointer-down presses it back into the plate, keyboard focus remains distinct, and disabled controls remain visible but muted. The incident answer rows retain their wide labelled-card treatment (no added icon that would disturb their label raster); numbered answer labels remain their semantic object. Flat manual-action copy gets only a small book prop, not plate chrome; passive readings and explanatory manual prose remain noninteractive. Menu CRT rows, applicant hotspots, physical clipboard, and walk anchors keep their existing surface-native touch affordances rather than being converted into generic plates.
+
+No hit rectangle, label, input binding/timing, action, page ownership, gameplay rule, feedback meaning, or Field Manual observational-only meaning changed. The small 12 px top-right plaques still require real-device rendered-scale measurement; no hit slop was added. P6's device QA and first-time-player review remain open.
+
+New gates in `tools/CoreTests/ControlAffordanceTests.cs` check 19 representative diegetic prop/label fits, visible prop ink in the existing hit region, no cramped flag tab or too-narrow plaque icon, tactile state raster differences and no plate conversion for readings/passive copy. Offline painter renders: `proof/A17-control-painter-idle.png`, `proof/A17-control-painter-alerts-open.png`, and `proof/A17-control-painter-letter-open.png`. They are source-painter output only, not Unity/phone evidence.
 
 ## Verification and delivery status
 

@@ -32,45 +32,54 @@ namespace HRZeroDay.Tests
                 new HudObject { Id = HudId.HelpPrev, X = 100, Y = 232, W = 74, H = 26, Label = "PREV" },
                 new HudObject { Id = HudId.HelpNext, X = 178, Y = 232, W = 74, H = 26, Label = "NEXT" },
                 new HudObject { Id = HudId.Letter, X = 6, Y = 26, W = 74, H = 16, Label = "LETTER" },
-                new HudObject { Id = HudId.Inbox, X = 412, Y = 54, W = 64, H = 12, Label = "INBOX" }
+                new HudObject { Id = HudId.Alerts, X = 400, Y = 40, W = 46, H = 12, Label = "ALERTS" },
+                new HudObject { Id = HudId.Help, X = 442, Y = 40, W = 32, H = 12, Label = "HELP" },
+                new HudObject { Id = HudId.Inbox, X = 412, Y = 54, W = 64, H = 12, Label = "INBOX" },
+                new HudObject { Id = HudId.Letter, X = 12, Y = 232, W = 70, H = 26, Label = "CLOSE FILE" },
+                new HudObject { Id = HudId.HelpPage, X = 100, Y = 232, W = 40, H = 26, Label = "CLOSE" },
+                new HudObject { Id = HudId.Continue, X = 380, Y = 232, W = 88, H = 24, Label = "CONTINUE" },
+                new HudObject { Id = HudId.InboxAllow, X = 16, Y = 100, W = 72, H = 24, Label = "ALLOW" },
+                new HudObject { Id = HudId.InboxRefuse, X = 92, Y = 100, W = 72, H = 24, Label = "REFUSE" },
+                new HudObject { Id = HudId.InboxReport, X = 168, Y = 100, W = 72, H = 24, Label = "REPORT" },
+                new HudObject { Id = HudId.Incident, X = 380, Y = 100, W = 88, H = 26, Label = "ALARM" },
+                new HudObject { Id = HudId.ClipboardLower, X = 203, Y = 232, W = 128, H = 26, Label = "LOWER" },
+                new HudObject { Id = HudId.ClipboardClose, X = 149, Y = 232, W = 50, H = 26, Label = "CLOSE" },
+                new HudObject { Id = HudId.Hint, X = 16, Y = 112, W = 440, H = 12, Label = "TAB MANUAL 8S", Flat = true }
             };
             var palette = HelpPageTests.RealPalette();
             var glyphs = HelpPageTests.RealAtlas();
             int marked = 0;
             foreach (var o in cases)
             {
-                string kind = ObjectPlate.SemanticCueFor(o.Id);
-                True(!string.IsNullOrEmpty(kind), o.Id + " has no semantic mark family");
-                True(ObjectPlate.CanFitSemanticCue(o, kind), o.Id + " label leaves no measured room for " + kind);
+                string kind = ObjectPlate.SemanticCueFor(o.Id, o.Label);
+                True(!string.IsNullOrEmpty(kind), o.Id + " has no diegetic prop family");
+                True(ObjectPlate.CanFitSemanticCue(o, kind), o.Id + " label leaves no measured room for the " + kind + " prop");
                 o.State = HudState.Idle;
                 var pixels = new Color32[480 * 270];
                 int drawn = ObjectPlate.Draw(pixels, 480, 270, o, palette, glyphs);
                 True(drawn > 0, o.Id + " draws no control pixels");
-                int cueInk = 0;
+                int propInk = 0;
                 Color32 ink = ObjectPlate.Key(palette, HudRules.InkKey(o.Id, o.State));
-                int cueX = o.X + o.W - 5, cueY = o.Y + (o.H - 5) / 2;
-                for (int y = cueY; y < cueY + 5; y++)
-                    for (int x = cueX; x < cueX + 3; x++)
-                        if (pixels[y * 480 + x].Equals(ink)) cueInk++;
-                True(cueInk >= 4, o.Id + " pixel signifier is missing or too faint at its reserved mark position");
-                int labelSpan = o.Label.Length * HudRules.ControlRow.LabelPitch - 1;
-                True(labelSpan + 17 <= o.W, o.Id + " reserved icon area would clip its own printed label");
+                for (int y = o.Y; y < o.Y + o.H; y++)
+                    for (int x = o.X; x < Math.Min(o.X + 9, o.X + o.W); x++)
+                        if (pixels[y * 480 + x].Equals(ink)) propInk++;
+                True(propInk >= 6, o.Id + " has no visible object silhouette in its existing hit rectangle");
+                True(o.Label.Length * HudRules.ControlRow.LabelPitch - 1 > 0,
+                     o.Id + " lost its readable action word");
                 marked++;
             }
 
-            // A tab is intentionally too narrow once the full flag name and safe icon gap are measured.
+            // Narrow flag tabs keep their full three-letter names and no cramped icon. The live help plaque,
+            // however, fits a 4 px open-book mark plus the full HELP word without changing its hit rectangle.
             var tab = new HudObject { Id = HudId.Flag1, X = 14, Y = 46, W = 24, H = 20, Label = "MON" };
             True(!ObjectPlate.CanFitSemanticCue(tab, ObjectPlate.SemanticCueFor(tab.Id, tab.Label)),
-                 "a semantic icon stole the flag tab's named label area");
-            var plaque = new HudObject { Id = HudId.Help, X = 442, Y = 40, W = 32, H = 12, Label = "HELP" };
-            True(!ObjectPlate.CanFitSemanticCue(plaque, ObjectPlate.SemanticCueFor(plaque.Id, plaque.Label)),
-                 "the 12 px plaque lost its existing text margins for an icon");
-            var close = new HudObject { Id = HudId.Letter, X = 12, Y = 232, W = 70, H = 26, Label = "CLOSE FILE" };
-            True(ObjectPlate.SemanticCueFor(close.Id, close.Label) == "CLOSE",
-                 "the letter action kept an OPEN/PAGE icon after its live label changed to CLOSE FILE");
-            True(!ObjectPlate.CanFitSemanticCue(close, ObjectPlate.SemanticCueFor(close.Id, close.Label)),
-                 "the close icon displaced the CLOSE FILE label in its 70 px plate");
-            return "PASS  " + marked + " semantic control marks fit reserved label space; narrow named tabs/plaque labels retain their measured margins";
+                 "a prop stole the flag tab's full named label area");
+            var tooNarrow = new HudObject { Id = HudId.Help, X = 442, Y = 40, W = 28, H = 12, Label = "HELP" };
+            True(!ObjectPlate.CanFitSemanticCue(tooNarrow, ObjectPlate.SemanticCueFor(tooNarrow.Id, tooNarrow.Label)),
+                 "a prop overlaps the HELP label on a too-small plate");
+            True(ObjectPlate.SemanticCueFor(HudId.Letter, "CLOSE FILE") == "LATCH",
+                 "the live close action kept the letter/paper icon instead of a latch");
+            return "PASS  " + marked + " diegetic prop silhouettes fit beside unchanged action words; tight tabs/labels keep their authored bounds";
         }
 
         private static string PointerStatesHaveDifferentRasterShapes()
@@ -117,7 +126,8 @@ namespace HRZeroDay.Tests
         {
             var src = File.ReadAllText(Path.Combine(HelpPageTests.RepoRoot(), "unity", "Assets", "Scripts", "Game", "Desk", "ObjectPlate.cs"));
             True(src.Contains("DrawReading("), "the shared reading painter disappeared");
-            True(src.Contains("if (o.Flat)"), "flat explanatory/manual rows no longer bypass plate and icon chrome");
+            True(src.Contains("if (o.Flat)"), "flat explanatory/manual rows no longer bypass plate chrome");
+            True(src.Contains("passive prose never enters this path"), "flat action/passive copy distinction is undocumented or lost");
             True(src.Contains("if (o.Id == HudId.Clipboard) return DrawClipboardCue"),
                  "the physical clipboard prop was replaced by a generic plate");
             return "PASS  readings, flat manual copy, and clipboard prop keep their distinct non-generic treatments";

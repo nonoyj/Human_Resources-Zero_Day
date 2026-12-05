@@ -9,7 +9,13 @@ The user corrected this failure in the latest message: **"since you did not send
 
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
 
-## Newest (workspace size correction + v136 PowerShell handoff, 2026-11-25)
+## Newest (A16 Android touch-first diegetic affordance follow-up, 2026-11-25)
+
+The user supplied a desk screenshot and directed: *"The letter, the alerts, the help, the inbox are still there but now with what keyboard key to press. Don't forget this is a android phone game in which we will convert lastly. Kindly make those mentioned, and every action buttons into an actual obviously clickable objects on the game rather than buttons."*
+
+Batch this as one all-action affordance pass, not only four top-right labels. Touch must be primary; keyboard keys can be secondary. Preserve existing labels, hit rectangles, action semantics, page ownership, and state/receipt feedback. Use recognizable in-world props with a visible resting cue plus tactile lift/press feedback; do not make touch discovery depend on hover or keyboard prompts. Do not change gameplay/rewards, Field Manual observational-only meaning, inspection verdict/evidence behavior, or unrelated personal/source/proof files. Measure small targets at real Android render scale before any future geometry/slop change. v137 source changes and offline test renders are now recorded in `docs/A16-controls-affordance-research.md`; still requires official bundle gates, Drive archive, original-project apply, and Unity/phone review. Do not say the source workspace change has reached the user's PC.
+
+## Previous newest (workspace size correction + v136 PowerShell handoff, 2026-11-25)
 
 The user says: *"The workspace is not 17.6 mb kindly check. check the must read files. I assume you failed to check the file structure becaus eyou have not sent me a powershell command again for 136"*
 

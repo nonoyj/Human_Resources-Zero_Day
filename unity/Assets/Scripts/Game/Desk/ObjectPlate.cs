@@ -52,11 +52,21 @@ namespace HRZeroDay.Game.Desk
 
             int painted = 0;
 
-            // ---- A FLAT CONTROL IS ITS OWN WORDS (v130.23). No fill, no border, no bevel: the manual's key
-            // is a line of type on the card's page, and a plate under it turns it into a fourth answer row.
+            // ---- A FLAT CONTROL IS ITS OWN WORDS (v130.23). No fill, no border, no bevel: the manual's
+            // action stays part of the card's rail, not a fourth answer row. A small physical-object glyph is
+            // still allowed beside this ACTION; passive prose never enters this path and remains untouched.
             if (o.Flat)
             {
-                return DrawLabel(buffer, w, h, o, Key(palette, HudRules.InkKey(o.Id, o.State)), glyphs, false);
+                string flatCue = SemanticCueFor(o.Id, o.Label);
+                int flatIconWidth = CanFitSemanticCue(o, flatCue) ? IconWidth(o) : 0;
+                int flatIconScale = flatIconWidth > 0 ? IconScale(o, flatIconWidth) : 1;
+                int flatPixelWidth = flatIconWidth * flatIconScale;
+                int flatShift = held ? 1 : (o.State == HudState.Hover ? -1 : 0);
+                int flatInk = DrawLabel(buffer, w, h, o, ink, glyphs, false, 0,
+                                        flatIconWidth > 0 ? flatPixelWidth + 3 : 0, flatShift);
+                if (flatIconWidth > 0)
+                    flatInk += DrawObjectIcon(buffer, w, h, o, flatCue, ink, edge, sunk, flatIconWidth, flatIconScale, flatShift);
+                return flatInk;
             }
 
             // ---- a HELD plate is drawn pressed IN (v130.25, BUG-105): see HudRules.DrawnHeld. One extra pixel of
@@ -100,14 +110,17 @@ namespace HRZeroDay.Game.Desk
                 }
             }
 
-            // Semantic marks are redundant with the label, never a replacement for it. They sit in reserved
-            // right-side padding only when the measured label span leaves room; narrow tabs keep their current
-            // name/geometry untouched. Disabled marks use the same muted ink as their words.
+            // The action is painted as a tiny diegetic prop, not a key legend or generic icon badge: paper,
+            // bell, book, mail slot, stamp, shield, page-turner, etc. Its named verb remains full-size and
+            // authoritative; the prop occupies measured left-side padding only when both can fit together.
             string cue = SemanticCueFor(o.Id, o.Label);
-            bool showCue = CanFitSemanticCue(o, cue);
-            int cueReserve = showCue ? 13 : 0;
-            painted += DrawLabel(buffer, w, h, o, ink, glyphs, true, cueReserve);
-            if (showCue) painted += DrawSemanticCue(buffer, w, h, o, cue, ink);
+            int iconWidth = CanFitSemanticCue(o, cue) ? IconWidth(o) : 0;
+            int iconPixelWidth = iconWidth * IconScale(o, iconWidth);
+            int iconReserve = iconWidth > 0 ? RequiredLabelInset(o, iconPixelWidth) : 0;
+            int visualShift = held ? 1 : (o.State == HudState.Hover ? -1 : 0);
+            painted += DrawLabel(buffer, w, h, o, ink, glyphs, true, 0, iconReserve, visualShift);
+            if (iconWidth > 0) painted += DrawObjectIcon(buffer, w, h, o, cue, ink, edge, sunk,
+                                                          iconWidth, IconScale(o, iconWidth), visualShift);
             // ---- a flag tab shows its own state as a tick, not as a colour only (rule 2: shape first)
             if (IsFlag(o.Id) && flagged)
             {
@@ -137,69 +150,176 @@ namespace HRZeroDay.Game.Desk
             return arm * 8;
         }
 
-        /// <summary>Short, redundant pixel signifier for a labeled control. The existing word remains authoritative.</summary>
+        /// <summary>Maps each actionable object to a diegetic prop silhouette, never to a keyboard legend.</summary>
         public static string SemanticCueFor(HudId id, string label = null)
         {
-            // Several physical targets change role while a page owns the screen: the letter/inbox plaque becomes
-            // CLOSE rather than OPEN. Read its live label before assigning the redundant semantic mark.
-            if (label == "CLOSE" || label == "CLOSE FILE" || label == "CLOSE PAGE") return "CLOSE";
+            // Physical desk objects change role while a page owns the screen; the visible live label takes priority.
+            if (label == "CLOSE" || label == "CLOSE FILE" || label == "CLOSE PAGE") return "LATCH";
             switch (id)
             {
-                case HudId.Letter: case HudId.Inbox: return "PAGE";
-                case HudId.Alerts: case HudId.InboxReport: return "ALERT";
-                case HudId.Help: return "MANUAL";
+                case HudId.Letter: return "PAPER";
+                case HudId.Inbox: return "MAIL";
+                case HudId.Alerts: case HudId.Incident: case HudId.InboxReport: return "BELL";
+                case HudId.Help: case HudId.Hint: return "BOOK";
                 case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4: case HudId.Flag5: return "FLAG";
-                case HudId.Approve: case HudId.InboxAllow: return "CHECK";
-                case HudId.Reject: case HudId.InboxRefuse: return "CROSS";
+                case HudId.Approve: case HudId.InboxAllow: return "STAMPYES";
+                case HudId.Reject: case HudId.InboxRefuse: return "STAMPNO";
                 case HudId.Contain: return "SHIELD";
-                case HudId.Hint: return "EYE";
-                case HudId.Continue: return "FORWARD";
-                case HudId.HelpPage: case HudId.InboxClose: case HudId.ClipboardClose: return "CLOSE";
-                case HudId.PrevPage: case HudId.HelpPrev: case HudId.InboxPrev: return "PREV";
-                case HudId.NextPage: case HudId.HelpNext: case HudId.InboxNext: return "NEXT";
+                case HudId.Continue: return "LEVER";
+                case HudId.HelpPage: case HudId.InboxClose: case HudId.ClipboardClose: return "LATCH";
+                case HudId.PrevPage: case HudId.HelpPrev: case HudId.InboxPrev: return "TURNLEFT";
+                case HudId.NextPage: case HudId.HelpNext: case HudId.InboxNext: return "TURNRIGHT";
                 case HudId.ClipboardLower: return "LOWER";
+                case HudId.ClipboardFace: return "PHOTO";
                 default: return null;
             }
         }
 
-        /// <summary>Whether a 3x5 sign can sit at the right edge without reducing or touching the label.</summary>
+        private static int IconWidth(HudObject o)
+        {
+            if (o == null) return 0;
+            int scale = o.Scale < 1 ? 1 : o.Scale;
+            int labelSpan = string.IsNullOrEmpty(o.Label) ? 0 :
+                (o.Label.Length * HudRules.ControlRow.LabelPitch -
+                 (HudRules.ControlRow.LabelPitch - MonitorScreen.GlyphW)) * scale;
+            int available = o.W - labelSpan - 5; // icon, 1 px gap, and 4 px outer text margin
+            int preferred = o.W >= 58 && available >= 7 ? 7 : (o.H <= 12 || o.W < 58 ? 5 : 7);
+            if (available >= preferred) return preferred;
+            if (available >= 5) return 5;
+            if (available >= 4) return 4;
+            return 0;
+        }
+
+        /// <summary>Does the named object and its own label fit inside the existing authored rectangle?</summary>
         public static bool CanFitSemanticCue(HudObject o, string cue)
         {
-            if (o == null || string.IsNullOrEmpty(cue) || o.Flat || o.W < 12 || o.H < 11) return false;
+            if (o == null || string.IsNullOrEmpty(cue) || o.W < 12 || o.H < 11) return false;
             int scale = o.Scale < 1 ? 1 : o.Scale;
             int labelSpan = string.IsNullOrEmpty(o.Label) ? 0 : o.Label.Length * HudRules.ControlRow.LabelPitch -
                             (HudRules.ControlRow.LabelPitch - MonitorScreen.GlyphW);
-            return labelSpan * scale + 17 <= o.W;
+            int iconWidth = IconWidth(o);
+            if (iconWidth <= 0) return false;
+            int iconScale = IconScale(o, iconWidth);
+            int iconHeight = iconWidth >= 7 ? 7 : (o.H <= 12 ? 5 : 7);
+            if (o.Flat) iconHeight = 5;
+            return labelSpan * scale + iconWidth * iconScale + 1 + 4 <= o.W &&
+                   iconHeight * iconScale + 2 <= o.H;
         }
 
-        /// <summary>Paints a tiny 3x5 pixel mark; coordinates are clipped by Plot just like the plate.</summary>
-        private static int DrawSemanticCue(Color32[] buffer, int w, int h, HudObject o, string cue, Color32 ink)
+        private static int IconScale(HudObject o, int iconWidth)
         {
-            string[] rows;
-            switch (cue)
-            {
-                case "PAGE": rows = new[] { "###", "#.#", "###", "#..", "#.." }; break;
-                case "ALERT": rows = new[] { ".#.", ".#.", ".#.", "...", ".#." }; break;
-                case "MANUAL": rows = new[] { "#.#", "#.#", "#.#", "#.#", "###" }; break;
-                case "FLAG": rows = new[] { "##.", "#.#", "##.", "#..", "#.." }; break;
-                case "CHECK": rows = new[] { "..#", ".#.", "#.#", "..#", "..." }; break;
-                case "CROSS": rows = new[] { "#.#", ".#.", "#.#", ".#.", "#.#" }; break;
-                case "SHIELD": rows = new[] { "###", "#.#", "###", ".#.", ".#." }; break;
-                case "EYE": rows = new[] { ".#.", "#.#", "#.#", ".#.", "..." }; break;
-                case "FORWARD": rows = new[] { "#..", "##.", "###", "##.", "#.." }; break;
-                case "CLOSE": rows = new[] { "#.#", ".#.", "...", ".#.", "#.#" }; break;
-                case "PREV": rows = new[] { "..#", ".##", "###", ".##", "..#" }; break;
-                case "NEXT": rows = new[] { "#..", "##.", "###", "##.", "#.." }; break;
-                case "LOWER": rows = new[] { "#.#", "#.#", "###", ".#.", ".#." }; break;
-                default: return 0;
-            }
-            int left = o.X + o.W - 5;
-            int top = o.Y + (o.H - 5) / 2;
+            if (o == null || iconWidth < 7 || o.H < 16) return 1;
+            int labelSpan = string.IsNullOrEmpty(o.Label) ? 0 :
+                (o.Label.Length * HudRules.ControlRow.LabelPitch -
+                 (HudRules.ControlRow.LabelPitch - MonitorScreen.GlyphW)) * o.Scale;
+            return labelSpan + iconWidth * 2 + 5 <= o.W && 7 * 2 + 2 <= o.H ? 2 : 1;
+        }
+
+        private static int RequiredLabelInset(HudObject o, int iconWidth)
+        {
+            if (o == null || iconWidth <= 0 || string.IsNullOrEmpty(o.Label)) return 0;
+            int span = (o.Label.Length * HudRules.ControlRow.LabelPitch -
+                        (HudRules.ControlRow.LabelPitch - MonitorScreen.GlyphW)) * o.Scale;
+            int centredLeft = o.X + 2 + (o.W - 4 - span) / 2;
+            int iconRight = o.X + 2 + iconWidth;
+            // Keep the text at its natural centre when there is room; only the very compact plaques shift it.
+            return centredLeft <= iconRight + 1 ? iconWidth + 1 : 0;
+        }
+
+        /// <summary>
+        /// Paints a 4-7 px pixel-art object inside the control's existing bounds. '+' marks the lit face of the
+        /// prop, '#' its body. The one-pixel contact shadow and state-dependent lift/depress keep the idle object
+        /// tactile on touch screens, where hover is unavailable.
+        /// </summary>
+        private static int DrawObjectIcon(Color32[] buffer, int w, int h, HudObject o, string kind,
+                                          Color32 ink, Color32 edge, Color32 shadow, int iconWidth, int iconScale, int shift)
+        {
+            string[] rows = IconRows(kind, iconWidth);
+            if (rows == null || rows.Length == 0) return 0;
+            int x0 = o.X + 2;
+            int y0 = o.Y + (o.H - rows.Length * iconScale) / 2 + shift;
             int painted = 0;
+            // A contact edge makes the sign read as a raised piece of desk hardware rather than printed UI copy.
             for (int y = 0; y < rows.Length; y++)
                 for (int x = 0; x < rows[y].Length; x++)
-                    if (rows[y][x] == '#' && Plot(buffer, w, h, left + x, top + y, ink)) painted++;
+                    if (rows[y][x] != '.')
+                        for (int sy = 0; sy < iconScale; sy++)
+                            for (int sx = 0; sx < iconScale; sx++)
+                                Plot(buffer, w, h, x0 + x * iconScale + sx + 1,
+                                     y0 + y * iconScale + sy + 1, shadow);
+            for (int y = 0; y < rows.Length; y++)
+                for (int x = 0; x < rows[y].Length; x++)
+                {
+                    char px = rows[y][x];
+                    if (px == '.') continue;
+                    for (int sy = 0; sy < iconScale; sy++)
+                        for (int sx = 0; sx < iconScale; sx++)
+                            Plot(buffer, w, h, x0 + x * iconScale + sx, y0 + y * iconScale + sy,
+                                 px == '+' ? edge : ink);
+                    painted += iconScale * iconScale;
+                }
             return painted;
+        }
+
+        private static string[] IconRows(string kind, int width)
+        {
+            // Seven-pixel versions are intentionally silhouette-first. Narrow 12 px plaques use 4/5 px variants.
+            if (kind == "PAPER" || kind == "FILE" || kind == "PHOTO" || kind == "MAIL")
+            {
+                if (width >= 7)
+                {
+                    if (kind == "MAIL") return new[] { "#######", "#.....#", "#....+#", "#..##.#", "#.#..##", "#######", ".+...+." };
+                    if (kind == "PHOTO") return new[] { ".####..", "#....#.", "#.#..#.", "#....#.", "#.##.#.", "#....#.", ".####+." };
+                    return new[] { "#####+.", "#.....#", "#.###.#", "#.#.#.#", "#.###.#", "#.....#", "#######" };
+                }
+                return new[] { "####+", "#...#", "#.#.#", "#...#", "#####" };
+            }
+            if (kind == "BELL")
+            {
+                if (width >= 7) return new[] { "...+...", "..###..", ".#####.", ".#####.", "#######", "..###..", "...#..." };
+                return new[] { ".+.", "###", "###", "###", ".#." };
+            }
+            if (kind == "BOOK")
+            {
+                if (width >= 7) return new[] { "#....+#", "##...##", "#.#.#.#", "#..#..#", "#.....#", "#######", "......." };
+                if (width == 4) return new[] { "#.+#", "####", "#..#", "####", "...." };
+                return new[] { "#...#", "##.##", "#.#.#", "#...#", "#####" };
+            }
+            if (kind == "FLAG") return width >= 7
+                ? new[] { "#......", "##+++..", "#.#..#.", "##+++..", "#......", "#......", "#......" }
+                : new[] { "#....", "##+..", "#.#.#", "##+..", "#...." };
+            if (kind == "STAMPYES" || kind == "STAMPNO")
+            {
+                if (width >= 7) return kind == "STAMPYES"
+                    ? new[] { "..###..", "..###..", ".#####.", "#######", "#..+#.#", "##+##.#", "#######" }
+                    : new[] { "..###..", "..###..", ".#####.", "#######", "#.+.#.#", "#..+..#", "#######" };
+                return kind == "STAMPYES"
+                    ? new[] { "..#..", "..#..", ".###.", "#####", "#...#", "##+..", "#####" }
+                    : new[] { "..#..", "..#..", ".###.", "#####", "#...#", "#.#.#", "#####" };
+            }
+            if (kind == "SHIELD") return width >= 7
+                ? new[] { ".#####.", "##...##", "#.....#", "#..+..#", ".#...#.", "..#.#..", "...#..." }
+                : new[] { ".###.", "#...#", "#.+.#", ".#.#.", "..#.." };
+            if (kind == "LEVER") return width >= 7
+                ? new[] { "....#..", "...##..", "..###..", "#######", "..###..", "...##..", "....#.." }
+                : new[] { "..#..", ".##..", "#####", ".##..", "..#.." };
+            if (kind == "LATCH") return width >= 7
+                ? new[] { "#######", "#.....#", "#..+..#", "#.....#", "#..#..#", "#..#..#", "#######" }
+                : new[] { "#####", "#...#", "#.+.#", "#.#.#", "#####" };
+            if (kind == "TURNLEFT" || kind == "TURNRIGHT")
+            {
+                bool left = kind == "TURNLEFT";
+                if (width >= 7) return left
+                    ? new[] { "..#....", ".##....", "#######", ".##....", "..#...." }
+                    : new[] { "....#..", "....##.", "#######", "....##.", "....#.." };
+                return left
+                    ? new[] { ".#...", "##...", "#####", "##...", ".#..." }
+                    : new[] { "...#.", "...##", "#####", "...##", "...#." };
+            }
+            if (kind == "LOWER") return width >= 7
+                ? new[] { "#.....#", "#.....#", "##...##", ".#.+.#.", "..###..", "...#...", "......." }
+                : new[] { "#...#", "##.##", ".#.#.", "..#..", "....." };
+            return null;
         }
 
         /// <summary>
@@ -208,7 +328,8 @@ namespace HRZeroDay.Game.Desk
         /// disagree -- which is what the doubled, smeared answer rows were.
         /// </summary>
         private static int DrawLabel(Color32[] buffer, int w, int h, HudObject o, Color32 ink,
-                                     IGlyphSource glyphs, bool centre, int reserveRight = 0)
+                                     IGlyphSource glyphs, bool centre, int reserveRight = 0,
+                                     int reserveLeft = 0, int yShift = 0)
         {
             if (o == null || glyphs == null || string.IsNullOrEmpty(o.Label)) return 0;
             int s = o.Scale;
@@ -224,9 +345,9 @@ namespace HRZeroDay.Game.Desk
             int cols = o.Label.Length;
             int span = cols * pitch - (pitch - cellW);
             int labelWidth = span * s;
-            int labelAreaWidth = o.W - reserveRight - 4;
-            int startX = centre ? o.X + 2 + (labelAreaWidth - labelWidth) / 2 : o.X;
-            int startY = o.Y + (o.H - ch * s) / 2;
+            int labelAreaWidth = o.W - reserveRight - reserveLeft - 4;
+            int startX = centre ? o.X + 2 + reserveLeft + (labelAreaWidth - labelWidth) / 2 : o.X + reserveLeft;
+            int startY = o.Y + (o.H - ch * s) / 2 + yShift;
             int painted = 0;
             for (int c = 0; c < cols; c++)
             {

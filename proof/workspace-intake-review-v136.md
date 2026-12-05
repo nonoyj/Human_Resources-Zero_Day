@@ -1,4 +1,4 @@
-# Workspace budget, v136 handoff, and intake archive — 2026-11-25
+# Workspace budget, v136 handoff, and intake archive - 2026-11-25
 
 ## The corrected workspace measurement
 
