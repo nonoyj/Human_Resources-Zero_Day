@@ -467,6 +467,8 @@ namespace HRZeroDay.Tests
                  "the desk HUD draws over the after-hours walk");
             var deb = HudRules.Objects(new HudModel { ShowingDebrief = true });
             True(deb.Count == 1 && deb[0].Id == HudId.Continue, "the debrief draws more than its own CONTINUE");
+            var summary = HudRules.Objects(new HudModel { ShowingSummary = true });
+            True(summary.Count == 0, "the timed day summary still requires a Continue-button press");
             // v130.25: the panel is a POPUP with two controls of its own -- CLOSE (the plaque) and HELP (the
             // key) -- and nothing of the desk underneath it. The gate used to require exactly one object, which
             // is why the panel could not say how to close it: the second control was a fail. What matters is

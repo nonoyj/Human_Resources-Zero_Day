@@ -216,38 +216,56 @@ namespace HRZeroDay.Core.Rules
 
         // ---- THE DAY SUMMARY'S TRANSITION (v119.7, P5's last animation-feel item) ----------------------
         //
-        // The player, in the animation notes: the summary should arrive as an END-OF-DAY MOMENT, not as a text
-        // block that is simply there. The cheapest honest way to do that at 480x270 is to stage what the
-        // summary SAYS: the verdict word, then the numbers, then the arc line, then the prompt -- four beats,
-        // 0.22 s apart, in order.
+        // The day summary is an END-OF-DAY MOMENT, not a block that is simply there. The card list is built
+        // from the closed day and its receipts; this pure timeline makes each card fade in, hold long enough
+        // to read, and fade out before the next one. Its length is data-driven, so an added receipt does not
+        // disappear behind a hard-coded beat count and the player never has to press Continue to advance.
         //
         // The arithmetic lives HERE, in Core, for one reason: the HUD must not own a timeline. A view that
-        // decides when the next line appears is a view that can disagree with the copy, and this project has
-        // paid for that twice already (the palette, and the menu room). The beats are data, so the test can
-        // assert they are ordered, monotonic and finite.
-        public const float SummaryBeatSeconds = 0.22f;
-        public const int SummaryBeats = 4;
+        // decides when the next card appears is a view that can disagree with the copy. The rule is headless
+        // and tested for all phases, boundaries, opacity range, and final automatic completion.
+        public const float SummaryFadeSeconds = 0.30f;
+        public const float SummaryHoldSeconds = 0.70f;
+        public const float SummaryLineSeconds = SummaryFadeSeconds * 2f + SummaryHoldSeconds;
 
-        /// <summary>0..1 across the whole transition, `elapsed` seconds after the summary opened.</summary>
-        public static float SummaryProgress(float elapsed)
+        /// <summary>Which summary card is active. Each card fades out before the next one starts.</summary>
+        public static int SummaryLineIndex(float elapsed, int lineCount)
         {
-            if (elapsed <= 0f) return 0f;
-            float total = SummaryBeatSeconds * SummaryBeats;
-            return elapsed >= total ? 1f : elapsed / total;
+            if (lineCount <= 0 || elapsed < 0f) return 0;
+            int index = (int)(elapsed / SummaryLineSeconds);
+            return index >= lineCount ? lineCount : index;
         }
 
-        /// <summary>How many of the four beats are on screen at `elapsed`. Always within 0..SummaryBeats.</summary>
-        public static int SummaryBeatsShown(float elapsed)
+        /// <summary>0..1 opacity for the active card, with eased fade-in and fade-out.</summary>
+        public static float SummaryLineAlpha(float elapsed, int lineCount)
         {
-            if (elapsed <= 0f) return 0;
-            int n = (int)(elapsed / SummaryBeatSeconds) + 1;
-            return n < 0 ? 0 : (n > SummaryBeats ? SummaryBeats : n);
+            int index = SummaryLineIndex(elapsed, lineCount);
+            if (lineCount <= 0 || index >= lineCount) return 0f;
+            float within = elapsed - index * SummaryLineSeconds;
+            if (within < 0f) return 0f;
+            if (within < SummaryFadeSeconds) return Smooth01(within / SummaryFadeSeconds);
+            within -= SummaryFadeSeconds;
+            if (within < SummaryHoldSeconds) return 1f;
+            within -= SummaryHoldSeconds;
+            return 1f - Smooth01(within / SummaryFadeSeconds);
         }
 
-        /// <summary>True once the transition has finished and the prompt may be pressed.</summary>
-        public static bool SummaryReady(float elapsed)
+        /// <summary>The complete run of cards, including their final fade-out.</summary>
+        public static float SummaryDuration(int lineCount)
         {
-            return SummaryBeatsShown(elapsed) >= SummaryBeats;
+            return Math.Max(0, lineCount) * SummaryLineSeconds;
+        }
+
+        /// <summary>True once every summary card has faded away and the day may advance automatically.</summary>
+        public static bool SummaryReady(float elapsed, int lineCount)
+        {
+            return lineCount <= 0 || elapsed >= SummaryDuration(lineCount);
+        }
+
+        private static float Smooth01(float value)
+        {
+            float t = value < 0f ? 0f : (value > 1f ? 1f : value);
+            return t * t * (3f - 2f * t);
         }
 
         /// <summary>

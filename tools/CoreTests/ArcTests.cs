@@ -12,6 +12,7 @@
 //   order, for every applicant -- with a perfect player and with a careless one.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game.Interaction;
@@ -32,15 +33,15 @@ namespace HRZeroDay.Tests
             yield return CheckSummaryAlwaysSaysWhereYouAre();
             yield return CheckLedgerSurvivesASaveMidRun();
             yield return CheckTheSummaryArrivesInBeatsAndFinishes();
+            yield return CheckDaySummaryAutoAdvanceIsWired();
             yield return CheckRefusingEveryoneEndsTheRunAndTheDeskCouldHaveWarned();
         }
 
 
         /// <summary>
-        /// THE SUMMARY'S TRANSITION (v119.7). P5's last item is a FEEL change, and a feel change still has to
-        /// be finite, ordered and monotonic: four beats, each one later than the last, the whole thing over in
-        /// under a second, and once it is over it stays over. The HUD reads these functions and nothing else,
-        /// so this test is the transition.
+        /// THE SUMMARY'S CARD SEQUENCE (v130.200). Every card fades in, holds, fades out, and the final
+        /// fade-out marks the only automatic day-advance point. The day number is card one; additional receipts
+        /// are data, not a hard-coded beat count.
         /// </summary>
         /// <summary>
         /// REFUSING EVERYONE IS SURVIVABLE ONLY SO FAR (v130.24, BUG-103).
@@ -125,38 +126,61 @@ namespace HRZeroDay.Tests
 
         private static string CheckTheSummaryArrivesInBeatsAndFinishes()
         {
-            True(RunLedger.SummaryBeats == 4, "the summary transition is no longer four beats");
-            float total = RunLedger.SummaryBeatSeconds * RunLedger.SummaryBeats;
-            True(total <= 1.2f, "the summary transition takes " + total + " s -- long enough to be in the way");
+            int cards = 4;
+            float line = RunLedger.SummaryLineSeconds;
+            True(RunLedger.SummaryFadeSeconds > 0f && RunLedger.SummaryFadeSeconds < line,
+                 "the summary fade duration is invalid");
+            True(RunLedger.SummaryLineIndex(0f, cards) == 0, "the day-number card is missing at the start");
+            True(RunLedger.SummaryLineIndex(-1f, cards) == 0, "a negative clock selects an invalid card");
+            True(RunLedger.SummaryLineIndex(line + 0.01f, cards) == 1, "the second summary card does not cycle in");
+            True(RunLedger.SummaryLineIndex(RunLedger.SummaryDuration(cards), cards) == cards,
+                 "the final card remains selected after the sequence");
+            True(RunLedger.SummaryLineAlpha(0f, cards) == 0f, "the opening card is not initially faded out");
+            True(RunLedger.SummaryLineAlpha(RunLedger.SummaryFadeSeconds, cards) == 1f,
+                 "the card does not reach full opacity after fade-in");
+            True(RunLedger.SummaryLineAlpha(RunLedger.SummaryFadeSeconds + RunLedger.SummaryHoldSeconds, cards) == 1f,
+                 "the card fades before its reading hold ends");
+            True(RunLedger.SummaryLineAlpha(line - RunLedger.SummaryFadeSeconds * 0.5f, cards) > 0f &&
+                 RunLedger.SummaryLineAlpha(line - RunLedger.SummaryFadeSeconds * 0.5f, cards) < 1f,
+                 "the card does not fade out before the next summary");
+            True(RunLedger.SummaryLineAlpha(line, cards) == 0f, "the next card overlaps the previous card");
+            True(!RunLedger.SummaryReady(line * (cards - 1), cards), "the day advances before all cards have shown");
+            True(RunLedger.SummaryReady(RunLedger.SummaryDuration(cards), cards),
+                 "the day does not advance automatically after the final fade");
+            True(RunLedger.SummaryReady(100f, 0), "a summary with no cards can become stuck forever");
 
-            // nothing at t=0, everything at the end, and it never goes backwards
-            True(RunLedger.SummaryBeatsShown(0f) == 0, "the summary shows a line before it has opened");
-            True(RunLedger.SummaryBeatsShown(-1f) == 0, "a negative clock shows a line");
-            True(RunLedger.SummaryBeatsShown(total) == RunLedger.SummaryBeats, "the transition never completes");
-            True(RunLedger.SummaryBeatsShown(total * 10f) == RunLedger.SummaryBeats, "the transition overruns");
-            True(RunLedger.SummaryReady(total), "the prompt is not pressable once the transition is done");
-            // the beat boundaries are half-open, so the last hundredth of a beat is still the previous beat:
-            // state the intent, not a boundary artefact
-            True(!RunLedger.SummaryReady(RunLedger.SummaryBeatSeconds * (RunLedger.SummaryBeats - 1)),
-                 "the prompt is pressable before the numbers have landed");
+            for (int i = 0; i < cards; i++)
+            {
+                float at = line * i + RunLedger.SummaryFadeSeconds;
+                True(RunLedger.SummaryLineIndex(at, cards) == i, "card " + i + " is skipped");
+                True(RunLedger.SummaryLineAlpha(at, cards) == 1f, "card " + i + " does not reach full opacity");
+            }
+            return "PASS  day-summary cards fade in, hold, fade out in sequence, then auto-advance";
+        }
 
-            int previous = 0;
-            for (float t = 0f; t <= total + 0.5f; t += 0.02f)
-            {
-                int shown = RunLedger.SummaryBeatsShown(t);
-                True(shown >= previous, "the summary went BACKWARDS at " + t + " s");
-                True(shown <= RunLedger.SummaryBeats, "the summary showed more beats than it has");
-                float p = RunLedger.SummaryProgress(t);
-                True(p >= 0f && p <= 1f, "the progress left 0..1 at " + t + " s");
-                previous = shown;
-            }
-            // every beat is visible for exactly one step: four beats over the window, no beat skipped
-            for (int b = 0; b < RunLedger.SummaryBeats; b++)
-            {
-                float at = RunLedger.SummaryBeatSeconds * b + 0.001f;
-                True(RunLedger.SummaryBeatsShown(at) == b + 1, "beat " + (b + 1) + " does not appear on time");
-            }
-            return "PASS  the day summary arrives in four ordered beats and settles in under a second";
+        private static string CheckDaySummaryAutoAdvanceIsWired()
+        {
+            string source = File.ReadAllText("unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs");
+            True(source.Contains("SummaryReady(_summaryElapsed, DaySummaryLines().Count)"),
+                 "the summary clock does not use the live summary-card count to decide completion");
+            True(source.Contains("if (Core.Rules.RunLedger.SummaryReady(_summaryElapsed, DaySummaryLines().Count)) Continue();"),
+                 "the final fade is not wired to automatic day progression");
+            True(source.Contains("string dayLine = \"DAY \" + day + \" CLOSED\";"),
+                 "the summary card list does not include the closed-day number");
+            string hudRules = File.ReadAllText("unity/Assets/Scripts/Core/Rules/HudRules.cs");
+            True(hudRules.Contains("if (m.ShowingSummary) return list;"),
+                 "the summary still draws desk controls instead of advancing on its timer");
+            string view = File.ReadAllText("unity/Assets/Scripts/Game/Interaction/GameHud.cs");
+            True(view.Contains("SummaryLineIndex(_game.SummaryElapsed, summaries.Count)"),
+                 "the summary HUD does not cycle through the live cards");
+            True(view.Contains("SummaryLineAlpha(_game.SummaryElapsed, _game.DaySummaryLines().Count)"),
+                 "the displayed summary card is not faded by the shared timeline");
+            True(view.Contains("TextAnchor.MiddleCenter") && view.Contains("TextAlignment.Center"),
+                 "the summary text is not centered");
+            True(view.Contains("new Vector3(15f, 8.4375f, -2f)") &&
+                 view.Contains("new Vector3(30f, 16.875f, 1f)"),
+                 "the backscreen does not cover the full 480x270 canvas at 16 pixels per unit");
+            return "PASS  centered full-screen summary cards fade and auto-advance without a Continue control";
         }
 
         private static void True(bool condition, string message)

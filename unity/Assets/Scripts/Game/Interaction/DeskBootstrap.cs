@@ -49,6 +49,22 @@ namespace HRZeroDay.Game.Interaction
         public bool ShowDaySummary { get { return _showingDaySummary; } }
         /// <summary>Seconds since the day summary opened -- the transition reads it, nothing else may.</summary>
         public float SummaryElapsed { get { return _summaryElapsed; } }
+        public System.Collections.Generic.List<string> DaySummaryLines()
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            int day = LastDay != null ? LastDay.Day : (Session == null ? 1 : Math.Max(1, Session.LastClosedDay));
+            string dayLine = "DAY " + day + " CLOSED";
+            if (LastDay != null) dayLine += "   " + LastDay.Approved + " IN   " + LastDay.Rejected + " OUT";
+            lines.Add(dayLine);
+            if (!string.IsNullOrEmpty(_sweepLine)) lines.Add(_sweepLine);
+            var night = IncidentSummaryLine();
+            if (!string.IsNullOrEmpty(night)) lines.Add(night);
+            var teaching = IncidentTeachingLine();
+            if (!string.IsNullOrEmpty(teaching)) lines.Add(teaching);
+            var ruin = Ledger != null ? Ledger.RuinLine() : null;
+            if (!string.IsNullOrEmpty(ruin)) lines.Add(ruin);
+            return lines;
+        }
         private float _summaryElapsed;
         /// <summary>The after-hours walk is on screen. Input goes to the walk while this is true.</summary>
         public bool ShowingSweep { get { return Walk != null && Walk.IsOpen; } }
@@ -1729,7 +1745,11 @@ namespace HRZeroDay.Game.Interaction
 
             // THE SUMMARY'S CLOCK (v119.7). One float, advanced only while the summary is up, so the
             // transition is a function of how long the player has been looking at it and not of frame count.
-            if (_showingDaySummary) _summaryElapsed += Time.unscaledDeltaTime;
+            if (_showingDaySummary)
+            {
+                _summaryElapsed += Time.unscaledDeltaTime;
+                if (Core.Rules.RunLedger.SummaryReady(_summaryElapsed, DaySummaryLines().Count)) Continue();
+            }
             // THE NIGHT'S CLOCK (v130.18). It runs on unscaled time so a paused editor cannot give the player
             // free seconds, and it runs HERE -- not in UpdateDesk -- because the night is not the desk: the
             // shift clock, the applicant's patience and the observation timer are all stopped while it is up.

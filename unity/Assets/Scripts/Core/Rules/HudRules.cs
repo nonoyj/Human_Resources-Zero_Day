@@ -734,12 +734,14 @@ namespace HRZeroDay.Core.Rules
             // ---- the walk draws its own page and its own strip; the desk HUD stays off it entirely.
             if (m.ShowingWalk) return list;
 
-            if (m.ShowingEnding || m.ShowingSummary || m.ShowingDebrief)
+            if (m.ShowingSummary) return list; // the summary is a timed sequence, not a Continue-button screen
+
+            if (m.ShowingEnding || m.ShowingDebrief)
             {
-                // One object, and it is the only thing a player wants: go on. It is the same rect in all
-                // three states, because a "next" button that moves between screens is a second bug.
+                // The ending restarts; the debrief is read before the day closes. The summary itself advances
+                // automatically after its final card fades, so it deliberately has no desk object here.
                 list.Add(Make(HudId.Continue, ContinueX, ContinueY, ContinueW, ContinueH,
-                              m.ShowingEnding ? "NEW RUN" : (m.ShowingSummary ? "NEXT DAY" : "CONTINUE"), m));
+                              m.ShowingEnding ? "NEW RUN" : "CONTINUE", m));
                 return list;
             }
 

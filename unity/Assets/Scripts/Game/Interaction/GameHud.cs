@@ -100,19 +100,11 @@ namespace HRZeroDay.Game.Interaction
             if (_game == null || _game.Session == null) return result;
             if (_game.ShowingMenu || _game.ShowingIntro || _game.ShowingSweep) return result;
 
-            if (_game.ShowDaySummary && !string.IsNullOrEmpty(_game.SweepLine))
+            if (_game.ShowDaySummary)
             {
-                var d = _game.LastDay;
-                if (d != null) result.Add("DAY " + d.Day + " CLOSED   " + d.Approved + " IN   " + d.Rejected + " OUT");
-                result.Add(_game.SweepLine);
-                // v130.18 (docs/22 section 5): the night reports itself here, and so does what containing a
-                // person cost. Three lines, in that order, because that is the order the day happened in.
-                var night = _game.IncidentSummaryLine();
-                if (!string.IsNullOrEmpty(night)) result.Add(night);
-                var teaching = _game.IncidentTeachingLine();
-                if (!string.IsNullOrEmpty(teaching)) result.Add(teaching);
-                var ruin = _game.Ledger != null ? _game.Ledger.RuinLine() : null;
-                if (!string.IsNullOrEmpty(ruin)) result.Add(ruin);
+                var summaries = _game.DaySummaryLines();
+                int index = RunLedger.SummaryLineIndex(_game.SummaryElapsed, summaries.Count);
+                if (index < summaries.Count) result.Add(Wrap(summaries[index], 44));
                 return result;
             }
 
@@ -149,20 +141,48 @@ namespace HRZeroDay.Game.Interaction
                 text.Append(l).Append('\n');
                 if (l.Length > maxLen) maxLen = l.Length;
             }
+            bool summary = _game != null && _game.ShowDaySummary;
             _text.text = text.ToString();
-            // prose sits in the middle band, where the objects deliberately do not go
-            _text.transform.localPosition = new Vector3(0.5f, 8.6f, -2f);
+            if (summary)
+            {
+                _text.characterSize = 0.36f;
+                _text.anchor = TextAnchor.MiddleCenter;
+                _text.alignment = TextAlignment.Center;
+                float alpha = RunLedger.SummaryLineAlpha(_game.SummaryElapsed, _game.DaySummaryLines().Count);
+                _text.color = new Color(0.88f, 0.94f, 1f, alpha);
+                // The summary is a centered, full-screen moment; its dark backscreen is deliberately
+                // independent of the changing card text so it remains steady through every fade.
+                _text.transform.localPosition = new Vector3(15f, 8.4375f, -2f);
+            }
+            else
+            {
+                _text.characterSize = 0.19f;
+                _text.anchor = TextAnchor.UpperLeft;
+                _text.alignment = TextAlignment.Left;
+                _text.color = Color.white;
+                _text.transform.localPosition = new Vector3(0.5f, 8.6f, -2f);
+            }
 
             if (_panel != null)
             {
-                bool show = maxLen > 0;
+                bool show = summary || maxLen > 0;
                 _panel.gameObject.SetActive(show);
                 if (!show) return;
-                float lineHeight = _text.characterSize * 1.7f;
-                float h = 0.3f + lines.Count * lineHeight;
-                float w = 0.5f + maxLen * _text.characterSize * 0.55f;
-                _panel.transform.localPosition = new Vector3(0.5f + w * 0.5f, 8.6f - h * 0.5f, -2.1f);
-                _panel.transform.localScale = new Vector3(w, h, 1f);
+                if (summary)
+                {
+                    _panel.color = new Color(0.015f, 0.02f, 0.035f, 0.94f);
+                    _panel.transform.localPosition = new Vector3(15f, 8.4375f, -2.1f);
+                    _panel.transform.localScale = new Vector3(30f, 16.875f, 1f);
+                }
+                else
+                {
+                    _panel.color = new Color(0.02f, 0.03f, 0.05f, 0.78f);
+                    float lineHeight = _text.characterSize * 1.7f;
+                    float h = 0.3f + lines.Count * lineHeight;
+                    float w = 0.5f + maxLen * _text.characterSize * 0.55f;
+                    _panel.transform.localPosition = new Vector3(0.5f + w * 0.5f, 8.6f - h * 0.5f, -2.1f);
+                    _panel.transform.localScale = new Vector3(w, h, 1f);
+                }
             }
         }
 
