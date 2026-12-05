@@ -92,6 +92,7 @@ wood under the tube **0.22 -> 2.52** steps; wall above it **0.00 -> 0.32**; the 
   Anything past 500 ms needs a reason. **Never linear** -- linear reads as broken. [7][8]
 - **Interruptible and cheap:** an idle loop must not fight the thing the player is reading.
 - **Anticipation, then follow-through.** A press squashes, a settle overshoots by 2% and returns.
+- **v130.198 inspection feedback:** the desk evidence bracket gets one short, eased 0.42 s glint sweep on reveal, then returns to a steady outline. It must not loop while the player reads; `InspectionGlintMotion` and `inspection_glint_is_one_eased_sweep` gate its timing/end state. Original-project Unity visual review is still required.
 - **The game's own rule:** an applicant's idle is a **tell channel** (synthetics never blink, `no_blink`), so
   the animation budget is a mechanic, not a polish item. `docs/08`, `motion_manifest.py`, and the gate
   `animation layers within budget` (10 layers, none above 12 fps).

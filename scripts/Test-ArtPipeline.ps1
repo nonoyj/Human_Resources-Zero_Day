@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     One command that proves the art -> Unity bridge is intact.
 

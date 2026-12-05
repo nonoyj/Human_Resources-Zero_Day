@@ -170,6 +170,11 @@ namespace HRZeroDay.Game.Interaction
 
         private Bracket _bracket;
 
+        private void Update()
+        {
+            if (_bracket != null) _bracket.Tick(Time.unscaledDeltaTime);
+        }
+
         private Color32 Colour(string key, Color32 fallback)
         {
             return TextPanel.Ink(_palette, key, fallback);
@@ -301,9 +306,14 @@ namespace HRZeroDay.Game.Interaction
         private sealed class Bracket
         {
             private SpriteRenderer[] _bars;
+            private SpriteRenderer _glint;
             private GameObject _root;
             private Sprite _solid;
             private const float ThicknessPx = 1f;
+            private const float GlintHeightPx = 2f;
+            private float _x0, _y0, _w, _h, _ppu, _glintElapsed;
+            private Color32 _glintInk;
+            private bool _glintPlaying;
 
             public static Bracket Build(Transform parent)
             {
@@ -323,9 +333,15 @@ namespace HRZeroDay.Game.Interaction
                     bar.transform.SetParent(go.transform, false);
                     var sr = bar.AddComponent<SpriteRenderer>();
                     sr.sprite = b._solid;
-                    sr.sortingOrder = 59;          // under the callout card (60), over the desk art
+                    sr.sortingOrder = 58;          // glint is 59; both stay below the callout card (60)
                     b._bars[i] = sr;
                 }
+                var glint = new GameObject("InspectionGlint");
+                glint.transform.SetParent(go.transform, false);
+                b._glint = glint.AddComponent<SpriteRenderer>();
+                b._glint.sprite = b._solid;
+                b._glint.sortingOrder = 59;       // stays with the bracket, below the callout card
+                glint.SetActive(false);
                 go.SetActive(false);
                 return b;
             }
@@ -334,11 +350,42 @@ namespace HRZeroDay.Game.Interaction
             public void Show(float x0, float y0, float w, float h, float ppu, Color32 ink)
             {
                 if (_root != null) _root.SetActive(true);
+                _x0 = x0; _y0 = y0; _w = w; _h = h; _ppu = ppu;
                 float t = ThicknessPx;
                 Place(0, x0, y0 + h - t, w, t, ppu, ink);        // top
                 Place(1, x0, y0, w, t, ppu, ink);                // bottom
                 Place(2, x0, y0, t, h, ppu, ink);                // left
                 Place(3, x0 + w - t, y0, t, h, ppu, ink);        // right
+
+                // One quick, eased highlight travels along the top bracket edge. It is derived from the
+                // palette signal ink and does not pulse or loop while the player reads the evidence.
+                _glintInk = new Color32((byte)(ink.r + (255 - ink.r) / 2),
+                                        (byte)(ink.g + (255 - ink.g) / 2),
+                                        (byte)(ink.b + (255 - ink.b) / 2), 255);
+                _glintElapsed = 0f;
+                _glintPlaying = _glint != null;
+                if (_glintPlaying) _glint.gameObject.SetActive(true);
+                Tick(0f);
+            }
+
+            public void Tick(float deltaTime)
+            {
+                if (!_glintPlaying || _glint == null) return;
+                _glintElapsed += deltaTime < 0f ? 0f : deltaTime;
+                float centerPx;
+                byte alpha;
+                if (!InspectionGlintMotion.Sample(_glintElapsed, _w, out centerPx, out alpha))
+                {
+                    _glintPlaying = false;
+                    _glint.gameObject.SetActive(false);
+                    return;
+                }
+
+                float glintW = InspectionGlintMotion.SegmentWidthPx;
+                _glint.color = new Color32(_glintInk.r, _glintInk.g, _glintInk.b, alpha);
+                _glint.transform.localScale = new Vector3(glintW / _ppu, GlintHeightPx / _ppu, 1f);
+                _glint.transform.localPosition = PageTransform.CanvasToWorld(
+                    _x0 + centerPx, _y0 + _h - ThicknessPx * 0.5f, _ppu);
             }
 
             private void Place(int i, float x, float y, float w, float h, float ppu, Color32 ink)
@@ -351,8 +398,44 @@ namespace HRZeroDay.Game.Interaction
 
             public void Hide()
             {
+                _glintPlaying = false;
+                if (_glint != null) _glint.gameObject.SetActive(false);
                 if (_root != null) _root.SetActive(false);
             }
+        }
+    }
+
+    /// <summary>Pure timing/position rule for the one-shot inspection-bracket highlight.</summary>
+    internal static class InspectionGlintMotion
+    {
+        internal const float DurationSeconds = 0.42f;
+        internal const float SegmentWidthPx = 4f;
+        private const float FadeSeconds = 0.12f;
+
+        /// <summary>Returns false once the one-shot has completed; position is relative to the bracket's left edge.</summary>
+        internal static bool Sample(float elapsedSeconds, float widthPx, out float centerPx, out byte alpha)
+        {
+            centerPx = 0f;
+            alpha = 0;
+            if (elapsedSeconds < 0f) elapsedSeconds = 0f;
+            if (widthPx < 1f) widthPx = 1f;
+            if (elapsedSeconds >= DurationSeconds) return false;
+
+            float t = elapsedSeconds / DurationSeconds;
+            float eased = t * t * (3f - 2f * t); // smoothstep, not a linear UI sweep
+            centerPx = -SegmentWidthPx * 0.5f + (widthPx + SegmentWidthPx) * eased;
+            float fadeIn = Clamp01(t / (FadeSeconds / DurationSeconds));
+            float fadeOut = Clamp01((1f - t) / (FadeSeconds / DurationSeconds));
+            float strength = fadeIn < fadeOut ? fadeIn : fadeOut;
+            alpha = (byte)(strength * 255f + 0.5f);
+            return true;
+        }
+
+        private static float Clamp01(float value)
+        {
+            if (value < 0f) return 0f;
+            if (value > 1f) return 1f;
+            return value;
         }
     }
 }

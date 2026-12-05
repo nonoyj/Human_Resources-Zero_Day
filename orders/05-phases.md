@@ -86,6 +86,8 @@ round (art sweep, look, animation feel), so the claim can be counted from now on
 7. [x] the HUD standard: one control row, one exit, labels that fit (`orders/10`)
 8. [x] the look approved by the player, v119.7
 
+The v130.198 follow-up animation is a scoped desk interaction detail, not a reopened P5 art-sweep step: a one-shot glint crosses the inspection bracket. Its headless timing gate passes; original-project Unity visual review remains owed under the motion record in `docs/95`.
+
 ## P3 -- current steps (reopened for expanded A08/A40)
 
 The original ten receipt checks were completed in v97, but two of those slots are reopened for the user's expanded acceptance. The historical receipt remains recorded in `docs/92`; the current ten-cell board is:

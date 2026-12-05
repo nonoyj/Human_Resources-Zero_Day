@@ -24,6 +24,7 @@ namespace HRZeroDay.Tests
             yield return Check("tool_budget_is_2_2_1", ToolBudgetIs221);
             yield return Check("full_minute_stamp_and_view_dto", FullMinuteStampAndViewDto);
             yield return Check("paperwork_flags_close_and_pay_trust", PaperworkFlagsCloseAndPayTrust);
+            yield return Check("inspection_glint_is_one_eased_sweep", InspectionGlintIsOneEasedSweep);
         }
 
         private static string Check(string name, Action test)
@@ -256,6 +257,28 @@ namespace HRZeroDay.Tests
             True(flagged.TogglePaperFlag(flag) == false, "flag changed after the stamp");
             True(a.TrustDelta == b.TrustDelta + delta,
                  "paperwork trust delta was not folded into the decision result");
+        }
+
+        private static void InspectionGlintIsOneEasedSweep()
+        {
+            float x;
+            byte alpha;
+            True(InspectionGlintMotion.Sample(0f, 24f, out x, out alpha), "sweep did not start");
+            Near(-2f, x, "glint did not begin just outside the left edge");
+            True(alpha == 0, "glint should fade in from invisible");
+
+            True(InspectionGlintMotion.Sample(InspectionGlintMotion.DurationSeconds * 0.5f,
+                24f, out x, out alpha), "sweep ended before its midpoint");
+            Near(12f, x, "smooth sweep midpoint is not centered");
+            True(alpha == 255, "glint should be fully visible through the middle");
+
+            True(InspectionGlintMotion.Sample(InspectionGlintMotion.DurationSeconds - 0.01f,
+                24f, out x, out alpha), "sweep ended before the right-edge fade");
+            True(x > 25f, "glint did not pass the right edge");
+            True(alpha < 255, "glint did not fade out at the end");
+            True(InspectionGlintMotion.Sample(InspectionGlintMotion.DurationSeconds,
+                24f, out x, out alpha) == false, "sweep looped instead of ending");
+            True(alpha == 0, "finished glint remained visible");
         }
 
         private static string[] LayoutArtifacts()
