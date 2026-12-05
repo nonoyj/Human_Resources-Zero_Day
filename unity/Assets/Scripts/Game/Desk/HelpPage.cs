@@ -56,13 +56,13 @@ namespace HRZeroDay.Game.Desk
                 {
                     "FINDING THINGS",
                     "",
-                    "L OR THE LETTER PLATE OPENS THE",
-                    "COVER LETTER, READ FLAG STAMP.",
-                    "",
-                    "INBOX, TOP RIGHT: THE DAY'S",
-                    "MAIL. ALLOW, REFUSE OR REPORT.",
-                    "TAB: THE ALERTS BOARD.",
-                    "H OR THE PLATE: THIS PAGE"
+                    "L/LETTER: OPEN, READ AND FLAG.",
+                    "V/ID PLATE: APPLICATION + ID.",
+                    "TAP PHOTO TO CHECK FACE / ID.",
+                    "SPACE/ENTER DOES THE SAME.",
+                    "INBOX TOP RIGHT: TODAY'S MAIL.",
+                    "ALLOW, REFUSE OR REPORT.",
+                    "TAB ALERTS. H: THIS PAGE."
                 },
                 new List<string>
                 {

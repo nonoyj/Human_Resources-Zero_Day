@@ -86,6 +86,8 @@ namespace HRZeroDay.Tests
                                     InboxDay = InboxFixture(), Hovered = HudId.InboxRefuse });
             list.Add(new HudModel { InboxAvailable = true, InboxOpen = true, InboxPlateLabel = "INBOX 0/3",
                                     InboxDay = InboxFixture(), KeyboardArmed = HudId.InboxReport });
+            // v131: clipboard page owns the screen, with its photo hit area and one way out.
+            list.Add(new HudModel { ClipboardOpen = true, ClipboardApplicant = new object() });
             return list;
         }
 
@@ -287,6 +289,9 @@ namespace HRZeroDay.Tests
             switch (id)
             {
                 case HudId.Letter: return "L";
+                case HudId.Clipboard: return "V / ID";
+                case HudId.ClipboardClose: return "ESC / X";
+                case HudId.ClipboardFace: return "SPACE / ENTER";
                 case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4: case HudId.Flag5:
                     return "1-5";
                 case HudId.Approve: return "A";

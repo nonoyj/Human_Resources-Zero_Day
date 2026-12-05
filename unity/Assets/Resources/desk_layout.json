@@ -57,6 +57,16 @@
       "sortingOrder": -25
     },
     {
+      "id": "clipboard",
+      "sprite": "art/kit/desk/props_clipboard.png",
+      "anchor": [
+        208,
+        56
+      ],
+      "sortingOrder": 10,
+      "notes": "v131 application/ID clipboard prop on the clear desk between applicant and CRT; ID plaque opens its full card."
+    },
+    {
       "id": "applicant",
       "sprite": "art/kit/applicants/app_human_solid_a_192x216.png",
       "anchor": [

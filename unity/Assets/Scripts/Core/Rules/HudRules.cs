@@ -81,7 +81,11 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         InboxAllow,
         InboxRefuse,
-        InboxReport
+        InboxReport,
+        // v131 clipboard controls. Appended: HudId values persist in scene state.
+        Clipboard,
+        ClipboardClose,
+        ClipboardFace
     }
 
     public enum HudState
@@ -191,6 +195,12 @@ namespace HRZeroDay.Core.Rules
         /// a null simply means "no inbox open").
         /// </summary>
         public bool InboxOpen, InboxAvailable;
+        /// <summary>v131: the application/ID clipboard owns the frame while open.</summary>
+        public bool ClipboardOpen;
+        /// <summary>Player-safe applicant details for the clipboard painter; deliberately typed object.</summary>
+        public object ClipboardApplicant;
+        /// <summary>Only set after the free face/ID comparison has been tapped.</summary>
+        public string ClipboardCompareLine = "";
         public object InboxDay;
         public string InboxPlateLabel = "INBOX";
         /// <summary>Has the open email been answered? Then the page is a receipt and the pad is gone.</summary>
@@ -235,7 +245,7 @@ namespace HRZeroDay.Core.Rules
         /// the chair is empty and the glass is off. Everything that asks "is a full-screen moment on?" must
         /// include it, or the HUD keeps drawing a desk under a panel that covers it (v130.19).
         /// </summary>
-        public bool AnyOverlay { get { return LetterOpen || AlertsOpen || ShowingDebrief || ShowingSummary || ShowingEnding || IncidentOpen; } }
+        public bool AnyOverlay { get { return LetterOpen || AlertsOpen || ShowingDebrief || ShowingSummary || ShowingEnding || IncidentOpen || ClipboardOpen; } }
     }
 
     public static class HudRules
@@ -795,6 +805,18 @@ namespace HRZeroDay.Core.Rules
                 return list;
             }
 
+            // ---- THE APPLICATION / ID CLIPBOARD (v131). It owns the frame; only its own close and face target remain.
+            if (m.ClipboardOpen)
+            {
+                var faceTarget = Make(HudId.ClipboardFace, 24, 60, 96, 96, "", m);
+                faceTarget.Flat = true; // the page paints the face; this object supplies only its broad hit area
+                list.Add(faceTarget);
+                int wClose = ControlRow.BandFor("CLOSE");
+                list.Add(Make(HudId.ClipboardClose, ControlRow.Right - wClose, ControlRow.Y,
+                              wClose, ControlRow.H, "CLOSE", m));
+                return list;
+            }
+
             // ---- THE HELP PAGE OWNS THE SCREEN WHILE IT IS UP (v130.28, BUG-112).
             //
             // It is a page the player opened to find out how to press things; leaving the desk's pads live
@@ -954,6 +976,7 @@ namespace HRZeroDay.Core.Rules
             // Vanishing would leave the player hunting for the thing they used a moment ago.
             list.Add(Make(HudId.Letter, PlateX, PlateY, PlateW, PlateH,
                           m.StampedToday ? "CLOSED" : (m.LetterAvailable ? "LETTER" : "CLOSED"), m));
+            list.Add(Make(HudId.Clipboard, PlateX + PlateW + 4, PlateY, 32, PlateH, "ID", m));
             list.Add(Make(HudId.Alerts, AlertsX, AlertsY, PlaqueW, PlaqueH, "ALERTS", m));
             list.Add(Make(HudId.Help, HelpX, AlertsY, PlaqueW, PlaqueH, "HELP", m));
             // v130.50: the day's mail, under the two plaques. Its label is the model's, so the plate can say
@@ -1102,6 +1125,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Inbox: case HudId.InboxClose:    // v130.50: the day's mail
                 case HudId.InboxPrev: case HudId.InboxNext:
                 case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
+                case HudId.Clipboard: case HudId.ClipboardClose: case HudId.ClipboardFace:
                     return true;
                 default:
                     return false;
@@ -1113,6 +1137,9 @@ namespace HRZeroDay.Core.Rules
         {
             switch (id)
             {
+                case HudId.Clipboard: return m.ClipboardApplicant != null && !m.StampedToday && !m.LetterOpen && !m.ClipboardOpen;
+                case HudId.ClipboardClose: return m.ClipboardOpen;
+                case HudId.ClipboardFace: return m.ClipboardOpen && m.ClipboardApplicant != null;
                 case HudId.Letter:
                     if (m.LetterOpen) return true;              // it is CLOSE FILE
                     return m.LetterAvailable && !m.StampedToday;

@@ -491,7 +491,9 @@ namespace HRZeroDay.Tests
                 new KeyValuePair<string, HudModel>("alerts", new HudModel { Day = 1, Subject = 1, AlertsOpen = true }),
                 new KeyValuePair<string, HudModel>("help", new HudModel { Day = 1, Subject = 1, HelpVisible = true }),
                 new KeyValuePair<string, HudModel>("help (last page)", new HudModel { Day = 1, Subject = 1,
-                    HelpVisible = true, HelpPageIndex = HelpCopy.PageCount - 1, HelpPageCount = HelpCopy.PageCount })
+                    HelpVisible = true, HelpPageIndex = HelpCopy.PageCount - 1, HelpPageCount = HelpCopy.PageCount }),
+                new KeyValuePair<string, HudModel>("clipboard", new HudModel { Day = 1, Subject = 1,
+                    ClipboardOpen = true, ClipboardApplicant = new object() })
             };
             foreach (var state in states)
             {

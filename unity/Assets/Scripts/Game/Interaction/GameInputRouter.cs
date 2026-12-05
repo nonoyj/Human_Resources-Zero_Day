@@ -570,8 +570,19 @@ namespace HRZeroDay.Game.Interaction
                         kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
                         kb.digit1Key.wasPressedThisFrame || kb.digit2Key.wasPressedThisFrame ||
                         kb.digit3Key.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame ||
-                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame)
+                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame ||
+                        kb.vKey.wasPressedThisFrame)
                         game.CueDeniedHold();
+                    return;
+                }
+                // ---- THE CLIPBOARD OWNS THE DESK KEYS WHILE IT IS UP (v131).
+                if (game.ClipboardOpen)
+                {
+                    if (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame || kb.vKey.wasPressedThisFrame)
+                    { game.CloseClipboard(); return; }
+                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
+                    { game.ConfirmClipboardFace(); return; }
+                    game.CueDeniedHold();
                     return;
                 }
                 // ---- THE INBOX OWNS THE DESK KEYS WHILE IT IS UP (v130.50, docs/95 row A07).
@@ -603,7 +614,8 @@ namespace HRZeroDay.Game.Interaction
                         kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame ||
                         kb.hKey.wasPressedThisFrame || kb.lKey.wasPressedThisFrame ||
                         kb.tabKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame ||
-                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame)
+                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame ||
+                        kb.vKey.wasPressedThisFrame)
                         game.CueDeniedHold();
                     return;
                 }
@@ -635,7 +647,7 @@ namespace HRZeroDay.Game.Interaction
                         kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
                         kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame ||
                         kb.hKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame ||
-                        kb.digit6Key.wasPressedThisFrame)
+                        kb.digit6Key.wasPressedThisFrame || kb.vKey.wasPressedThisFrame)
                         game.CueDeniedHold();
                     return;
                 }
@@ -644,6 +656,8 @@ namespace HRZeroDay.Game.Interaction
                 if (kb.hKey.wasPressedThisFrame) game.ToggleHelp();
                 // I = the inbox (v130.50, docs/95 row A07): the plate's own letter, next to H for help.
                 if (kb.iKey.wasPressedThisFrame) game.ToggleInbox();
+                // V = view this applicant's application/ID clipboard (the face target also answers Space/Enter).
+                if (kb.vKey.wasPressedThisFrame) game.ToggleClipboard();
                 // F = the monitor's power switch (v130.4). The player asked how to turn it on; this is how.
                 if (kb.fKey.wasPressedThisFrame) game.ToggleMonitor();
                 // K = the DESK LAMP's switch (v130.5). The room has two practicals; F was the only switch on
@@ -865,9 +879,17 @@ namespace HRZeroDay.Game.Interaction
             // the help page the two plates whose words are "CLOSE FILE" and "CLOSE PAGE" could arm on the way
             // down and then have their release eaten by this line, leaving the page up and the player pressing
             // harder. The page still owns the screen; it just gets its own controls back first.
-            if (bootstrap.HelpVisible || bootstrap.LetterOpen)
+            if (bootstrap.HelpVisible || bootstrap.LetterOpen || bootstrap.ClipboardOpen)
             {
                 if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty) bootstrap.HudObjects.Click(hx, hy);
+                return;
+            }
+
+            // The clipboard prop on the desk is a second way to reach its ID plaque; same canvas-space target,
+            // and the HUD remains the discoverable touch control for users who do not hit the small prop exactly.
+            if (hx >= 208 && hx < 246 && hy >= 168 && hy < 214)
+            {
+                bootstrap.ToggleClipboard();
                 return;
             }
 
@@ -904,7 +926,7 @@ namespace HRZeroDay.Game.Interaction
             // the rest of the screen, and the desk behind them is inert. This used to be one long `return`
             // that also turned off the hotspots; it is now after the objects, so a flag tab and a stamp pad
             // still work while the page is open -- which is the whole gesture of the letter.
-            if (bootstrap.LetterOpen || bootstrap.ShowDebrief ||
+            if (bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.ShowDebrief ||
                 bootstrap.ShowDaySummary || bootstrap.ShowEnding) return;
 
             if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty) bootstrap.HudObjects.Hover(hx, hy);
@@ -977,7 +999,7 @@ namespace HRZeroDay.Game.Interaction
                 bootstrap.HudObjects.Hover(Mathf.RoundToInt(point.X), Mathf.RoundToInt(point.Y));
             }
 
-            if (bootstrap == null || bootstrap.LetterOpen || bootstrap.ShowDebrief ||
+            if (bootstrap == null || bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.ShowDebrief ||
                 bootstrap.ShowDaySummary || bootstrap.ShowEnding || bootstrap.ShowingSweep)
             {
                 SetHovered(null);

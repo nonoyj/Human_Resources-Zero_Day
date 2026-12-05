@@ -52,6 +52,8 @@ namespace UnityEngine.InputSystem
         /// <summary>v130.51: I, the inbox. A REAL UnityEngine.InputSystem.Keyboard member (every letter is),
         /// and the INBOX plate's own letter, next to H for help. The stub lists it because the game reads it.</summary>
         public ButtonControl iKey = new ButtonControl();
+        /// <summary>v131: V opens/closes the applicant application/ID clipboard.</summary>
+        public ButtonControl vKey = new ButtonControl();
         /// <summary>Walk jump shortcut; J is a real member of UnityEngine.InputSystem.Keyboard.</summary>
         public ButtonControl jKey = new ButtonControl();
         public ButtonControl digit1Key = new ButtonControl();

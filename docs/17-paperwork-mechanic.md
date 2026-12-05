@@ -173,5 +173,4 @@ mismatch is the evidence.
    then the prompt. The photo is a *reading*, not a button: `METADATA SCAN` and `ZOOM` are the actions
    that inspect it, and they live on the desk, not on the glass.
 
-**Status:** spec confirmed by the player 2026-11-29 (v129); implementation follows the portrait generation
-pass -- `docs/17` #7 item 4 in `orders/05-phases.md`.
+**Status:** the original CRT-photo placement was confirmed by the player 2026-11-29 (v129), but the player later chose v131's clipboard/application + ID presentation. The v131 clipboard uses the existing 96x96 deterministic portrait beside application/ID facts; the photo comparison is a free confirmation, not a validation or proof. This supersedes the old CRT placement for this mechanic; the CRT remains the applicant information card. Implementation/research status: `docs/v131-clipboard-research.md` and A21 in `docs/95-THE-ASKED-FOR-LIST.md`.

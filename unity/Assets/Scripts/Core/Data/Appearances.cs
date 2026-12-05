@@ -43,6 +43,16 @@ namespace HRZeroDay.Core.Data
 
         public const string Fallback = "human_solid_a";
 
+        /// <summary>
+        /// Whether the shipped ID crop intentionally depicts a different person from the live applicant.
+        /// The art-kit README documents synthetic_cloned_a as the one authored mismatch; every other crop is
+        /// taken from the same character drawing. This is content metadata, not a biometric inference.
+        /// </summary>
+        public static bool IdPortraitDiffersFromLive(string spriteKey)
+        {
+            return spriteKey == "synthetic_cloned_a";
+        }
+
         /// <summary>The archetype's list, never null, always at least one entry.</summary>
         public static string[] For(Archetype archetype)
         {

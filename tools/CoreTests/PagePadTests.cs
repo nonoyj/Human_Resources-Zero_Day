@@ -247,17 +247,19 @@ namespace HRZeroDay.Tests
             var m = System.Text.RegularExpressions.Regex.Match(src, "BuildVersion\\s*=\\s*\"([0-9.]+)\"");
             True(m.Success, "BuildVersion has no readable value");
             string version = m.Groups[1].Value;
-            True(version.StartsWith("130."), "BuildVersion is not a 130.x build: " + version);
+            var ledger = System.Text.RegularExpressions.Regex.Match(
+                Read("docs/92-THE-LEDGER.md"), "\\*\\*Last updated:\\*\\*\\s*v([0-9.]+)");
+            True(ledger.Success && ledger.Groups[1].Value == version,
+                 "BuildVersion " + version + " does not match the current ledger version");
 
             // the printed line must use the constant, not a number
             True(src.Contains("\"version   \" + BuildVersion"),
                  "the dump still prints a hardcoded version string instead of BuildVersion");
-            // and there must be no other bare 130.x literal in CODE (a quoted number in prose is a comment --
-            // the first cut of this check counted the very comment that explains BUG-176 and failed on it)
-            var literals = System.Text.RegularExpressions.Regex.Matches(StripComments(src), "\"130\\.[0-9]+\"");
-            True(literals.Count <= 1,
-                 "the dump carries " + literals.Count + " hardcoded 130.x strings -- exactly one (BuildVersion) " +
-                 "is allowed, or the next round reads evidence about a build that never existed");
+            // The code has exactly one numeric version literal: this constant. Comments are removed first, so
+            // historical examples in the explanation cannot make the gate fail on a later major round.
+            var literals = System.Text.RegularExpressions.Regex.Matches(StripComments(src), "\\\"[0-9]+(?:\\.[0-9]+)*\\\"");
+            True(literals.Count == 1,
+                 "the dump carries " + literals.Count + " numeric string literals -- only BuildVersion is allowed");
             return "PASS  the state dump reads its own build number (" + version + ") from one constant";
         }
 

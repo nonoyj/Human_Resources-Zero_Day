@@ -48,6 +48,7 @@
     <Compile Include="LightingTests.cs" />
     <Compile Include="LightRigTests.cs" />
     <Compile Include="HudTests.cs" />
+    <Compile Include="ClipboardTests.cs" />
     <Compile Include="DeskReadTests.cs" />
     <Compile Include="SecurityTests.cs" />
     <Compile Include="IdentityInvestigationTests.cs" />
@@ -88,6 +89,7 @@
     <!-- v130.28: the help page is a painter like the alerts panel, so the headless runner compiles it and a
          gate can prove it draws: the exact check that would have caught BUG-112 before it shipped. -->
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/HelpPage.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/ClipboardPage.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/LampView.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/PaletteLadder.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/ObjectPlate.cs" />

@@ -10,12 +10,12 @@ rows (which I did on 2026-12-02) is a defect, and the player caught it.
 
 | # | Phase | Bar | State |
 |---|---|---|---|
-| P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[######....]` 6/10 | playable end to end; letter is painted by the HUD and touch-operable; v130.201 HANDOVER confirms the original-project apply (1,747 files, clean `ee4b445`, build and ALL TESTS PASSED); user-side check_menu_copy remains UNCHECKED. The user reports the summary is too fast. v130.202 sets each card to 2.00 seconds; user HANDOVER confirms original-project apply at `42d61b9`, build and ALL TESTS PASSED; user-side check_menu_copy remains UNCHECKED. The user confirms the timing. The user now conditionally confirms the v130.202 gameplay checks occurred earlier; no screenshot/Console evidence was supplied. Separate Unity import/Console status remains unreported. Summary visuals remain open. |
-| P2 | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[########..]` 8/10 | arc + 3 endings tested (v101); reason list still short; v130.201 apply/build/tests pass; user reports the summary pace is too fast; v130.202 2.00s/card source gates pass; original-project HANDOVER/build/tests pass and the user confirms the timing; `check_menu_copy` remains UNCHECKED. The user conditionally confirms the v130.202 gameplay clue/reveal sequence happened earlier; no screenshot/Console evidence was supplied. The separate import/Console status remains unreported. A23 research and scope approval complete; v130.203 implements the reason-key help page and compact tell-specific mismatch feedback, with scoring/categories unchanged; local CoreTests and CompileCheck pass; the official bundle is published; original-project apply/Unity review are pending. |
+| P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[######....]` 6/10 | playable end to end; letter is painted by the HUD and touch-operable; v130.201 HANDOVER confirms the original-project apply (1,747 files, clean `ee4b445`, build and ALL TESTS PASSED); user-side check_menu_copy remains UNCHECKED. v131 clipboard source implementation and automated gates now pass; original-project apply/build/visual review are still pending. The user reports the summary is too fast. v130.202 sets each card to 2.00 seconds; user HANDOVER confirms original-project apply at `42d61b9`, build and ALL TESTS PASSED; user-side check_menu_copy remains UNCHECKED. The user confirms the timing. The user now conditionally confirms the v130.202 gameplay checks occurred earlier; no screenshot/Console evidence was supplied. Separate Unity import/Console status remains unreported. Summary visuals remain open. |
+| P2 | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[########..]` 8/10 | arc + 3 endings tested (v101); reason list still short pending the user's later judgement. v130.201/130.202 apply/build/test and 2.00s/card timing were user-confirmed; identity sequence was verbally confirmed earlier. v130.203 was applied to the original project per HANDOVER: exact 1,749-file apply, clean `9a1fcff`, BuildVersion 130.203, build and `ALL TESTS PASSED`; `check_menu_copy` remains **UNCHECKED**. Four screenshots evidence the six-reason Help page, inbox, letter, and Console showing 21 logs / 0 warnings. The mismatch-feedback callout is not isolated in a screenshot; retain verbal confirmation only. The user's later judgement remains pending. |
 | P3 | **The after-hours sweep** -- walk, traces, floors, roaming AI | `[#########.]` 9/10 | v130.195's walk behavior was reviewed in the original Unity project. Corrected v130.199 was later applied to the original project: exact 1,747-file manifest at `89dfb7f`, clean tree, BuildVersion 130.199, successful build and `ALL TESTS PASSED`; user-side `check_menu_copy` remains **UNCHECKED**. v130.200 was applied to the original project and build/tests passed; v130.201 opaque-black source gates pass; v130.202 was applied to the original project per HANDOVER (1,747 files, clean `42d61b9`, build and ALL TESTS PASSED); user-side `check_menu_copy` remains UNCHECKED. The user confirms the 2.00s/card timing. The user conditionally confirms the distinct first-clue/later-reveal gameplay checks happened earlier in v130.202; record verbal user confirmation, no screenshot/clip/Console included. Do not ask them to repeat those checks. Separate Unity import/Console condition remains unreported. P3 step 10 identity sequence is now user-confirmed; step 9 visible-walk review remains open. No separate Unity project/copy. |
 | P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; BUG-261 movement-gated backward footstep and DISPATCH playback remain Unity-unverified. v130.184 was applied to the separate Downloads test copy with build/C# tests passing; `check_menu_copy` was UNCHECKED. User plans to check all sounds only after implementation in the main game and animations are complete. |
 | P5 | **Replenish** -- art sweep, look, animation feel | `[########..]` 8/10 | **COMPLETE v119.7** (8 of its 8; the two cells are the two steps it never had -- see the step list below, which did not exist until v130.60) |
-| P6 | **Ship** -- Android build, QA matrix, store assets | `[##........]` 2/8 | Started v119.6. Newly deferred by user: reduce phone lag after the current art/walk work. First establish a real target-phone baseline (frame time/FPS, memory, allocations, heat/battery), then profile, fix measured hotspots, and repeat the same test. Not started or measured. |
+| P6 | **Ship** -- Android build, QA matrix, store assets | `[##........]` 2/8 | Started v119.6. Newly deferred by user: reduce phone lag after the current art/walk work. First establish a real target-phone baseline (frame time/FPS, memory, allocations, heat/battery), then profile, fix measured hotspots, and repeat the same test. Not started or measured. The user's latest feedback adds a pre-release clarity/readability/feedback polish pass to the QA work (A16); scope is recorded, not implemented. |
 | P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20`; **the desk it lives on was blocked by BUG-107 until v130.26** |
 | P8 | **The night shift** -- incidents, guided puzzles, the cost of containing a person | `[#########.]` 9/11 | **readable + answerable v130.23** (BUG-102), `docs/22` |
 
@@ -65,7 +65,7 @@ lost again:
 3. [x] read-out, letter, stamp, day summary
 4. [x] after-hours walk on its own band
 5. [x] walk page placement (v97)
-6. [ ] stamp + reason loop teaches (v130.203 is locally gated and officially bundled; original-project review pending)
+6. [ ] stamp + reason loop teaches (v130.203 applied and user-reviewed; later judgement pending; `check_menu_copy` remains UNCHECKED)
 7. [x] 5-day run with an ending (v101)
 8. [ ] audio hooks
 9. [ ] Android build
@@ -132,13 +132,13 @@ is the open one:
 7. [x] seeded generation: same seed, same run, 200 seeds
 8. [x] the ledger (`RunLedger`) counting the run the player actually played
 9. [ ] day-summary sequence: one card at a time, including day number, eased fade-in/hold/fade-out and automatic advance (v130.202 applied per original-project HANDOVER; build and ALL TESTS PASSED; user confirms 2.00s/card timing and the separate identity sequence occurred earlier. `check_menu_copy` remains UNCHECKED. Summary-card visuals and the separate import/Console state are not confirmed.)
-10. [ ] **the reason list teaches** -- v130.203 now explains the six existing reasons and mismatched supporting tells; bundle published; original-project apply and Unity review pending (A23)
+10. [ ] **the reason list teaches** -- v130.203's six-reason Help page was applied and is visible in the supplied original-project screenshot; HANDOVER build/tests pass; `check_menu_copy` is UNCHECKED; mismatch-feedback wording is not screenshot-isolated; await the user's later judgement (A23)
 
 ## P6 -- steps left (the player asks about these too)
 
 1. [x] live hires + security in the HUD
 2. [x] ALERTS popup explains the rating
-3. [ ] QA matrix on three screen shapes
+3. [ ] QA matrix on three screen shapes, including A16's first-time-player clarity, decisive action acknowledgements, font/readability and visual-cue polish; inspect/pacing reward remains a design proposal for approval before implementation
 4. [ ] Android build + signing
 5. [ ] store assets (icon, 3 screenshots, short description)
 6. [ ] the consent screen (owed; see below)
@@ -191,7 +191,7 @@ player face customisation.
 3. [ ] **day -> dusk -> night paints** (3 backgrounds). Planned, not started. The rig takes `roomLevel` for
        this and `RoomLighting.Apply` already consumes the stage index -- only the three paintings are missing.
 4. [ ] P1: audio hooks, Android build.
-5. [ ] P2: A23 source implementation v130.203 is locally gated; original-project bundle/apply/runtime review still open.
+5. [ ] P2: A23 v130.203 original-project apply/build/tests and Help-page review are user-confirmed; later judgement pending; `check_menu_copy` unchecked.
 6. [ ] **the 1 ERROR in the player's status bar** -- we still have never seen its text. `gate-v130.log` is
        what will finally show it.
 7. [ ] the menu room does not yet draw `menu/clock.png`: `MenuLayout.ClockX/ClockY` and `ClockLight()` exist

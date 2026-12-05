@@ -197,6 +197,9 @@ namespace HRZeroDay.Game.Interaction
             // v130.25: the panel's numbers, built by the rules, carried to the painter
             m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
+            m.ClipboardOpen = _game.ClipboardOpen;
+            m.ClipboardApplicant = _game.ClipboardApplicant;
+            m.ClipboardCompareLine = _game.ClipboardCompareLine;
             // v130.29: the letter is a PAGE THE HUD DRAWS, not a sprite beside it (BUG-111).
             m.LetterPage = _game.LetterOpen && _game.Letter != null ? _game.Letter : null;
             m.LetterPageIndex = _game.LetterPageIndex;
@@ -288,6 +291,8 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.LetterOpen ? 'P' : '-').Append(m.LetterPage != null ? 'p' : '-')
               .Append(m.LetterPageIndex).Append('/').Append(m.LetterPageCount)
               .Append(m.HelpPageIndex).Append('/').Append(m.HelpPageCount)
+              .Append(m.ClipboardOpen ? 'C' : '-').Append(m.ClipboardCompareLine)
+              .Append(m.ClipboardApplicant == null ? "-" : ((ApplicantViewData)m.ClipboardApplicant).Id)
               // v130.50: the inbox changes the screen in four ways at once -- open, which email, whether it is
               // answered, and what its pad is called -- and every one of them has to repaint. This is BUG-105's
               // class exactly (a state change nothing paints), so all four are in the signature.
@@ -347,6 +352,14 @@ namespace HRZeroDay.Game.Interaction
             // comes from `HudRules.Objects(m)` below like every other pad.
             //
             // This deletion is the whole point of the round: a second surface for the same mail was the bug.
+
+            // ---- THE CLIPBOARD (v131): one composition, with its own close and broad face/photo target.
+            if (m.ClipboardOpen)
+            {
+                int painted = ClipboardPage.Draw(buffer, w, h, palette, glyphs,
+                    m.ClipboardApplicant as ApplicantViewData, m.ClipboardCompareLine);
+                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
+            }
 
             // ---- THE HELP PAGE (v130.28, BUG-112). Checked FIRST: it is the page the player opens when he does
             // not know what anything is, so a help page drawn under anything else is not help.
@@ -502,6 +515,9 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.Letter:
                     if (_game.LetterOpen) _game.CloseLetter(); else _game.ToggleLetter();
                     break;
+                case HudId.Clipboard: _game.ToggleClipboard(); break;
+                case HudId.ClipboardClose: _game.CloseClipboard(); break;
+                case HudId.ClipboardFace: _game.ConfirmClipboardFace(); break;
                 case HudId.Flag1: _game.NumberKey(1); break;
                 case HudId.Flag2: _game.NumberKey(2); break;
                 case HudId.Flag3: _game.NumberKey(3); break;

@@ -102,6 +102,12 @@ namespace HRZeroDay.Game.Interaction
         public DecisionResult LastDecision { get; private set; }
         public DayResult LastDay { get; private set; }
         public bool HelpVisible { get { return _helpVisible; } }
+        private bool _clipboardOpen;
+        private string _clipboardCompareLine = string.Empty;
+        public int ClipboardToggleCount { get; private set; }
+        public bool ClipboardOpen { get { return _clipboardOpen; } }
+        public string ClipboardCompareLine { get { return _clipboardCompareLine; } }
+        public ApplicantViewData ClipboardApplicant { get { return Session == null ? null : Session.Current; } }
 
         /// <summary>
         /// Is the tube lit? The glass's own switch, as the player last set it (v130.28, BUG-113). The pointer
@@ -280,7 +286,7 @@ namespace HRZeroDay.Game.Interaction
         // --------------------------------------------------------------- player actions
         public void OnHotspot(string artifact)
         {
-            if (_showingDebrief || _showingDaySummary || ShowEnding || LetterOpen || IncidentOpen) { Cue(Sfx.Deny); return; }
+            if (_showingDebrief || _showingDaySummary || ShowEnding || LetterOpen || _clipboardOpen || IncidentOpen) { Cue(Sfx.Deny); return; }
             Presenter.Inspect(artifact);
             Cue(Sfx.Drawer);            // the player just opened something on the desk
         }
@@ -310,8 +316,39 @@ namespace HRZeroDay.Game.Interaction
             if (_helpVisible)
             {
                 CloseLetter();
+                CloseClipboard();
                 if (_alertsOpen) _alertsOpen = false;
             }
+        }
+
+        // --------------------------------------------------------------- THE APPLICATION / ID CLIPBOARD (v131)
+        public void ToggleClipboard()
+        {
+            ClipboardToggleCount++;
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen || ShowingSweep || ShowingMenu)
+            { DenyCue(); return; }
+            if (_helpVisible || LetterOpen || _inboxOpen) { DenyCue(); return; }
+            if (_clipboardOpen) { CloseClipboard(); return; }
+            if (ClipboardApplicant == null || StampedToday) { DenyCue(); return; }
+            _clipboardCompareLine = string.Empty;
+            _clipboardOpen = true;
+            Cue(Sfx.Page);
+        }
+
+        public void CloseClipboard()
+        {
+            if (!_clipboardOpen) return;
+            _clipboardOpen = false;
+            Cue(Sfx.Page);
+        }
+
+        /// <summary>A free, honest confirmation only; never opens evidence or changes a score/budget.</summary>
+        public void ConfirmClipboardFace()
+        {
+            if (!_clipboardOpen || Session == null || Session.Shift == null || Session.Shift.Current == null) return;
+            var result = ClipboardComparisonRules.Compare(Session.Shift.Current);
+            _clipboardCompareLine = ClipboardComparisonRules.Feedback(result);
+            Cue(Sfx.Page);
         }
 
         // --------------------------------------------------------------- THE INBOX (v130.50, docs/95 row A07)
@@ -406,7 +443,7 @@ namespace HRZeroDay.Game.Interaction
             InboxToggleCount++;
             if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) { DenyCue(); return; }
             if (_helpVisible) { DenyCue(); return; }
-            if (LetterOpen) { DenyCue(); return; }
+            if (LetterOpen || _clipboardOpen) { DenyCue(); return; }
             if (_inboxOpen) { CloseInbox(); return; }
             var d = InboxToday;
             if (d == null || d.Count == 0) { DenyCue(); return; }
@@ -792,6 +829,7 @@ namespace HRZeroDay.Game.Interaction
             LetterToggleCount++;
             if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) return;
             if (_helpVisible) return;                    // the help page owns the screen (v130.28)
+            if (_clipboardOpen) { DenyCue(); return; }
             if (LetterOpen) { CloseLetter(); return; }
             if (Letter == null || Session == null || Session.Paperwork == null) return;
             if (!Session.Paperwork.CanOpen) return;      // one read, then commit: no reopen after stamp
@@ -1699,6 +1737,7 @@ namespace HRZeroDay.Game.Interaction
         private void OnCommitted(DecisionResult result)
         {
             LastDecision = result;
+            CloseClipboard();
             // the HUD stops printing its key prompts from here until the next person sits down
             _lastStampedIndex = Session == null || Session.Shift == null ? -1 : Session.Shift.CurrentIndex;
 
@@ -1794,6 +1833,8 @@ namespace HRZeroDay.Game.Interaction
 
         private void OnApplicantChanged(ApplicantViewData view)
         {
+            CloseClipboard();
+            _clipboardCompareLine = string.Empty;
             _showingDebrief = false;
             _lastStampedIndex = -1;
             // the file is slapped down on the desk
