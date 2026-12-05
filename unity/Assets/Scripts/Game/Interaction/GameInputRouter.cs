@@ -889,13 +889,6 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
 
-            // The physical clipboard on the desk is the primary page affordance. V remains a secondary keyboard route.
-            if (hx >= 208 && hx < 246 && hy >= 168 && hy < 214)
-            {
-                bootstrap.ToggleClipboard();
-                return;
-            }
-
             // A TAP ON THE MONITOR IS ITS POWER BUTTON (v130.4). The glass is the one object on the desk that
             // the brief says the player must be able to switch, and a key alone is not discoverable on a
             // touchscreen. It comes after the HUD so a stamp pad over the glass still wins.

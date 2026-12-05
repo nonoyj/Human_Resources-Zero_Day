@@ -59,9 +59,13 @@ namespace HRZeroDay.Game.Desk
         /// the whole point: the last three rounds each lost a page's controls to a `return` in a caller.
         /// </summary>
         public static int Compose(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,
-                                  IDictionary<string, Color32> palette, IGlyphSource glyphs, int contentPixels)
+                                  IDictionary<string, Color32> palette, IGlyphSource glyphs, int contentPixels,
+                                  bool controlsPaintedWithClipboard = false)
         {
             if (buffer == null || m == null || objects == null) return contentPixels;
+            // The clipboard controls are drawn by ObjectPlate into the paper before its pixel-accurate swing
+            // transform, so its buttons remain part of the held object instead of floating over the room.
+            if (controlsPaintedWithClipboard) return contentPixels;
             return contentPixels + ObjectPlate.DrawObjects(buffer, w, h, m, objects, palette, glyphs);
         }
 

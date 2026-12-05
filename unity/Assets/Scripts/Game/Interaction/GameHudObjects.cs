@@ -250,7 +250,7 @@ namespace HRZeroDay.Game.Interaction
             var m = BuildModel();
             bool wantsLower = m.ClipboardOpen && (m.ClipboardLowered || _pressed == HudId.ClipboardLower);
             float target = wantsLower ? 1f : 0f;
-            const float LowerMotionSeconds = 0.18f;
+            const float LowerMotionSeconds = 0.36f;
             float step = (float)System.Math.Max(0.0, Time.unscaledDeltaTime) / LowerMotionSeconds;
             if (_clipboardLowerProgress < target) _clipboardLowerProgress = System.Math.Min(target, _clipboardLowerProgress + step);
             else if (_clipboardLowerProgress > target) _clipboardLowerProgress = System.Math.Max(target, _clipboardLowerProgress - step);
@@ -369,8 +369,9 @@ namespace HRZeroDay.Game.Interaction
             {
                 int painted = ClipboardPage.Draw(buffer, w, h, palette, glyphs,
                     m.ClipboardApplicant as ApplicantViewData, m.ClipboardObservation,
-                    m.ClipboardLowerProgress, m.ClipboardPhotoRegion);
-                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
+                    m.ClipboardLowerProgress, m.ClipboardPhotoRegion, list);
+                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted,
+                                           controlsPaintedWithClipboard: true);
             }
 
             // ---- THE HELP PAGE (v130.28, BUG-112). Checked FIRST: it is the page the player opens when he does

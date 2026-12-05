@@ -364,8 +364,7 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!_clipboardOpen || Session == null || Session.Shift == null || Session.Shift.Current == null) return;
             _clipboardPhotoRegion = Math.Max(0, Math.Min(3, region));
-            _clipboardObservation = ClipboardObservationRules.Observation(
-                Appearances.KeyFor(Session.Shift.Current), _clipboardPhotoRegion);
+            _clipboardObservation = ClipboardObservationRules.Observation(_clipboardPhotoRegion);
             Cue(Sfx.Page);
         }
 

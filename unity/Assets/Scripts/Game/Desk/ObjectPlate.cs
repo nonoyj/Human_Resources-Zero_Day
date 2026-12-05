@@ -35,6 +35,10 @@ namespace HRZeroDay.Game.Desk
         {
             if (buffer == null || o == null || palette == null) return 0;
 
+            // The physical clipboard already supplies its own shape and label. Never turn its hit region into a
+            // generic HUD button: on hover/press, lift only a small set of bright corner marks around that prop.
+            if (o.Id == HudId.Clipboard) return DrawClipboardCue(buffer, w, h, o, palette);
+
             string fillKey = IsFlag(o.Id) ? HudRules.FlagFillKey(flagged, o.State) : HudRules.FillKey(o.Id, o.State);
             string inkKey = IsFlag(o.Id) ? HudRules.FlagInkKey(flagged, o.State) : HudRules.InkKey(o.Id, o.State);
             string edgeKey = HudRules.EdgeKey(o.Id, o.State);
@@ -99,6 +103,25 @@ namespace HRZeroDay.Game.Desk
                 for (int i = 0; i < 2; i++) Plot(buffer, w, h, tx - 1 - i, ty + 3 + i, ink);
             }
             return painted;
+        }
+
+        private static int DrawClipboardCue(Color32[] b, int w, int h, HudObject o,
+                                            IDictionary<string, Color32> palette)
+        {
+            if (o.State == HudState.Disabled || o.State == HudState.Idle) return 0;
+            Color32 cue = Key(palette, o.State == HudState.Armed ? "signal" : "cyan_2");
+            int lift = o.State == HudState.Armed ? 2 : 1;
+            int x0 = o.X - 3, x1 = o.X + o.W + 2;
+            int y0 = o.Y - lift, y1 = o.Y + o.H - 1 - lift;
+            int arm = o.State == HudState.Armed ? 8 : 6;
+            for (int i = 0; i < arm; i++)
+            {
+                Plot(b, w, h, x0 + i, y0, cue); Plot(b, w, h, x0, y0 + i, cue);
+                Plot(b, w, h, x1 - i, y0, cue); Plot(b, w, h, x1, y0 + i, cue);
+                Plot(b, w, h, x0 + i, y1, cue); Plot(b, w, h, x0, y1 - i, cue);
+                Plot(b, w, h, x1 - i, y1, cue); Plot(b, w, h, x1, y1 - i, cue);
+            }
+            return arm * 8;
         }
 
         /// <summary>

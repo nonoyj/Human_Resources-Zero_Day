@@ -257,6 +257,18 @@ namespace HRZeroDay.Core.Rules
         // ---- the canvas. The desk's own, so a HUD rect can always be compared to a desk rect.
         public const int CanvasW = 480, CanvasH = 270;
 
+        // Clipboard asset geometry is checked against desk_layout.json and its PNG by ClipboardTests. The
+        // invisible target has a small, deliberate 5 px hit slop beyond the 38x46 desk prop.
+        // DeskLayout anchor [208,56] is bottom-left y-up; the 38x46 prop occupies top-down y=168..213.
+        // The image's opaque board is inset x=3..34, so this padded 44x46 target follows its real silhouette.
+        public const int ClipboardPropX = 205, ClipboardPropY = 168, ClipboardPropW = 44, ClipboardPropH = 46;
+        // The hand-held clipboard is a contained object, not a paper-coloured full-screen modal.
+        public const int ClipboardBoardX = 135, ClipboardBoardY = 8, ClipboardBoardW = 210, ClipboardBoardH = 252;
+        public const int ClipboardPhotoX = 160, ClipboardPhotoY = 66, ClipboardPhotoSize = 56;
+        // Exit is left-most, followed by the held lower control, all on the board's own bottom rail.
+        public const int ClipboardCloseX = 149, ClipboardCloseY = 232, ClipboardCloseW = 50, ClipboardCloseH = 26;
+        public const int ClipboardLowerX = 203, ClipboardLowerY = 232, ClipboardLowerW = 128, ClipboardLowerH = 26;
+
         // ---- WHERE THE OBJECTS ARE.
         //
         // The composition, left to right and top to bottom:
@@ -812,14 +824,15 @@ namespace HRZeroDay.Core.Rules
             // ---- THE APPLICATION / ID CLIPBOARD (v132). It owns the frame; only photo inspection, hold-lower and close remain.
             if (m.ClipboardOpen)
             {
-                var faceTarget = Make(HudId.ClipboardFace, 24, 60, 96, 96, "", m);
+                var faceTarget = Make(HudId.ClipboardFace, ClipboardPhotoX, ClipboardPhotoY,
+                                      ClipboardPhotoSize, ClipboardPhotoSize, "", m);
                 faceTarget.Flat = true; // the page paints the face; this object supplies only its broad hit area
                 list.Add(faceTarget);
-                // The lower control stays fixed while the paper slides down. It is a hold surface, not a toggle.
-                list.Add(Make(HudId.ClipboardLower, 24, 232, 184, 28, "LOWER", m));
-                int wClose = ControlRow.BandFor("CLOSE");
-                list.Add(Make(HudId.ClipboardClose, ControlRow.Right - wClose, ControlRow.Y,
-                              wClose, ControlRow.H, "CLOSE", m));
+                // The hold control stays on the clipboard's rail while the board swings around the wrist pivot.
+                list.Add(Make(HudId.ClipboardLower, ClipboardLowerX, ClipboardLowerY,
+                              ClipboardLowerW, ClipboardLowerH, "LOWER", m));
+                list.Add(Make(HudId.ClipboardClose, ClipboardCloseX, ClipboardCloseY,
+                              ClipboardCloseW, ClipboardCloseH, "CLOSE", m));
                 return list;
             }
 
@@ -998,6 +1011,11 @@ namespace HRZeroDay.Core.Rules
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
             list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
             if (m.IncidentOpen) list.Add(Make(HudId.Incident, AlarmX, AlarmY, AlarmW, AlarmH, "ALARM", m));
+            // The printed desk prop is the affordance; this adds only its transparent input region. ObjectAt()
+            // and the release-on-same-target tap path must both see it, otherwise a tap is silently discarded.
+            if (Available(HudId.Clipboard, m))
+                list.Add(Make(HudId.Clipboard, ClipboardPropX, ClipboardPropY,
+                              ClipboardPropW, ClipboardPropH, string.Empty, m));
             return list;
         }
 
@@ -1130,7 +1148,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Inbox: case HudId.InboxClose:    // v130.50: the day's mail
                 case HudId.InboxPrev: case HudId.InboxNext:
                 case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
-                case HudId.ClipboardClose: case HudId.ClipboardFace:
+                case HudId.Clipboard: case HudId.ClipboardClose: case HudId.ClipboardFace:
                 case HudId.ClipboardLower:
                     return true;
                 default:
@@ -1330,7 +1348,9 @@ namespace HRZeroDay.Core.Rules
             if (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 ||
                 o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue ||
                 o.Id == HudId.InboxAllow || o.Id == HudId.InboxRefuse || o.Id == HudId.InboxReport ||
-                o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose)
+                o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose ||
+                o.Id == HudId.Clipboard || o.Id == HudId.ClipboardFace ||
+                o.Id == HudId.ClipboardLower || o.Id == HudId.ClipboardClose)
                 return true;
             bool inBand = o.X < MiddleX1 && o.X + o.W > MiddleX0 && o.Y < MiddleY1 && o.Y + o.H > MiddleY0;
             return !inBand;

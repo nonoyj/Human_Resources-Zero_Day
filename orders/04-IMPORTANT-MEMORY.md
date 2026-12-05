@@ -9,7 +9,13 @@ The user corrected this failure in the latest message: **"since you did not send
 
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
 
-## Newest (v131 clipboard review, follow-up UX, and workspace cleanup)
+## Newest (v133 clipboard repair request, 2026-11-25)
+
+The user says: "I can't click the clipboard to open it, most of the buttons are still there, the picture description does nnot describe applicants facial features but rather it describe the image features which are lighting descriptions, clipboard does not look like an actual clipboard, do a deepresearch on what it should look like. I believe its okay to not fully make the clipboard take up the whole screen but only make it a clipboard being held up with the details. Animation wise, I would prefer it to be a swing down animation rather than a slide down. Check the problems with the responses and bundling also."
+
+Batch these related defects: diagnose why the physical prop click is unreachable; register it in the shared pointer/HUD route; make the held overlay own its controls and hide underlying desk controls; render a recognizable portrait clipboard with application details and some room context; describe actual facial anatomy in localized photo regions; and use a pivoted swing-down/reveal/raise motion. Preserve the existing contract: no biometric matcher, identity/AI/defect verdict, proof/evidence, cost, score, or decision effect. Deep research must precede/guide each implementation and be cited. The previous v132 bundle has already been applied by the user and was rejected by the reported defects; never resend it as a fix. A v133 ZIP may be built only after implementation and all required gates pass. `check_menu_copy` remains **UNCHECKED** unless the user's own HANDOVER says otherwise. Source/offline renders are not Unity runtime evidence.
+
+## Previous newest (v131 clipboard review, follow-up UX, and workspace cleanup)
 
 The user's original-project v131 HANDOVER reports exact 1,756-file apply, clean HEAD `11831ec`, BuildVersion 131, successful .NET build and `ALL TESTS PASSED`; the user-side `check_menu_copy` is **UNCHECKED**. The screenshot shows the application/ID page in Unity; its light-blue text is too faint on the cream page at the supplied scale. The user reports Space/Enter has no visible effect and says explicit "photo matches the applicant's face" feedback gives too large a hint. Their requested direction, in their words: "have an actual clipboard opening up"; "fix text colors it mixes with the background"; use "actual obviously tappable objects on the table or somewhere which opens up our tabs"; clicking photo areas should "give hints but does not directly say that there is a defect"; add a held interaction that lowers the clipboard and raises it again on release. Their new directions also reinforce consistent response structure. Record the apply/build and screenshot, but do not claim keyboard behavior or animation was visually verified. Keep all existing boundaries: no biometric verdict, proof/evidence, cost, score, or decision effect. Exact tab/object mapping, clue regions/copy, and held control are unresolved and need clarification before coding. The follow-up is a focused A21 clipboard UX fix; broader A16 readability/clarity work remains in P6. The v131 ZIP, screenshot, and review note are archived in the project Drive folder; only the local generated ZIP and upload duplicate were removed, while the proof screenshot is preserved.
 
@@ -654,6 +660,12 @@ answers at its own centre through the router's own press path, thumb-sized contr
 - "The HUD should not be displayed as text but rather as clickable objects."
 - "Clicking the lamp in the menu must light the desk and papers, not the wall behind it."
 - Do not rely on the player to push; the repo is `https://github.com/nonoyj/Human_Resources-Zero_Day`.
+
+## v133 clipboard repair current state (2026-11-25)
+
+The user's v132 applied build was rejected for the five reported defects; do not resend it. v133 repairs the physical clipboard target by registering `HudId.Clipboard` both in the HUD object list and shared action table (the prior pointer-release branch had no target to receive down/up), uses a transparent board-shaped target with 5 px hit slop, and gives the clipboard view its own transparent portrait-style board, clip, paper, portrait, details, and controls. Desk actions are hidden while open. Four regions get localized brows/eyes/nose/mouth observations with no truth/identity verdict. Lowering is a 0.36 s eased wrist-pivot swing, with room visible around the held object.
+
+Final source checks pass: CoreTests `ALL TESTS PASSED`; Unity-stub CompileCheck 0 warnings/errors; Art Pipeline `ART PIPELINE OK`; sprite publish verification SHA-checks all 139 assets; twin desk 8 layers + 9 hotspots; agent-side `check_menu_copy.py --require` regenerates both references byte-for-byte; fresh-install simulation and asked-for/evidence/phase/order/workspace gates pass. These are not Unity runtime proof. Official `HR-ZeroDay-bundle-v133.zip` was built from a clean commit, passed bundle-shape, archive-vs-tree publish, fresh-install and read-only HANDOVER gates, and was uploaded to Drive. The player-facing reply contains the current link and SHA-256. User apply and Unity runtime review remain pending. Agent-side menu-copy passed; user's HANDOVER `check_menu_copy` remains **UNCHECKED**.
 
 ## v131/v132 clipboard source follow-up (2026-11-25 continuation)
 

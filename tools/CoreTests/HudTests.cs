@@ -133,7 +133,9 @@ namespace HRZeroDay.Tests
                     bool exempt = o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 ||
                                   o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue ||
                                   o.Id == HudId.InboxAllow || o.Id == HudId.InboxRefuse || o.Id == HudId.InboxReport ||
-                                  o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose;
+                                  o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose ||
+                                  o.Id == HudId.Clipboard || o.Id == HudId.ClipboardFace ||
+                                  o.Id == HudId.ClipboardLower || o.Id == HudId.ClipboardClose;
                     bool crosses = o.X < HudRules.MiddleX1 && o.X + o.W > HudRules.MiddleX0 &&
                                    o.Y < HudRules.MiddleY1 && o.Y + o.H > HudRules.MiddleY0;
                     True(!crosses || exempt, o.Id + " crosses the play band's rectangle at " + o.X + "," + o.Y +

@@ -12,7 +12,7 @@ WHAT EACH SPRITE IS, AND WHERE IT GOES
     props_coffee.png     30x38   at canvas (236, 214) -- left of the applicant, right of the keyboard
     props_keyboard.png   96x20   at canvas (168, 206) -- in front of the monitor
     props_mouse.png      18x24   at canvas (280, 208)
-    props_clipboard.png  38x46   at canvas (330, 212) -- the day's paperwork, under the applicant's hand
+    props_clipboard.png  38x46   at desk_layout anchor (208, 56), over the front-edge paperwork zone
     props_papers.png     44x30   at canvas (14, 210)  -- the loose sheets on the desk's far left
     props_junk.png      480x62   at canvas (0, 208)   -- the MESS under the desk, bottom of the frame
 
@@ -250,50 +250,57 @@ def mouse():
 # ===================================================================================== clipboard
 def clipboard():
     """
-    38x46. The day's paperwork: a fibreboard pad of wood_1, a steel clip, one sheet of paper_1 with ruling
-    in paper_0 and a red stamp box, and a pencil. This is the one prop that is about the JOB rather than the
-    room, so it is the one prop allowed the warn colour.
+    38x46 at the existing desk anchor. A tiny but recognizable spring-clip clipboard: rigid fibreboard,
+    inset ruled paper, a top-mounted metal jaw with a folded tab, two rivets, and a restrained file mark.
+    Keep the established silhouette/placement so the board still rests on the desk's front edge.
     """
     w, h = 38, 46
     img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
 
-    # ---- the board
+    # Fibreboard body with a bevel and single restrained grain seam.
     for y in range(6, h - 2):
         for x in range(3, w - 3):
-            img.putpixel((x, y), rgba('wood_1'))
+            img.putpixel((x, y), rgba('wood_3'))
     for x in range(3, w - 3):
-        img.putpixel((x, 6), rgba('wood_3'))
-        img.putpixel((x, h - 3), rgba('wood_0'))
+        img.putpixel((x, 6), rgba('wood_4'))
+        img.putpixel((x, h - 3), rgba('wood_1'))
     for y in range(6, h - 2):
         img.putpixel((3, y), rgba('wood_2'))
-        img.putpixel((w - 4, y), rgba('wood_0'))
-    for y in range(20, 24):
-        for x in range(3, w - 3):
-            if bayer(x, y) < 0.4:
-                img.putpixel((x, y), rgba('wood_0'))
+        img.putpixel((w - 4, y), rgba('wood_1'))
+    for x in range(5, w - 5):
+        if bayer(x, 21) < 0.4:
+            img.putpixel((x, 21), rgba('wood_0'))
 
-    # ---- the sheet: paper_1, ruling, a stamp box
-    for y in range(11, h - 8):
+    # Inset application sheet, ruled with a clear margin under the clip.
+    for y in range(12, h - 7):
         for x in range(6, w - 6):
+            img.putpixel((x, y), rgba('paper_3'))
+    for y in range(17, h - 10, 4):
+        for x in range(8, w - 8):
             img.putpixel((x, y), rgba('paper_2'))
-    for y in range(16, h - 11, 3):
-        for x in range(8, w - 9):
-            img.putpixel((x, y), rgba('paper_0'))
-    for x in range(22, 30):
-        img.putpixel((x, h - 15), rgba('red_2'))
-        img.putpixel((x, h - 14), rgba('red_2'))
-    for y in range(h - 15, h - 13):
-        img.putpixel((22, y), rgba('red_2'))
-        img.putpixel((29, y), rgba('red_2'))
+    # A small red file tab, not a verdict or stamp.
+    for y in range(h - 16, h - 13):
+        for x in range(w - 13, w - 8):
+            img.putpixel((x, y), rgba('red_2'))
 
-    # ---- the clip: steel_2 with a hole, and the two rivets
-    for y in range(0, 9):
-        for x in range(12, w - 12):
-            img.putpixel((x, y), rgba('steel_1') if y > 2 else rgba('steel_2'))
-    for x in range(14, w - 14):
+    # Spring clip spans the top edge: bright broad jaw, raised centre eyelet, hinge and two rivets.
+    for y in range(0, 8):
+        for x in range(10, w - 10):
+            img.putpixel((x, y), rgba('steel_2') if y > 2 else rgba('steel_3'))
+    # Silver jaw crosses the paper edge; the darker underside separates it from the board.
+    for x in range(8, w - 8):
+        img.putpixel((x, 8), rgba('paper_3'))
+        img.putpixel((x, 9), rgba('steel_1'))
+    # Raised hanging/pull loop with a dark opening, kept symmetrical on the clipboard's centre line.
+    for x in range(15, 23):
+        img.putpixel((x, 0), rgba('paper_3'))
+    for y in range(0, 5):
+        img.putpixel((15, y), rgba('paper_3'))
+        img.putpixel((22, y), rgba('paper_3'))
+    for x in range(17, 21):
+        img.putpixel((x, 1), rgba('void'))
         img.putpixel((x, 2), rgba('void'))
-    for x, y in ((14, 5), (w - 15, 5)):
+    for x, y in ((12, 5), (w - 13, 5)):
         img.putpixel((x, y), rgba('steel_0'))
     shadow(img, 4, h - 2, w - 4, h)
     return img

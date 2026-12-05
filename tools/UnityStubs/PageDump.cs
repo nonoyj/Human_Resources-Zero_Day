@@ -47,6 +47,8 @@ public static class PageDump
             var glyphs = MonitorScreenView.Load("fonts/monitor_font_5x7", palette);
             if (palette == null || palette.Count == 0) { Console.WriteLine("no palette"); return 4; }
             if (glyphs == null) { Console.WriteLine("no glyphs"); return 5; }
+            if (mode.StartsWith("clipboard", StringComparison.OrdinalIgnoreCase))
+                return DumpClipboard(mode, outPath, palette, glyphs);
 
             var m = new HudModel
             {
@@ -149,6 +151,30 @@ public static class PageDump
         var view = new LetterView();
         view.SetSessionForTest(session);
         return view;
+    }
+
+    private static int DumpClipboard(string mode, string outPath, IDictionary<string, Color32> palette,
+                                     IGlyphSource glyphs)
+    {
+        var applicant = new ApplicantViewData
+        {
+            Id = "dump_001", FullName = "MARISOL REYES", IdNumber = "12345670", Age = 34,
+            Role = "SOC ANALYST", University = "UNIVERSITY OF SAN CARLOS", GraduationYear = 2015,
+            Employer = "NORTHWIND LOGISTICS", EmploymentStartYear = 2018,
+            YearsExperience = 8, Referral = "PUBLIC POSTING", SpriteKey = "human_solid_a"
+        };
+        var model = new HudModel { ClipboardOpen = true, ClipboardApplicant = applicant };
+        var controls = HudRules.Objects(model);
+        float progress = mode == "clipboard-down" ? 1f : (mode == "clipboard-mid" ? 0.5f : 0f);
+        var overlay = new Color32[480 * 270];
+        int painted = ClipboardPage.Draw(overlay, 480, 270, palette, glyphs, applicant,
+                                         "BROW: SHORT DARK ARCH.", progress, 0, controls);
+        var frame = RoomBuffer(glyphs);
+        if (frame == null) { Console.WriteLine("no room buffer"); return 6; }
+        for (int i = 0; i < frame.Length; i++) if (overlay[i].a != 0) frame[i] = overlay[i];
+        Write(frame, 480, 270, outPath);
+        Console.WriteLine("wrote " + outPath + " (clipboard overlay pixels=" + painted + ", swing=" + progress + ")");
+        return 0;
     }
 
     private static Color32[] RoomBuffer(IGlyphSource glyphs)

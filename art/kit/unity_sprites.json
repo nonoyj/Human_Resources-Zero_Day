@@ -2615,7 +2615,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "desk",
-      "sha256_16": "f8306cbbf218b0fd",
+      "sha256_16": "582ef1ffddcfab63",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
