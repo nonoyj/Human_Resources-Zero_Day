@@ -22,12 +22,80 @@ This gate checks the shape of a built zip BEFORE it is handed over:
 USAGE  python3 tools/check_bundle_shape.py [path/to/bundle.zip]
 """
 import hashlib
+import io
 import os
+import subprocess
 import sys
+import tarfile
+import tempfile
 import zipfile
 
 REQUIRED_ROOT = ["Apply-Bundle.ps1", "history.bundle", "history.branch"]
 MANIFEST = "HR-ZeroDay/bundle-manifest.sha256"
+
+
+def verify_history_matches_manifest(zf, manifest):
+    """Prove the manifest's project tree is the exact tree named by history.branch.
+
+    A structurally valid ZIP can still be destructive if it carries project files from one
+    commit and a stale history.bundle from another: Apply-Bundle adopts history first, then
+    removes untracked Unity paths. That can delete files the ZIP promised. Compare every
+    manifest file with the branch's actual Git tree before delivery.
+    """
+    branch = zf.read("history.branch").decode("ascii", "strict").strip()
+    if not branch or branch.startswith("-") or "/" in branch or "\\" in branch:
+        raise ValueError("history.branch is not a plain branch name")
+    ref = "refs/heads/" + branch
+
+    with tempfile.TemporaryDirectory(prefix="hr0d-bundle-history-") as td:
+        bundle_path = os.path.join(td, "history.bundle")
+        with open(bundle_path, "wb") as f:
+            f.write(zf.read("history.bundle"))
+
+        heads = subprocess.run(["git", "bundle", "list-heads", bundle_path],
+                               capture_output=True, text=True)
+        if heads.returncode:
+            raise ValueError("git could not read history.bundle: " + heads.stderr.strip())
+        refs = {}
+        for line in heads.stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 2:
+                refs[parts[1]] = parts[0]
+        commit = refs.get(ref)
+        if not commit:
+            raise ValueError("history.bundle does not contain " + ref)
+
+        repo = os.path.join(td, "repo.git")
+        init = subprocess.run(["git", "init", "--bare", repo], capture_output=True, text=True)
+        if init.returncode:
+            raise ValueError("could not create temporary verifier repo: " + init.stderr.strip())
+        fetch = subprocess.run(["git", "--git-dir=" + repo, "fetch", "--quiet", bundle_path,
+                                ref + ":" + ref], capture_output=True, text=True)
+        if fetch.returncode:
+            raise ValueError("could not fetch history ref: " + fetch.stderr.strip())
+        archive = subprocess.run(["git", "--git-dir=" + repo, "archive", "--format=tar", ref],
+                                 capture_output=True)
+        if archive.returncode:
+            raise ValueError("could not read project tree from history: " + archive.stderr.decode("utf-8", "replace"))
+
+        tree = {}
+        with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r:") as tf:
+            for member in tf.getmembers():
+                if not member.isfile():
+                    continue
+                stream = tf.extractfile(member)
+                if stream is not None:
+                    tree[member.name] = hashlib.sha256(stream.read()).hexdigest()
+
+    if set(tree) != set(manifest):
+        missing = sorted(set(manifest) - set(tree))
+        extra = sorted(set(tree) - set(manifest))
+        raise ValueError("project files do not match history tree (missing from history: %s; absent from manifest: %s)"
+                         % (", ".join(missing[:3]) or "none", ", ".join(extra[:3]) or "none"))
+    wrong = [p for p, h in manifest.items() if tree[p] != h]
+    if wrong:
+        raise ValueError("manifest content differs from history tree: " + ", ".join(sorted(wrong)[:5]))
+    return branch, commit, len(tree)
 
 
 def main(argv):
@@ -91,6 +159,13 @@ def main(argv):
 
         if any(n.startswith("HR-ZeroDay/.git/") for n in names):
             problems.append(".git leaked into the zip -- history must travel as history.bundle")
+
+        if not problems and MANIFEST in names:
+            try:
+                branch, commit, tree_count = verify_history_matches_manifest(z, want)
+                print("  history: %s at %s matches all %d manifest files" % (branch, commit[:12], tree_count))
+            except (OSError, UnicodeError, ValueError, tarfile.TarError) as exc:
+                problems.append("history/project mismatch: " + str(exc))
 
         for p in problems:
             print("FAIL: " + p)
