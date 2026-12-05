@@ -13,14 +13,16 @@ namespace HRZeroDay.Core.Data
         public readonly RevealSurface Surface;
         /// <summary>Plain-language description shown in the Field Manual and the debrief.</summary>
         public readonly string Wording;
+        /// <summary>Short, evidence-specific phrase for the compact post-stamp reason comparison.</summary>
+        public readonly string DebriefWording;
         public readonly int Severity;      // 1..3
         public readonly bool IsFactual;    // true if it is provable from record values (arithmetic / checksum)
 
         public Tell(string id, EvidenceCategory category, RevealSurface surface,
-                    string wording, int severity, bool isFactual)
+                    string wording, string debriefWording, int severity, bool isFactual)
         {
             Id = id; Category = category; Surface = surface;
-            Wording = wording; Severity = severity; IsFactual = isFactual;
+            Wording = wording; DebriefWording = debriefWording; Severity = severity; IsFactual = isFactual;
         }
     }
 
@@ -42,29 +44,41 @@ namespace HRZeroDay.Core.Data
         private static readonly Dictionary<string, Tell> Map = new Dictionary<string, Tell>
         {
             { PortraitAsymmetry, new Tell(PortraitAsymmetry, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
-                "A mole sits on the left cheek in the photo and the right cheek in real life.", 2, false) },
+                "A mole sits on the left cheek in the photo and the right cheek in real life.",
+                "photo mole changes sides", 2, false) },
             { PortraitBlendSeam, new Tell(PortraitBlendSeam, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
-                "The hair edge cuts a dead-straight line into the background.", 2, false) },
+                "The hair edge cuts a dead-straight line into the background.",
+                "hair edge has a straight cut", 2, false) },
             { VoiceFlatMetrics, new Tell(VoiceFlatMetrics, EvidenceCategory.SyntheticMedia, RevealSurface.CoverLetter,
-                "Every sentence is the same length and there are no contractions.", 1, false) },
+                "Every sentence is the same length and there are no contractions.",
+                "equal-length sentences", 1, false) },
             { ExpVsGrad, new Tell(ExpVsGrad, EvidenceCategory.DocInconsistency, RevealSurface.ResumeRow,
-                "The claimed years of experience are more than the years since graduation.", 3, true) },
+                "The claimed years of experience are more than the years since graduation.",
+                "experience > time since grad", 3, true) },
             { EmployerFounded, new Tell(EmployerFounded, EvidenceCategory.DocInconsistency, RevealSurface.ResumeRow,
-                "The applicant started at a company before that company existed.", 3, true) },
+                "The applicant started at a company before that company existed.",
+                "job began before company existed", 3, true) },
             { GradTooYoung, new Tell(GradTooYoung, EvidenceCategory.DocInconsistency, RevealSurface.ResumeRow,
-                "The applicant graduated at an age that is not possible.", 3, true) },
+                "The applicant graduated at an age that is not possible.",
+                "graduation age is impossible", 3, true) },
             { IdChecksum, new Tell(IdChecksum, EvidenceCategory.DocInconsistency, RevealSurface.IdTool,
-                "The ID number fails its checksum digit.", 3, true) },
+                "The ID number fails its checksum digit.",
+                "ID checksum fails", 3, true) },
             { RefUnreachable, new Tell(RefUnreachable, EvidenceCategory.Impersonation, RevealSurface.ReferenceTool,
-                "The referee says they have never heard of this applicant.", 3, false) },
+                "The referee says they have never heard of this applicant.",
+                "referee denies knowing applicant", 3, false) },
             { IdentityClone, new Tell(IdentityClone, EvidenceCategory.Impersonation, RevealSurface.IdTool,
-                "The ID number is registered to a different name.", 3, false) },
+                "The ID number is registered to a different name.",
+                "ID belongs to another name", 3, false) },
             { BaitScript, new Tell(BaitScript, EvidenceCategory.Coercion, RevealSurface.CoverLetter,
-                "The letter reads like dictated instructions rather than someone writing about themselves.", 2, false) },
+                "The letter reads like dictated instructions rather than someone writing about themselves.",
+                "dictated letter", 2, false) },
             { BaitPressure, new Tell(BaitPressure, EvidenceCategory.Coercion, RevealSurface.CoverLetter,
-                "The letter pleads for an answer by a deadline that is not the company's.", 2, false) },
+                "The letter pleads for an answer by a deadline that is not the company's.",
+                "letter demands a false deadline", 2, false) },
             { GoldenFastTrack, new Tell(GoldenFastTrack, EvidenceCategory.SocialEngineering, RevealSurface.ResumeRow,
-                "A director fast-track referral with no requisition number.", 2, false) }
+                "A director fast-track referral with no requisition number.",
+                "fast-track lacks requisition #", 2, false) }
         };
 
         public static Tell Get(string id) { return Map[id]; }

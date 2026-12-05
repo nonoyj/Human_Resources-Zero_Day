@@ -70,6 +70,11 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] "What I did" is an instruction list for the player, and it contains the **full PowerShell block**.
 - [ ] The PowerShell block is complete: copy the zip, extract, apply, push, and write the gate log to a file.
 - [ ] "What I did" says which file to send back and where the ERROR lines are in it.
+- [ ] Every reply names **what was added/changed**, **how to trigger/check it**, and **what the player should do next**.
+- [ ] State the batching decision: which related, fully specified items were grouped and what remains separate/unresolved; honor the player's request to batch compatible work.
+- [ ] Include relevant side notes/caveats, especially destructive apply effects and evidence limits.
+- [ ] For each implementation, perform and summarize deep research; say which concrete implementation choices it informed and cite reliable sources.
+- [ ] State explicitly whether the reply includes a ZIP and exact PowerShell command, or is only research/direction with no bundle/command.
 - [ ] "What you did" records the player's instructions from this round, in their own terms.
 - [ ] "What to expect" names what is deliberately **not** done.
 - [ ] The phase line: current phase, phases left, what is left in this one.

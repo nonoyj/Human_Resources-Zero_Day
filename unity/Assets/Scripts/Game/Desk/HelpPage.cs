@@ -40,9 +40,8 @@ namespace HRZeroDay.Game.Desk
         public const string Title = "THE DESK, AND WHAT PRESSES IT";
 
         /// <summary>
-        /// THE PAGE, as pages -- two of them, because the copy below does not fit eleven rows and content that
-        /// does not fit is the exact bug this round is about (BUG-109 was a page whose rows were budgeted
-        /// wrong). A and D turn them, exactly as they turn the letter's sheets, and every page carries the same
+        /// THE PAGE, as pages -- three in all: two for desk controls and a third for the six existing reason
+        /// choices. A and D turn them, exactly as they turn the letter's sheets, and every page carries the same
         /// keys line so the way out never depends on which page you are on.
         ///
         /// ORDER IS THE PLAYER'S ORDER, not the keyboard's. The things he could not find come first -- the
@@ -76,6 +75,19 @@ namespace HRZeroDay.Game.Desk
                     "",
                     "A TAP IS DOWN AND UP IN ONE",
                     "PLACE. A HOLD NEVER STAMPS."
+                },
+                new List<string>
+                {
+                    "THE REASON KEY",
+                    "",
+                    "1 SYNTHETIC MEDIA: PHOTO/VOICE",
+                    "2 DOCS: CONTRADICTORY RECORDS",
+                    "3 IMPERSONATION: ID/REFEREE",
+                    "4 COERCION: LETTER PRESSURE",
+                    "5 SOCIAL: AUTHORITY/FAST-TRACK",
+                    "6 INSUFFICIENT: NO TELL YET",
+                    "CLOSE PAGE, THEN DIGIT 1-6.",
+                    "S REJECTS; C CONTAINS."
                 }
             };
         }
@@ -215,6 +227,7 @@ namespace HRZeroDay.Game.Desk
             {
                 case "FINDING THINGS":
                 case "THE DESK":
+                case "THE REASON KEY":
                 case "READING THE PERSON":
                 case "LEAVING":
                     return true;

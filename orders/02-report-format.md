@@ -36,6 +36,18 @@ not a diary of my edits; my edits appear in `What to expect` and in the commit m
 ```
 **= ordered next steps, smallest first.**
 
+## Required content in every response (user instruction, 2026-11-25)
+
+Always make these items explicit, under the four headings above:
+
+1. **What was added or changed:** name the feature/fix, version, and what did (and did not) ship. Distinguish source edits, a bundle, an applied build, and Unity evidence.
+2. **How to trigger or check it:** say where in the game it appears, the prerequisite/state needed, the exact action to take, and the expected text/behavior. For command-based work, give the exact command and output path.
+3. **What the player should do next:** one ordered action at a time, plus exactly what to send back and where to find it.
+4. **Batch decision:** when the player has asked to batch work, name the related, sufficiently specified items grouped together and what stays separate or awaits a decision. Do not silently drop the batching instruction or invent unspecified scope.
+5. **Side notes:** include relevant caveats (destructive apply, deleted untracked files, save-state prerequisites, unverified visuals); label them as side notes. Do not bury a blocker.
+6. **Research:** for each implementation, summarize the deep-research findings, cite reliable sources in the visible reply, and state which concrete design/implementation choices follow from them. Do not dress up a quick search as deep research.
+7. **Delivery mode:** explicitly say whether this reply includes a versioned ZIP and exact PowerShell apply command, or is research/direction only with no bundle/command.
+
 Missing any of the four = incomplete delivery. This has been missed twice and refused twice.
 
 ## The PowerShell block -- mandatory every time

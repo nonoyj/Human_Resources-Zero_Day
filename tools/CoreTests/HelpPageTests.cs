@@ -30,6 +30,7 @@ namespace HRZeroDay.Tests
             yield return PagesNameTheirPadsNotTheirKeys();
             yield return EveryStateWithAPageHasAPaintedExit();
             yield return CopyNeverDeniesAFeatureThatExists();
+            yield return ReasonKeyListsAllSixChoices();
         }
 
         /// <summary>
@@ -79,7 +80,7 @@ namespace HRZeroDay.Tests
                     minY < HelpPage.PageY || maxY >= HelpPage.PageY + HelpPage.PageH)
                     return $"FAIL  help_page_ink_escapes_the_paper  page {page + 1} inks {minX}..{maxX} x {minY}..{maxY}";
             }
-            return $"PASS  both help pages paint ink inside the paper ({HelpCopy.PageCount} page(s))";
+            return $"PASS  every help page paints ink inside the paper ({HelpCopy.PageCount} page(s))";
         }
 
         /// <summary>
@@ -197,7 +198,9 @@ namespace HRZeroDay.Tests
                 new KeyValuePair<string, HudModel>("letter", new HudModel { Day = 1, Subject = 1, LetterOpen = true,
                     LetterAvailable = false, LetterPageIndex = 0, LetterPageCount = 2 }),
                 new KeyValuePair<string, HudModel>("help", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
-                    HelpPageIndex = 0, HelpPageCount = HelpCopy.PageCount })
+                    HelpPageIndex = 0, HelpPageCount = HelpCopy.PageCount }),
+                new KeyValuePair<string, HudModel>("help reasons", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
+                    HelpPageIndex = HelpCopy.PageCount - 1, HelpPageCount = HelpCopy.PageCount })
             };
             int checkedControls = 0;
             foreach (var page in pages)
@@ -260,9 +263,11 @@ namespace HRZeroDay.Tests
                 new KeyValuePair<string, HudModel>("letter", new HudModel { Day = 1, Subject = 1, LetterOpen = true,
                     LetterAvailable = false, LetterPageIndex = 1, LetterPageCount = 3 }),
                 new KeyValuePair<string, HudModel>("help p1", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
-                    HelpPageIndex = 0, HelpPageCount = 2 }),
+                    HelpPageIndex = 0, HelpPageCount = HelpCopy.PageCount }),
                 new KeyValuePair<string, HudModel>("help p2", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
-                    HelpPageIndex = 1, HelpPageCount = 2 })
+                    HelpPageIndex = 1, HelpPageCount = HelpCopy.PageCount }),
+                new KeyValuePair<string, HudModel>("help p3", new HudModel { Day = 1, Subject = 1, HelpVisible = true,
+                    HelpPageIndex = 2, HelpPageCount = HelpCopy.PageCount })
             };
             int controls = 0;
             foreach (var state in states)
@@ -347,7 +352,7 @@ namespace HRZeroDay.Tests
             }
             return $"PASS  every page control sits on the one control row (y {HudRules.ControlRow.Y}, h " +
                    $"{HudRules.ControlRow.H}, right edge x {HudRules.ControlRow.Right}): {controls} control(s) on " +
-                   "the letter and both help pages, all inside the paper";
+                   "the letter and every help page, all inside the paper";
         }
 
         /// <summary>
@@ -362,7 +367,8 @@ namespace HRZeroDay.Tests
             var states = new List<HudModel>
             {
                 new HudModel { Day = 1, Subject = 1, LetterOpen = true, LetterAvailable = false, LetterPageIndex = 0, LetterPageCount = 2 },
-                new HudModel { Day = 1, Subject = 1, HelpVisible = true, HelpPageIndex = 0, HelpPageCount = 2 },
+                new HudModel { Day = 1, Subject = 1, HelpVisible = true, HelpPageIndex = 0, HelpPageCount = HelpCopy.PageCount },
+                new HudModel { Day = 1, Subject = 1, HelpVisible = true, HelpPageIndex = 2, HelpPageCount = HelpCopy.PageCount },
                 new HudModel { Day = 1, Subject = 1, LetterAvailable = true },
                 new HudModel { Day = 1, Subject = 1, AlertsOpen = true }
             };
@@ -485,7 +491,7 @@ namespace HRZeroDay.Tests
                 new KeyValuePair<string, HudModel>("alerts", new HudModel { Day = 1, Subject = 1, AlertsOpen = true }),
                 new KeyValuePair<string, HudModel>("help", new HudModel { Day = 1, Subject = 1, HelpVisible = true }),
                 new KeyValuePair<string, HudModel>("help (last page)", new HudModel { Day = 1, Subject = 1,
-                    HelpVisible = true, HelpPageIndex = 1, HelpPageCount = HelpCopy.PageCount })
+                    HelpVisible = true, HelpPageIndex = HelpCopy.PageCount - 1, HelpPageCount = HelpCopy.PageCount })
             };
             foreach (var state in states)
             {
@@ -639,6 +645,26 @@ namespace HRZeroDay.Tests
             }
             return "PASS  no help line denies a feature that exists, and the page names the mail by the plate's own word ('" +
                    plate + "')";
+        }
+
+        private static string ReasonKeyListsAllSixChoices()
+        {
+            var pages = HelpCopy.Pages();
+            if (pages.Count != 3) return "FAIL  help_page_count  expected three pages, got " + pages.Count;
+            var key = string.Join(" ", pages[2].ToArray());
+            string[] labels = { "SYNTHETIC MEDIA", "DOCS", "IMPERSONATION", "COERCION", "SOCIAL", "INSUFFICIENT" };
+            if (Enum.GetValues(typeof(HRZeroDay.Core.Data.EvidenceCategory)).Length != 6)
+                return "FAIL  reason_category_count  the existing six categories changed";
+            for (int i = 0; i < labels.Length; i++)
+            {
+                string numbered = (i + 1).ToString() + " " + labels[i];
+                if (!key.Contains(numbered))
+                    return "FAIL  reason_choice_not_visible  help page 3 omits '" + numbered + "'";
+                var category = (HRZeroDay.Core.Data.EvidenceCategory)i;
+                if (HRZeroDay.Core.Data.EvidenceReasonCopy.Label(category) == "UNKNOWN REASON")
+                    return "FAIL  reason_choice_has_no_player_label  " + category;
+            }
+            return "PASS  help page 3 visibly explains all six existing numbered reasons without adding categories";
         }
 
 }

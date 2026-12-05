@@ -133,12 +133,12 @@ namespace HRZeroDay.Core.Rules
                 if (input.Reason.HasValue && input.Reason.Value == EvidenceCategory.Insufficient)
                 {
                     r.TrustDelta += TrustInsufficientReason;
-                    r.DebriefLine = "Rejected correctly, but 'insufficient evidence' is not a reason. " +
-                                    "The evidence was: " + Describe(a.tellsPresent);
+                    r.DebriefLine = ExplainReasonMismatch(a, input.Reason.Value);
                 }
                 else if (!reasonSupported)
                 {
-                    r.DebriefLine = "Right decision, wrong reason. The evidence was: " + Describe(a.tellsPresent);
+                    r.DebriefLine = ExplainReasonMismatch(a, input.Reason.HasValue
+                        ? input.Reason.Value : EvidenceCategory.Insufficient);
                 }
                 else
                 {
@@ -191,8 +191,8 @@ namespace HRZeroDay.Core.Rules
                 r.DebriefLine = reasonSupported
                     ? "Contained. It will not be back: the pool it came from is one smaller. You caught: " +
                       Describe(a.tellsPresent)
-                    : "Contained, but your stated reason was not the one the record supports. The evidence was: " +
-                      Describe(a.tellsPresent);
+                    : ExplainReasonMismatch(a, input.Reason.HasValue
+                        ? input.Reason.Value : EvidenceCategory.Insufficient);
                 return r;
             }
 
@@ -205,6 +205,27 @@ namespace HRZeroDay.Core.Rules
             r.DebriefLine = "THEY WERE A PERSON. You flagged a real person as a machine; the pad said the " +
                             "evidence was there. " + Describe(a.tellsPresent);
             return r;
+        }
+
+        /// <summary>
+        /// A compact, specific comparison for a correct verdict with an unsupported reason. It names the
+        /// selected category and a short, concrete wording of one actual supporting tell. This changes only
+        /// the teaching line; the caller has already computed quality and trust.
+        /// </summary>
+        private static string ExplainReasonMismatch(ApplicantRecord a, EvidenceCategory chosen)
+        {
+            string selected = EvidenceReasonCopy.Label(chosen);
+            if (a != null && a.tellsPresent != null)
+            {
+                foreach (var id in a.tellsPresent)
+                {
+                    if (!TellCatalog.Has(id)) continue;
+                    var tell = TellCatalog.Get(id);
+                    if (tell.Category == chosen) continue;
+                    return "You chose " + selected + "; tell: " + tell.DebriefWording + ".";
+                }
+            }
+            return "You chose " + selected + "; no supporting tell was recorded.";
         }
 
         /// <summary>True when at least one tell of the claimed category is actually present.</summary>

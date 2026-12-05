@@ -37,8 +37,7 @@ ramp table and it reported "no change" while agreeing with a wrong `ScreenLight`
 
 ## The bundle
 
-- Built by `/tmp/build_zip.py` (version string at the top). The zip is **git-ignored** (`*.zip`) but must exist
-  in the repo for the player's script -- check it is committed before handing it over.
+- Built by the official `scripts/Build-Bundle.ps1 -Version <version>` from a clean committed tree. Never hand-assemble a ZIP or reuse a stale history bundle. The zip is **git-ignored** (`*.zip`); validate it with `tools/check_bundle_shape.py` and `orders/HANDOVER.ps1 -Check`.
 - Naming: `HR-ZeroDay-bundle-vNNN.zip`, sha256 quoted in the reply.
 - The workspace must not accumulate stale bundles: delete the previous one when the new one is built.
 

@@ -27,6 +27,7 @@ namespace HRZeroDay.Tests
         {
             yield return ContainNeedsEvidence();
             yield return ContainPaysMoreThanAReject();
+            yield return ContainWrongReasonIsExplainedWithoutChangingPrice();
             yield return AContainSpendsAScan();
             yield return AContainedSyntheticNeverAppliesAgain();
             yield return AWrongfulContainIsTheLoudestResult();
@@ -322,6 +323,27 @@ namespace HRZeroDay.Tests
             return "PASS  contain pays +" + contained.TrustDelta + " against a reject's +" + rejected.TrustDelta +
                    ", a blind contain is refused by rule (" + blindR.TrustDelta + "), and containing a person is " +
                    wrongR.TrustDelta + " (worse than the " + wrongRejectR.TrustDelta + " of rejecting one)";
+        }
+
+        private static string ContainWrongReasonIsExplainedWithoutChangingPrice()
+        {
+            string tellId = ARealTell();
+            var tell = TellCatalog.Get(tellId);
+            var input = new DecisionInput
+            {
+                Applicant = Synthetic(new[] { tellId }),
+                Decision = Decision.Contain,
+                Reason = EvidenceCategory.Insufficient,
+                SurfacesOpened = new List<RevealSurface> { tell.Surface }
+            };
+            var result = ScoringService.Evaluate(input);
+            True(result.IsCorrect && result.Quality == DecisionQuality.CorrectWrongReason,
+                 "the correct contain should remain correct while marking its unsupported reason");
+            True(result.DebriefLine.Contains("INSUFFICIENT") && result.DebriefLine.Contains(tell.DebriefWording),
+                 "the contain debrief does not compare the selected reason with its actual tell: " + result.DebriefLine);
+            True(result.TrustDelta == ScoringService.TrustCorrectContain,
+                 "the explanation changed the existing contain price to " + result.TrustDelta);
+            return "PASS  a correct contain with an unsupported reason names that reason and its tell without changing the contain price";
         }
 
         /// <summary>

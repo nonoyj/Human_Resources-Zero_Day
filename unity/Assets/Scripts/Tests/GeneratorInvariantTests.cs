@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game.Desk;
 
 namespace HRZeroDay.Tests
 {
@@ -30,6 +31,8 @@ namespace HRZeroDay.Tests
             yield return Test("Scoring_wrongful_rejection", ScoringWrongfulReject);
             yield return Test("Scoring_correct_reject_right_reason", ScoringRejectRightReason);
             yield return Test("Scoring_correct_reject_wrong_reason", ScoringRejectWrongReason);
+            yield return Test("Scoring_insufficient_reason_explains_tell_without_changing_price", ScoringInsufficientReason);
+            yield return Test("Scoring_reason_mismatch_copy_fits_the_callout", ReasonMismatchCopyFitsCallout);
             yield return Test("Shift_defeat_at_three_synthetics_hired", DefeatAtThreeHires);
             yield return Test("Save_roundtrip_restores_same_run", SaveRoundTrip);
             yield return Test("Checksum_detects_tampering", ChecksumDetectsTampering);
@@ -235,6 +238,47 @@ namespace HRZeroDay.Tests
             Assert(r.IsCorrect, "the call was still right");
             Assert(r.Quality == DecisionQuality.CorrectWrongReason, "but the reason was unsupported");
             Assert(r.MissedEvidence.Contains(TellCatalog.ExpVsGrad), "missed evidence must be reported");
+            Assert(r.DebriefLine.Contains("SYNTH MEDIA"), "the debrief must name the reason the player chose");
+            Assert(r.DebriefLine.Contains(TellCatalog.Get(TellCatalog.ExpVsGrad).DebriefWording),
+                   "the debrief must identify the specific supporting tell");
+            Assert(r.TrustDelta == ScoringService.TrustCorrectReject,
+                   "clarifying wrong-reason feedback must not change the reject score");
+        }
+
+        public static void ScoringInsufficientReason()
+        {
+            var a = Synthetic();
+            var input = new DecisionInput
+            {
+                Applicant = a, Decision = Decision.Reject, Reason = EvidenceCategory.Insufficient
+            };
+            var r = ScoringService.Evaluate(input);
+            Assert(r.IsCorrect && r.Quality == DecisionQuality.CorrectWrongReason,
+                   "insufficient remains a correct call with an unsupported reason");
+            Assert(r.DebriefLine.Contains("INSUFFICIENT"), "the debrief must name the selected reason");
+            Assert(r.DebriefLine.Contains(TellCatalog.Get(TellCatalog.ExpVsGrad).DebriefWording),
+                   "the debrief must identify the supporting tell");
+            Assert(r.TrustDelta == ScoringService.TrustCorrectReject + ScoringService.TrustInsufficientReason,
+                   "the existing insufficient-reason trust penalty must remain unchanged");
+        }
+
+        public static void ReasonMismatchCopyFitsCallout()
+        {
+            int maxChars = IncidentCard.DebriefCols * (IncidentCard.DebriefMaxLines - 1);
+            foreach (var tell in TellCatalog.All)
+            {
+                Assert(!string.IsNullOrEmpty(tell.DebriefWording), tell.Id + " has no concise debrief wording");
+                for (int i = 0; i < 6; i++)
+                {
+                    var chosen = (EvidenceCategory)i;
+                    if (chosen == tell.Category) continue;
+                    string line = "You chose " + EvidenceReasonCopy.Label(chosen) + "; tell: " +
+                                  tell.DebriefWording + ".";
+                    Assert(line.Length <= maxChars,
+                           "mismatch copy is " + line.Length + " chars but the debrief body budget is " +
+                           maxChars + ": " + line);
+                }
+            }
         }
 
         // ---------------------------------------------------------------- loop + save
