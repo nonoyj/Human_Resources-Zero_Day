@@ -2,8 +2,8 @@
 // or unusable script never stops the game.
 // Assembly: test only
 //
-// The words are BE2's (user decision 2026-11-27). What is tested here is the frame around them: length,
-// characters the 5x7 atlas can actually paint, the 25-second budget, and the fallback that must hold when
+// The shipped intro copy is authored separately. What is tested here is the frame around it: length,
+// characters the 5x7 atlas can actually paint, both timing caps, and the fallback that must hold when
 // the file is absent, empty, or full of things the font cannot draw.
 using System;
 using System.Collections.Generic;
@@ -34,8 +34,8 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// The placeholder that ships today must pass, and so must anything the content team writes inside
-        /// the contract. This is the test they can run against their own file before handing it over.
+        /// The baseline text-only fixture must pass, and so must anything authored inside the contract.
+        /// The content gate checks the current intro JSON and its optional voice clips.
         /// </summary>
         private static string CheckAShippingIntroFitsTheRules()
         {
@@ -160,8 +160,8 @@ namespace HRZeroDay.Tests
 
         /// <summary>
         /// THE 32-SECOND RULE (player decision 2026-11-27, docs/87 W-1). The five shipped beats come to ~30.5 s
-        /// spoken at 150 wpm, so the caption's own 25 s budget would have cut audio BE2 had already recorded.
-        /// A voiced intro therefore gets 32 s; a silent one keeps 25 s; the cap follows the clips, so the same
+        /// spoken at 150 wpm, so the caption's own 25 s budget would cut a long narration. A voiced intro gets
+        /// 32 s; a silent one keeps 25 s; the cap follows the clips, so the same
         /// file can be written silent today and voiced tomorrow.
         /// </summary>
         private static string CheckAVoicedIntroGetsMoreTime()
@@ -183,10 +183,13 @@ namespace HRZeroDay.Tests
                     Text = "BEAT " + (i + 1) + ".",
                     Hold = 6.1f,
                     Speaker = "DISPATCH",
-                    Audio = "Content/intro/intro_01_beat" + (i + 1)
+                    Audio = "Content/intro/intro_01_beat" + (i + 1),
+                    AudioSha256 = "hash-" + (i + 1)
                 });
             var voiced = IntroScriptRules.Validate("x", 1, voicedBeats);
             True(voiced.HasAudio, "a script with clips does not report HasAudio");
+            True(voiced.Beats[0].AudioSha256 == "hash-1",
+                 "validation dropped the audio hash needed to track the authored clip");
             True(voiced.Beats.Count == 5,
                  "the voiced cap dropped a beat it had time for (" + voiced.TotalSeconds + " s)");
             True(voiced.TotalSeconds <= IntroScriptRules.MaxTotalSecondsVoiced,

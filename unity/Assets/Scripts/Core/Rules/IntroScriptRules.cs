@@ -45,11 +45,12 @@ namespace HRZeroDay.Core.Rules
         public float Hold;
 
         /// <summary>
-        /// Optional clip for this beat (v107 layout: Resources/Content/intro/&lt;file&gt;.wav, or a URL served by
-        /// the content server once object storage exists). Null = the beat is text only, which is the
-        /// shipping state until BE2 records DISPATCH.
+        /// Optional Resources clip for this beat (v107 layout: Resources/Content/intro/&lt;file&gt;.wav).
+        /// Null = text-only beat; missing or muted clips retain the silent text hold.
         /// </summary>
         public string Audio;
+        /// <summary>Expected SHA-256 for the authored clip; the publish gate verifies it before Unity import.</summary>
+        public string AudioSha256;
     }
 
     /// <summary>A parsed intro script, or a reason why there is nothing to show.</summary>
@@ -163,7 +164,14 @@ namespace HRZeroDay.Core.Rules
                 if (hold < MinHold) hold = MinHold;
                 if (hold > MaxHold) hold = MaxHold;
 
-                script.Beats.Add(new IntroBeat { Speaker = speaker, Text = text, Hold = hold, Audio = b.Audio });
+                script.Beats.Add(new IntroBeat
+                {
+                    Speaker = speaker,
+                    Text = text,
+                    Hold = hold,
+                    Audio = b.Audio,
+                    AudioSha256 = b.AudioSha256
+                });
             }
 
             // the total cap: drop from the END, because the intro's first beat is the one that sets the room

@@ -31,6 +31,7 @@ namespace HRZeroDay.Game.Audio
         private readonly Dictionary<Sfx, AudioClip> _clips = new Dictionary<Sfx, AudioClip>();
         private AudioSource _bed;
         private AudioSource _crt;
+        private AudioSource _narration;
         private AudioSource[] _voices;
         private int _nextVoice;
         private readonly Dictionary<string, float> _lastPlayedAt = new Dictionary<string, float>();
@@ -59,6 +60,7 @@ namespace HRZeroDay.Game.Audio
             }
             _bed = MakeSource("bed_room", true);
             _crt = MakeSource("bed_crt", true);
+            _narration = MakeSource("voice_dispatch", false);
 
             _clips[Sfx.Stamp] = Load("stamp");
             _clips[Sfx.Phone] = Load("phone");
@@ -136,6 +138,7 @@ namespace HRZeroDay.Game.Audio
 
             if (_bed != null) { _bed.volume = bed; _bed.pitch = pitch; }
             if (_crt != null) { _crt.volume = crt; _crt.pitch = pitch; }
+            if (_narration != null) _narration.volume = AudioRules.CueGain(_sfxVolume, _muted);
         }
 
         private void Update()
@@ -170,6 +173,29 @@ namespace HRZeroDay.Game.Audio
             src.pitch = AudioRules.Pitch(sfx);
             src.volume = AudioRules.CueGain(_sfxVolume, _muted) * Mathf.Clamp01(gainScale);
             src.Play();
+        }
+
+        /// <summary>
+        /// Plays one DISPATCH beat through the SFX setting. A missing clip or a muted profile is silent-safe.
+        /// Returns the clip duration only when it actually started; callers can keep the text-only hold otherwise.
+        /// </summary>
+        public float PlayNarration(AudioClip clip)
+        {
+            StopNarration();
+            if (clip == null || _narration == null || _muted || _sfxVolume <= 0f) return 0f;
+            _narration.clip = clip;
+            _narration.pitch = 1f;
+            _narration.volume = AudioRules.CueGain(_sfxVolume, _muted);
+            _narration.Play();
+            return clip.length;
+        }
+
+        /// <summary>Stops a beat when the player advances or skips the intro.</summary>
+        public void StopNarration()
+        {
+            if (_narration == null) return;
+            if (_narration.isPlaying) _narration.Stop();
+            _narration.clip = null;
         }
 
         // Named cues. The names say what happens, not what file plays, so the desk code reads as actions.

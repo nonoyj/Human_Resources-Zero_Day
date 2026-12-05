@@ -3,14 +3,12 @@
 //
 // WHAT THIS IS
 //   The player's first minute. A dark card over the office with one line of story at a time, the studio's
-//   name, and a prompt telling them they can leave. It reads from content/intro/intro_01.json, which the
-//   CONTENT TEAM writes (user decision 2026-11-27: "one of the backends will be doing the intro") -- this
-//   file only presents whatever that file says, and makes no claim about the story.
+//   name, and a prompt telling them they can leave. It reads the authored beats in content/intro/intro_01.json
+//   and presents that content without hardcoding the story here.
 //
 // WHAT THIS IS NOT
-//   Not a cutscene, not a loading screen, not interactive. No camera moves, no animation beyond a fade,
-//   no audio yet (audio lands with the sound pass). SPACE/ENTER/click advances one beat, X/ESC skips the
-//   whole thing, and after the last beat it closes itself.
+//   Not a cutscene or loading screen. DISPATCH clips are optional, one per beat, and use the saved SFX/mute
+//   setting; a missing clip leaves the text card silent-safe. SPACE/ENTER/click advances, X/ESC skips.
 //
 // THE THREE RULES IT MUST NEVER BREAK
 //   1. It can never block the desk. If the script is missing, empty or unusable, Open() returns false and
@@ -46,7 +44,9 @@ namespace HRZeroDay.Game.Interaction
         private IntroScript _script;
         private int _index;
         private float _held;
+        private float _beatDuration;
         private float _fadeT;
+        private bool _missingClipLogged;
 
         private GameObject _root;
         private SpriteRenderer _card;
@@ -110,13 +110,16 @@ namespace HRZeroDay.Game.Interaction
             _index = 0;
             _held = 0f;
             _fadeT = 0f;
+            _missingClipLogged = false;
             _root.SetActive(true);
+            StartCurrentBeat();
             Paint();
             return true;
         }
 
         public void Close()
         {
+            if (_game != null && _game.Sound != null) _game.Sound.StopNarration();
             if (_root != null) _root.SetActive(false);
         }
 
@@ -124,9 +127,11 @@ namespace HRZeroDay.Game.Interaction
         public bool Advance()
         {
             if (!IsOpen) return false;
+            if (_game != null && _game.Sound != null) _game.Sound.StopNarration();
             _index++;
             if (_script == null || _index >= _script.Beats.Count) { Finish(); return true; }
             _held = 0f;
+            StartCurrentBeat();
             Paint();
             return true;
         }
@@ -151,11 +156,34 @@ namespace HRZeroDay.Game.Interaction
                 ApplyFade();
             }
 
-            // beats hold for their own `hold`, then advance on their own. The prompt says so, and a player
-            // who wants to read can press SPACE to hold... actually no: SPACE advances, so a slow reader
-            // needs the hold to be generous. That is why DefaultHold is 2.4 s and MinHold is 0.5 s.
+            // A voiced beat holds for the longer of its authored minimum and the clip duration; a missing or
+            // muted clip falls back to the silent text hold. The script gate enforces the 32-second total cap.
             _held += Time.unscaledDeltaTime;
-            if (_script.Beats[_index].Hold > 0f && _held >= _script.Beats[_index].Hold) Advance();
+            if (_beatDuration > 0f && _held >= _beatDuration) Advance();
+        }
+
+        private void StartCurrentBeat()
+        {
+            if (_script == null || _index < 0 || _index >= _script.Beats.Count) return;
+            var beat = _script.Beats[_index];
+            _beatDuration = beat.Hold;
+            if (string.IsNullOrEmpty(beat.Audio)) return;
+
+            var clip = Resources.Load<AudioClip>(beat.Audio);
+            if (clip == null)
+            {
+                if (!_missingClipLogged)
+                {
+                    Debug.LogWarning("[HR//0D] intro voice clip missing under Resources; using silent text holds.");
+                    _missingClipLogged = true;
+                }
+                return;
+            }
+
+            if (_game == null || _game.Sound == null) return;
+            float played = _game.Sound.PlayNarration(clip);
+            if (played > 0f)
+                _beatDuration = Mathf.Max(beat.Hold, Mathf.Min(played, IntroScriptRules.AudioMaxHold));
         }
 
         private void ApplyFade()

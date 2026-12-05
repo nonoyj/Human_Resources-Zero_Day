@@ -8,15 +8,16 @@ This is a TWIN, not an illustration. It mirrors
     unity/Assets/Scripts/Core/Rules/IntroScriptRules.cs  (wrap, line composition, caps)
     content/intro/intro_01.json                          (the actual beats the game will show)
 
-and it fails loudly if the shipping script breaks a rule the game enforces (too long, unpaintable, over
-the 25 s budget). If a beat reads badly here, it reads badly in Unity.
+and it fails loudly if the shipping script breaks a rule the game enforces (too long, unpaintable, over the
+25 s silent-fallback or 32 s voiced budget, or with a missing/hash-mismatched clip). If a beat reads badly here,
+it reads badly in Unity.
 
     python tools/comp/preview_intro.py                  # every beat, in order
     python tools/comp/preview_intro.py --zoom 2 --out intro_2x.png
     python tools/comp/preview_intro.py --check           # verify only, write nothing
 """
 from __future__ import annotations
-import argparse, json, os, sys
+import argparse, hashlib, json, os, re, sys, wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KIT = os.path.join(ROOT, 'art', 'kit')
@@ -39,7 +40,8 @@ CARD_X, CARD_Y, CARD_W, CARD_H = 40, 60, 400, 150
 PAD_X, PAD_Y = 12, 12
 COLS = 56
 # ---- mirrored from IntroScriptRules ---------------------------------------------------------
-TEXT_CHARS, MAX_BEATS, MAX_TOTAL = 90, 8, 25.0
+TEXT_CHARS, MAX_BEATS = 90, 8
+MAX_TOTAL_SILENT, MAX_TOTAL_VOICED, MAX_AUDIO_HOLD = 25.0, 32.0, 12.0
 PUNCT = " !\"#%&'()*+,-./0123456789:;<=>?_[]~"
 
 
@@ -108,21 +110,50 @@ def check(beats, rects=None):
         problems.append('the intro has no beats (the desk will start immediately)')
     if len(beats) > MAX_BEATS:
         problems.append('%d beats -- more than %d is not an intro' % (len(beats), MAX_BEATS))
+    voiced = any(b.get('audio') for b in beats)
     total = 0.0
+    silent_total = 0.0
     for i, b in enumerate(beats, 1):
         text = (b.get('text') or '').strip().upper()
         speaker = (b.get('speaker') or '').strip().upper()
         hold = b.get('hold') or 2.4
-        total += hold
+        runtime_hold = min(max(hold, 0.5), 8.0)
+        duration = 0.0
+        audio = b.get('audio')
+        if audio:
+            prefix = 'Content/intro/audio/'
+            stem = audio[len(prefix):] if audio.startswith(prefix) else ''
+            if not re.fullmatch(r'[A-Za-z0-9_-]+', stem):
+                problems.append('beat %d audio must be a safe Resources path without extension under %s' % (i, prefix))
+            else:
+                clip_path = os.path.join(ROOT, 'content', 'intro', 'audio', stem + '.wav')
+                if not os.path.isfile(clip_path):
+                    problems.append('beat %d audio file is missing: %s' % (i, clip_path))
+                else:
+                    with open(clip_path, 'rb') as fh:
+                        digest = hashlib.sha256(fh.read()).hexdigest()
+                    expected_hash = (b.get('audioSha256') or '').lower()
+                    if not re.fullmatch(r'[0-9a-f]{64}', expected_hash):
+                        problems.append('beat %d audioSha256 must be a 64-character SHA-256 digest' % i)
+                    elif digest != expected_hash:
+                        problems.append('beat %d audioSha256 does not match the WAV' % i)
+                    try:
+                        with wave.open(clip_path, 'rb') as wav:
+                            duration = wav.getnframes() / float(wav.getframerate())
+                        if duration > MAX_AUDIO_HOLD:
+                            problems.append('beat %d audio is %.2fs, over the %.0fs per-beat cap'
+                                            % (i, duration, MAX_AUDIO_HOLD))
+                    except (wave.Error, EOFError, OSError, ZeroDivisionError):
+                        problems.append('beat %d audio is not a readable WAV' % i)
+        silent_total += runtime_hold
+        total += max(runtime_hold, min(duration, MAX_AUDIO_HOLD))
         if not text:
             problems.append('beat %d has no text' % i)
             continue
         if len(text) > TEXT_CHARS:
             problems.append('beat %d is %d chars (max %d) -- the game will drop it'
                             % (i, len(text), TEXT_CHARS))
-        # BUG-136 (v130.34): "paintable" used to mean "A-Z or in PUNCT", but PUNCT is a guess and the atlas is
-        # the truth -- the old rule passes a character with no glyph, and the game paints a hole. When the
-        # atlas map is available (always, it is JSON) every character is checked against it.
+        # BUG-136 (v130.34): the atlas, not a guessed punctuation set, is the truth.
         bad = unpaintable(text, rects)
         if bad:
             problems.append('beat %d has characters the atlas cannot draw: %r' % (i, bad))
@@ -134,8 +165,13 @@ def check(beats, rects=None):
         rows = wrap(line)
         if CARD_Y + PAD_Y + (2 + len(rows)) * ROW_STEP > CARD_Y + CARD_H - PAD_Y - GLYPH_H:
             problems.append('beat %d needs %d rows -- it will not fit the card' % (i, len(rows)))
-    if total > MAX_TOTAL:
-        problems.append('the intro runs %.1fs, over the %.0fs budget' % (total, MAX_TOTAL))
+    if voiced and silent_total > MAX_TOTAL_SILENT:
+        problems.append('the silent fallback runs %.1fs, over the %.0fs silent budget'
+                        % (silent_total, MAX_TOTAL_SILENT))
+    cap = MAX_TOTAL_VOICED if voiced else MAX_TOTAL_SILENT
+    if total > cap:
+        problems.append('the intro runs %.1fs, over the %.0fs %s budget'
+                        % (total, cap, 'voiced' if voiced else 'silent'))
     return problems, total
 
 

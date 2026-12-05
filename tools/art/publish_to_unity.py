@@ -203,6 +203,42 @@ def content_drift() -> list:
     return drift
 
 
+def publish_intro_audio() -> list:
+    """Mirror authored spoken-intro WAVs into Resources/Content/intro/audio for Resources.Load."""
+    src_root = os.path.join(ROOT, 'content', 'intro', 'audio')
+    dst_root = os.path.join(ROOT, 'unity', 'Assets', 'Resources', 'Content', 'intro', 'audio')
+    changed = []
+    if not os.path.isdir(src_root):
+        return changed
+    for name in sorted(os.listdir(src_root)):
+        if not name.lower().endswith('.wav'):
+            continue
+        src = os.path.join(src_root, name)
+        dst = os.path.join(dst_root, name)
+        os.makedirs(dst_root, exist_ok=True)
+        if not os.path.isfile(dst) or sha16(dst) != sha16(src):
+            shutil.copyfile(src, dst)
+            changed.append(os.path.relpath(dst, ROOT))
+    return changed
+
+
+def intro_audio_drift() -> list:
+    """Report authored voice WAVs missing or stale in the Unity Resources mirror."""
+    src_root = os.path.join(ROOT, 'content', 'intro', 'audio')
+    dst_root = os.path.join(ROOT, 'unity', 'Assets', 'Resources', 'Content', 'intro', 'audio')
+    drift = []
+    if not os.path.isdir(src_root):
+        return drift
+    for name in sorted(os.listdir(src_root)):
+        if not name.lower().endswith('.wav'):
+            continue
+        src = os.path.join(src_root, name)
+        dst = os.path.join(dst_root, name)
+        if not os.path.isfile(dst) or sha16(dst) != sha16(src):
+            drift.append(os.path.relpath(dst, ROOT))
+    return drift
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--verify', action='store_true')
@@ -253,6 +289,13 @@ def main() -> int:
             print('FAIL: unity/Assets/Resources/Content is out of date -- run: '
                   'python tools/art/publish_to_unity.py')
             return 1
+        intro_stale = intro_audio_drift()
+        if intro_stale:
+            for a in intro_stale:
+                print('  STALE intro voice file:', a)
+            print('FAIL: Unity Resources intro audio is out of date -- run: '
+                  'python tools/art/publish_to_unity.py')
+            return 1
         for step in ('extract_frames.py', 'write_unity_metas.py'):
             script = os.path.join(os.path.dirname(os.path.abspath(__file__)), step)
             result = subprocess.run([sys.executable, script, '--check'], capture_output=True, text=True)
@@ -270,6 +313,8 @@ def main() -> int:
             print('  copied ' + os.path.relpath(dst, ROOT))
 
     for rel in publish_content():
+        print('  copied ' + rel)
+    for rel in publish_intro_audio():
         print('  copied ' + rel)
     for rel in publish_audio():
         print('  copied ' + rel)

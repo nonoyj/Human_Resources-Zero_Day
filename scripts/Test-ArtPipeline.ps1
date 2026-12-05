@@ -686,7 +686,7 @@ try {
     $c = Invoke-PyGate 'font lookalikes' @('tools/art/make_font.py', '--check')
     if ($c -eq 3) { } elseif ($c -ne 0) { D 'the font atlas has two glyphs the eye cannot tell apart' } else { OK 'every glyph is distinct at 5x7' }
 
-    S 'intro script is showable (lengths, atlas characters, 25 s budget)'
+    S 'intro script is showable (atlas, clips/hashes, 25 s fallback and 32 s voiced budgets)'
     $introSrc = Join-Path $repo 'content\intro\intro_01.json'
     if (-not (Test-Path -LiteralPath $introSrc)) {
         W 'no content\intro\intro_01.json -- the game starts at the desk with no intro'

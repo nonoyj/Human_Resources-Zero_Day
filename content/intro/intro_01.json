@@ -1,13 +1,43 @@
 {
   "id": "intro_01",
-  "version": 1,
-  "_owner": "BE2 / content team -- this file is PLACEHOLDER COPY written to prove the slot works. Replace the beat text; keep the shape.",
-  "_contract": "1-8 beats. text <= 90 chars, ASCII, capitals only (the game's 5x7 atlas). hold 0.5-8 seconds, total <= 25. Missing or broken file = the desk starts immediately.",
+  "version": 2,
+  "_owner": "HR//0D team-authored final DISPATCH script with the user's approval to take over BE2's intro task.",
+  "_contract": "1-8 beats. Text <= 90 atlas characters. Optional audio is a Resources path without extension and must match audioSha256. Silent total <= 25 s; voiced playback <= 32 s.",
   "beats": [
-    { "speaker": "DISPATCH", "text": "NIGHT SHIFT. FOURTH FLOOR. THE PREVIOUS OFFICER DID NOT CLOCK OUT.", "hold": 3.0 },
-    { "speaker": "DISPATCH", "text": "YOUR JOB IS THE INTERVIEWS. THREE HIRES A SHIFT. NOTHING ELSE.", "hold": 3.0 },
-    { "speaker": "DISPATCH", "text": "SOME OF THEM ARE NOT PEOPLE. THEY ARE VERY GOOD AT THIS.", "hold": 3.0 },
-    { "speaker": "DISPATCH", "text": "READ THE FILE. LOOK AT THE ONE IN THE CHAIR. THEN STAMP.", "hold": 3.0 },
-    { "speaker": "DISPATCH", "text": "AND IF YOU GET ONE WRONG, THE OFFICE WILL TELL YOU IN THE MORNING.", "hold": 3.5 }
+    {
+      "speaker": "DISPATCH",
+      "text": "FOURTH FLOOR. YOUR NIGHT SHIFT STARTS NOW.",
+      "hold": 3.0,
+      "audio": "Content/intro/audio/dispatch_beat_01",
+      "audioSha256": "779ee365384412f99263a0873ac8a45107789330ba9727707440ebc239318e2f"
+    },
+    {
+      "speaker": "DISPATCH",
+      "text": "READ EACH FILE. LOOK AT THE PERSON IN THE CHAIR.",
+      "hold": 3.3,
+      "audio": "Content/intro/audio/dispatch_beat_02",
+      "audioSha256": "117ed7b9fd54e04d70af0f6a568b54ff8b02ef9c5fd7af55ed4d8bbe230447f9"
+    },
+    {
+      "speaker": "DISPATCH",
+      "text": "SOME ARE HUMAN. SOME ARE NOT. THE DETAILS ARE YOUR EVIDENCE.",
+      "hold": 4.6,
+      "audio": "Content/intro/audio/dispatch_beat_03",
+      "audioSha256": "350badd1bc41a8c96476e9ea530e7b3c811ce29ed092d3f2ebf5a68648164385"
+    },
+    {
+      "speaker": "DISPATCH",
+      "text": "APPROVE OR REJECT. RECORD YOUR REASON. OWN THE DECISION.",
+      "hold": 5.2,
+      "audio": "Content/intro/audio/dispatch_beat_04",
+      "audioSha256": "fcf4c4044c10d8e8dcf662cbe97a137f07f1995305be0543caa745646d684f4e"
+    },
+    {
+      "speaker": "DISPATCH",
+      "text": "WHEN THE SHIFT ENDS, FOLLOW THE TRACE. THE BUILDING REMEMBERS WHAT YOU MISS.",
+      "hold": 5.0,
+      "audio": "Content/intro/audio/dispatch_beat_05",
+      "audioSha256": "c42d8d09e8e47eadcb63d52cc71f69cd487633a2907f454a3b5304308543f26c"
+    }
   ]
 }

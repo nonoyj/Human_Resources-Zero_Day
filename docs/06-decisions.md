@@ -153,6 +153,8 @@ Consequences:
   a voice on first launch is exactly what returning players want to skip.
 - Audio pass is therefore two things, in this order: (1) the spoken intro, (2) the room bed + cues.
 
+**Implementation update:** the player later selected takeover of the BE2-dependent intro. The team-authored five-beat copy and AI DISPATCH clips are the active candidate; the player auditioned and approved this set. This supersedes the earlier wait-for-BE2 delivery dependency for the candidate, while Unity runtime playback remains unverified.
+
 ## ADR-010 -- The game starts itself; R is replay, not the way in
 **Date:** 2026-11-27 - **Status:** Accepted (observed behaviour, confirmed by the player)
 
