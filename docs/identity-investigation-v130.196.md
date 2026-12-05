@@ -1,4 +1,4 @@
-# Slow-burn identity investigation — v130.196
+# Slow-burn identity investigation - v130.196
 
 ## Player-facing sequence
 
