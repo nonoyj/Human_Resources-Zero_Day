@@ -9,7 +9,15 @@ The user corrected this failure in the latest message: **"since you did not send
 
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
 
-## Newest (v133 clipboard repair request, 2026-11-25)
+## Newest (workspace size correction + v136 PowerShell handoff, 2026-11-25)
+
+The user says: *"The workspace is not 17.6 mb kindly check. check the must read files. I assume you failed to check the file structure becaus eyou have not sent me a powershell command again for 136"*
+
+Correction: **57.2 MB / 1.9K files** is the platform's current whole-Workspace reading. The earlier **17.6 MiB / 1,786 files** is only `tools/check_workspace.py`'s snapshot-like subset because it excludes `.git` and cache/build paths; never report it as the total workspace. A raw scan after the documentation-only commit measured 60,268,758 bytes (60.27 MB decimal / 57.48 MiB) across 1,921 filesystem entries including Git metadata. The screenshot still said "Updating" and showed 57.2 MB / 1.9K; the total is around 57 MB. `.git` is about 41.55 MB and is protected project history. Reread `orders/00`, `CHECKLIST`, `02`, `04`, `05`, `11`, `03`, `01`, `10`, `docs/95`, `docs/92`, and applicable `HANDOVER.ps1` before replying.
+
+The user explicitly expects the v136 handoff command in the visible reply. The existing verified official v136 bundle is Drive ID `1G-e-4Wca-5wk6DewOTo2bmH-mxAVjRGO`, 49,480,307 bytes, SHA-256 `df79638584534e2866c1b1147a5d290d9636a360bffaac73261319496fedf1cd`, built from game-source commit `6ce69c04`. Provide its link/hash plus a read-only `orders/HANDOVER.ps1 -Check` preflight and then the exact original-repo apply command. Make clear later commits are documentation-only; do not imply they changed the v136 game bundle. The target is only `C:\\Users\\User\\HR-ZeroDay`, never a test copy. Preserve local originals, `.git`, `.cache`, `.dotnet`, Unity assets and personal `google_drive/Resume`; do not clean up just because of the earlier over-budget screenshots.
+
+## Previous newest (v133 clipboard repair request, 2026-11-25)
 
 The user says: "I can't click the clipboard to open it, most of the buttons are still there, the picture description does nnot describe applicants facial features but rather it describe the image features which are lighting descriptions, clipboard does not look like an actual clipboard, do a deepresearch on what it should look like. I believe its okay to not fully make the clipboard take up the whole screen but only make it a clipboard being held up with the details. Animation wise, I would prefer it to be a swing down animation rather than a slide down. Check the problems with the responses and bundling also."
 
