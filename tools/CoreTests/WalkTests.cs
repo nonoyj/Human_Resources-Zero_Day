@@ -32,6 +32,7 @@ namespace HRZeroDay.Tests
             r.Add(TheLiftIsInReachOrItIsNot());
             r.Add(PeopleStandOnTheFloorsAboveYours());
             r.Add(PeopleStaySparseAcrossTheBuilding());
+            r.Add(TheRoamingCastScalesWithActualInfiltration());
             r.Add(NobodyStandsOnTheStairsOrTheLift());
             r.Add(TheWalkBuildsTheSameBuildingTheRulesDeal());
             r.Add(ThePlateDBusinessIsAD());
@@ -522,6 +523,90 @@ namespace HRZeroDay.Tests
                          floors + " floors / " + roster + " roster members exceeded the whole-building cap with " + total);
                 }
             return "PASS  across 1-5 floors and 0-15 roster people, at most 2 contextual figures appear in the whole walk and none occupy the player's office";
+        }
+
+        private static string TheRoamingCastScalesWithActualInfiltration()
+        {
+            var names = new List<string> { "REAL COLLEAGUE", "AI ONE", "AI TWO", "AI THREE" };
+            var machines = new List<bool> { false, true, true, true };
+            for (int level = 0; level <= 3; level++)
+            {
+                var walk = new WalkState();
+                walk.Build(Sweep.Floors(level), names, machines, level);
+                int total = 0, ai = 0;
+                WalkAnchor roaming = null;
+                for (int f = 0; f < walk.Floors.Count; f++)
+                    for (int a = 0; a < walk.Floors[f].Anchors.Count; a++)
+                    {
+                        var actor = walk.Floors[f].Anchors[a];
+                        if (actor.Kind != WalkAnchorKind.Person) continue;
+                        total++;
+                        if (actor.IsMachine) { ai++; if (roaming == null) roaming = actor; }
+                    }
+                int expectedPeople = Math.Min(level, WalkState.MaxVisiblePeopleTotal);
+                True(total == expectedPeople,
+                     "corruption " + level + " creates " + total + " figures; expected " + expectedPeople);
+                True(ai == Math.Min(level, 2),
+                     "corruption " + level + " creates " + ai + " actual AI figures; expected " + Math.Min(level, 2));
+                True(total <= WalkState.MaxVisiblePeopleTotal,
+                     "corruption " + level + " exceeds the whole-building figure cap: " + total);
+                if (level == 0) True(roaming == null, "a clean building contains a roaming AI");
+                if (level > 0)
+                {
+                    True(roaming != null && roaming.RoamRange == 24 * level,
+                         "corruption " + level + " has no level-scaled patrol range");
+                    True(roaming.RoamRate > 0f, "the AI has no patrol rate");
+                    int home = roaming.RoamHomeX;
+                    int min = home - roaming.RoamRange, max = home + roaming.RoamRange;
+                    bool moved = false;
+                    for (int t = 0; t < 60; t++)
+                    {
+                        walk.TickRoaming(0.1f);
+                        True(roaming.X >= min && roaming.X <= max,
+                             "corruption " + level + " patrol escaped its authored range at x=" + roaming.X);
+                        if (roaming.X != home) moved = true;
+                    }
+                    True(moved, "corruption " + level + " AI never roamed from its contextual home");
+                }
+                if (level > 1)
+                {
+                    var lower = new WalkState();
+                    lower.Build(Sweep.Floors(level - 1), names, machines, level - 1);
+                    WalkAnchor lowerAi = null;
+                    for (int f = 0; f < lower.Floors.Count && lowerAi == null; f++)
+                        for (int a = 0; a < lower.Floors[f].Anchors.Count; a++)
+                            if (lower.Floors[f].Anchors[a].Kind == WalkAnchorKind.Person && lower.Floors[f].Anchors[a].IsMachine)
+                            { lowerAi = lower.Floors[f].Anchors[a]; break; }
+                    True(lowerAi != null && roaming.RoamRange > lowerAi.RoamRange && roaming.RoamRate > lowerAi.RoamRate,
+                         "corruption " + level + " did not increase roaming range and pace over level " + (level - 1));
+                }
+            }
+            var interactionWalk = new WalkState();
+            interactionWalk.Build(Sweep.Floors(1), names, machines, 1);
+            interactionWalk.Climb(1);
+            WalkAnchor interactionAi = null;
+            for (int i = 0; i < interactionWalk.Here.Anchors.Count; i++)
+                if (interactionWalk.Here.Anchors[i].Kind == WalkAnchorKind.Person && interactionWalk.Here.Anchors[i].IsMachine)
+                    interactionAi = interactionWalk.Here.Anchors[i];
+            True(interactionAi != null, "the corridor has no actual AI to interact with");
+            interactionWalk.X = interactionAi.X;
+            int heldAt = interactionAi.X;
+            for (int i = 0; i < 30; i++) interactionWalk.TickRoaming(0.1f);
+            True(interactionAi.X == heldAt,
+                 "the AI patrol moved while the player was in interaction range");
+
+            string root = HelpPageTests.RepoRoot();
+            string bootstrap = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
+                "unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs"));
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
+                "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
+            True(bootstrap.Contains("_sweepCorruption = Session.CorruptionLevel") &&
+                 bootstrap.Contains("Sweep.ForClosedDay(_sweepCorruption"),
+                 "runtime walk damage is still derived from the day number instead of actual run corruption");
+            True(view.Contains("_place.Build(keys, names, machines, corruption)") &&
+                 view.Contains("_place.TickRoaming(dt)"),
+                 "the live view does not pass corruption into the walk rules and tick AI patrols");
+            return "PASS  actual-corruption cast scales 0/1/2; AI patrol range/pace rise by level, patrol stays bounded and pauses in interaction reach, and the whole-building cap stays 2";
         }
 
         private static string NobodyStandsOnTheStairsOrTheLift()

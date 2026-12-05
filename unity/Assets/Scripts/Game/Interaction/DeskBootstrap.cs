@@ -1059,12 +1059,12 @@ namespace HRZeroDay.Game.Interaction
                     // Session.Shift.Today is the NEXT roster -- building the walk from it could name
                     // somebody the player had not met. The walk is a receipt; it may only name people who
                     // were actually at the desk today.
-                    _sweepTraces = Sweep.ForClosedDay(closedDay, _closedRoster,
+                    _sweepCorruption = Session.CorruptionLevel;
+                    _sweepTraces = Sweep.ForClosedDay(_sweepCorruption, _closedRoster,
                                                       LastDay == null ? 0 : LastDay.SyntheticsHired);
-                    // v130.68 (A08): the day's own damage level. Without it the view inferred a shorter
-                    // building and the server room -- the floor the machines had reached -- never appeared.
-                    _sweepCorruption = closedDay;
-                    _sweepLine = SweepScript.SummaryLine(closedDay, _sweepTraces);
+                    // The walk's building, traces and roaming cast all use the actual run infiltration level.
+                    // A day number is chronology, not corruption: using it made a clean late shift look breached.
+                    _sweepLine = SweepScript.SummaryLine(_sweepCorruption, _sweepTraces);
                     if (Sweep.HasSweep(closedDay) && Core.Rules.HudRules.WalkMayOpen(IncidentOpen)) StartSweep();
                     else
                     {

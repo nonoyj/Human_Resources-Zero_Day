@@ -6833,3 +6833,13 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Fix (v130.192):** archive the supplied screenshot as `proof/A08-v130.190-window-rejection.png`, use that repo-relative path in the ledger and asked-for list, and make `check_asks_evidence.py` reject absolute Unix/Windows evidence paths with an explicit diagnostic.
 - **Regression evidence:** `python tools/check_asks_evidence.py` passes on the corrected row; an absolute path is now always rejected, even when it exists locally. The window art/runtime appearance remains awaiting the user's post-update Unity screenshot.
 - **Prevention rule:** *evidence cited by a repository document must travel with that repository; do not accept a machine-local absolute path as evidence.*
+
+
+## BUG-265 -- walk population used chronology and fixed NPCs instead of actual infiltration
+
+- **Found:** during the A08/P3 v130.193 implementation review.
+- **Symptom:** the walk passed the closed day number as its corruption value, so floors/traces and any future cast logic could mistake a late clean day for deep infiltration. Figures were static even when marked as machines.
+- **Root cause:** `DeskBootstrap` supplied `closedDay` to `Sweep.ForClosedDay`, `SweepScript.SummaryLine` and `SweepView.Open`; `WalkState.BuildAnchors` only placed fixed people and had no roaming clock.
+- **Fix (v130.193):** pass `Session.CorruptionLevel` through sweep traces/floors and into the runtime `WalkState`. The visible cast scales with actual corruption, actual synthetic roster members get bounded patrol paths whose range and pace rise with corruption, and a patrol pauses within interaction reach. The existing whole-building two-figure maximum and contextual poses remain.
+- **Regression evidence:** `WalkTests.TheRoamingCastScalesWithActualInfiltration` checks corruption 0-3, the 0/1/2 visible cast scale, AI-only roaming, bounded movement, increasing range/pace, interaction pause, source wiring and global cap. CoreTests: `ALL TESTS PASSED`; CompileCheck: 0 warnings / 0 errors; Art Pipeline, art publish verification, twin renderer, menu-copy and ask-evidence checks passed locally. Original Unity Play review is pending and is not claimed.
+- **Prevention rule:** *walk depth and NPC behavior read the corruption count, never the day number; runtime visual claims remain pending until reviewed in the original Unity project.*

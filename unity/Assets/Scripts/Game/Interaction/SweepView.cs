@@ -252,8 +252,10 @@ namespace HRZeroDay.Game.Interaction
                 // SPACE/ENTER/UP belong to ACTION in GameInputRouter. Jump is deliberately J-only: one press
                 // cannot trigger both a desk/person interaction and the physics impulse.
                 bool jump = kb != null && kb.jKey.wasPressedThisFrame;
-                bool moved = _place.Tick(Time.unscaledDeltaTime, left, right, jump);
-                if (moved) RepaintHere();
+                float dt = Time.unscaledDeltaTime;
+                bool moved = _place.Tick(dt, left, right, jump);
+                bool machineMoved = _place.TickRoaming(dt);
+                if (moved || machineMoved) RepaintHere();
                 _walkerMoving = AdvanceWalkerMotion(_place, ref _lastX);
                 _shadowCueCooldown = Mathf.Max(0f, _shadowCueCooldown - Time.unscaledDeltaTime);
                 bool inShadow = Core.Rules.SweepLighting.IsInArchitecturalShadow(
@@ -315,7 +317,7 @@ namespace HRZeroDay.Game.Interaction
             var machines = _game != null ? _game.SweepRosterIsMachine : null;
             if (machines == null) machines = new List<bool>();
             _place = new Core.Rules.WalkState();
-            _place.Build(keys, names, machines);
+            _place.Build(keys, names, machines, corruption);
             _lastX = _place.X;
             _walkerMoving = false;
             _interactionT = -1f;

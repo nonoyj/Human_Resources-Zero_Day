@@ -57,6 +57,11 @@ namespace HRZeroDay.Core.Rules
         public bool IsMachine;   // only ever true for a Person
         public WalkFigurePose Pose;
         public int Facing = 1;   // -1 = left, +1 = right
+        public int RoamHomeX;
+        public int RoamRange;
+        public float RoamRate;
+        public float RoamPhase;
+        public float RoamPausedTime;
 
         public WalkAnchor(WalkAnchorKind kind, int x, string name)
         {
@@ -340,8 +345,23 @@ namespace HRZeroDay.Core.Rules
         /// marks which selected names hired a machine -- the walk's WATCH verb exists so that walking into
         /// somebody is a second chance to notice, never a free answer.
         /// </summary>
+        public int CorruptionLevel { get; private set; }
+        private float _roamClock;
+
         public void Build(IList<string> floorKeys, IList<string> names, IList<bool> machines)
         {
+            Build(floorKeys, names, machines, -1);
+        }
+
+        /// <summary>
+        /// Build a runtime walk whose figures reflect actual infiltration. `corruption` is the run's
+        /// ShiftController.CorruptionLevel, not the day number. Visible figures scale up to the global two-person
+        /// ceiling; machine figures are selected before humans and only those actual machines receive roaming.
+        /// </summary>
+        public void Build(IList<string> floorKeys, IList<string> names, IList<bool> machines, int corruption)
+        {
+            CorruptionLevel = corruption < 0 ? 0 : (corruption > 3 ? 3 : corruption);
+            _roamClock = 0f;
             _keys = new List<string>();
             _floors = new List<WalkFloor>();
             if (floorKeys == null) return;
@@ -389,7 +409,7 @@ namespace HRZeroDay.Core.Rules
                 _keys.Add(key);
             }
 
-            BuildAnchors(names, machines);
+            BuildAnchors(names, machines, corruption < 0 ? -1 : CorruptionLevel);
 
             Floor = 0;
             X = _floors.Count > 0 ? _floors[0].StartX : 0;
@@ -401,7 +421,7 @@ namespace HRZeroDay.Core.Rules
         /// like staffing: at most TWO exist across the whole building, one per occupied floor, and each is placed
         /// at the prop it appears to be investigating. This deliberate negative space is part of the horror pacing.
         /// </summary>
-        private void BuildAnchors(IList<string> names, IList<bool> machines)
+        private void BuildAnchors(IList<string> names, IList<bool> machines, int corruption)
         {
             for (int i = 0; i < _floors.Count; i++)
             {
@@ -420,7 +440,28 @@ namespace HRZeroDay.Core.Rules
                 }
             }
 
-            if (names == null || names.Count == 0 || _floors.Count <= 1) return;
+            if (names == null || names.Count == 0 || _floors.Count <= 1 || corruption == 0) return;
+
+            // The live walk scales visible company figures with actual run infiltration, never the day number.
+            // Select known machines first so the limited cast cannot accidentally omit an AI later in the roster;
+            // then use real closed-day colleagues only to fill the remaining sparse scene. Legacy rule previews
+            // pass -1 and retain their original roster-order staging.
+            if (corruption > 0)
+            {
+                int cap = corruption < MaxVisiblePeopleTotal ? corruption : MaxVisiblePeopleTotal;
+                var selectedNames = new List<string>();
+                var selectedMachines = new List<bool>();
+                for (int pass = 0; pass < 2 && selectedNames.Count < cap; pass++)
+                    for (int i = 0; i < names.Count && selectedNames.Count < cap; i++)
+                    {
+                        bool machine = machines != null && i < machines.Count && machines[i];
+                        if ((pass == 0) != machine) continue;
+                        selectedNames.Add(names[i]);
+                        selectedMachines.Add(machine);
+                    }
+                names = selectedNames;
+                machines = selectedMachines;
+            }
 
             // Prefer the two work areas that tell a story with a single silhouette: records first, then servers.
             // If those floors are absent, the corridor's wall/window becomes the lone odd encounter. The player
@@ -441,6 +482,13 @@ namespace HRZeroDay.Core.Rules
                 anchor.Pose = pose;
                 anchor.Facing = facing;
                 anchor.IsMachine = machines != null && taken < machines.Count && machines[taken];
+                if (anchor.IsMachine && corruption > 0)
+                {
+                    anchor.RoamHomeX = x;
+                    anchor.RoamRange = 24 * CorruptionLevel;
+                    anchor.RoamRate = 0.75f + 0.4f * CorruptionLevel;
+                    anchor.RoamPhase = taken * 1.7f;
+                }
                 floor.Anchors.Add(anchor);
                 taken++;
             }
@@ -473,6 +521,41 @@ namespace HRZeroDay.Core.Rules
         // ---------------------------------------------------------------- the verbs
         // Each returns true when it CHANGED something. A press that does not change anything is not an event:
         // the caller plays no footstep, because a footstep with no step is a lie about where the player is.
+
+        /// <summary>
+        /// Advance the bounded patrol of known machine figures. Returns true only when a machine on the current
+        /// floor changed screen position, allowing the view to repaint only when visible pixels actually move.
+        /// The clock is view-owned; the rule owns deterministic positions, bounds and corruption-scaled motion.
+        /// </summary>
+        public bool TickRoaming(float deltaTime)
+        {
+            if (deltaTime <= 0f || CorruptionLevel <= 0 || _floors == null) return false;
+            _roamClock += deltaTime;
+            bool currentFloorMoved = false;
+            for (int f = 0; f < _floors.Count; f++)
+            {
+                var floor = _floors[f];
+                for (int i = 0; i < floor.Anchors.Count; i++)
+                {
+                    var actor = floor.Anchors[i];
+                    if (actor.Kind != WalkAnchorKind.Person || !actor.IsMachine || actor.RoamRange <= 0) continue;
+                    // Let the player close in and use TALK/WATCH without chasing a moving interaction target.
+                    // Excluding paused time preserves the patrol phase, so leaving reach never snaps the actor.
+                    bool pausedForInteraction = f == Floor && OnFloor &&
+                        System.Math.Abs(actor.X - X) <= actor.Reach + 24;
+                    if (pausedForInteraction) actor.RoamPausedTime += deltaTime;
+                    int before = actor.X;
+                    float actorTime = _roamClock - actor.RoamPausedTime;
+                    int want = actor.RoamHomeX + (int)System.Math.Round(
+                        System.Math.Sin(actorTime * actor.RoamRate + actor.RoamPhase) * actor.RoamRange);
+                    if (want < floor.MinX) want = floor.MinX;
+                    if (want > floor.MaxX) want = floor.MaxX;
+                    actor.X = want;
+                    if (f == Floor && want != before) currentFloorMoved = true;
+                }
+            }
+            return currentFloorMoved;
+        }
 
         /// <summary>One step left or right. Stops at the wall rather than walking through it.</summary>
         public bool Step(WalkFace dir)
