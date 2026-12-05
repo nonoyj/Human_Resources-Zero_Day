@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     One command that proves the art -> Unity bridge is intact.
 
@@ -99,6 +99,10 @@ try {
     S 'desk layout'
     $c = Invoke-PyGate 'layout verify' @('tools/comp/twin_desk.py', '--verify')
     if ($c -eq 3) { } elseif ($c -ne 0) { D 'layout verify failed' } else { OK 'layout matches the brief' }
+
+    S 'after-hours route art and menu-reused window silhouettes'
+    $c = Invoke-PyGate 'sweep route and window silhouettes' @('tools/check_sweep_route.py')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'after-hours route/window silhouette gate failed' } else { OK 'route rules and menu-reused, frame-free night-city silhouettes verified' }
 
     S 'a binding made while the scene is built survives the scene file (BUG-169)'
     # Build Desk Scene binds, saves, and Play loads: Unity only writes what is serialized. The lamp warned at the

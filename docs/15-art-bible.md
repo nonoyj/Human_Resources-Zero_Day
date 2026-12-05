@@ -152,6 +152,11 @@ the applicant's shoulder line (row 145) to well above his head (row 8), 224x137 
 His head sits against the sky, and the city lights act as a rim behind him. No moon at this size (it
 became a second focal point).
 
+**Side-view walk windows (v130.190 source pass):** reuse `make_menu_room.window(90, 120, silhouette=True)`;
+never paint a second city/window. The silhouette variant crops away the menu's concrete surround and sill,
+removes the glazing bars and wet-glass streaks, and retains the same night sky and city silhouettes. The
+menu's default function path must remain byte-identical. The side-view wall has no drawn window frames.
+
 **The applicant carries no backdrop.** The old lighter slab behind him was deleted from
 `make_applicants.py` (2026-11-26); the room supplies everything behind him. Never add a slab back --
 if an archetype needs separation, use a 1 px rim light, not a filled rectangle.

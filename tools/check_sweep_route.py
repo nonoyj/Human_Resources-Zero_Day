@@ -40,10 +40,13 @@ def main() -> int:
     if "elevator_shaft(img,880)" not in roomgen or "case \"corridor\"" not in walk:
         return fail("the walkable hallway does not have its authored elevator landing")
 
-    # The opening viewport is room rows 258..527. Require the authored glazing and mullion-shadow
-    # starting row to be inside that view rather than somewhere above it.
-    if "top, bottom = 282, 402" not in roomgen:
-        return fail("the high-rise windows are not authored inside the opening camera crop")
+    # The opening viewport is room rows 258..527. Require the menu's shared parametric window function
+    # to supply frame-free skyline silhouettes inside that visible crop.
+    if "top, bottom = 282, 402" not in roomgen or "menu_art.window(90, 120, silhouette=True)" not in roomgen:
+        return fail("the high-rise room is not reusing the menu window generator for visible silhouettes")
+    menu_generator = open(os.path.join(ROOT, "tools/art/make_menu_room.py"), encoding="utf-8").read()
+    if "def window(w=None, h=None, silhouette=False):" not in menu_generator or "if not silhouette:" not in menu_generator:
+        return fail("the menu window generator lost its default path or parametric silhouette variant")
     if "WindowShadowTop = 402" not in lighting or "WindowShadowBottom = 460" not in lighting or "IsInArchitecturalShadow" not in lighting:
         return fail("the directional mullion shade is not anchored to the window sill/floor rows")
     if "_shadowCueCooldown" not in view or "ShadowCueCooldownSeconds = 3.2f" not in view:
@@ -58,13 +61,25 @@ def main() -> int:
     if (w, h) != (960, 540):
         return fail("the opening desk room no longer uses its measured 960x540 canvas")
     wall = pixels[220 * w + 160][:3]
-    # The actual source PNG must contain window-frame pixels and varied city glazing inside the opening crop.
+    # Read the actual rendered opening: it must contain the shared city scene, while a sample of the
+    # former heavy frame/sill colours remains absent from the opening interior.
     visible_rows = range(282, 405)
     differs = sum(1 for y in visible_rows for x in range(80, 171) if pixels[y * w + x][:3] != wall)
     if differs < 500:
-        return fail("the real desk-room window/city pixels are not visible in the first camera crop")
+        return fail("the real desk-room skyline silhouettes are not visible in the first camera crop")
+    # Inspect the isolated shared-generator output as well as the composite: no frame colours or opaque
+    # border pixels are allowed in this intentionally frameless variant.
+    silhouette = __import__("make_menu_room").window(90, 120, silhouette=True)
+    palette = __import__("art_palette").PALETTE
+    frame_colours = {tuple(palette[key][:3]) for key in ("line", "linehi")}
+    if any((px := silhouette.getpixel((x, y)))[3] and px[:3] in frame_colours
+           for y in range(silhouette.height) for x in range(silhouette.width)):
+        return fail("menu-generated silhouette variant contains explicit frame colours")
+    if any(silhouette.getpixel((x, y))[3] for x, y in
+           [(0, 0), (0, 60), (89, 60), (45, 0), (45, 119)]):
+        return fail("menu-generated silhouette variant has a hard frame/sill border")
 
-    print("PASS: corruption 0 and 1 require desk + corridor/lobby; room exit and upper lift are proximity-gated; opening camera contains authored night glazing and anchored mullion shadows; walker shares the visual zone with a 3.2 s / 30% audio accent")
+    print("PASS: corruption 0 and 1 require desk + corridor/lobby; room exit and upper lift are proximity-gated; opening crop uses the shared menu city silhouette without a drawn frame; architectural shade and muted zone cue remain; walker shares the visual zone with a 3.2 s / 30% audio accent")
     return 0
 
 

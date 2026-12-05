@@ -324,7 +324,7 @@ def shell():
 
 
 # ===================================================================================== window
-def window(w=None, h=None):
+def window(w=None, h=None, silhouette=False):
     """
     The room's cold key. The player asked for it to look "more cinematic", so it is built the way a night
     window is photographed:
@@ -444,7 +444,32 @@ def window(w=None, h=None):
     hline(d, 1, mw - 1, mh - 6, 'void')
     dither(img, 2, mh - 10, mw - 2, mh - 7, 'wall_1', 'wall_0', 0.5)
     speculars(img, 'window')
-    return img
+    if not silhouette:
+        return img
+
+    # Side-view rooms reuse this exact parametric menu-window painting, but as a bare night opening:
+    # crop away its concrete reveal/sill, erase the glazing bars by borrowing adjacent scene pixels, and
+    # drop the wet-glass streaks. The menu's default sprite remains byte-identical.
+    pane = img.crop((gx0, gy0, gx1 + 1, gy1 + 1))
+    pane_px = pane.load()
+    pane_w, pane_h = pane.size
+    mid_x = (gx1 - gx0) // 2
+    for y in range(pane_h):
+        if mid_x > 0:
+            pane_px[mid_x, y] = pane_px[mid_x - 1, y]
+    for row in ((gy0 + (gy1 - gy0) // 3) - gy0,
+                (gy0 + 2 * (gy1 - gy0) // 3) - gy0):
+        if row > 0:
+            for x in range(pane_w):
+                pane_px[x, row] = pane_px[x, row - 1]
+    reflection = rgba('steel_2')
+    for y in range(pane_h):
+        for x in range(pane_w):
+            if pane_px[x, y] == reflection:
+                pane_px[x, y] = (0, 0, 0, 0)
+    result = Image.new('RGBA', (mw, mh), (0, 0, 0, 0))
+    result.alpha_composite(pane, (gx0, gy0))
+    return result
 
 
 # ===================================================================================== monitor table
