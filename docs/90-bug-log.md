@@ -2723,8 +2723,7 @@ is not "does it pass" but "which files did it actually open".
 
 ## BUG-100 -- the walk was on screen and every key went to a card underneath it (v130.21)
 
-**What the player saw.** *"Getting to the 4th night walk nothing happens when I press any of the keys."* His
-screenshot (`uploads/image-5.png`) is the walk at `[WALK 1/11]` with `[SPACE] CLOCK OUT`, on the fourth night.
+**What the player saw.** *"Getting to the 4th night walk nothing happens when I press any of the keys."* His contemporaneous screenshot was attached as `uploads/image-5.png` and showed `[WALK 1/11]` with `[SPACE] CLOCK OUT`, on the fourth night. Attachment basenames were later reused; that historical image is not preserved under a stable proof filename, so the current file at that upload path must not be substituted as evidence.
 
 **Two faults, and the first one made the second one lethal.**
 
@@ -2930,9 +2929,9 @@ Gates: `DeskReadTests.NeverADeadEnd` walks 64 reachable desk states and fails if
 
 ## BUG-111 (v130.28) -- the letter page with nothing on it
 
-The player's screenshot (`uploads/image-1.png`) measured out as 847 x 450 px of exactly `#f2e8d5` inside the
+The player's contemporaneous screenshot measured out as 847 x 450 px of exactly `#f2e8d5` inside the
 dark frame of the desk: **one colour edge to edge, 0.00% ink, and not even the 1 px paper-dim border the page
-has always drawn.** That last detail is the diagnosis. A page whose glyphs failed would still show its rule and
+has always drawn.** Its original attachment path (`uploads/image-1.png`) has since been reused; the matching historical image is not preserved under a stable proof filename and the current file at that path is unrelated. That last detail is the diagnosis. A page whose glyphs failed would still show its rule and
 its border; a page that is uniformly cream is a sprite wearing the fill it was created with, because the paint
 never reached `SetPixels32`.
 
@@ -6828,7 +6827,7 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 
 **Found:** 2026-11-25, in the player's v130.191 HANDOVER. Build and CoreTests passed; `check_asks_evidence` failed.
 
-- **Symptom:** the A08 evidence row cited `/home/user/uploads/image-22.png`. That file exists in the agent's Linux workspace, so the local document gate passed, but not in `C:\Users\User\HR-ZeroDay`.
+- **Symptom:** the A08 evidence row originally cited `/home/user/uploads/image-22.png`. That machine-local attachment was later archived as `proof/A08-v130.190-window-rejection.png`; the local path made the document gate environment-dependent and did not travel with the player's repo.
 - **Root cause:** `check_asks_evidence.py` accepted any path that happened to exist on the machine running it. An agent-local absolute path made the gate environment-dependent and concealed a broken deliverable citation.
 - **Fix (v130.192):** archive the supplied screenshot as `proof/A08-v130.190-window-rejection.png`, use that repo-relative path in the ledger and asked-for list, and make `check_asks_evidence.py` reject absolute Unix/Windows evidence paths with an explicit diagnostic.
 - **Regression evidence:** `python tools/check_asks_evidence.py` passes on the corrected row; an absolute path is now always rejected, even when it exists locally. The window art/runtime appearance remains awaiting the user's post-update Unity screenshot.

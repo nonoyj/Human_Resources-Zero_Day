@@ -611,6 +611,7 @@ namespace HRZeroDay.Game.Interaction
             if (next == HRZeroDay.Core.Rules.IdentityInvestigation.LeadCarried)
             {
                 Save.identityInvestigationLead = HRZeroDay.Core.Rules.IdentityInvestigation.LeadFor(evidence);
+                _sweepLine = HRZeroDay.Core.Rules.IdentityInvestigation.AppendDaySummaryLead(_sweepLine, evidence);
                 RaiseAlert(SecurityRules.IdentityLeadAlert(Save.identityInvestigationLead, Session == null ? 0 : Session.Day));
             }
             else if (next == HRZeroDay.Core.Rules.IdentityInvestigation.Corroborated)

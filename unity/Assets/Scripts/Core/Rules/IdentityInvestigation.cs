@@ -41,6 +41,19 @@ namespace HRZeroDay.Core.Rules
             }
         }
 
+        /// <summary>
+        /// A first substantive walk leaves a brief summary receipt: confirm an after-hours intruder, then point
+        /// toward an application file as the quiet clue. The clue suggests an attempt to join the company but
+        /// deliberately does not identify the intruder as an AI; that requires later corroboration.
+        /// </summary>
+        public static string AppendDaySummaryLead(string receipt, SweepTrace trace)
+        {
+            if (!HasSubstantiveEvidence(trace)) return receipt ?? string.Empty;
+            const string clue = "AFTER-HOURS INTRUDER. A NORTHSTAR APPLICATION WAS LEFT OPEN.";
+            if (string.IsNullOrEmpty(receipt)) return clue;
+            return receipt.TrimEnd() + " " + clue;
+        }
+
         public static bool HasUnresolvedLead(int stage)
         {
             return stage == LeadCarried;

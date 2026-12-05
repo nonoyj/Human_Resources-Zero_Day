@@ -8,6 +8,7 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> RunAll()
         {
             yield return CheckTheLeadComesFromTheWalkWithoutNamingTheAI();
+            yield return CheckTheFirstLeadAppearsInTheDaySummaryWithoutNamingTheAI();
             yield return CheckIdentityWaitsForALaterWalk();
             yield return CheckTheInvestigationDoesNotChangeSecurityScore();
         }
@@ -22,6 +23,29 @@ namespace HRZeroDay.Tests
             if (IdentityInvestigation.LeadFor(new SweepTrace { Id = "quiet", Severity = 0 }) != string.Empty)
                 return "FAIL  a quiet/non-evidence trace opened an investigation";
             return "PASS  a concrete prior-walk clue is carried without identifying the AI";
+        }
+
+        private static string CheckTheFirstLeadAppearsInTheDaySummaryWithoutNamingTheAI()
+        {
+            const string receipt = "THE WALK ENDED AT THE CORRIDOR. 2 THINGS WERE NOT YOURS.";
+            var evidence = new SweepTrace { Id = "chair_warm", Severity = 2 };
+            string line = IdentityInvestigation.AppendDaySummaryLead(receipt, evidence);
+            if (!line.StartsWith(receipt) || !line.Contains("AFTER-HOURS INTRUDER") ||
+                !line.Contains("NORTHSTAR APPLICATION WAS LEFT OPEN"))
+                return "FAIL  the first substantive walk summary is missing the intruder/application clue: " + line;
+            if (line.Contains(" AI ") || line.Contains("SYNTHETIC") || line.Contains("IDENTITY"))
+                return "FAIL  the first summary clue identifies the intruder too early: " + line;
+            if (!IntroScriptRules.IsPaintable(line))
+                return "FAIL  the new summary clue contains an unpaintable character: " + line;
+            // GameHud sizes this upper-left text panel at 0.5 + chars * 0.19 * 0.55 world units;
+            // the line must stay within the 15-unit right edge of the 480x270 camera.
+            double rightEdge = 1.0 + line.Length * 0.19 * 0.55;
+            if (rightEdge > 15.0)
+                return "FAIL  the day-summary clue overruns the canvas: " + line.Length + " chars, right=" + rightEdge;
+            if (IdentityInvestigation.AppendDaySummaryLead(receipt,
+                    new SweepTrace { Id = "quiet", Severity = 0 }) != receipt)
+                return "FAIL  a quiet day added an intruder clue to the summary";
+            return "PASS  first walk summary reports an intruder and application clue without revealing AI identity";
         }
 
         private static string CheckIdentityWaitsForALaterWalk()
