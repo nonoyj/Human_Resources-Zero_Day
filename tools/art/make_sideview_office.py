@@ -28,6 +28,10 @@ def rect(img,x0,y0,x1,y1,k):
 def frame(img,x0,y0,x1,y1,k):
     rect(img,x0,y0,x1,y0,k); rect(img,x0,y1,x1,y1,k)
     rect(img,x0,y0,x0,y1,k); rect(img,x1,y0,x1,y1,k)
+def top_edge_glints(img,x,y,width,color):
+    """Sparse 1px source-facing glints on an object's top bevel; never a halo or a full outline."""
+    for start in range(4, max(4, width - 3), 18):
+        rect(img, x + start, y, min(x + start + 5, x + width - 2), y, color)
 def dither(img,x0,y0,x1,y1,a,b):
     px=img.load(); ca=PAL[a]+(255,); cb=PAL[b]+(255,)
     for y in range(max(0,y0), min(img.height,y1+1)):
@@ -100,6 +104,7 @@ def desk_side(img, x):
     # desk top
     rect(img,dx,dy,dx+86,dy+6,'wood_2')
     rect(img,dx,dy,dx+86,dy+1,'wood_3')
+    top_edge_glints(img,dx+2,dy,82,'wood_4')
     rect(img,dx,dy+6,dx+86,dy+7,'line')
     # legs
     rect(img,dx+6,dy+7,dx+12,FLOOR_Y-1,'wood_1')
@@ -160,6 +165,7 @@ def filing_cabinet(img, x, width=48, height=104):
     y=FLOOR_Y-height
     rect(img,x,y,x+width,y+height,'steel_0'); frame(img,x,y,x+width,y+height,'line')
     rect(img,x+3,y+3,x+width-3,y+height-3,'steel_1')
+    top_edge_glints(img,x+2,y+1,width-4,'steel_3')
     for row in range(4):
         top=y+5+row*((height-12)//4)
         bottom=y+top-y+(height-12)//4-2
@@ -184,6 +190,7 @@ def storage_box(img, x, ybase=FLOOR_Y):
     """Cardboard records carton with folded flaps, a hand-hole and a legible archive label."""
     y=ybase-38
     rect(img,x,y,x+44,ybase-2,'wood_1'); frame(img,x,y,x+44,ybase-2,'wood_3')
+    top_edge_glints(img,x+2,y+1,40,'wood_4')
     rect(img,x+3,y+3,x+21,y+9,'wood_2'); rect(img,x+23,y+3,x+41,y+9,'wood_2')
     rect(img,x+15,y+13,x+29,y+18,'paper_2')
     rect(img,x+17,y+14,x+27,y+15,'ink')
@@ -215,6 +222,7 @@ def server_rack(img, x, ytop=FLOOR_Y-214, width=82, rear=False):
         put(img,x+5,y+5,'brass'); put(img,x+width-6,y+5,'brass')
     # top exhaust/air intake cap and toe kick
     rect(img,x-2,ytop-4,x+width+2,ytop+2,'steel_2')
+    top_edge_glints(img,x+2,ytop-4,width-4,'steel_3')
     rect(img,x+2,FLOOR_Y-8,x+width-2,FLOOR_Y-3,'steel_2')
 
 

@@ -28,6 +28,9 @@ namespace HRZeroDay.Core.Rules
         // It softens the fixtures' local pools without washing out materials or erasing pixel-art shadows.
         public const int GlowRadius = 560;
         public const float GlowStrength = 0.12f;
+        // Edge-only accent, not an expanded outline: it adds 0.65 of direct emitter power at a perfectly
+        // source-facing silhouette pixel, then falls with angle squared and source distance.
+        public const float EdgeStrength = 0.65f;
         public const float WindowShadowFactor = 0.78f; // readable architectural shade, never a blackout
         public const int WindowSourceX = 350;
         public const int WindowSourceY = 342;           // fixed city-glass source, aligned with the visible opening windows
@@ -137,6 +140,82 @@ namespace HRZeroDay.Core.Rules
                 if (Math.Abs(worldX - centre) <= 8f) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Estimate the outward normal of an opaque pixel from its 8-neighbour alpha mask. Coordinates use
+        /// image convention (x right, y down); callers map the normal into room-world space when mirrored.
+        /// This gives a one-pixel silhouette lighting mask, not an expanded outline or a light halo.
+        /// </summary>
+        public static bool SilhouetteNormal(byte[] alpha, int width, int height, int x, int y,
+                                            out float nx, out float ny)
+        {
+            nx = ny = 0f;
+            if (alpha == null || width <= 0 || height <= 0 || alpha.Length < width * height ||
+                x < 0 || x >= width || y < 0 || y >= height || alpha[y * width + x] == 0)
+                return false;
+            for (int oy = -1; oy <= 1; oy++)
+                for (int ox = -1; ox <= 1; ox++)
+                {
+                    if (ox == 0 && oy == 0) continue;
+                    int xx = x + ox, yy = y + oy;
+                    bool transparent = xx < 0 || xx >= width || yy < 0 || yy >= height ||
+                                       alpha[yy * width + xx] == 0;
+                    if (transparent) { nx += ox; ny += oy; }
+                }
+            float length2 = nx * nx + ny * ny;
+            if (length2 <= 0f) { nx = ny = 0f; return false; }
+            float inverseLength = 1f / (float)Math.Sqrt(length2);
+            nx *= inverseLength;
+            ny *= inverseLength;
+            return true;
+        }
+
+        /// <summary>
+        /// Directional edge shine from the actual ceiling emitters. A pixel receives it only when it is on
+        /// the alpha silhouette and its outward normal faces an emitter. This is deliberately not camera-rim
+        /// Fresnel, not bloom, and not illumination around the character: it is a narrow source-facing edge
+        /// response, with the same emitter spectrum and distance falloff as the room.
+        /// </summary>
+        public static void EdgeIrradianceAt(int worldX, int worldY, float normalX, float normalY,
+                                            int blockedSources, out float red, out float green, out float blue)
+        {
+            red = green = blue = 0f;
+            float length2 = normalX * normalX + normalY * normalY;
+            if (length2 <= 0f) return;
+            float invNormal = 1f / (float)Math.Sqrt(length2);
+            normalX *= invNormal; normalY *= invNormal;
+            for (int i = 0; i < SourceCount; i++)
+            {
+                if ((blockedSources & (1 << i)) != 0) continue;
+                double dx = Xs[i] - worldX;
+                double dy = SourceY - worldY;
+                double distance = Math.Sqrt(dx * dx + dy * dy);
+                if (distance <= 0.0 || distance >= SourceRadius) continue;
+                float facing = normalX * (float)(dx / distance) + normalY * (float)(dy / distance);
+                if (facing <= 0f) continue;
+                float falloff = 1f - (float)(distance / SourceRadius);
+                float power = SourceStrength * falloff * EdgeStrength * facing * facing;
+                red += power * Spectra[i, 0];
+                green += power * Spectra[i, 1];
+                blue += power * Spectra[i, 2];
+            }
+        }
+
+        /// <summary>
+        /// Apply the normal fixed-source shading plus the very local directional edge response. `normalX/Y`
+        /// are nonzero only for silhouette pixels identified by <see cref="SilhouetteNormal"/>.
+        /// </summary>
+        public static int ShadeRgbWithEdge(int packedRgb, int worldX, int worldY, int blockedSources,
+                                           float normalX, float normalY)
+        {
+            float lr, lg, lb, er, eg, eb;
+            IrradianceAt(worldX, worldY, blockedSources, out lr, out lg, out lb);
+            EdgeIrradianceAt(worldX, worldY, normalX, normalY, blockedSources, out er, out eg, out eb);
+            float r = ToLinear((packedRgb >> 16) & 255) * (lr + er);
+            float g = ToLinear((packedRgb >> 8) & 255) * (lg + eg);
+            float b = ToLinear(packedRgb & 255) * (lb + eb);
+            return (ToFiveBit(ToSrgb(r)) << 16) | (ToFiveBit(ToSrgb(g)) << 8) | ToFiveBit(ToSrgb(b));
         }
 
         /// <summary>

@@ -95,7 +95,8 @@ def main() -> int:
     if "(156, 'ultraviolet_2'), (438, 'mold_2'), (724, 'mold_2')" not in room_source:
         return fail("the fixed ceiling emitter layout changed without updating the light-model coordinates")
     for expected in ("FirstSourceX = 195", "SecondSourceX = 477", "ThirdSourceX = 763", "SourceY = 31",
-                     "GlowRadius = 560", "GlowStrength = 0.12f", "GlowIrradianceAt(",
+                     "GlowRadius = 560", "GlowStrength = 0.12f", "EdgeStrength = 0.65f",
+                     "SilhouetteNormal(", "EdgeIrradianceAt(", "ShadeRgbWithEdge(", "GlowIrradianceAt(",
                      "IrradianceAt(", "ShadeRgb(", "ShadowMaskAt(", "AmbientFill = 0.62f",
                      "WindowShadowFactor = 0.78f", "IsInArchitecturalShadow(", "WindowShadowTop = 402",
                      "WindowShadowBottom = 460", "WindowSourceX = 350", "WindowSourceY = 342",
@@ -104,6 +105,21 @@ def main() -> int:
             return fail("source-light rule is missing a required authored invariant: " + expected)
     if "ApplyRoomLighting(artPixels" not in view or "LitWalkerSprite(sourceSprite)" not in view:
         return fail("the live page or the separate walker bypasses the fixed-source pixel-light pass")
+    if "SilhouetteNormal(alphaMask, w, h, x, yTop" not in view or "ShadeRgbWithEdge(rgb, roomX, roomY, 0, nx * face, ny)" not in view:
+        return fail("the runtime walker does not apply source-facing edge shine only at alpha-silhouette pixels")
+    people_source = open(os.path.join(ROOT, "unity", "Assets", "Scripts", "Game", "Interaction", "SweepPeople.cs"), encoding="utf-8").read()
+    if "SweepPeople.DrawLit(buf" not in view or "public static int DrawLit(" not in people_source or "SilhouetteNormal(alpha, w, h, x, y" not in people_source or "ShadeRgbWithEdge(packed, roomX, roomY, 0, nx, ny)" not in people_source:
+        return fail("the live procedural NPC layer lacks room-coordinate fixed-source shading and one-pixel silhouette edge shine")
+    art_generator = open(os.path.join(ROOT, "tools", "art", "make_sideview_office.py"), encoding="utf-8").read()
+    if "def top_edge_glints(" not in art_generator or "top_edge_glints(img,x+2,y+1,width-4,'steel_3')" not in art_generator or "top_edge_glints(img,x+2,y+1,40,'wood_4')" not in art_generator:
+        return fail("the authored server/cabinet and storage-box bevels lack sparse light-facing edge glints")
+    desk_w, desk_h, desk_px = read_rgba(os.path.join(ROOT, "art", "kit", "sweep", "sweep_desk_960x540.png"))
+    server_w, server_h, server_px = read_rgba(os.path.join(ROOT, "art", "kit", "sweep", "sweep_server_960x540.png"))
+    actual_glints = ((desk_px[349 * desk_w + 211][:3], palette["steel_3"]),
+                     (desk_px[423 * desk_w + 591][:3], palette["wood_4"]),
+                     (server_px[74 * server_w + 30][:3], palette["steel_3"]))
+    if any(actual != expected for actual, expected in actual_glints):
+        return fail("generated desk/server art lost its measured 1px metal/wood top-edge glints")
     if "WalkerTintAt(_place.X," in view:
         return fail("the old uniform whole-sprite tint is still active in the live view")
     if "ShadowMaskAt(" not in view or "_emissiveRgb.Contains" not in view:
@@ -144,7 +160,7 @@ def main() -> int:
     if not any(v > AMBIENT for v in residual) or residual == ambient_only:
         return fail("shadow does not preserve ambient and another source's coloured contribution")
 
-    print("PASS: actual blue-suit and pale-shirt pixels respond differently at UV/green fixed sources; the <=16% soft glow reaches room materials and the walker without washing out the source; shadows block only occluded sources; emitter colours and UI are preserved")
+    print("PASS: fixed-source shading preserves distinct materials and colored residual shadows; the <=16% emitter spill is separate from a one-pixel, source-facing alpha-edge shine; authored server/cabinet/box bevels use sparse palette glints; no actor-following halo is used")
     return 0
 
 if __name__ == "__main__":

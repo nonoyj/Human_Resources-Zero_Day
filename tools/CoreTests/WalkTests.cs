@@ -50,6 +50,8 @@ namespace HRZeroDay.Tests
             r.Add(TheLegacyPlayerLightShapeRemainsGated()); // historical shape only; live view uses fixed ambience
             r.Add(TheLegacyZoneHelperIsWorldAnchored());
             r.Add(TheFixedSourcesAddColourAndCastResidualShadows());
+            r.Add(EdgeShineFollowsLitSilhouetteEdges());
+            r.Add(ProceduralPeopleReceiveFixedSourceEdgeShine());
             return r;
         }
 
@@ -1018,6 +1020,70 @@ namespace HRZeroDay.Tests
             True(!view.Contains("WalkerTintAt(_place.X,") && !view.Contains("PlayerLight.LevelAt"),
                  "the live view still uses a uniform or player-centred tint instead of fixed material lighting");
             return "PASS  legacy palette-zone helper remains deterministic in world coordinates; the live fixed-source lighting path is separately guarded";
+        }
+
+        private static string ProceduralPeopleReceiveFixedSourceEdgeShine()
+        {
+            var floor = new WalkFloor { FloorKey = "corridor", RoomW = 960, RoomH = 540 };
+            floor.Anchors.Add(new WalkAnchor(WalkAnchorKind.Person, 195, "TEST PERSON"));
+            const int W = 480, H = 270, camY = 258;
+            var raw = new UnityEngine.Color32[W * H];
+            var lit = new UnityEngine.Color32[W * H];
+            var ink = new UnityEngine.Color32(169,199,228,255);
+            var dim = new UnityEngine.Color32(43,58,77,255);
+            var warm = new UnityEngine.Color32(255,209,102,255);
+            var cold = new UnityEngine.Color32(11,14,19,255);
+            SweepPeople.Draw(raw, W, H, floor, 0, camY, ink, dim, warm, cold);
+            int drawn = SweepPeople.DrawLit(lit, W, H, floor, 0, camY, ink, dim, warm, cold);
+            int topRow = WalkState.FloorRow - camY - WalkState.WalkerDrawH;
+            int topIndex = topRow * W + 195;
+            True(drawn == 1 && raw[topIndex].a != 0 && lit[topIndex].a != 0,
+                 "the NPC's measured top silhouette pixel was not drawn in both raw and lit buffers");
+            True(lit[topIndex].r != raw[topIndex].r || lit[topIndex].g != raw[topIndex].g || lit[topIndex].b != raw[topIndex].b,
+                 "the fixed overhead emitter did not change the procedural NPC's source-facing top edge");
+            True(lit[topIndex].r != ink.r || lit[topIndex].g != ink.g || lit[topIndex].b != ink.b,
+                 "the live NPC edge is still unshaded flat palette ink");
+            int material = (ink.r << 16) | (ink.g << 8) | ink.b;
+            int roomY = WalkState.FloorRow - WalkState.WalkerDrawH;
+            int withoutEdge = SweepLighting.ShadeRgb(material, 195, roomY, 0);
+            int withEdge = SweepLighting.ShadeRgbWithEdge(material, 195, roomY, 0, 0f, -1f);
+            True(RelativeLuminance(new UnityEngine.Color32((byte)(withEdge >> 16), (byte)(withEdge >> 8), (byte)withEdge, 255)) >
+                 RelativeLuminance(new UnityEngine.Color32((byte)(withoutEdge >> 16), (byte)(withoutEdge >> 8), (byte)withoutEdge, 255)),
+                 "the procedural NPC's top edge is not brighter than normal fixed-source shading");
+            return "PASS  procedural NPC top edge at room (195," + roomY + ") steps from #" + withoutEdge.ToString("X6") +
+                   " to #" + withEdge.ToString("X6") + " under the overhead source; fixed-source, one-pixel edge, no halo";
+        }
+
+        private static string EdgeShineFollowsLitSilhouetteEdges()
+        {
+            byte[] alpha = new byte[9];
+            for (int i = 0; i < alpha.Length; i++) alpha[i] = 255;
+            float nx, ny;
+            True(SweepLighting.SilhouetteNormal(alpha, 3, 3, 1, 0, out nx, out ny),
+                 "the top-middle opaque pixel was not identified as a silhouette edge");
+            True(Math.Abs(nx) < 0.001f && ny < -0.99f,
+                 "the top-edge outward normal is " + nx.ToString("0.00") + "," + ny.ToString("0.00") + " instead of up");
+            True(!SweepLighting.SilhouetteNormal(alpha, 3, 3, 1, 1, out nx, out ny),
+                 "an interior opaque pixel was incorrectly classified as an edge");
+
+            float topR, topG, topB, backR, backG, backB, sideR, sideG, sideB;
+            SweepLighting.EdgeIrradianceAt(195, 400, 0f, -1f, 0, out topR, out topG, out topB);
+            SweepLighting.EdgeIrradianceAt(195, 400, 0f, 1f, 0, out backR, out backG, out backB);
+            SweepLighting.EdgeIrradianceAt(195, 400, 1f, 0f, 0, out sideR, out sideG, out sideB);
+            True(topR + topG + topB > 0f,
+                 "the ceiling-facing silhouette receives no edge response from the overhead emitter");
+            True(backR == 0f && backG == 0f && backB == 0f,
+                 "the back-facing edge receives light from the ceiling emitter");
+            True(topR + topG + topB > sideR + sideG + sideB && sideR + sideG + sideB > 0f,
+                 "the overhead-facing edge is not strongest, or the two off-axis emitters do not light the lateral edge proportionally");
+
+            int baseRgb = SweepLighting.ShadeRgb(0x1D2B70, 195, 400, 0);
+            int edgeRgb = SweepLighting.ShadeRgbWithEdge(0x1D2B70, 195, 400, 0, 0f, -1f);
+            True(edgeRgb != baseRgb,
+                 "a source-facing edge pixel does not visibly step brighter than the same normally lit material");
+            True(SweepLighting.EdgeStrength > 0.4f && SweepLighting.EdgeStrength < 0.8f,
+                 "the edge response is outside the restrained 0.4..0.8 direct-light range");
+            return "PASS  a 1px alpha-silhouette edge lights only when its outward normal faces a fixed emitter; interior/back-facing pixels receive no rim";
         }
 
         private static string TheFixedSourcesAddColourAndCastResidualShadows()

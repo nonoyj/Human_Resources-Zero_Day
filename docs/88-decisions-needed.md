@@ -103,9 +103,7 @@ Default: **2-3 people per floor**, talked to by **tapping them** (the same hotsp
 each, each usable **once per night**. -> *Confirm.*
 
 **Q15. How many floors, and how does the elevator work?**
-Default: **3 floors** (desk / corridor / lift, which is what the art already is), and the elevator **replaces
-paging**: you choose the floor, and you can leave a floor unfinished. Time in the building is unlimited
-unless you want a limit. -> *Do you want a time limit on the walk?*
+Historical default: **3 floors** (desk / corridor / lift), with the elevator replacing paging and no walk timer. **Later A08 source now defines a corruption-driven prefix of up to 5 floors** (desk, corridor, database, server, lift); that implementation diverges from this old default. The current user request is to make the other floors actually visible/accessible, not to silently change the count again. Preserve the 2/4/5 source rule while validating runtime traversal unless the user later revises the scope.
 
 **Q16. How bad does the building get?**
 Default: **loitering AIs = one per two synthetics hired** (0, 1, 2, 3 at the end of a bad run), and they

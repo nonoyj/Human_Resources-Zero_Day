@@ -24,6 +24,11 @@ namespace HRZeroDay.Game.Interaction
 {
     public static class SweepPeople
     {
+        // Reused frame scratch: Repaint may run every rendered frame, so per-call full-page buffers would
+        // create avoidable mobile GC pressure. The walk view and its tests paint serially on the main thread.
+        private static Color32[] _litLayer;
+        private static byte[] _litAlpha;
+
         /// <summary>
         /// Draws the roster-owned people on the floor, in room coordinates MINUS the camera, onto the page raster.
         /// Structural anchors (desk, exit, stairs, lift) are already drawn in the background and are not repeated.
@@ -52,6 +57,53 @@ namespace HRZeroDay.Game.Interaction
                 drawn++;
             }
             return drawn;
+        }
+
+        /// <summary>
+        /// Draw roster figures into a temporary alpha layer, then apply the same fixed-source light field and
+        /// one-pixel source-facing silhouette response used by the animated walker. World coordinates are restored
+        /// from the camera offsets, so the highlight is anchored to room emitters, never to the moving view/player.
+        /// </summary>
+        public static int DrawLit(Color32[] buf, int w, int h, WalkFloor floor, int camX, int camY,
+                                  Color32 ink, Color32 dim, Color32 warm, Color32 cold)
+        {
+            if (buf == null || floor == null || w <= 0 || h <= 0 || buf.Length < w * h) return 0;
+            int length = w * h;
+            if (_litLayer == null || _litLayer.Length < length) _litLayer = new Color32[length];
+            if (_litAlpha == null || _litAlpha.Length < length) _litAlpha = new byte[length];
+            Array.Clear(_litLayer, 0, length);
+            Array.Clear(_litAlpha, 0, length);
+            var layer = _litLayer;
+            var alpha = _litAlpha;
+            int drawn = Draw(layer, w, h, floor, camX, camY, ink, dim, warm, cold);
+            if (drawn == 0) return 0;
+            for (int i = 0; i < length; i++) alpha[i] = layer[i].a;
+            for (int y = 0; y < h; y++)
+            {
+                int row = y * w;
+                int roomY = y + camY;
+                for (int x = 0; x < w; x++)
+                {
+                    int index = row + x;
+                    Color32 c = layer[index];
+                    if (c.a == 0) continue;
+                    float nx, ny;
+                    if (!Core.Rules.SweepLighting.SilhouetteNormal(alpha, w, h, x, y, out nx, out ny))
+                        layer[index] = Shade(c, x + camX, roomY, 0f, 0f);
+                    else
+                        layer[index] = Shade(c, x + camX, roomY, nx, ny);
+                }
+            }
+            for (int i = 0; i < length; i++)
+                if (layer[i].a != 0) buf[i] = layer[i];
+            return drawn;
+        }
+
+        private static Color32 Shade(Color32 c, int roomX, int roomY, float nx, float ny)
+        {
+            int packed = (c.r << 16) | (c.g << 8) | c.b;
+            int shaded = Core.Rules.SweepLighting.ShadeRgbWithEdge(packed, roomX, roomY, 0, nx, ny);
+            return new Color32((byte)(shaded >> 16), (byte)(shaded >> 8), (byte)shaded, c.a);
         }
 
         /// <summary>

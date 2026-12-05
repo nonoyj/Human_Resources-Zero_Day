@@ -597,7 +597,7 @@ namespace HRZeroDay.Game.Interaction
             // caption band, at the room's own floor row, through the camera's window.
             if (_place != null && _place.Here != null)
             {
-                SweepPeople.Draw(buf, W, H, _place.Here, camX, camY,
+                SweepPeople.DrawLit(buf, W, H, _place.Here, camX, camY,
                                  Colour("suit_3", new Color32(54, 87, 143, 255)),
                                  Colour("suit_1", new Color32(25, 24, 74, 255)),
                                  Colour("warn", new Color32(255, 209, 102, 255)),
@@ -681,7 +681,13 @@ namespace HRZeroDay.Game.Interaction
                 int x0 = Mathf.RoundToInt(source.rect.x), y0 = Mathf.RoundToInt(source.rect.y);
                 var sourcePixels = texture.GetPixels32();
                 var output = new Color32[w * h];
+                var alphaMask = new byte[w * h]; // top-down sprite-local mask for true silhouette pixels
                 float scale = Core.Rules.WalkState.WalkerScale;
+                for (int yTop = 0; yTop < h; yTop++)
+                {
+                    int sourceRow = (y0 + h - 1 - yTop) * texture.width + x0;
+                    for (int x = 0; x < w; x++) alphaMask[yTop * w + x] = sourcePixels[sourceRow + x].a;
+                }
                 for (int yTop = 0; yTop < h; yTop++)
                 {
                     int sourceRow = (y0 + h - 1 - yTop) * texture.width + x0;
@@ -693,7 +699,12 @@ namespace HRZeroDay.Game.Interaction
                         if (c.a == 0) { output[outputRow + x] = c; continue; }
                         int roomX = worldX + Mathf.RoundToInt((x - w * 0.5f) * scale * face);
                         int rgb = (c.r << 16) | (c.g << 8) | c.b;
-                        int shaded = Core.Rules.SweepLighting.ShadeRgb(rgb, roomX, roomY, 0);
+                        float nx, ny;
+                        int shaded;
+                        if (Core.Rules.SweepLighting.SilhouetteNormal(alphaMask, w, h, x, yTop, out nx, out ny))
+                            shaded = Core.Rules.SweepLighting.ShadeRgbWithEdge(rgb, roomX, roomY, 0, nx * face, ny);
+                        else
+                            shaded = Core.Rules.SweepLighting.ShadeRgb(rgb, roomX, roomY, 0);
                         output[outputRow + x] = new Color32((byte)(shaded >> 16), (byte)(shaded >> 8), (byte)shaded, c.a);
                     }
                 }

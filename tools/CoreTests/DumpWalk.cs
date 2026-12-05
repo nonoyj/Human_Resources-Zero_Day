@@ -96,7 +96,7 @@ internal static class DumpWalk
                                    new Color32(169, 199, 228, 255), new Color32(255, 209, 102, 255));
 
         // ---- the people layer contains only roster members; architecture lives in the side-view room art
-        int drawn = SweepPeople.Draw(room, W, H, walk.Here, camX,
+        int drawn = SweepPeople.DrawLit(room, W, H, walk.Here, camX, camY,
                                      new Color32(54, 87, 143, 255), new Color32(25, 24, 74, 255),
                                      new Color32(255, 209, 102, 255), new Color32(43, 58, 77, 255));
 
@@ -140,6 +140,8 @@ internal static class DumpWalk
         int renderH = Math.Max(1, (int)Math.Round(WalkState.WalkerH * walkerScale / 100.0 * 1.035));
         int playerLeft = walk.ScreenX - renderW / 2;
         int playerTop = walk.ScreenFeetRow - renderH;
+        var alphaMask = new byte[player.w * player.h];
+        for (int i = 0; i < alphaMask.Length; i++) alphaMask[i] = player.px[i].a;
         for (int sy = 0; sy < renderH; sy++)
             for (int sx = 0; sx < renderW; sx++)
             {
@@ -150,7 +152,11 @@ internal static class DumpWalk
                 if (c.a == 0) continue;
                 int wx = walk.X + (int)Math.Round((px - player.w * 0.5) * WalkState.WalkerScale * (int)walk.Face);
                 int wy = walk.FeetRow - (int)Math.Round((player.h - py) * WalkState.WalkerScale);
-                int rgb = SweepLighting.ShadeRgb((c.r << 16) | (c.g << 8) | c.b, wx, wy, 0);
+                int packed = (c.r << 16) | (c.g << 8) | c.b;
+                float nx, ny;
+                int rgb = SweepLighting.SilhouetteNormal(alphaMask, player.w, player.h, px, py, out nx, out ny)
+                    ? SweepLighting.ShadeRgbWithEdge(packed, wx, wy, 0, nx * (int)walk.Face, ny)
+                    : SweepLighting.ShadeRgb(packed, wx, wy, 0);
                 page[dy * W + dx] = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, c.a);
             }
 

@@ -12,7 +12,12 @@ EVERY instructions I have given to you all this time."*
 
 Newest first. Each line is quoted, not paraphrased, so it cannot drift.
 
-## Current (P4 v130.182 apply stopped; HANDOVER fresh-install defect)
+## Current (A40 directed edge-shine correction; P3 walk in progress)
+
+- The player clarified: **"The player-centered glow is incorrect, what I meant was that we should have this glow/shine on the edge of character or objects to make it look like light is hitting them properly, kindly do deep research about it if confused. Proceed. Check must read files."** Do not implement a player-following glow/halo. Implement researched, light-direction-aware edge highlights on silhouette/object bevels, tied to the fixed room emitters. Keep the research and evidence boundary in `orders/06-art-and-light-research.md`; update A08/A40/A42 tracking rows. v130.186 extends the CPU pass to procedural NPCs as well as the animated walker; the offline preview and source tests are not Unity runtime proof.
+- v130.184 user-side handover: apply was to the separate Downloads test copy; build and C# tests passed; `check_menu_copy` was UNCHECKED. Existing `C:\Users\User\HR-ZeroDay` remains untouched. User will check all sounds only after sound implementation in the main game is complete with animations; do not use this edge-light round as an audio check.
+
+## Previous current (P4 v130.182 apply stopped; HANDOVER fresh-install defect)
 
 - **CRITICAL: instructions and commands belong in the visible response.** The player said: "ALWAYS. PUT. THE. INSTRUCTIONS. IN. YOUR. RESPONSE. RATHER. THAN. IN. A. TEXT. FILE..." Never make a text attachment the only place containing action instructions, an exact command, or the output requested. Put them inline; files are supplementary only.
 - **The user's v130.182 apply attempt failed; never rerun that bundle.** The user's read-only diagnostic confirmed the fresh target is absent and `git -C Downloads rev-parse --show-toplevel` resolves to `C:/Users/User`, proving Git upward discovery from the Downloads child. HANDOVER invokes `Apply-Bundle.ps1 -Reinstall`; the old script ran reset/clean before proving the target owned a `.git`. The v130.183 test candidate now only resets/cleans when the normalized Git root exactly equals the working-copy root. `tools/check_apply_fresh_install.py` executed the real apply in a temp nested-parent-repo fixture and passed both fresh install and existing-repo cases. The user-side v130.183 apply and Unity audio check remain pending; runtime audio is unverified.

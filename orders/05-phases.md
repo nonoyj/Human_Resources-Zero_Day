@@ -12,8 +12,8 @@ rows (which I did on 2026-12-02) is a defect, and the player caught it.
 |---|---|---|---|
 | P1 | **Vertical slice** -- desk, applicant, CRT, letter, stamp, day summary | `[######....]` 6/10 | playable end to end; the letter is legible at 2x (v130.27), is **painted by the HUD** (v130.29, BUG-111) and **turns and closes by touch** (v130.29, BUG-114) |
 | P2 | **The loops** -- 5-day run, scoring, reasons, trust, corruption | `[#########.]` 9/10 | arc + 3 endings tested (v101); reason list still short |
-| P3 | **The after-hours sweep** -- walk, traces, pages, key strip | `[##########]` 10/10 | original spec steps done v97; **A40 runtime retest reopened** after v130.76 grounding/action report. v130.179 source added the mandatory hallway/lobby + lift route, target cues, windows/shadows/audio and reviewed 48x72 walker proportions. v130.180 shortens the desk route, fixes dialogue contrast, uses glow-only contextual prompts, caps corridor NPC count, darkens the NPC ramp, and adds a feet-anchored idle breath. CoreTests, CompileCheck and targeted art/source gates pass; offline painter renders exist. v130.180 Unity Play smoke captures are reviewed (desk/hall cues, corridor dialogue, lift, Console at zero warning/error counters); user reports the full idle breath cycle with planted feet, while stills do not prove motion; timed run waived. Follow-up v130.181 source removes repetitive repaint info logging and adds a regression gate; CoreTests, CompileCheck, Art Pipeline, and source/docs gates pass locally using cached SDK 8.0.428. v130.181 user-side HANDOVER proves manifest-exact apply at a0dfd27, clean tree, successful .NET build and ALL TESTS PASSED; user-side check_menu_copy remains UNCHECKED. user replied "I confirm everything" to the requested Unity retest, so P3 runtime retest is closed as user-reported (no screenshot/clip attached); timed run remains waived. The user-side `check_menu_copy` remains `UNCHECKED`; the separate agent-side check passed against committed references. The user selected `main` on `https://github.com/nonoyj/Human_Resources-Zero_Day.git` and pushed exact commit `a0dfd2720e5eb6f5d8b2ee14c3a77f24ca69c232` non-forced; the user transcript and independent `git ls-remote` verify the branch tip. P3 push is complete. Their 461 local Unity metadata/asset status entries were left unstaged and excluded; the divergent remote `front-end` branch was not changed. See `proof/A51-v130.181-push-confirmation.md`. |
-| P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; BUG-261 movement-gated backward footstep still needs Unity audio verification; DISPATCH clips are user-approved and the source/publish gates pass; candidate awaits separate test-copy apply and Unity runtime check |
+| P3 | **The after-hours sweep** -- walk, traces, floors, roaming AI | `[########..]` 8/10 | The original 10 receipt steps were completed, but the expanded A08/A40 place-and-investigation requirements reopen P3. Source defines 2/4/5 floors by corruption and fixed roster anchors; this does not establish the user's full-floor Unity experience. Current reported gaps: literal framed windows instead of window silhouettes; v130.186 adds source-facing 1px edge shine to the walker and procedural NPCs plus sparse object-bevel glints; they still need Unity review (the requested effect is not a player halo; the old `PlayerLight` remains legacy-only); no roaming AI; no next-shift identification events. v130.184 HANDOVER applied to the separate Downloads test copy and passed build/C# tests, but `check_menu_copy` was UNCHECKED and no new Unity walk proof was supplied. |
+| P4 | **Save, resume, audio, endings, intro** | `[########..]` 8/10 | save/resume/endings/room/7 cues; BUG-261 movement-gated backward footstep and DISPATCH playback remain Unity-unverified. v130.184 was applied to the separate Downloads test copy with build/C# tests passing; `check_menu_copy` was UNCHECKED. User plans to check all sounds only after implementation in the main game and animations are complete. |
 | P5 | **Replenish** -- art sweep, look, animation feel | `[########..]` 8/10 | **COMPLETE v119.7** (8 of its 8; the two cells are the two steps it never had -- see the step list below, which did not exist until v130.60) |
 | P6 | **Ship** -- Android build, QA matrix, store assets | `[##........]` 2/8 | started v119.6 |
 | P7 | **The contain loop** -- the third verdict, the shrinking pool, the evasion ramp | `[#####.....]` 5/7 | **built v130.16**, `docs/20`; **the desk it lives on was blocked by BUG-107 until v130.26** |
@@ -86,20 +86,20 @@ round (art sweep, look, animation feel), so the claim can be counted from now on
 7. [x] the HUD standard: one control row, one exit, labels that fit (`orders/10`)
 8. [x] the look approved by the player, v119.7
 
-## P3 -- steps, written down for the first time (v130.60)
+## P3 -- current steps (reopened for expanded A08/A40)
 
-Closed in v97 and never countable since. Ten, from that round:
+The original ten receipt checks were completed in v97, but two of those slots are reopened for the user's expanded acceptance. The historical receipt remains recorded in `docs/92`; the current ten-cell board is:
 
 1. [x] the walk as its own band under the desk, not a screen swap
-2. [x] one page per floor that has something on it, in walking order
-3. [x] desk -> corridor -> lift, ending where the damage is
-4. [x] one trace per synthetic hired, escalating in severity
-5. [x] the trace names the person the player actually passed
-6. [x] a clean day is one quiet page, never an empty one
-7. [x] every trace printed on a page, every page within 21 rows of 64 columns
-8. [x] the key strip pages forward and clocks out at the lift
-9. [x] the caption band, the prompt and the key strip stack without overlapping
-10. [x] the day summary gets a receipt only when there is something to account for
+2. [x] floors follow a corruption-driven building prefix in walking order
+3. [x] desk -> corridor -> lift route and contextual interactions exist in source
+4. [x] traces and permission requests are generated from run state
+5. [x] traces can name roster members and authored database/server records
+6. [x] clean/low-damage runs remain bounded and do not invent incidents
+7. [x] floor art, walk rules and rendering have offline tests/gates
+8. [x] the original page/HUD receipt layout is gated and historically reviewed
+9. [ ] **Visible walk completion:** Unity evidence that available corruption-scaled floors can actually be traversed; replace literal framed window openings with window silhouettes; verify source-facing 1px character-edge shine and sparse object-bevel glints (not a player halo). Source/offline tests alone do not close this bar.
+10. [ ] **Infiltration and identity:** AI presence/roaming scales with actual infiltration, and a next-shift investigation event lets the player identify the previously hidden AI. Must be playable and reviewed, not merely rule-tested.
 
 ## P4 -- steps, written down for the first time (v130.60)
 
@@ -113,8 +113,8 @@ Closed in v97 and never countable since. Ten, from that round:
 6. [x] the five-beat intro card, 15.5 s, skippable
 7. [x] resume lands on the same applicant with the same counters
 8. [x] a save refuses a newer version
-9. [ ] the **spoken** intro takeover: five authored DISPATCH WAVs and playback wiring are user-approved; source, compile, and publish gates pass. Apply only to the separate test copy and verify Unity runtime playback when available
-10. [ ] audio hooks on the letter, the stamp and the walk (P1 step 8 -- the same item, counted twice on purpose: code cues letter/stamp and lateral walk movement; BUG-261 adds a movement-gated backward step cue. CoreTests/CompileCheck pass; v130.182 fresh-copy apply failed in HANDOVER's `-Reinstall` path (BUG-262); v130.183 now guards reset/clean to the exact repo root and has an integration regression, the v130.183 test candidate awaits user-side apply and Unity audio check. Never rerun v130.182.)
+9. [ ] the **spoken** intro takeover: five authored DISPATCH WAVs and playback wiring are user-approved; source, compile, and publish gates pass. v130.184 was applied to the separate Downloads test copy and build/C# tests passed; Unity playback remains unverified. Do not treat source tests as the user's final sound check.
+10. [ ] audio hooks on the letter, the stamp and the walk (P1 step 8 -- the same item, counted twice on purpose: code cues letter/stamp and lateral walk movement; BUG-261 adds a movement-gated backward step cue. Source/CoreTests/CompileCheck pass; v130.184 test-copy apply was reported successful. User will check all sounds after they're implemented in the main game and animations are complete. Never rerun v130.182.)
 
 ## P2 -- steps, written down for the first time (v130.60)
 

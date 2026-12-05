@@ -6,7 +6,7 @@ prices it in **rounds** (one round = one build + five gates + a bundle, roughly 
 order. It supersedes nothing: `docs/86-whats-owed.md` is still the full backlog; this is the new work folded
 into it.
 
-**No work has started.** This is the plan you asked for before later.
+**Historical plan, not current implementation truth.** Walk work has since started; the audit below is updated against current source. The original phase estimates are planning history, not evidence of completion.
 
 ---
 
@@ -22,9 +22,9 @@ into it.
 | B1 | **Provided questions per applicant** | Nothing. The player inspects artifacts; there is no way to *ask* anything. | **New mechanic** + content |
 | B2 | **Verification choices that give hints** | Nothing. Artifacts reveal tells passively. | **New mechanic** + content |
 | B3 | **Player notes per applicant (what matched, what did not)** | Nothing. `EvidenceNote` records a finding for the debrief, but there is no per-applicant notes page that persists across the interview. | **New UI** on existing data |
-| C1 | **Company members at the sides during the walk, conversable, to check if AI (hint, not evidence)** | Nothing. The walk is three pages of traces with no people. | **New system** + art + writing |
-| C2 | **AIs act weird, names hidden, investigate next clock-in via day events** | Nothing. No NPCs, and the day-event/email screen does not exist yet (8 emails are written as JSON, never shown). | **New narrative system** -- depends on the email/inbox screen |
-| C3 | **Elevators for routine walks; AIs loiter on lower floors by how far they got in** | Partly cheaper than it looks: the walk **already** has `lift` and `corridor` floors and art (`sweep_lift_480x270.png`, `sweep_corridor_480x270.png`), and traces already carry `Floor` and `CauseArchetype`. What is missing is a *place*: navigation, loitering NPCs, and an investigation verb. | **New system** -- the biggest item in this list |
+| C1 | **Company members at the sides during the walk, conversable, to check if AI (hint, not evidence)** | Partly built: `WalkState.BuildAnchors` places named roster members and `SweepPeople` draws them; talk/watch interaction exists. They are fixed anchors, not roaming actors, and current Unity visibility is not established by this audit. | **Extend** with movement/roaming behavior and runtime review |
+| C2 | **AIs act weird, names hidden, investigate next clock-in via day events** | Not implemented: no walk-to-next-shift identity carryover/investigation event was found. Existing request traces are not identity investigations. | **New narrative/mechanic system** -- define clues, preserve hidden identity, resolve next shift |
+| C3 | **Elevators for routine walks; AIs loiter on lower floors by how far they got in** | Partly built: corruption selects a 2/4/5-floor prefix, and side-view room art plus lift/stairs anchors exist. The implementation audit found static roster placement, not corruption-scaled roaming AI; Unity traversal across upper floors is unverified. | **Extend** with infiltration-scaled AI placement/roaming and Unity traversal evidence |
 | D1 | **Day-summary animation of what happened to the company + narration, with logic for different results** | The day summary exists as **text on the HUD**. There is no animation, no narration, and no "what happened to the company afterwards" model. | **New**: rules + art + voice |
 
 ## 2. The hard problem nobody has spotted yet: the spoken intro does not fit its own budget
