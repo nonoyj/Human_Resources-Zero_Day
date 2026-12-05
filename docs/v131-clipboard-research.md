@@ -1,6 +1,6 @@
 # Clipboard UX research and v132 implementation decisions
 
-**Scope:** v131 original-project handover follow-up for the application/ID clipboard, implemented as v132 in the original Unity project. A19 ending-outcome mapping is out of scope. v131 is the latest user-reported apply; v132 source is not yet bundled/applied.
+**Scope:** v131 original-project handover follow-up for the application/ID clipboard, implemented as v132 in the original Unity project. A19 ending-outcome mapping is out of scope. v131 is the latest user-reported apply; v132 bundle has been built and verified; it is not yet user-applied.
 
 ## Research reviewed
 
@@ -15,7 +15,7 @@
 - Show the existing application/ID values with the applicant portrait, using current pixel-art palette/font/layout rules. Do not introduce a biometric matching model, new scoring, costs, validation budget, proof, or decision effects.
 - The photo is divided into four broad quadrants. A tap inspects that region; arrow keys change the selected region and Enter repeats inspection. The response is an authored observation of visible art, never a match/mismatch, defect, AI, or identity verdict.
 - Keep `ApplicantViewData` player-safe. Do not expose generated truth or tell lists to the clipboard. `ClipboardObservationRules` supplies region copy without proof or decision semantics.
-- v132 source checks: `dotnet run --project tools/CoreTests` passes, including the observation wording/contract, page controls, region geometry and lowering reveal strip. `dotnet build tools/UnityStubs/CompileCheckPlayer.csproj` passes. This is source-level verification, not Unity Play/runtime verification. No v132 bundle/apply is complete yet; `check_menu_copy` remains **UNCHECKED** on the user side.
+- v132 source checks: `dotnet run --project tools/CoreTests` passes, including the observation wording/contract, page controls, region geometry and lowering reveal strip. `dotnet build tools/UnityStubs/CompileCheckPlayer.csproj` passes. This is source-level verification, not Unity Play/runtime verification. The v132 bundle shape/publish-manifest/fresh-install/read-only HANDOVER checks pass; user apply and Unity runtime review remain pending. User-side `check_menu_copy` remains **UNCHECKED**.
 
 ## Sources
 

@@ -65,7 +65,7 @@ lost again:
 3. [x] read-out, letter, stamp, day summary
 4. [x] after-hours walk on its own band
 5. [x] walk page placement (v97)
-6. [ ] stamp + reason loop teaches (v130.203 applied and user-reviewed; later judgement pending; `check_menu_copy` remains UNCHECKED). A21 v132 clipboard source is implemented/gated but not bundled, applied, or runtime-reviewed.
+6. [ ] stamp + reason loop teaches (v130.203 applied and user-reviewed; later judgement pending; `check_menu_copy` remains UNCHECKED). A21 v132 clipboard source is implemented/gated and bundled with source gates passing, but not user-applied or runtime-reviewed.
 7. [x] 5-day run with an ending (v101)
 8. [ ] audio hooks
 9. [ ] Android build
