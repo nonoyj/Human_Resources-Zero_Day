@@ -1,5 +1,7 @@
 # CURRENT ROUND OVERRIDE -- READ BEFORE THE HISTORICAL NOTES
 
+**Latest standing user correction -- every response:** upload the official ZIP and round report/research notes to the approved Google Drive delivery folder, verify them, then remove only local duplicate delivery artifacts. Preserve the active source project, `.git`, actual edits, uploads and unrelated proof. The visible response must provide the Drive link/identity/hash and explicitly distinguish a real ZIP + exact PowerShell command from direction-only. Do not claim upload or delete the only copy if a gate or verification is blocked. The exact user request and enforcement steps are on the first page of `04-IMPORTANT-MEMORY.md`, `CHECKLIST.md`, and `02-report-format.md`.
+
 **The user's latest direction supersedes the older one-time TEST-ONLY wording:** deliver A16 into the original Unity repository, `C:\Users\User\HR-ZeroDay` (project `unity\`); do not create/use a separate test project and do not call the integration a one-time test candidate. This does not itself mean release approval. Keep the apply preflight read-only first, then apply only after the player reviews it.
 
 **Drive-first hygiene:** once a round artifact/report is complete, upload it to the HR-ZeroDay Drive `bundles/` or `living-docs/` folder, verify the upload (name, size, and SHA-256 where available), then remove the finished duplicate from the workspace. Do not delete the source repo, `.git`, user uploads, or unrelated proof.

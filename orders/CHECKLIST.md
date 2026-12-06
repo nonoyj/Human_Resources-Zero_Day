@@ -15,9 +15,13 @@ Tick each line. If one cannot be ticked, the reply is not ready.
       It is the player's own list of what he asked for; four of its rows went missing from a handover once.
       `python tools/check_asks.py` must print PASS before the reply.
 - [ ] The workspace is clean: no stale bundles, no scratch PNGs, no tool caches.
-- [ ] **THE HYGIENE ORDER HOLDS (2026-12-02):** at the end of THIS round, the round's deliverables are on the
-      Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw` and every superseded zip / old read-me / old gate log /
-      scratch crop / one-off probe is deleted from the workspace. One round's worth of files lives here, no more.
+- [ ] **DRIVE-FIRST DELIVERY, EVERY RESPONSE (user's latest correction):** upload the official versioned ZIP and
+      round report/research notes to Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`; verify the exact parent,
+      name, size and available hashes/bytes; only then remove local duplicate delivery artifacts. Never delete the
+      active source repo, `.git`, actual source edits, user uploads or unrelated proof. State Drive link, filename,
+      size, SHA-256, deleted duplicate paths, and ZIP/PowerShell-versus-direction-only status in the reply. If a
+      bundle/upload/verification cannot be completed, say so and preserve the only copy. This requirement applies
+      to EVERY response with deliverables, not just the last response of a round.
 
 ## B. While working
 - [ ] Did I look for an existing generator before writing anything new? (`make_menu_room`, `make_desk_room`,

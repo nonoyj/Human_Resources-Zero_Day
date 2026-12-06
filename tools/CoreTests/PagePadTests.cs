@@ -39,6 +39,7 @@ namespace HRZeroDay.Tests
         {
             yield return ThePointerIsReadBeforeTheKeys();
             yield return EveryPagePadAnswersWhileItsPageIsUp();
+            yield return NavigationGeometryAndOwnershipStayShared();
             yield return NoPageTurnsWithOnlyTheKeyboard();
             yield return TheDumpNamesItsOwnBuild();
         }
@@ -172,6 +173,63 @@ namespace HRZeroDay.Tests
 
             return "PASS  " + padsChecked + " page controls across " + pages + " sheets answer at their own " +
                    "centre while their page is up, through the router's own press path at the player's window";
+        }
+
+        /// <summary>
+        /// RESEARCH-LED CONTRACT: all three page owners keep the established, visible CLOSE / PREV / NEXT row,
+        /// identical turn targets and 4 px spacing. Only the CLOSE label and page owner differ. Geometry is not
+        /// enlarged or moved in this batch because target bounds are explicitly protected; device-scale adequacy
+        /// still requires Unity/device evidence rather than a canvas-pixel claim.
+        /// </summary>
+        private static string NavigationGeometryAndOwnershipStayShared()
+        {
+            var cases = new[]
+            {
+                new {
+                    Model = new HudModel { LetterOpen = true, LetterAvailable = true, LetterPageIndex = 1, LetterPageCount = 3 },
+                    Close = HudId.Letter, Prev = HudId.PrevPage, Next = HudId.NextPage, CloseLabel = "CLOSE FILE"
+                },
+                new {
+                    Model = new HudModel { HelpVisible = true, HelpPageIndex = 1, HelpPageCount = HelpCopy.PageCount },
+                    Close = HudId.HelpPage, Prev = HudId.HelpPrev, Next = HudId.HelpNext, CloseLabel = "CLOSE"
+                },
+                new {
+                    Model = new HudModel { InboxOpen = true, InboxDay = new InboxDay() },
+                    Close = HudId.InboxClose, Prev = HudId.InboxPrev, Next = HudId.InboxNext, CloseLabel = "CLOSE"
+                }
+            };
+
+            int expectedNextX = HudRules.ControlRow.Right - HudRules.TurnW;
+            int expectedPrevX = expectedNextX - HudRules.ControlRow.Gap - HudRules.TurnW;
+            int checkedControls = 0;
+            foreach (var c in cases)
+            {
+                var objects = HudRules.Objects(c.Model);
+                var close = Find(objects, c.Close);
+                var prev = Find(objects, c.Prev);
+                var next = Find(objects, c.Next);
+                True(close != null && prev != null && next != null,
+                     c.Close + ": this page owner does not provide all three owned controls");
+                True(close.Clickable, c.Close + ": Close must remain the active exit for its owning page");
+                True(close.Label == c.CloseLabel && prev.Label == "PREV" && next.Label == "NEXT",
+                     c.Close + ": established control labels changed");
+                True(close.X == expectedPrevX - HudRules.ControlRow.Gap - HudRules.ControlRow.BandFor(c.CloseLabel) &&
+                     close.Y == HudRules.ControlRow.Y && close.W == HudRules.ControlRow.BandFor(c.CloseLabel) &&
+                     close.H == HudRules.ControlRow.H,
+                     c.Close + ": Close bounds changed from its existing label-fit band");
+                True(prev.X == expectedPrevX && prev.Y == HudRules.ControlRow.Y &&
+                     prev.W == HudRules.TurnW && prev.H == HudRules.TurnH,
+                     c.Prev + ": Prev target bounds changed");
+                True(next.X == expectedNextX && next.Y == HudRules.ControlRow.Y &&
+                     next.W == HudRules.TurnW && next.H == HudRules.TurnH,
+                     c.Next + ": Next target bounds changed");
+                True(close.X + close.W + HudRules.ControlRow.Gap == prev.X &&
+                     prev.X + prev.W + HudRules.ControlRow.Gap == next.X,
+                     c.Close + ": page controls overlap or lose their established 4 px spacing");
+                checkedControls += 3;
+            }
+            return "PASS  " + checkedControls + " Close/Prev/Next controls across Letter, Inbox and Field Manual " +
+                   "retain their owner, labels, shared turn geometry and current target bounds";
         }
 
         /// <summary>

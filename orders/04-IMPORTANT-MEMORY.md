@@ -1,5 +1,13 @@
 # !!! STOP - READ THIS FIRST: REQUIRED DELIVERY RULE FOR EVERY TURN !!!
 
+# !!! NEWEST USER DIRECTION -- EVERY RESPONSE, NO EXCEPTIONS !!!
+
+The user said: **"Firstly, you did not send the workspace files over to our google drive, and remove their existence in this workspace. KINDLY PUT IT IN THE MUST READ FILES TO ENSURE IT HAPPENS IN EVERY RESPONSE"**; **"second, you did not tell me whether you have a zip file or a powershell command you want me to do or you are just updating me"**; and **"Third, you did not follow our response structure. KINDLY CHECK THE MUST READ FILES IN ORDER TO MAINTAIN CONSISTENCY AND EASIER WORK."**
+
+For EVERY reply with round deliverables: (1) place the exact official, versioned full-project ZIP and round status/research note(s) in the approved Google Drive delivery folder; (2) verify Drive metadata against local name, parent and exact byte size, and verify downloaded bytes/hash when the tools allow; (3) only after verification, remove the duplicate ZIP/report artifacts from the workspace. **Never delete the active source repo, `.git`, actual project source changes, user uploads, or unrelated proof.** The complete source travels in the official ZIP; do not scatter-upload tracked source files individually unless the player explicitly asks. In the visible reply, state the Drive link, exact filename, size, SHA-256, what local duplicate(s) were removed, and exactly whether a ZIP/PowerShell apply command is included or this is direction-only. If a valid official bundle cannot be built or upload/verification fails, say so explicitly, do not claim it was sent, and do not delete the only copy.
+
+Every response must begin with the `WHERE WE ARE / WHAT I AM DOING NOW / WHAT YOU DO NEXT` box and then use exactly `What I did / What you did / What to expect / What's next` in that order. `What I did` is the player's instruction list and contains the full, exact PowerShell handover block when a bundle exists. Follow `orders/CHECKLIST.md`, `orders/02-report-format.md`, and this file before replying.
+
 ## NEWEST USER DIRECTION AND HANDOVER (2026-11-25; supersedes one-off TEST-ONLY wording)
 
 The user says: **"Why do we need a one time test candidate, we will immediately integrate it with our original unity file. Since we can still fix problems later on."** Apply future approved A16 source only to the original repo `C:\Users\User\HR-ZeroDay` / Unity project `unity\`; never make a separate test project/copy, and do not describe the integration as a one-time test candidate. This is an integration round, not a claim of release approval. Continue to lead with a read-only `HANDOVER.ps1 -Check` preflight and provide the exact official bundle SHA and PowerShell command.

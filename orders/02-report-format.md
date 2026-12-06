@@ -36,6 +36,12 @@ not a diary of my edits; my edits appear in `What to expect` and in the commit m
 ```
 **= ordered next steps, smallest first.**
 
+## Drive upload and workspace cleanup -- mandatory every response (latest user correction)
+
+The user explicitly corrected the missed delivery: *"you did not send the workspace files over to our google drive, and remove their existence in this workspace. KINDLY PUT IT IN THE MUST READ FILES TO ENSURE IT HAPPENS IN EVERY RESPONSE"* and *"you did not tell me whether you have a zip file or a powershell command you want me to do or you are just updating me"*.
+
+Before every deliverable response, upload the official versioned project ZIP plus the round's report/research notes to the approved Drive folder, verify parent/name/size and hashes/bytes where available, and only then delete local duplicate delivery artifacts. Keep the active source repo, `.git`, actual source edits, user uploads and unrelated proof. The visible report must give the Drive link, exact name, size, SHA-256 and deleted duplicate paths. It must explicitly say whether a ZIP and exact PowerShell command are included, or this is direction-only. If bundling/upload/verification is blocked, be direct and preserve the only copy; do not pretend delivery happened.
+
 ## Required content in every response (user instruction, 2026-11-25)
 
 Always make these items explicit, under the four headings above:

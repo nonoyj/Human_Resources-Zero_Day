@@ -831,12 +831,7 @@ namespace HRZeroDay.Core.Rules
                 // THE WAY OUT IS IN THE CORNER, THE TURNS ARE ON THE ROW -- the same split the letter uses
                 // (v130.31, BUG-124). One page cannot teach the player one habit and the next page another.
                 //   464 - 74 (NEXT) - 4 - 74 (PREV) - 4 - 40 (CLOSE) = 268
-                int wClose = ControlRow.BandFor("CLOSE");
-                int nextX = ControlRow.Right - TurnW;
-                int prevX = nextX - ControlRow.Gap - TurnW;
-                list.Add(Make(HudId.HelpPage, prevX - ControlRow.Gap - wClose, ControlRow.Y, wClose, ControlRow.H, "CLOSE", m));
-                list.Add(Make(HudId.HelpNext, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
-                list.Add(Make(HudId.HelpPrev, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
+                AddPageNavigation(list, m, HudId.HelpPage, HudId.HelpPrev, HudId.HelpNext, "CLOSE");
                 return list;
             }
 
@@ -866,9 +861,6 @@ namespace HRZeroDay.Core.Rules
             if (m.InboxOpen && !m.HelpVisible)
             {
                 bool answered = m.InboxAnswered;
-                int wClose = ControlRow.BandFor("CLOSE");
-                int nextX = ControlRow.Right - TurnW;
-                int prevX = nextX - ControlRow.Gap - TurnW;
                 int padX = InboxPageX + InboxPagePad;
                 string[] verdicts = { "ALLOW", "REFUSE", "REPORT" };
                 HudId[] ids = { HudId.InboxAllow, HudId.InboxRefuse, HudId.InboxReport };
@@ -878,9 +870,7 @@ namespace HRZeroDay.Core.Rules
                     list.Add(VerdictPad(ids[i], padX, verdicts[i], answered, m));
                     padX += w + ControlRow.Gap;
                 }
-                list.Add(Make(HudId.InboxClose, prevX - ControlRow.Gap - wClose, ControlRow.Y, wClose, ControlRow.H, "CLOSE", m));
-                list.Add(Make(HudId.InboxNext, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
-                list.Add(Make(HudId.InboxPrev, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
+                AddPageNavigation(list, m, HudId.InboxClose, HudId.InboxPrev, HudId.InboxNext, "CLOSE");
                 return list;
             }
 
@@ -919,11 +909,7 @@ namespace HRZeroDay.Core.Rules
                 // different jobs: leaving, and reading on.
                 // the group, right-aligned as a whole: CLOSE FILE / PREV / NEXT, read left to right
                 //   464 - 74 (NEXT) - 4 - 74 (PREV) - 4 - 70 (CLOSE FILE) = 238
-                int turnRight = ControlRow.Right;
-                int nextX = turnRight - TurnW;
-                int prevX = nextX - ControlRow.Gap - TurnW;
-                int closeX = prevX - ControlRow.Gap - PageExitW;
-                list.Add(Make(HudId.Letter, closeX, ControlRow.Y, PageExitW, ControlRow.H, "CLOSE FILE", m));
+                AddPageNavigation(list, m, HudId.Letter, HudId.PrevPage, HudId.NextPage, "CLOSE FILE");
                 // ---- THE PAGE TURNS WITH A THUMB (v130.29). The page prints "X DESK   A PREV  D NEXT" and on a
                 // phone two of those three are unreachable words. These two pads sit on the page's bottom edge,
                 // where the printed line is, so the words and the controls are in the same place. PREV is drawn
@@ -932,8 +918,6 @@ namespace HRZeroDay.Core.Rules
                 // the paper's bottom margin. The first draft gave them 34 px each, right-aligned, and the render
                 // showed two small dark chips in a 456 px empty strip -- a target you have to aim at, which is the
                 // complaint this round exists to answer ("it should be highlighted that it is tappable").
-                list.Add(Make(HudId.NextPage, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
-                list.Add(Make(HudId.PrevPage, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
                 // ---- THE DESK'S PADS ARE NOT ON THE PAGE (v130.32, BUG-127).
                 //
                 // APPROVE, REJECT and CONTAIN used to be added HERE, because "a player must be able to stamp
@@ -1042,7 +1026,26 @@ namespace HRZeroDay.Core.Rules
             return text;
         }
 
-        /// <summary>Builds one object and applies its state. States are computed, never stored twice.</summary>
+        /// <summary>
+        /// THE SAME PAGE-NAVIGATION GEOMETRY FOR LETTER, INBOX, AND FIELD MANUAL.
+        /// Keep the three page owners' actions and IDs separate, but derive their shared CLOSE / PREV / NEXT
+        /// rectangles from one layout rule. This is a source-level consistency guard: future copy or layout edits
+        /// cannot quietly make one page teach a different location/order. `closeLabel` preserves the letter's
+        /// longer CLOSE FILE wording and its existing 70 px band; the other pages keep CLOSE and its 40 px band.
+        /// The 74 x 26 turn targets, 4 px gaps, y=232, and right edge=464 remain the established bounds.
+        /// </summary>
+        private static void AddPageNavigation(List<HudObject> list, HudModel m,
+                                             HudId closeId, HudId prevId, HudId nextId, string closeLabel)
+        {
+            int closeW = ControlRow.BandFor(closeLabel);
+            int nextX = ControlRow.Right - TurnW;
+            int prevX = nextX - ControlRow.Gap - TurnW;
+            int closeX = prevX - ControlRow.Gap - closeW;
+            list.Add(Make(closeId, closeX, ControlRow.Y, closeW, ControlRow.H, closeLabel, m));
+            list.Add(Make(nextId, nextX, ControlRow.Y, TurnW, TurnH, "NEXT", m));
+            list.Add(Make(prevId, prevX, ControlRow.Y, TurnW, TurnH, "PREV", m));
+        }
+
         /// <summary>
         /// One verdict pad: its own word, its own width, dead once the email has been answered. A separate
         /// helper rather than three copies of the same six arguments, because the three must stay identical in
@@ -1055,6 +1058,7 @@ namespace HRZeroDay.Core.Rules
             return pad;
         }
 
+        /// <summary>Builds one object and applies its state. States are computed, never stored twice.</summary>
         private static HudObject Make(HudId id, int x, int y, int w, int h, string label, HudModel m)
         {
             var o = new HudObject { Id = id, X = x, Y = y, W = w, H = h, Label = label };
