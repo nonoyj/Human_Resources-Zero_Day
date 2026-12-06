@@ -334,16 +334,23 @@ namespace HRZeroDay.Core.Rules
             lines.AddRange(what);
             return lines;
         }
-        // The four desk openables are physical, labeled objects; each tap target follows the full visible prop.
-        // HudRules uses top-left/y-down canvas pixels. desk_layout.json stores the desk slab at canvas rows
-        // 170..213. These four targets sit wholly on that 44 px wood surface and are deliberately staggered
-        // by up to 4 px vertically for a less catalogued, more used desk. Their horizontal clearances are
-        // measured against the actual neighboring props: Letter 8..100, Inbox 110..198, clipboard 208..246,
-        // Alerts 254..332, Help 340..412, lamp 420..476 => gaps 10/10/8/8/8 px and zero overlap.
-        public const int LetterX = 8, LetterY = 176, LetterW = 92, LetterH = 34;
-        public const int InboxX = 110, InboxY = 178, InboxW = 88, InboxH = 34;
-        public const int AlertsX = 254, AlertsY = 174, AlertsW = 78, AlertsH = 34;
-        public const int HelpX = 340, HelpY = 176, HelpW = 72, HelpH = 34;
+        // The four desk openables are physical, labeled objects; each tap target follows its complete silhouette.
+        // The desk slab itself is crowded with authored cup/forms/keyboard/mouse art (desk_layout rows 170..213),
+        // so these controls now live below the 14 px front lip (rows 214..227), on a separate, visually clear
+        // lower strip. Four full-height 74x34 targets sit at y=232 with four-pixel horizontal gaps and margins.
+        // Their added width preserves the full live "INBOX 2/3" label and the bespoke physical silhouettes.
+        // The rail starts at x=160, just beyond the stamp/contain cluster, and ends at x=476. Baked-in art is never edited.
+        // HudRules uses top-left/y-down pixels; positions, hit targets, draw bounds and test fixtures share these
+        // constants. Full-page controls still own their own control row at y=232 when a tab is open.
+        public const int ControlRailX = 160, ControlRailY = 230, ControlRailW = 316, ControlRailH = 38;
+        public const int OpenableY = 232, OpenableW = 74, OpenableH = 34, OpenableGap = 4;
+        public const int LetterX = ControlRailX + 4, LetterY = OpenableY, LetterW = OpenableW, LetterH = OpenableH;
+        public const int InboxX = LetterX + OpenableW + OpenableGap, InboxY = OpenableY,
+                         InboxW = OpenableW, InboxH = OpenableH;
+        public const int AlertsX = InboxX + OpenableW + OpenableGap, AlertsY = OpenableY,
+                         AlertsW = OpenableW, AlertsH = OpenableH;
+        public const int HelpX = AlertsX + OpenableW + OpenableGap, HelpY = OpenableY,
+                        HelpW = OpenableW, HelpH = OpenableH;
         public const int BoardX = 372, BoardY = 6, BoardW = 102, BoardH = 30;
 
         // ---- THE ALERTS PANEL (v130.25). The panel's rect lives HERE, in the rules, for one reason: the CLOSE

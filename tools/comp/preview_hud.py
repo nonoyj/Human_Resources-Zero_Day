@@ -36,8 +36,15 @@ READ = (8, 6)                          # ReadX, ReadY1 (painted text, no plate)
 GREET = (6, 4, 112, 20)                 # v130.19: the greeting chip -- name + role wrapped inside it
 PLATE = (6, 26, 74, 16)                # PlateX, PlateY, PlateW, PlateH
 BOARD = (372, 6, 102, 30)
-ALERTS = (406, 40, 32, 12)
-HELP = (442, 40, 32, 12)
+# The four physical openables now share a 316x38 apron fascia below the authored front lip.
+# These are their actual HudRules hit rectangles, not the former tabletop placements.
+OPENABLES = {
+    'LETTER folder': (164, 232, 74, 34),
+    'INBOX tray': (242, 232, 74, 34),
+    'ALERTS console': (320, 232, 74, 34),
+    'HELP manual': (398, 232, 74, 34),
+}
+CONTROL_RAIL = (160, 230, 316, 38)
 FLAGS = (6, 46, 18, 13, 2)             # x, y0, w, h, gap -- five of them
 STAMP = (240, 74, 24)                  # y, w, h
 APPROVE_X, REJECT_X = 6, 86
@@ -66,13 +73,15 @@ def objects(state='desk'):
     out.append(('GREETING CHIP  name + role, wrapped', GREET[0], GREET[1], GREET[2], GREET[3]))
     out.append(('SHIFT PLATE  day/subject/name', PLATE[0], PLATE[1], PLATE[2], PLATE[3]))
     out.append(('SECURITY BOARD  5 pips + band + score', BOARD[0], BOARD[1], BOARD[2], BOARD[3]))
-    out.append(('ALERTS', ALERTS[0], ALERTS[1], ALERTS[2], ALERTS[3]))
-    out.append(('HELP', HELP[0], HELP[1], HELP[2], HELP[3]))
+    if state == 'desk':
+        x, y, w, h = CONTROL_RAIL
+        out.append(('APRON RAIL', x, y, w, h))
+        for name, (ox, oy, ow, oh) in OPENABLES.items():
+            out.append((name, ox, oy, ow, oh))
     if state == 'letter':
         x, y0, w, h, gap = FLAGS
         for i in range(5):
             out.append(('FLAG %d' % (i + 1), x, y0 + i * (h + gap), w, h))
-    out.append(('LETTER tray', PLATE[0], PLATE[1], PLATE[2], PLATE[3]))
     out.append(('CONTAIN  (dead until evidence)', CONTAIN[0], CONTAIN[1], CONTAIN[2], CONTAIN[3]))
     out.append(('APPROVE', APPROVE_X, STAMP[0], STAMP[1], STAMP[2]))
     out.append(('REJECT', REJECT_X, STAMP[0], STAMP[1], STAMP[2]))

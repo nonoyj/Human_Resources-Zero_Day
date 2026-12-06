@@ -136,6 +136,52 @@ namespace HRZeroDay.Game.Desk
             return painted;
         }
 
+        private static bool HasDeskOpenables(IList<HudObject> objects)
+        {
+            if (objects == null) return false;
+            bool letter = false, inbox = false, alerts = false, help = false;
+            foreach (var o in objects)
+            {
+                if (!IsDeskOpenable(o)) continue;
+                if (o.Id == HudId.Letter) letter = true;
+                else if (o.Id == HudId.Inbox) inbox = true;
+                else if (o.Id == HudId.Alerts) alerts = true;
+                else if (o.Id == HudId.Help) help = true;
+            }
+            return letter && inbox && alerts && help;
+        }
+
+        private static int DrawOpenableRail(Color32[] b, int w, int h, IDictionary<string, Color32> palette)
+        {
+            int x = HudRules.ControlRailX, y = HudRules.ControlRailY;
+            int rw = HudRules.ControlRailW, rh = HudRules.ControlRailH;
+            if (x < 0 || y < 0 || x + rw > w || y + rh > h) return 0;
+            int n = 0;
+            Color32 rim = Key(palette, "wood_1");
+            Color32 face = Key(palette, "wood_2");
+            Color32 dark = Key(palette, "wood_0");
+            Color32 lit = Key(palette, "wood_3");
+            Color32 fastener = Key(palette, "steel_1");
+            n += FillRect(b, w, h, x, y, rw, rh, rim);
+            n += FillRect(b, w, h, x + 1, y + 1, rw - 2, rh - 2, face);
+            n += FillRect(b, w, h, x + 2, y + 2, rw - 4, 1, lit);
+            n += FillRect(b, w, h, x + 2, y + rh - 3, rw - 4, 1, dark);
+            // Three recessed seams align with the gaps between the physical objects.
+            for (int i = 1; i < 4; i++)
+            {
+                int sx = HudRules.LetterX + i * (HudRules.OpenableW + HudRules.OpenableGap) - HudRules.OpenableGap;
+                n += FillRect(b, w, h, sx, y + 2, HudRules.OpenableGap, rh - 4, dark);
+            }
+            // Captive end screws keep the fascia attached to the desk apron, not floating under the slab.
+            foreach (int sx in new[] { x + 2, x + rw - 3 })
+                foreach (int sy in new[] { y + 5, y + rh - 6 })
+                {
+                    n += FillRect(b, w, h, sx, sy, 2, 1, fastener);
+                    n += FillRect(b, w, h, sx + 1, sy, 1, 1, dark);
+                }
+            return n;
+        }
+
         private static bool IsDeskOpenable(HudObject o)
         {
             if (o == null) return false;
@@ -735,6 +781,14 @@ namespace HRZeroDay.Game.Desk
             // offline dump shows exactly the pixels Unity paints.
             if (m.AlertsOpen && m.SecurityPanel != null)
                 painted += AlertsPanel.Draw(buffer, w, h, m.SecurityPanel, palette, glyphs);
+
+            // A narrow recessed fascia makes the relocated openables read as one intentional apron-mounted
+            // bank, rather than four props floating in the dark below the tabletop. It is a new HUD backing, not
+            // a repaint of the baked cup/forms/keyboard/mouse art; it is only present while the desk owns focus.
+            if (!m.LetterOpen && !m.HelpVisible && !m.AlertsOpen && !m.InboxOpen && !m.ClipboardOpen &&
+                !m.IncidentOpen && !m.ShowingWalk && !m.ShowingEnding && !m.ShowingSummary &&
+                !m.ShowingDebrief && HasDeskOpenables(objects))
+                painted += DrawOpenableRail(buffer, w, h, palette);
 
             painted += DrawObjects(buffer, w, h, m, objects, palette, glyphs);
 

@@ -15,6 +15,7 @@ namespace HRZeroDay.Tests
             yield return OpenablePropsAndRemainingCuesPaint();
             yield return FourOpenableShapesAreDistinctPhysicalObjects();
             yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
+            yield return RelocatedOpenablesSitOnTheirOwnApronRail();
             yield return PointerStatesHaveDifferentRasterShapes();
             yield return PassiveReadingsAreNotConvertedIntoPlates();
         }
@@ -172,6 +173,32 @@ namespace HRZeroDay.Tests
                     }
             }
             return "PASS  each openable visibly changes on hover/press, with every state clipped to its own tap bounds";
+        }
+
+        private static string RelocatedOpenablesSitOnTheirOwnApronRail()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var model = new HudModel { LetterAvailable = true, InboxAvailable = true,
+                                      InboxPlateLabel = "INBOX 1/3" };
+            var pixels = new Color32[480 * 270];
+            ObjectPlate.DrawHud(pixels, 480, 270, model, HudRules.Objects(model), palette, glyphs);
+            Color32 rim = ObjectPlate.Key(palette, "wood_1");
+            Color32 seam = ObjectPlate.Key(palette, "wood_0");
+            True(pixels[HudRules.ControlRailY * 480 + HudRules.ControlRailX].Equals(rim),
+                 "the relocated openables have no apron fascia behind them");
+            int gapX = HudRules.LetterX + HudRules.OpenableW;
+            True(pixels[(HudRules.OpenableY + 8) * 480 + gapX].Equals(seam),
+                 "the fascia has no recessed divider aligned to the physical-object gaps");
+            foreach (var o in HudRules.Objects(model))
+            {
+                if (o.Id != HudId.Letter && o.Id != HudId.Inbox && o.Id != HudId.Alerts && o.Id != HudId.Help) continue;
+                True(o.X >= HudRules.ControlRailX && o.Y >= HudRules.ControlRailY &&
+                     o.X + o.W <= HudRules.ControlRailX + HudRules.ControlRailW &&
+                     o.Y + o.H <= HudRules.ControlRailY + HudRules.ControlRailH,
+                     o.Id + " does not sit wholly on its apron rail");
+            }
+            return "PASS  relocated physical openables sit on a recessed apron fascia with aligned dividers and no tabletop-art repaint";
         }
 
         private static string PointerStatesHaveDifferentRasterShapes()

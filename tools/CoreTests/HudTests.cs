@@ -121,14 +121,21 @@ namespace HRZeroDay.Tests
         {
             var model = new HudModel { LetterAvailable = true, InboxAvailable = true,
                                        InboxPlateLabel = "INBOX 2/3" };
-            // desk_layout's wood slab is anchor y=56, height 44 in y-up coordinates: canvas rows 170..213.
-            // Convert that actual authored surface, then allow only the user's four objects to stagger within it.
-            const int woodTop = 270 - (56 + 44), woodBottomExclusive = 270 - 56;
-            True(HudRules.LetterY >= woodTop && HudRules.LetterY + HudRules.LetterH <= woodBottomExclusive &&
-                 HudRules.InboxY >= woodTop && HudRules.InboxY + HudRules.InboxH <= woodBottomExclusive &&
-                 HudRules.AlertsY >= woodTop && HudRules.AlertsY + HudRules.AlertsH <= woodBottomExclusive &&
-                 HudRules.HelpY >= woodTop && HudRules.HelpY + HudRules.HelpH <= woodBottomExclusive,
-                 "a four-object tap target escaped the actual 44 px wood slab after y-up to y-down conversion");
+            // desk_layout: the slab is y-up anchor 56, h=44 => top-down rows 170..213; the front lip is
+            // anchor 42, h=14 => rows 214..227. The interactive bank is intentionally below both, on its own
+            // apron rail, so it cannot paint over the baked-in cup/forms/keyboard/mouse art.
+            const int slabBottomExclusive = 270 - 56;
+            const int lipBottomExclusive = 270 - 42;
+            True(HudRules.ControlRailY >= lipBottomExclusive + 2,
+                 "the controls rail must sit below the authored front lip with a visible separation");
+            True(HudRules.ControlRailX >= 0 && HudRules.ControlRailY >= 0 &&
+                 HudRules.ControlRailX + HudRules.ControlRailW <= HudRules.CanvasW &&
+                 HudRules.ControlRailY + HudRules.ControlRailH <= HudRules.CanvasH,
+                 "the apron rail escaped the canvas");
+            True(HudRules.OpenableY >= slabBottomExclusive &&
+                 HudRules.OpenableY >= HudRules.ControlRailY &&
+                 HudRules.OpenableY + HudRules.OpenableH <= HudRules.ControlRailY + HudRules.ControlRailH,
+                 "openable targets still occupy the prop-filled tabletop or leave their rail");
             var objects = HudRules.Objects(model);
             var expected = new Dictionary<HudId, int[]> {
                 { HudId.Letter, new[] { HudRules.LetterX, HudRules.LetterY, HudRules.LetterW, HudRules.LetterH } },
@@ -159,24 +166,24 @@ namespace HRZeroDay.Tests
             };
             for (int i = 0; i < boxes.Length; i++)
                 for (int j = i + 1; j < boxes.Length; j++)
-                    True(!Overlaps(boxes[i], boxes[j]), "desk openable targets overlap: " + i + " and " + j);
+                    True(!Overlaps(boxes[i], boxes[j]), "apron openable targets overlap: " + i + " and " + j);
+            True(HudRules.LetterX == HudRules.ControlRailX + 4 &&
+                 HudRules.InboxX - (HudRules.LetterX + HudRules.LetterW) == HudRules.OpenableGap &&
+                 HudRules.AlertsX - (HudRules.InboxX + HudRules.InboxW) == HudRules.OpenableGap &&
+                 HudRules.HelpX - (HudRules.AlertsX + HudRules.AlertsW) == HudRules.OpenableGap &&
+                 HudRules.ControlRailX + HudRules.ControlRailW - (HudRules.HelpX + HudRules.HelpW) == 4,
+                 "the four openables lost their measured 4 px rail gaps/end margins");
 
-            // Read from desk_layout.json: the clipboard is anchored at (208,56) with a 38x46 sprite,
-            // and the lamp at (420,55) with a 56x132 sprite. Convert those y-up anchors to top-down bounds.
-            var clipboard = new[] { 208, HudRules.CanvasH - 56 - 46, 38, 46 };
-            var lamp = new[] { 420, HudRules.CanvasH - 55 - 132, 56, 132 };
+            // The rail begins at x=170, beyond the existing left-hand action cluster (REJECT ends at x=160).
+            var approve = new[] { HudRules.ApproveX, HudRules.StampY, HudRules.StampW, HudRules.StampH };
+            var reject = new[] { HudRules.RejectX, HudRules.StampY, HudRules.StampW, HudRules.StampH };
+            var contain = new[] { HudRules.ContainX, HudRules.ContainY, HudRules.ContainW, HudRules.ContainH };
             foreach (var box in boxes)
             {
-                True(!Overlaps(box, clipboard), "desk-openable overlaps clipboard: " + box[0] + "," + box[1]);
-                True(!Overlaps(box, lamp), "desk-openable overlaps lamp: " + box[0] + "," + box[1]);
+                True(!Overlaps(box, approve) && !Overlaps(box, reject) && !Overlaps(box, contain),
+                     "a relocated openable overlaps an existing decision action");
             }
-            True(HudRules.InboxX - (HudRules.LetterX + HudRules.LetterW) == 10 &&
-                 clipboard[0] - (HudRules.InboxX + HudRules.InboxW) == 10 &&
-                 HudRules.AlertsX - (clipboard[0] + clipboard[2]) == 8 &&
-                 HudRules.HelpX - (HudRules.AlertsX + HudRules.AlertsW) == 8 &&
-                 lamp[0] - (HudRules.HelpX + HudRules.HelpW) == 8,
-                 "the physical desk row lost its planned 10/10/8/8/8 px clearances");
-            return "PASS  four openable targets match their props, hit at center, and leave 10/10/8/8/8 px around adjacent objects, clipboard and lamp";
+            return "PASS  four 74x34 openables sit on the clear right apron rail, 4 px apart, below the baked-in tabletop props and clear of APPROVE/REJECT/CONTAIN";
         }
 
         private static bool Overlaps(int[] a, int[] b)

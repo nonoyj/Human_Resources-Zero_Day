@@ -219,6 +219,8 @@ public static class RenderDump
         }
         if (mode == "hudhover") { m.Hovered = HudId.Approve; }
         if (mode == "hudarmed") { m.Hovered = HudId.Approve; m.Pressed = HudId.Approve; m.HeldSeconds = 0.60f; }
+        if (mode == "hudopenhover") { m.Hovered = HudId.Letter; }
+        if (mode == "hudopenpressed") { m.Hovered = HudId.Letter; m.Pressed = HudId.Letter; m.HeldSeconds = 0.60f; }
         if (mode == "huddab") { m.Hovered = HudId.Reject; m.Pressed = HudId.Reject; m.HeldSeconds = 0.12f; }
         if (mode == "hudletter")
         {
