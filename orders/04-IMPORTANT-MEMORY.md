@@ -1,10 +1,10 @@
 # !!! STOP - READ THIS FIRST: REQUIRED DELIVERY RULE FOR EVERY TURN !!!
 
-## CURRENT TASK (2026-11-25): FIX THE v146 VERDICT STALL AND BATCH BOTH VERDICT PATHS
+## CURRENT TASK (v148): CLEAR THE DEBRIEF IMPRESSION + BATCH THE SPECIFIED A19 ENDING LOADER
 
-The user said: **"now that you have identified the fault, I want you to fix it and also produce the next batch so that we can be efficient. Proceed. Check the must read files"**.
+The user reports the Continue/debrief mark remains until a later Continue and disappears with the next applicant, says applicant advance now mostly works, and asks to fix the mark plus include another batch of implementations. Preserve the v147 callback lifecycle fix and do not regress the now-working advance. v148 source clears only the impression when debrief CONTINUE is accepted, retaining the old applicant display/decision lock until normal `NextApplicant()`.
 
-The source diagnosis is that `StampAnimator.Finish()` deactivated its own GameObject before retrieving `_onComplete`; Unity synchronously calls `OnDisable()` on that transition, and `OnDisable()` clears the delegate. Fix callback ordering and add a Unity-equivalent lifecycle regression for both APPROVE and REJECT, routed through `DecisionInputController` to the existing committed/debrief callback. Keep runtime status unverified until tested in the user's original `C:\\Users\\User\\HR-ZeroDay\\unity` project. This paired verdict-path matrix is the next compatible batch; do not introduce a separate control-family redesign or unspecified mechanics.
+The compatible second batch is A19's five already-authored ending documents. Typed Resources loading and visible content are implemented for the three RunOutcome cases current rules actually produce. Do not guess mappings for `ghost_grade` / `burnout`: remaining legacy enum values have no trigger semantics; keep them loadable but dormant pending a defined cause. Research and changes: `docs/v148-followup-research.md`. Original-project runtime evidence is still pending. Do not ask the user to repeat v147 apply/build/C# checks already confirmed; the new v148 artifact requires its own handover. Keep user-side `check_menu_copy` **UNCHECKED**.
 
 Before editing, review the must-read files and authoritative backlog. Follow the official bundle + Drive verification workflow; preserve `check_menu_copy` as **UNCHECKED** unless the user reports otherwise. No separate Unity project/copy and no Android behavior claims from desktop Play.
 

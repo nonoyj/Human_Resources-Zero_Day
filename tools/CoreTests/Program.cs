@@ -68,6 +68,7 @@ internal static class Program
         Run(lines, ref failed, () => IncidentTests.RunAll());
         Run(lines, ref failed, () => NightCardTests.RunAll());
         Run(lines, ref failed, () => IntroTests.RunAll());
+        Run(lines, ref failed, () => EndingContentTests.RunAll());
         Run(lines, ref failed, () => LightingTests.RunAll());
         Run(lines, ref failed, () => AudioTests.RunAll());
         Run(lines, ref failed, () => SecurityTests.RunAll());

@@ -54,6 +54,7 @@
     <Compile Include="SecurityTests.cs" />
     <Compile Include="IdentityInvestigationTests.cs" />
     <Compile Include="IntroTests.cs" />
+    <Compile Include="EndingContentTests.cs" />
     <Compile Include="../../unity/Assets/Scripts/Core/**/*.cs" />
     <!-- The interaction layer is pure C#: the headless runner compiles the same files Unity uses. -->
     <!-- v130.42: these six were listed BOTH here and by the Interaction/*.cs glob twelve lines down, which is

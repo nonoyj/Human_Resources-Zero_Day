@@ -528,6 +528,12 @@ namespace HRZeroDay.Tests
                  controller.DisplayedApplicantIndex == stampedIndex,
                  "the desk's visible identity/index switched to the next queue item before the debrief ended");
 
+            controller.ClearCommittedImpression();
+            True(!controller.LastCommittedDecision.HasValue && controller.Locked &&
+                 controller.DisplayedApplicant != null && controller.DisplayedApplicant.Id == stampedApplicant.Id &&
+                 controller.DisplayedApplicantIndex == stampedIndex,
+                 "dismissing the debrief did not clear only the impression while preserving the committed identity/lock");
+
             controller.NextApplicant();
             True(session.Current != null && session.Shift.CurrentIndex == stampedIndex + 1,
                  "the session did not advance to the next applicant after the stamped debrief");
@@ -555,7 +561,7 @@ namespace HRZeroDay.Tests
                 True(routed.HasValue && routed.Value == id,
                      "the next applicant's " + id + " pad no longer routes through the shared input mapping");
             }
-            return "PASS  prior stamp impression persists through debrief, clears on applicant advance, and both fresh verdict pads hit-test";
+            return "PASS  stamp impression clears at debrief Continue without unlocking/swapping identity; next applicant is clean and both pads hit-test";
         }
 
         private static string PageControlsAreOwnerSpecificPhysicalObjects()

@@ -1,0 +1,46 @@
+# v148 source follow-up research: debrief imprint lifetime and authored endings
+
+## Scope and evidence boundary
+
+v148 groups two bounded, source-compatible items: (1) the reported APPROVE/REJECT word impression outliving its debrief Continue transition, and (2) A19's already-authored ending documents being unused by the live ending screen. It does not alter verdict/scoring/reason semantics, next-applicant routing, ending-trigger rules, or add the unimplemented game-over causes. Evidence in this note is source inspection, headless tests, and compile checks; no new Unity Editor, device, or player-run evidence is claimed.
+
+## 1. Debrief stamp-impression lifetime
+
+### Trace
+
+`GameHudObjects.BuildModel()` sourced `StampImpressionVisible` solely from `DecisionInputController.LastCommittedDecision`. The controller retained that decision until `NextApplicant()`. `DeskBootstrap.Continue()` can leave a debrief for a walk or timed day-summary path before `NextApplicant()` runs, so the impression's stored lifetime was longer than the authored model comment ("during debrief"). The sample Unity screenshot shows the impression correctly present *during* the rejected debrief with CONTINUE; it does not show the frame after CONTINUE.
+
+### Change
+
+The debrief's Continue path now calls `DecisionInputController.ClearCommittedImpression()` immediately after debrief dismissal. This clears only the APPROVED/REJECTED indication; it deliberately preserves the committed applicant snapshot and decision lock until the ordinary `NextApplicant()` transition. Therefore the now-working applicant advance, the visible debrief subject, and verdict safety are not bypassed. Existing next-applicant cleanup remains in place as a second lifecycle boundary.
+
+### Regression
+
+`NextApplicantClearsPriorImpressionAndRearmsVerdicts` now models both transitions: while debrief is active the impression and old displayed applicant remain; dismissing debrief clears only the impression while retaining the lock and displayed identity; `NextApplicant()` then unlocks and exposes clean, reachable pads. The test is in `tools/CoreTests/ControlAffordanceTests.cs`.
+
+## 2. A19: load the written ending content
+
+### Source and runtime findings
+
+`content/endings/` already has five JSON files, mirrored under `unity/Assets/Resources/Content/endings/`. `GameHud.OutcomeCopy()` previously hard-coded three one-line outcomes and had no reader for the authored title/body/reflection fields. The live `RunOutcome` enum has three outcomes produced by current `ShiftController` rules (`Survived`, `DefeatedPerfectEmployee`, `DefeatedGhostQuota`) plus three legacy enum values with no matching trigger logic. The authored data tags explicitly support `win`, `defeat_capture`, and `defeat_trust`; the remaining two authored types are `defeat_distractor` and `defeat_quit`.
+
+### Implementation choice
+
+`EndingLoader` uses the existing content convention: typed `Resources.Load<TextAsset>` from an extension-free `Content/endings/<id>` path, then `JsonUtility` deserialization. IDs are allow-listed, documents are validated and cached, and missing/malformed data logs once before the existing compact copy fallback. The typed Resources path and no-extension rule follow Unity's documented API. `GameHud` now renders title, all authored body paragraphs and the "COULD HAVE DONE" reflection using the existing shared word-wrap and ending panel; `{trust}`, `{corruption}`, `{caught}`, `{total}`, and `{wrongful}` tokens are filled from the live run/ledger. An explicit map connects only the three currently producible run outcomes to the matching authored ending tags. The three untriggered legacy enum values are deliberately not assigned a narrative by guesswork; `ending_ghost_grade` and `ending_burnout` remain loadable by their allow-listed IDs, but require an agreed/implemented run cause before activation.
+
+### Regression
+
+`EndingContentTests` validates all five documents, byte-identical source/Resources copies, outcome mapping, refusal of arbitrary resource paths, token expansion, and non-mapping of unsupported outcomes. The Unity runtime loader/presentation compiles in `CompileCheck`; its live Resources lookup still needs original-project Unity verification.
+
+## Research sources
+
+- Unity 6 `Resources.Load` API: https://docs.unity.com/en-us/engine/6000.0/script-reference/unityengine/resources/load — `Resources.Load<T>` returns null for a missing/wrong type; paths are relative to a Resources folder and must omit file extensions. This led to typed `TextAsset` loading, a known-ID allow-list, null-safe fallback, and extension-free lookup.
+- Unity 6 Resources system manual: https://docs.unity.com/en-us/engine/6000.0/manual/assets-and-media/assets-managing-runtime/assets-resources-system/loading-resourcesat-runtime — Resources are bundled into the player; appropriate for a small static built-in content set, but not intended as a remote patching system and missing string paths need explicit tracking. These ending documents are five small built-in files and the content pipeline already publishes them to Resources, so this round uses the existing arrangement rather than adding another delivery system; the runtime cache and content mirror gate keep lookup bounded and observable.
+- Project-specific evidence: `docs/90-bug-log.md` BUG-274/v147 trace; `DecisionInputController`, `DeskBootstrap.Continue`, `GameHudObjects.BuildModel`, `GameHud.OutcomeCopy`, `ShiftController.CheckDefeat`; current five ending JSONs and `docs/95-THE-ASKED-FOR-LIST.md` A19. These establish the lifecycle and existing mappings; external research does not determine game semantics.
+
+## Verification status
+
+- `dotnet run --project tools/CoreTests -c Release`: `ALL TESTS PASSED` after adding the new regression/content tests.
+- `dotnet build tools/UnityStubs/CompileCheck.csproj -c Release`: 0 warnings, 0 errors.
+- `check_menu_copy` remains **UNCHECKED on the player's machine**; no change to that status.
+- Unity Editor Play, on-device scale/touch, actual Resources import and ending narrative layout remain unverified pending the player's original project.

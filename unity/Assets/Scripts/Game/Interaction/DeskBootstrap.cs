@@ -1135,6 +1135,9 @@ namespace HRZeroDay.Game.Interaction
             if (_showingDebrief)
             {
                 _showingDebrief = false;
+                // The handled word impression belongs to the debrief only. Clear it as soon as Continue is
+                // accepted, even when the next screen is a walk/summary and the next applicant is not opened yet.
+                if (Decision != null) Decision.ClearCommittedImpression();
                 if (Session.DayFinished || Session.Finished)
                 {
                     // captured BEFORE CloseDay advances the shift: this is the roster of the day being

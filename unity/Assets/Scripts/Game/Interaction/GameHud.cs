@@ -32,6 +32,8 @@ namespace HRZeroDay.Game.Interaction
         private TextMesh _text;
         private bool _bound;
         private SpriteRenderer _panel;
+        private RunOutcome? _endingCacheOutcome;
+        private EndingCopy _endingCache;
 
         public static GameHud Attach(DeskBootstrap game)
         {
@@ -121,7 +123,25 @@ namespace HRZeroDay.Game.Interaction
                 var ledger = _game.Ledger;
                 if (ledger != null && ledger.Count > 0)
                 {
-                    result.Add(OutcomeCopy(_game.Session.Shift.Outcome));
+                    var ending = CachedEnding(shift.Outcome);
+                    if (ending == null)
+                    {
+                        result.Add(OutcomeCopy(shift.Outcome));
+                    }
+                    else
+                    {
+                        result.Add(ending.Title);
+                        int totalSynthetics = shift.SyntheticsHired + shift.SyntheticsCaught;
+                        foreach (var paragraph in ending.Body)
+                        {
+                            string filled = EndingRules.FillRunTokens(paragraph, _game.Session.Trust,
+                                _game.Session.CorruptionLevel, ledger.Caught, totalSynthetics, ledger.Wrongful);
+                            foreach (var line in Wrap(filled, 58).Split('\n')) result.Add(line);
+                        }
+                        result.Add("COULD HAVE DONE:");
+                        foreach (var paragraph in ending.CouldHaveDone)
+                            foreach (var line in Wrap(paragraph, 58).Split('\n')) result.Add(line);
+                    }
                     result.Add("DAYS " + ledger.Count + "/5   QUOTAS MET " + ledger.QuotasMet + "/" + ledger.Count);
                     result.Add("CALLS " + ledger.Correct + "/" + ledger.Decisions + "   SYNTHETICS IN " + ledger.Hired);
                     foreach (var line in Wrap(ledger.Verdict(), 58).Split('\n')) result.Add(line);
@@ -191,6 +211,14 @@ namespace HRZeroDay.Game.Interaction
         private static string Signed(int value)
         {
             return value >= 0 ? "+" + value : value.ToString();
+        }
+
+        private EndingCopy CachedEnding(RunOutcome outcome)
+        {
+            if (_endingCacheOutcome.HasValue && _endingCacheOutcome.Value == outcome) return _endingCache;
+            _endingCacheOutcome = outcome;
+            _endingCache = EndingLoader.LoadForOutcome(outcome);
+            return _endingCache;
         }
 
         private static string OutcomeCopy(RunOutcome outcome)

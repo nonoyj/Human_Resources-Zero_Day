@@ -85,6 +85,12 @@ namespace HRZeroDay.Game.Interaction
             Commit(Decision.Contain, Reason.HasValue ? Reason.Value : EvidenceCategory.Insufficient);
         }
 
+        /// <summary>Ends the stamp-impression lifetime when the debrief Continue is pressed, without unlocking the verdict.</summary>
+        public void ClearCommittedImpression()
+        {
+            LastCommittedDecision = null;
+        }
+
         public void NextApplicant()
         {
             _locked = false;
