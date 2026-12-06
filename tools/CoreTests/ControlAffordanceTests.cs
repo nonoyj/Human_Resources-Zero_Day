@@ -22,6 +22,7 @@ namespace HRZeroDay.Tests
             yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
             yield return VerdictImpressionPersistsInInkAtTheSelectedStampLocation();
             yield return ApplicantTwoVerdictTargetsRemainEnabledAndReachable();
+            yield return NextApplicantClearsPriorImpressionAndRearmsVerdicts();
             yield return PageControlsAreOwnerSpecificPhysicalObjects();
             yield return RelocatedOpenablesSitOnTheirOwnApronRail();
             yield return PointerStatesHaveDifferentRasterShapes();
@@ -425,7 +426,8 @@ namespace HRZeroDay.Tests
                     LetterAvailable = true,
                     InboxAvailable = true,
                     StampImpressionVisible = true,
-                    StampImpressionApproved = approved
+                    StampImpressionApproved = approved,
+                    ShowingDebrief = true
                 };
                 var pixels = new Color32[480 * 270];
                 ObjectPlate.DrawHud(pixels, 480, 270, model, HudRules.Objects(model), palette, glyphs);
@@ -459,6 +461,43 @@ namespace HRZeroDay.Tests
                      "applicant 2 " + id + " does not route from its visible target centre");
             }
             return "PASS  applicant 2 APPROVE and REJECT remain live and route through the shared hit-test";
+        }
+
+        private static string NextApplicantClearsPriorImpressionAndRearmsVerdicts()
+        {
+            var session = new DeskSession(123);
+            int stampedIndex = session.Shift.CurrentIndex;
+            var controller = new DecisionInputController { session = session };
+            controller.Approve();
+            True(controller.LastCommittedDecision == HRZeroDay.Core.Data.Decision.Approve,
+                 "the verdict was not retained while the stamped applicant's feedback was active");
+
+            controller.NextApplicant();
+            True(session.Current != null && session.Shift.CurrentIndex == stampedIndex + 1,
+                 "the session did not advance to the next applicant after the stamped debrief");
+            True(!controller.Locked && !controller.LastCommittedDecision.HasValue,
+                 "the next applicant inherited the prior verdict lock or its stamp impression");
+
+            var model = new HudModel
+            {
+                Subject = 2, SubjectCount = 4, LetterAvailable = true,
+                StampedToday = false, ShowingDebrief = false,
+                StampImpressionVisible = controller.LastCommittedDecision.HasValue
+            };
+            var objects = HudRules.Objects(model);
+            foreach (var id in new[] { HudId.Approve, HudId.Reject })
+            {
+                HudObject target = null;
+                foreach (var o in objects) if (o.Id == id) target = o;
+                True(target != null && target.State != HudState.Disabled,
+                     "the next applicant's " + id + " pad remained disabled");
+                int cx = target.X + target.W / 2, cy = target.Y + target.H / 2;
+                var screen = GameInputRouter.CanvasToScreenForTest(cx, cy, 881, 382);
+                var routed = GameInputRouter.EncodePressForTest(screen, 881, 382, objects);
+                True(routed.HasValue && routed.Value == id,
+                     "the next applicant's " + id + " pad no longer routes through the shared input mapping");
+            }
+            return "PASS  prior stamp impression persists through debrief, clears on applicant advance, and both fresh verdict pads hit-test";
         }
 
         private static string PageControlsAreOwnerSpecificPhysicalObjects()

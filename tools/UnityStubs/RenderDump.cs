@@ -217,8 +217,24 @@ public static class RenderDump
             Console.WriteLine("wrote " + outPath);
             return 0;
         }
-        if (mode == "hudapproved") { m.StampImpressionVisible = true; m.StampImpressionApproved = true; }
-        if (mode == "hudrejected") { m.StampImpressionVisible = true; m.StampImpressionApproved = false; }
+        if (mode == "hudapproved" || mode == "huddebriefapproved")
+        {
+            m.StampImpressionVisible = true;
+            m.StampImpressionApproved = true;
+            m.ShowingDebrief = mode == "huddebriefapproved";
+        }
+        if (mode == "hudrejected" || mode == "huddebriefrejected")
+        {
+            m.StampImpressionVisible = true;
+            m.StampImpressionApproved = false;
+            m.ShowingDebrief = mode == "huddebriefrejected";
+        }
+        if (mode == "hudnextclean")
+        {
+            m.Subject = 2;
+            m.StampedToday = false;
+            m.StampImpressionVisible = false;
+        }
         if (mode == "hudletterclick" || mode == "hudalertsclick" || mode == "hudhelpclick" ||
             mode == "hudinboxclick" || mode == "hudclipboardclick")
         {

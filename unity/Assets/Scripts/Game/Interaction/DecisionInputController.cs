@@ -70,6 +70,11 @@ namespace HRZeroDay.Game.Interaction
             _locked = false;
             Reason = null;
             _secondsOnCard = 0;
+            // The impression belongs to the person who was just stamped. Keeping this value through the next
+            // person paints APPROVED/REJECTED over that person's live stamp pad, making the control look spent.
+            // The completed stamp/debrief remains visible until this transition; the next applicant gets clean,
+            // clickable APPROVE/REJECT pads and a fresh imprint is recorded only by their own decision.
+            LastCommittedDecision = null;
             if (presenter != null) presenter.Hide();
             if (session != null) session.BeginCurrent();
         }

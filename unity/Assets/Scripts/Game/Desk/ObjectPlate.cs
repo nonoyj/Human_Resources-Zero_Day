@@ -1140,7 +1140,7 @@ namespace HRZeroDay.Game.Desk
                 painted += DrawOpenableRail(buffer, w, h, palette);
 
             painted += DrawObjects(buffer, w, h, m, objects, palette, glyphs);
-            if (m.StampImpressionVisible && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding &&
+            if (m.StampImpressionVisible && !m.ShowingSummary && !m.ShowingEnding &&
                 !m.ShowingWalk && !m.IncidentOpen && !m.LetterOpen && !m.HelpVisible && !m.AlertsOpen &&
                 !m.InboxOpen && !m.ClipboardOpen)
                 painted += DrawStampImpression(buffer, w, h, m, palette, glyphs);
