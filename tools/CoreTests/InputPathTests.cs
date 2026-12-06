@@ -29,6 +29,7 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> RunAll()
         {
             yield return Check("pointer_conversion_needs_no_camera", PointerConversionNeedsNoCamera);
+            yield return Check("p6_reference_viewport_profiles_round_trip", P6ReferenceViewportProfilesRoundTrip);
             yield return Check("pointer_conversion_hits_all_four_corners", PointerConversionHitsAllFourCorners);
             yield return Check("pointing_at_a_row_lights_that_same_row", PointingAtARowLightsThatSameRow);
             yield return Check("pointing_at_a_drawn_pixel_on_a_wide_window_lands_on_it", PointingAtADrawnPixelOnAWideWindowLandsOnIt);
@@ -256,6 +257,51 @@ namespace HRZeroDay.Tests
             string hudClick = source.Substring(helper, bodyEnd - helper);
             True(!hudClick.Contains("IsDuplicateDispatch") && !hudClick.Contains("Time.unscaledTime"),
                  "HudClick is still suppressing an action invoked from DispatchPointer itself");
+        }
+
+        /// <summary>
+        /// P6's named reference shapes. Assert the rendered contain rect and pointer round-trip together;
+        /// this remains a CPU/stub geometry check, not a device or Unity Player test.
+        /// </summary>
+        private static void P6ReferenceViewportProfilesRoundTrip()
+        {
+            var profiles = new[]
+            {
+                new[] { 1920, 1080, 0, 0, 1920, 1080 },
+                new[] { 2000, 900, 200, 0, 1600, 900 },
+                new[] { 1600, 1200, 0, 150, 1600, 900 }
+            };
+            int oldW = Screen.width, oldH = Screen.height;
+            Camera oldMain = Camera.main;
+            try
+            {
+                foreach (var profile in profiles)
+                {
+                    int w = profile[0], h = profile[1];
+                    BuildCamera(w, h);
+                    var rect = GameInputRouter.CanvasRectOnScreen(w, h);
+                    True(Near(rect.X, profile[2]) && Near(rect.Y, profile[3]) &&
+                         Near(rect.Width, profile[4]) && Near(rect.Height, profile[5]),
+                         "unexpected centered canvas rect at " + w + "x" + h + ": (" + rect.X + ", " +
+                         rect.Y + ", " + rect.Width + ", " + rect.Height + ")");
+
+                    float[,] samples = { { 0f, 0f }, { 240f, 135f }, { 480f, 270f },
+                                         { 72f, 198f }, { 408f, 54f } };
+                    for (int i = 0; i < samples.GetLength(0); i++)
+                    {
+                        float sx = rect.X + samples[i, 0] * rect.Width / 480f;
+                        float sy = rect.Y + samples[i, 1] * rect.Height / 270f;
+                        var canvas = GameInputRouter.ScreenPointToCanvasForTest(sx, sy, w, h);
+                        True(Near(canvas.X, samples[i, 0]) && Near(canvas.Y, samples[i, 1]),
+                             "pointer round-trip failed at " + w + "x" + h + " canvas (" +
+                             samples[i, 0] + ", " + samples[i, 1] + "); got (" + canvas.X + ", " + canvas.Y + ")");
+                    }
+                }
+            }
+            finally
+            {
+                Screen.width = oldW; Screen.height = oldH; Camera.main = oldMain;
+            }
         }
 
         /// <summary>The camera, built exactly as DeskSceneBuilder.ConfigureCamera builds it.</summary>
