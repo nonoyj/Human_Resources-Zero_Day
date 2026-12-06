@@ -38,6 +38,22 @@ Passed:
 
 The repo's tool bootstrap initially hit the 1 GB `/tmp` tmpfs limit while expanding the SDK. Setting `TMPDIR` under the excluded `$HOME/.cache` directory succeeded; no toolchain files are in the project tree. **Still not run:** Unity Editor, Android device/emulator, low-memory test, safe-area/cutout run, and first-time-player session. These are not implied by the source/offline gates.
 
+## HANDOVER
+
+Download the official `HR-ZeroDay-bundle-v152.zip` from the Drive link in the delivery message to `Downloads`. Run the repository's single HANDOVER launcher in two stages. First, read-only:
+
+```powershell
+& "$env:USERPROFILE\HR-ZeroDay\orders\HANDOVER.ps1" -Zip "$env:USERPROFILE\Downloads\HR-ZeroDay-bundle-v152.zip" -Check
+```
+
+After reviewing that output, apply/build/run:
+
+```powershell
+& "$env:USERPROFILE\HR-ZeroDay\orders\HANDOVER.ps1" -Zip "$env:USERPROFILE\Downloads\HR-ZeroDay-bundle-v152.zip"
+```
+
+The delivery message carries the specific ZIP size, SHA-256, and Drive verification metadata.
+
 ## Player evidence needed to close QA
 
 Apply v152 to the original project using the official handover, run its build and gates, then execute the manual matrix on actual devices or clearly mark unavailable profiles NOT RUN. Return the entire HANDOVER output, including pass/fail lines, plus device models/OS/resolution/DPI, safe-area values, captures/clips, and the first-time-player task notes. `check_menu_copy` stays UNCHECKED until the user's own HANDOVER says it passed. The current repository ledger still has earlier versions' Unity/runtime tasks open; v152 does not retroactively close them.
