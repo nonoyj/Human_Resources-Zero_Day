@@ -313,6 +313,11 @@ namespace HRZeroDay.Tests
             // the printed line must use the constant, not a number
             True(src.Contains("\"version   \" + BuildVersion"),
                  "the dump still prints a hardcoded version string instead of BuildVersion");
+            True(src.Contains("decision state  locked=") && src.Contains("committedIndex=") &&
+                 src.Contains("displayedIndex="),
+                 "the runtime dump cannot distinguish a locked debrief from a fresh applicant transition");
+            True(src.Contains("queueIndex=") && src.Contains("debrief=") && src.Contains("stamped="),
+                 "the runtime dump omits the queue/display/debrief state needed to diagnose verdict input");
             // The code has exactly one numeric version literal: this constant. Comments are removed first, so
             // historical examples in the explanation cannot make the gate fail on a later major round.
             var literals = System.Text.RegularExpressions.Regex.Matches(StripComments(src), "\\\"[0-9]+(?:\\.[0-9]+)*\\\"");

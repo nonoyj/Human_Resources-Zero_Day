@@ -162,9 +162,9 @@ namespace HRZeroDay.Game.Interaction
             var s = _game.Session;
             m.Day = s.Day;
             m.DayCount = RunLedger.ArcLength;
-            m.Subject = s.Shift.CurrentIndex + 1;
+            m.Subject = (_game.Decision == null ? s.Shift.CurrentIndex : _game.Decision.DisplayedApplicantIndex) + 1;
             m.SubjectCount = s.Shift.Today.Count;
-            var v = s.Current;
+            var v = _game.Decision == null ? s.Current : _game.Decision.DisplayedApplicant;
             if (v != null) { m.Name = v.FullName; m.Role = v.Role; }
             m.Trust = s.Trust;
             m.Security = _game.SecurityNow;

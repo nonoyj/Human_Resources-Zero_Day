@@ -26,7 +26,7 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "145";
+        public const string BuildVersion = "146";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -83,6 +83,21 @@ namespace HRZeroDay.Game.Interaction
             // ---- the scene's furniture, by name, with the components that matter
             sb.AppendLine("--- the scene ----------------------------------------------------------------");
             sb.AppendLine("DeskBootstrap   " + (game != null ? "present" : "MISSING"));
+            var decisionState = game.Decision;
+            var sessionState = game.Session;
+            if (decisionState == null || sessionState == null || sessionState.Shift == null)
+                sb.AppendLine("decision state  MISSING controller/session");
+            else
+            {
+                var shown = decisionState.DisplayedApplicant;
+                sb.AppendLine("decision state  locked=" + decisionState.Locked +
+                              " last=" + (decisionState.LastCommittedDecision.HasValue ? decisionState.LastCommittedDecision.Value.ToString() : "none") +
+                              " committedIndex=" + decisionState.LastCommittedApplicantIndex +
+                              " displayedIndex=" + decisionState.DisplayedApplicantIndex);
+                sb.AppendLine("applicant       queueIndex=" + sessionState.Shift.CurrentIndex +
+                              " displayed=" + (shown == null ? "none" : shown.FullName + " [" + shown.Id + "]") +
+                              " debrief=" + game.ShowDebrief + " stamped=" + game.StampedToday);
+            }
             sb.AppendLine("LetterOpen      " + game.LetterOpen);
             sb.AppendLine("ClipboardOpen   " + game.ClipboardOpen + "   observation: " + game.ClipboardObservation);
             sb.AppendLine("Clipboard asks  x" + game.ClipboardToggleCount + "   no cost / no proof");

@@ -94,8 +94,8 @@ namespace HRZeroDay.Game.Interaction
             {
                 if (Decision == null) return false;
                 // `_lastStampedIndex` is set by OnCommitted; a new applicant clears it in OnApplicantChanged.
-                return _lastStampedIndex >= 0 && Session != null && Session.Shift != null &&
-                       _lastStampedIndex == Session.Shift.CurrentIndex;
+                return _lastStampedIndex >= 0 && Session != null && Session.Shift != null && Decision != null &&
+                       _lastStampedIndex == Decision.DisplayedApplicantIndex;
             }
         }
         private int _lastStampedIndex = -1;
@@ -1756,7 +1756,7 @@ namespace HRZeroDay.Game.Interaction
             LastDecision = result;
             CloseClipboard();
             // the HUD stops printing its key prompts from here until the next person sits down
-            _lastStampedIndex = Session == null || Session.Shift == null ? -1 : Session.Shift.CurrentIndex;
+            _lastStampedIndex = Decision == null ? -1 : Decision.LastCommittedApplicantIndex;
 
             // ---- THE ALERTS THIS CALL RAISES (v119.6). Raised HERE, at the moment of the decision, from the
             // result the rules already computed -- not on the summary screen, and not by the HUD. One place,

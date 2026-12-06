@@ -467,16 +467,24 @@ namespace HRZeroDay.Tests
         {
             var session = new DeskSession(123);
             int stampedIndex = session.Shift.CurrentIndex;
+            var stampedApplicant = session.Current;
             var controller = new DecisionInputController { session = session };
             controller.Approve();
             True(controller.LastCommittedDecision == HRZeroDay.Core.Data.Decision.Approve,
                  "the verdict was not retained while the stamped applicant's feedback was active");
+            True(session.Shift.CurrentIndex == stampedIndex + 1 && session.Current != null,
+                 "the shift did not advance its internal queue when the verdict committed");
+            True(controller.DisplayedApplicant != null && controller.DisplayedApplicant.Id == stampedApplicant.Id &&
+                 controller.DisplayedApplicantIndex == stampedIndex,
+                 "the desk's visible identity/index switched to the next queue item before the debrief ended");
 
             controller.NextApplicant();
             True(session.Current != null && session.Shift.CurrentIndex == stampedIndex + 1,
                  "the session did not advance to the next applicant after the stamped debrief");
-            True(!controller.Locked && !controller.LastCommittedDecision.HasValue,
-                 "the next applicant inherited the prior verdict lock or its stamp impression");
+            True(!controller.Locked && !controller.LastCommittedDecision.HasValue &&
+                 controller.DisplayedApplicant != null && controller.DisplayedApplicant.Id == session.Current.Id &&
+                 controller.DisplayedApplicantIndex == session.Shift.CurrentIndex,
+                 "the next applicant inherited the prior verdict lock, display identity, or stamp impression");
 
             var model = new HudModel
             {
