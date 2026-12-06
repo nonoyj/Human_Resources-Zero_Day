@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Applies an HR//0D bundle to a working copy. The only script you run from OUTSIDE the repo.
 

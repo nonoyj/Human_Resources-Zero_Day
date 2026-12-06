@@ -146,6 +146,83 @@ function Invoke-Git {
     return $out
 }
 
+# SAFETY FIRST: the previous -Reinstall path reset and cleaned the player's existing checkout before
+# the bundle was installed. That removed Unity-generated/untracked .meta and asset files permanently.
+# Before any reset, clean, history swap, or overwrite, preserve the old .git plus every staged/unstaged
+# tracked edit and every non-ignored untracked file in a sibling snapshot. The snapshot is hash-verified;
+# if it cannot be created and verified, the apply stops before changing the working copy.
+function New-PreApplySnapshot([string]$path) {
+    $repo = [System.IO.Path]::GetFullPath($path).TrimEnd([char[]]@('\', '/'))
+    $gitPath = Join-Path $repo '.git'
+    if (-not (Test-Path -LiteralPath $gitPath)) {
+        $children = @(Get-ChildItem -LiteralPath $repo -Force -ErrorAction Stop)
+        if ($children.Count -eq 0) { OK 'empty existing target; no prior files to snapshot'; return $null }
+        D "existing target has files but no .git; refusing to overwrite it without a repository-aware backup"
+    }
+
+    $dirty = @()
+    $raw = Invoke-Git @('-C', $repo, 'diff', '--name-only', '-z') -Quiet
+    if ($script:GitExitCode -ne 0) { D 'could not enumerate unstaged edits before applying; nothing was changed' }
+    if ($raw) { $dirty += @($raw.Split([char]0, [System.StringSplitOptions]::RemoveEmptyEntries)) }
+    $raw = Invoke-Git @('-C', $repo, 'diff', '--cached', '--name-only', '-z') -Quiet
+    if ($script:GitExitCode -ne 0) { D 'could not enumerate staged edits before applying; nothing was changed' }
+    if ($raw) { $dirty += @($raw.Split([char]0, [System.StringSplitOptions]::RemoveEmptyEntries)) }
+    $raw = Invoke-Git @('-C', $repo, 'ls-files', '--others', '--exclude-standard', '-z') -Quiet
+    if ($script:GitExitCode -ne 0) { D 'could not enumerate untracked files before applying; nothing was changed' }
+    if ($raw) { $dirty += @($raw.Split([char]0, [System.StringSplitOptions]::RemoveEmptyEntries)) }
+    $dirty = @($dirty | Sort-Object -Unique)
+
+    $parent = Split-Path -Parent $repo
+    $leaf = Split-Path -Leaf $repo
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+    $snapshot = Join-Path $parent ($leaf + '.preapply-' + $stamp)
+    if (Test-Path -LiteralPath $snapshot) { D "snapshot destination already exists: $snapshot" }
+    $snapshotRoot = Join-Path $snapshot 'snapshot'
+    New-Item -ItemType Directory -Path $snapshotRoot -Force | Out-Null
+
+    try {
+        # Preserve the entire prior Git database: local commits/branches may not exist in the incoming bundle.
+        Copy-Item -LiteralPath $gitPath -Destination $snapshotRoot -Recurse -Force -ErrorAction Stop
+        $manifest = New-Object System.Collections.Generic.List[string]
+        $copied = 0
+        foreach ($rel in $dirty) {
+            if (-not $rel) { continue }
+            $source = Join-Path $repo ($rel -replace '/', '\')
+            $fullSource = [System.IO.Path]::GetFullPath($source)
+            if (-not $fullSource.StartsWith($repo + [System.IO.Path]::DirectorySeparatorChar,
+                                             [System.StringComparison]::OrdinalIgnoreCase)) {
+                D "unsafe Git path in pre-apply list: $rel"
+            }
+            # Deleted files are represented by the copied .git database; only copy files that exist now.
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { continue }
+            $destination = Join-Path $snapshotRoot ($rel -replace '/', '\')
+            $destinationDir = Split-Path -Parent $destination
+            if (-not (Test-Path -LiteralPath $destinationDir)) { New-Item -ItemType Directory -Path $destinationDir -Force | Out-Null }
+            $beforeHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+            Copy-Item -LiteralPath $source -Destination $destination -Force -ErrorAction Stop
+            $afterHash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
+            if ($beforeHash -ne $afterHash) { D "snapshot verification failed for $rel; the project was not changed" }
+            $manifest.Add(($beforeHash + '  ' + $rel))
+            $copied++
+        }
+        [System.IO.File]::WriteAllLines((Join-Path $snapshot 'local-files.sha256'), $manifest,
+                                        (New-Object System.Text.UTF8Encoding($false)))
+        $note = @(
+            'HR-ZeroDay pre-apply safety snapshot',
+            ('Created: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss K')),
+            ('Original working copy: ' + $repo),
+            ('Local changed/untracked files copied and SHA256-verified: ' + $copied),
+            'The snapshot includes the prior .git database. Keep this folder until the player confirms recovery/acceptance.'
+        ) -join [Environment]::NewLine
+        [System.IO.File]::WriteAllText((Join-Path $snapshot 'README.txt'), $note,
+                                       (New-Object System.Text.UTF8Encoding($false)))
+        OK "verified pre-apply snapshot: $snapshot ($copied local file(s) plus .git)"
+        return $snapshot
+    } catch {
+        D "could not finish pre-apply snapshot ($($_.Exception.Message)); no project changes were made"
+    }
+}
+
 
 
 if (-not (Test-Path -LiteralPath $BundlePath)) { D "bundle not found: $BundlePath" }
@@ -186,9 +263,17 @@ try {
     if (-not $root) { D "bundle does not contain a project folder (no README.md inside)" }
     OK "project found in bundle: $($root.Name)"
 
-    if (-not (Test-Path -LiteralPath $WorkingCopy)) {
+    $targetExistedBeforeApply = Test-Path -LiteralPath $WorkingCopy
+    if (-not $targetExistedBeforeApply) {
         New-Item -ItemType Directory -Force -Path $WorkingCopy | Out-Null
         OK "created $WorkingCopy"
+    }
+
+    if ($targetExistedBeforeApply) {
+        S "preserving prior local work before any reset or overwrite"
+        New-PreApplySnapshot $WorkingCopy | Out-Null
+    } else {
+        OK 'fresh target; no prior local files to snapshot'
     }
 
     if ($Reinstall -and -not $Clean) {
