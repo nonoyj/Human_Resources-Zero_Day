@@ -1,3 +1,13 @@
+# CURRENT ROUND OVERRIDE -- READ BEFORE THE HISTORICAL NOTES
+
+**The user's latest direction supersedes the older one-time TEST-ONLY wording:** deliver A16 into the original Unity repository, `C:\Users\User\HR-ZeroDay` (project `unity\`); do not create/use a separate test project and do not call the integration a one-time test candidate. This does not itself mean release approval. Keep the apply preflight read-only first, then apply only after the player reviews it.
+
+**Drive-first hygiene:** once a round artifact/report is complete, upload it to the HR-ZeroDay Drive `bundles/` or `living-docs/` folder, verify the upload (name, size, and SHA-256 where available), then remove the finished duplicate from the workspace. Do not delete the source repo, `.git`, user uploads, or unrelated proof.
+
+**Version is not identity.** The player-reported v138 apply log gives SHA-256 `bbd2d3b93e250c2eec6a96a45d19a95fb10e1ea13ab49c818b7c8182e6e97d9a`, size 49,663,845 bytes and adopted history at `42633e5`. It is not byte-identical to a later refreshed v138 artifact (`24f3af7be28e63a0dd772f953dd5ded3e5439a9d5d5366a29bdc50e686473aeb`, 49,680,143 bytes, source `31b248a`). Never treat matching `v138` labels as matching source. The refreshed source must use a new version number.
+
+---
+
 # ORDER 00 -- READ THIS BEFORE EVERY REPLY
 
 This file is the **gate**. Every response starts by working through `CHECKLIST.md`. If that file has not been
