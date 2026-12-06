@@ -24,8 +24,10 @@ namespace HRZeroDay.Core.Rules
         public static IList<string> KnownIds { get { return Ids; } }
 
         /// <summary>
-        /// Resolve only the three outcomes that the current run rules can actually produce. The remaining authored
-        /// ending documents stay loadable by ID, but are not attached to legacy enum values without a specified cause.
+        /// Resolve the three legacy outcome cases with explicit authored counterparts. The current roster plans
+        /// make the hire-limit case unreachable (A03), so only survival and trust defeat are currently playable;
+        /// keep its direct mapping ready without claiming that the player can trigger it. The remaining authored
+        /// documents stay loadable by ID, but are not attached to unrelated enum values without a specified cause.
         /// </summary>
         public static string IdForOutcome(RunOutcome outcome)
         {
