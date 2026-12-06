@@ -2900,7 +2900,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "background",
-      "sha256_16": "64c2812920ff81a6",
+      "sha256_16": "0008546e3cab6aed",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -2919,7 +2919,7 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "background",
-      "sha256_16": "73785a94588596c2",
+      "sha256_16": "f536d22c1fb729e3",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",

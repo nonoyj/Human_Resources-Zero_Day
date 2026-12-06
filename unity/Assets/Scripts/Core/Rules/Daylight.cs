@@ -49,12 +49,23 @@ namespace HRZeroDay.Core.Rules
             return Lerp(Dusk, Night, (float)((progress - 0.5) / 0.5));
         }
 
-        /// <summary>Progress from the shift clock: elapsed / total. 0 when there is no shift yet.</summary>
+        /// <summary>Linear progress from remaining seconds. 0 when there is no shift yet.</summary>
         public static double Progress(double remainingSeconds, double totalSeconds)
         {
             if (totalSeconds <= 0) return 0;
             double p = 1.0 - (remainingSeconds / totalSeconds);
             return p < 0 ? 0 : (p > 1 ? 1 : p);
+        }
+
+        /// <summary>
+        /// Presentation curve for the applicant queue. The first five of fifteen applicants stay in early
+        /// morning rather than being mislabeled as afternoon by a linear 08:40-to-midnight clock; the pace
+        /// accelerates later so the shift still reaches dusk and night before it closes.
+        /// </summary>
+        public static double EaseShiftProgress(double linearProgress)
+        {
+            double p = linearProgress < 0 ? 0 : (linearProgress > 1 ? 1 : linearProgress);
+            return p * p;
         }
 
         /// <summary>
@@ -86,9 +97,10 @@ namespace HRZeroDay.Core.Rules
     }
 
     /// <summary>
-    /// Which background art to show. The M0 room is painted in three time-of-day variants. The L0/L1/L2
-    /// images remain reserved for their original legacy/menu and corruption uses; time must not stand in for
-    /// breach progression. One sprite per stop, no runtime compositing.
+    /// Which background art to show. The M0 room is painted in three time-of-day variants. Applicant 1
+    /// opens on the morning treatment; applicant 5 of a 15-person day is still on it, with dusk beginning
+    /// only after the early portion of the queue. The L0/L1/L2 images remain reserved for their original
+    /// legacy/menu and corruption uses; time must not stand in for breach progression. One sprite per stop.
     /// </summary>
     public static class RoomStage
     {
@@ -113,7 +125,7 @@ namespace HRZeroDay.Core.Rules
         {
             switch (index)
             {
-                case 0: return "DAY";
+                case 0: return "MORNING";
                 case 1: return "DUSK";
                 default: return "NIGHT";
             }

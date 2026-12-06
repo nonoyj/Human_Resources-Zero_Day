@@ -110,7 +110,7 @@ The original ten receipt checks were completed in v97, but two of those slots ar
 1. [x] save and resume the run at any day boundary
 2. [x] a checksum that detects tampering
 3. [x] the three endings reachable and costed
-4. [x] the room's day -> dusk -> night tint (`Daylight`, `RoomLighting`); v149 adds dedicated `office_M0_day/dusk/night` gameplay paintings and a monotone 0.85 -> 0.45 -> 0.15 baked exposure ramp. Source gates pass; original-project Unity import/Play review remains open; L0/L1/L2 remain reserved for their existing uses.
+4. [x] the room's day -> dusk -> night tint (`Daylight`, `RoomLighting`); v149 adds dedicated `office_M0_day/dusk/night` gameplay paintings and a monotone 0.85 -> 0.45 -> 0.15 baked exposure ramp. v150 corrects the elapsed/remaining inversion, wires the visual applicant clock, and eases progress so applicant 5/15 remains before 10:00; source/pixel gates pass. The user's v149 applicant 5/15 screenshot confirms the old dark baseline only. v150 original-project apply/build and applicant 1/15, 5/15, and later dusk/night runtime checks remain open; L0/L1/L2 remain reserved for their existing uses.
 5. [x] seven audio cues, each >= 6 dB over the bed, mute exactly 0.0
 6. [x] the five-beat intro card, 15.5 s, skippable
 7. [x] resume lands on the same applicant with the same counters
@@ -152,7 +152,7 @@ is the open one:
 
 | Item | Where it lives | When | What it needs |
 |---|---|---|---|
-| **Day/night cycle** | `RoomLighting` + `office_M0_day/dusk/night` | v149 source implemented; original-project Unity review pending | Separate gameplay M0 stage art and monotone ScreenLight exposure now follow shift progress; keep L0/L1/L2 out of time-of-day mapping; verify all three stages in the original project |
+| **Day/night cycle** | `RoomLighting` + `office_M0_day/dusk/night` | v150 integration bundle built and archived; source/pixel gates pass; v149 baseline screenshot confirms applicant 5/15 is dark; v150 original-project apply/runtime pending | Apply v150 to the original repo, then verify applicant 1/15 dawn, applicant 5/15 early morning with the shared clock before 10:00, and later dusk/night. Keep L0/L1/L2 out of time-of-day mapping |
 | **Staff photo on the CRT** | `MonitorScreen` (text only today) | this round, as a spec item; the art follows the photo pass | 96x96 ID portrait sprite per applicant, cropped from the same sprite (`docs/08` #5), drawn on the glass beside the card text |
 | **Applicant portraits, 96x96, with artifacts** | `docs/00` 3.6, `docs/07` | with the photo pass | the synthetic tells must be *in* the portrait (asymmetry, blend seam, odd light) |
 | **Consent screen** | owed | before the ship build | the most important missing screen |

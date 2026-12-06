@@ -275,24 +275,28 @@ def window(time_of_day='night'):
     generator for every stage. Its default/night output is unchanged; day and dusk recolor only the PANE using
     existing palette entries, leaving the approved menu window and the concrete reveal/sill byte-identical.
     """
-    img = M.window(WIN_X1 - WIN_X0, WIN_Y1 - WIN_Y0)
+    celestial = {'day': 'sunrise', 'dusk': 'sunset', 'night': 'moon'}[time_of_day]
+    img = M.window(WIN_X1 - WIN_X0, WIN_Y1 - WIN_Y0, celestial=celestial)
     if time_of_day == 'night':
         return img
     if time_of_day not in ('day', 'dusk'):
         raise ValueError('unknown time_of_day: ' + str(time_of_day))
     # Palette-only changes, restricted to the glass area; outlines, mullions, reveal and sill stay exact.
-    # These ramps keep the overcast daytime cool and subdued, dusk between the two states, and preserve
-    # the existing art's value ordering. No new RGB values or blended pixels are introduced.
+    # v150: the old day remap left the original moon cool and the city almost black, so it read as NIGHT
+    # in the assembled desk even though the clock math said 08:40. The dawn pane now uses a warm low-horizon
+    # ramp (cool upper sky, amber horizon and a warm sun disk) while retaining the exact shared window shape.
+    # This is intentionally an authored pane treatment, not a tint over the whole scene and not a menu edit.
+    # Colors remain palette entries; no interpolated RGB is introduced.
     remaps = {
         'day': {
-            'wall_0': 'wall_2', 'wall_1': 'wall_3', 'wall_2': 'steel_2',
-            'wall_3': 'steel_3', 'steel_1': 'steel_3', 'steel_2': 'steel_3',
-            'floor_2': 'wall_1'
+            'wall_0': 'steel_3', 'wall_1': 'wall_3', 'wall_2': 'amber_2',
+            'wall_3': 'amber_3', 'steel_1': 'amber_4', 'steel_2': 'amber_4',
+            'floor_2': 'wall_2', 'void': 'steel_2'
         },
         'dusk': {
-            'wall_0': 'wall_1', 'wall_1': 'wall_2', 'wall_2': 'wall_3',
-            'wall_3': 'steel_2', 'steel_1': 'steel_2', 'steel_2': 'steel_2',
-            'floor_2': 'floor_2'
+            'wall_0': 'wall_1', 'wall_1': 'wall_2', 'wall_2': 'amber_1',
+            'wall_3': 'amber_2', 'steel_1': 'amber_3', 'steel_2': 'amber_3',
+            'floor_2': 'floor_3'
         }
     }
     mapping = {PALETTE[src] + (255,): PALETTE[dst] + (255,)

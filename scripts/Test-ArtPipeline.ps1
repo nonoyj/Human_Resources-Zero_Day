@@ -148,6 +148,9 @@ try {
     # the exact shape of a real failure and reads as one.
     $code = Invoke-PyGate 'room sprite check' @('tools/art/make_menu_room.py', '--check')
     if ($code -eq 3) { } elseif ($code -ne 0) { D 'room sprite palette check failed' } else { OK 'room sprites palette clean' }
+    $code = Invoke-PyGate 'gameplay daypart pixels' @('tools/art/check_gameplay_dayparts.py')
+    if ($code -eq 3) { } elseif ($code -ne 0) { D 'gameplay morning/dusk/night art is not visually distinct' }
+    else { OK 'gameplay M0 window reads morning, dusk, then night by measured pane luminance' }
     $code = Invoke-PyGate 'room composite check' @('tools/art/make_menu_composite.py', '--check')
     if ($code -eq 3) { } elseif ($code -ne 0) { D 'room composite check failed' } else { OK 'room geometry + menu fit' }
     # v130.6 (BUG-041, the player's half): the two lines above report what they DID. If a script cannot run

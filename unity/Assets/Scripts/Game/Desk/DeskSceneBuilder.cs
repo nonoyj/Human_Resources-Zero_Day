@@ -110,9 +110,9 @@ namespace HRZeroDay.Game
                 view.Initialise(shift, monitorGo, new Color32(0x0b, 0x0e, 0x13, 0xff));
             }
 
-            // ---- time of day: day -> dusk -> night, driven by the shift clock.
-            // The three room paintings are already in the kit as L0/L1/L2, so the light can change without
-            // a single new asset. RoomLighting tints everything EXCEPT the CRT and the letter.
+            // ---- time of day: morning -> dusk -> night, driven by the live applicant/shift clock.
+            // The dedicated M0 day/dusk/night paintings are loaded below; L0/L1/L2 remain reserved for their
+            // original legacy/corruption roles. RoomLighting tints the room except the CRT and the letter.
             var lighting = RoomLighting.Attach(root, LoadRoomStages(manifest));
             if (lighting != null && shift != null)
             {

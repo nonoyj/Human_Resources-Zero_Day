@@ -18,8 +18,8 @@ namespace HRZeroDay.Game
         /// <summary>The surface baker that actually holds the lit pixels (v130.5). The lamp's switch has to
         /// reach the thing that owns the room's lit surfaces, or it only changes the light's formula.</summary>
         public ScreenLight surfaces;
-        /// <summary>Seconds left on the current applicant. Owned by whatever drives the shift clock;
-        /// the room light and the HUD must read the same number or the sky lies about the time.</summary>
+        /// <summary>Seconds left in the current applicant's visual clock slice. DeskSession owns and updates
+        /// it; tint, M0 stage art, exposure and wall clock all derive from the resulting same progress.</summary>
         public double currentApplicantRemaining = ShiftClock.SecondsPerApplicant;
         /// <summary>The wall clock's hands (v130). Fed the SAME progress the room light gets.</summary>
         public RoomClockView clock;
@@ -39,8 +39,15 @@ namespace HRZeroDay.Game
             int count = today == null ? 0 : today.Count;
             if (count <= 0) return 0.0;
             double per = ShiftClock.SecondsPerApplicant;
-            double elapsed = controller.CurrentIndex * per + (per - Mathf.Clamp((float)currentApplicantRemaining, 0f, (float)per));
-            return Daylight.Progress(elapsed, count * per);
+            double remaining = Mathf.Clamp((float)currentApplicantRemaining, 0f, (float)per);
+            double elapsed = controller.CurrentIndex * per + (per - remaining);
+            double total = count * per;
+            // Daylight.Progress accepts REMAINING seconds, not elapsed seconds. Passing `elapsed` directly
+            // inverted the whole shift: elapsed=0 at applicant 1 became progress=1, so the room opened at night.
+            // Ease the corrected progress so applicant 5/15 stays in the early-morning portion of the
+            // 08:40-to-midnight wall clock; the later part still accelerates through dusk and night.
+            double linear = Daylight.Progress(total - elapsed, total);
+            return Daylight.EaseShiftProgress(linear);
         }
 
         void Update()

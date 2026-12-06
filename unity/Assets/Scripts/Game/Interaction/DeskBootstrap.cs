@@ -1837,7 +1837,10 @@ namespace HRZeroDay.Game.Interaction
 
             if (Session != null && !_showingDebrief && !_showingDaySummary && !ShowEnding && !IncidentOpen)
             {
-                Session.Tick(Time.unscaledDeltaTime);
+                var clockState = LetterOpen ? ClockState.Reading : ClockState.Running;
+                Session.Tick(Time.unscaledDeltaTime, clockState);
+                var lightDriver = GetComponent<HRZeroDay.Game.DeskLightDriver>();
+                if (lightDriver != null) lightDriver.currentApplicantRemaining = Session.ApplicantSecondsRemaining;
                 if (Decision != null) Decision.Tick(Mathf.RoundToInt(Session.ObservationSeconds));
             }
             if (!_showingDebrief || autoAdvance == false) return;

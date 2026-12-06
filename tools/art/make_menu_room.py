@@ -327,7 +327,7 @@ def shell():
 
 
 # ===================================================================================== window
-def window(w=None, h=None, silhouette=False):
+def window(w=None, h=None, silhouette=False, celestial='moon'):
     """
     The room's cold key. The player asked for it to look "more cinematic", so it is built the way a night
     window is photographed:
@@ -377,13 +377,27 @@ def window(w=None, h=None, silhouette=False):
     box(d, gx0, gy1 - 12, gx1, gy1 - 8, 'steel_1')
     dither(img, gx0, gy1 - 16, gx1, gy1 - 12, 'wall_3', 'steel_1', 0.45)
 
-    # ---- the moon: a hard disc with a two-step halo. No rim light -- the halo IS the rim.
-    mr = max(4, int(9 * mw / 88.0))              # the moon scales with the pane
-    mx, my = gx0 + int((gx1 - gx0) * 0.70), gy0 + int(14 * mw / 88.0)
-    d.ellipse([mx - mr, my - mr, mx + mr, my + mr], fill=rgba('wall_2'))
-    d.ellipse([mx - mr * 2 // 3, my - mr * 2 // 3, mx + mr * 2 // 3, my + mr * 2 // 3], fill=rgba('wall_3'))
-    d.ellipse([mx - mr * 4 // 9, my - mr * 4 // 9, mx + mr * 4 // 9, my + mr * 4 // 9], fill=rgba('steel_1'))
-    d.ellipse([mx - mr // 9, my - mr * 5 // 9, mx + mr * 5 // 9, my + mr // 9], fill=rgba('wall_2'))
+    # ---- the celestial cue is painted into the sky BEFORE the skyline, so buildings occlude its lower edge.
+    # The approved menu keeps its default moon. Gameplay can request a low sunrise disc without changing the
+    # menu sprite, frame, glazing bars, city silhouette or window composition.
+    if celestial == 'moon':
+        mr = max(4, int(9 * mw / 88.0))
+        mx, my = gx0 + int((gx1 - gx0) * 0.70), gy0 + int(14 * mw / 88.0)
+        d.ellipse([mx - mr, my - mr, mx + mr, my + mr], fill=rgba('wall_2'))
+        d.ellipse([mx - mr * 2 // 3, my - mr * 2 // 3, mx + mr * 2 // 3, my + mr * 2 // 3], fill=rgba('wall_3'))
+        d.ellipse([mx - mr * 4 // 9, my - mr * 4 // 9, mx + mr * 4 // 9, my + mr * 4 // 9], fill=rgba('steel_1'))
+        d.ellipse([mx - mr // 9, my - mr * 5 // 9, mx + mr * 5 // 9, my + mr // 9], fill=rgba('wall_2'))
+    elif celestial in ('sunrise', 'sunset'):
+        sr = max(5, int(9 * mw / 88.0))
+        sx = gx0 + int((gx1 - gx0) * 0.70)
+        sy = gy1 - int((50 if celestial == 'sunrise' else 42) * mw / 88.0)
+        outer, body, core = (('amber_2', 'amber_4', 'amber_4') if celestial == 'sunrise'
+                             else ('amber_1', 'amber_2', 'amber_3'))
+        d.ellipse([sx - sr * 2, sy - sr * 2, sx + sr * 2, sy + sr * 2], fill=rgba(outer))
+        d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=rgba(body))
+        d.ellipse([sx - sr * 2 // 3, sy - sr * 2 // 3, sx + sr * 2 // 3, sy + sr * 2 // 3], fill=rgba(core))
+    else:
+        raise ValueError('unknown celestial cue: ' + str(celestial))
 
     k = mw / 88.0                                 # the height scale
     far_base = gy1 - int(10 * k)

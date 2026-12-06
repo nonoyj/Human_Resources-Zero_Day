@@ -60,6 +60,7 @@ namespace HRZeroDay.Game.Interaction
         private readonly ToolBudget _tools = new ToolBudget();
         private Paperwork _paperwork;
         private float _observationSeconds;
+        private double _applicantSecondsRemaining = ShiftClock.SecondsPerApplicant;
 
         public event Action<ApplicantViewData> ApplicantChanged;
         public event Action<DecisionResult, ApplicantViewData> DecisionCommitted;
@@ -142,6 +143,8 @@ namespace HRZeroDay.Game.Interaction
         public bool Finished { get { return _shift.RunFinished; } }
         public bool DayFinished { get { return _shift.DayFinished; } }
         public float ObservationSeconds { get { return _observationSeconds; } }
+        /// <summary>Seconds left in this applicant's visual shift-clock slice; it never expires gameplay.</summary>
+        public double ApplicantSecondsRemaining { get { return _applicantSecondsRemaining; } }
 
         /// <summary>The person in the chair, or null between applicants -- see ShiftController.Current (BUG-038).</summary>
         public ApplicantViewData Current
@@ -149,9 +152,10 @@ namespace HRZeroDay.Game.Interaction
             get { var rec = _shift.Current; return rec == null ? null : ApplicantViewData.From(rec); }
         }
 
-        public void Tick(float unscaledDeltaTime)
+        public void Tick(float unscaledDeltaTime, ClockState clockState = ClockState.Running)
         {
             if (unscaledDeltaTime > 0f) _observationSeconds += unscaledDeltaTime;
+            _applicantSecondsRemaining = ShiftClock.Advance(_applicantSecondsRemaining, unscaledDeltaTime, clockState);
         }
 
         public ObservationResult Inspect(string artifact)
@@ -221,6 +225,7 @@ namespace HRZeroDay.Game.Interaction
             _observationSeconds = 0f;
             var rec = _shift.Current;
             if (rec == null) return false;                  // the day is over; there is nobody to begin
+            _applicantSecondsRemaining = ShiftClock.SecondsPerApplicant;
             _ledger.Begin(rec);
             _paperwork = Paperwork.For(rec, Seed);
             _tools.AdvanceToDay(_shift.Day);
