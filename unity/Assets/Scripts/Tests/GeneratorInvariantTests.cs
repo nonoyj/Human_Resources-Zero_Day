@@ -238,9 +238,11 @@ namespace HRZeroDay.Tests
             Assert(r.IsCorrect, "the call was still right");
             Assert(r.Quality == DecisionQuality.CorrectWrongReason, "but the reason was unsupported");
             Assert(r.MissedEvidence.Contains(TellCatalog.ExpVsGrad), "missed evidence must be reported");
-            Assert(r.DebriefLine.Contains("SYNTH MEDIA"), "the debrief must name the reason the player chose");
-            Assert(r.DebriefLine.Contains(TellCatalog.Get(TellCatalog.ExpVsGrad).DebriefWording),
-                   "the debrief must identify the specific supporting tell");
+            Assert(r.DebriefLine == DecisionReceipt.ForVariant(0),
+                   "post-verdict text must remain a neutral procedural receipt");
+            Assert(!r.DebriefLine.Contains("SYNTH MEDIA") &&
+                   !r.DebriefLine.Contains(TellCatalog.Get(TellCatalog.ExpVsGrad).DebriefWording),
+                   "the receipt disclosed the selected reason or supporting tell");
             Assert(r.TrustDelta == ScoringService.TrustCorrectReject,
                    "clarifying wrong-reason feedback must not change the reject score");
         }
@@ -255,9 +257,11 @@ namespace HRZeroDay.Tests
             var r = ScoringService.Evaluate(input);
             Assert(r.IsCorrect && r.Quality == DecisionQuality.CorrectWrongReason,
                    "insufficient remains a correct call with an unsupported reason");
-            Assert(r.DebriefLine.Contains("INSUFFICIENT"), "the debrief must name the selected reason");
-            Assert(r.DebriefLine.Contains(TellCatalog.Get(TellCatalog.ExpVsGrad).DebriefWording),
-                   "the debrief must identify the supporting tell");
+            Assert(r.DebriefLine == DecisionReceipt.ForVariant(0),
+                   "insufficient-reason outcome must still show only a neutral procedural receipt");
+            Assert(!r.DebriefLine.Contains("INSUFFICIENT") &&
+                   !r.DebriefLine.Contains(TellCatalog.Get(TellCatalog.ExpVsGrad).DebriefWording),
+                   "the receipt disclosed the selected reason or supporting tell");
             Assert(r.TrustDelta == ScoringService.TrustCorrectReject + ScoringService.TrustInsufficientReason,
                    "the existing insufficient-reason trust penalty must remain unchanged");
         }

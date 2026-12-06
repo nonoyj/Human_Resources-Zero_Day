@@ -29,8 +29,9 @@ namespace HRZeroDay.Game
             "HR_Hud"            // the HUD's text and backing panel
         };
 
-        public Sprite[] stages;          // L0 (day), L1 (dusk), L2 (night); optional
+        public Sprite[] stages;          // M0 day/dusk/night variants; optional
         public SpriteRenderer roomLayer; // the L_background renderer to swap
+        public ScreenLight surfaces;     // keeps the tube's baked background in sync with the selected stage
         public float tintSpeed = 2.5f;   // how fast the tint eases when the clock jumps
 
         private SpriteRenderer[] _renderers;
@@ -80,7 +81,10 @@ namespace HRZeroDay.Game
             {
                 _stage = stage;
                 if (roomLayer != null && stages != null && stages.Length > stage && stages[stage] != null)
-                    roomLayer.sprite = stages[stage];
+                {
+                    if (surfaces != null) surfaces.SetRoomStageSprite(roomLayer, stages[stage], stage);
+                    else roomLayer.sprite = stages[stage];
+                }
             }
         }
 

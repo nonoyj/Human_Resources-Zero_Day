@@ -236,6 +236,20 @@ namespace UnityEngine
         public static int Range(int min, int max) { return max <= min ? min : min + (int)(value * (max - min)); }
     }
 
+    /// <summary>Small in-memory PlayerPrefs stand-in for headless compile/tests.</summary>
+    public static class PlayerPrefs
+    {
+        private static readonly Dictionary<string, string> Strings = new Dictionary<string, string>();
+        public static string GetString(string key, string defaultValue = "")
+        {
+            string value;
+            return Strings.TryGetValue(key, out value) ? value : defaultValue;
+        }
+        public static void SetString(string key, string value) { Strings[key] = value ?? string.Empty; }
+        public static void DeleteKey(string key) { Strings.Remove(key); }
+        public static void Save() { }
+    }
+
     public enum FilterMode { Point, Bilinear, Trilinear }
     public enum TextureWrapMode { Repeat, Clamp, Mirror, MirrorOnce }
     public enum TextureImporterType { Default, Sprite, NormalMap }

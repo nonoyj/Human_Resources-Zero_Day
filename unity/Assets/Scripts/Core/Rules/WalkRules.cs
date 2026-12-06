@@ -376,6 +376,13 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public void Build(IList<string> floorKeys, IList<string> names, IList<bool> machines, int corruption)
         {
+            Build(floorKeys, names, machines, corruption, 0, 0);
+        }
+
+        /// <summary>Runtime variant: scatter start positions from run seed + closed day, repeatable on resume.</summary>
+        public void Build(IList<string> floorKeys, IList<string> names, IList<bool> machines,
+                         int corruption, int runSeed, int day)
+        {
             CorruptionLevel = corruption < 0 ? 0 : (corruption > 3 ? 3 : corruption);
             _roamClock = 0f;
             _keys = new List<string>();
@@ -425,7 +432,8 @@ namespace HRZeroDay.Core.Rules
                 _keys.Add(key);
             }
 
-            BuildAnchors(names, machines, corruption < 0 ? -1 : CorruptionLevel);
+            BuildAnchors(names, machines, corruption < 0 ? -1 : CorruptionLevel,
+                         PlacementSeed(runSeed, day));
 
             Floor = 0;
             X = _floors.Count > 0 ? _floors[0].StartX : 0;
@@ -437,7 +445,7 @@ namespace HRZeroDay.Core.Rules
         /// like staffing: at most TWO exist across the whole building, one per occupied floor, and each is placed
         /// at the prop it appears to be investigating. This deliberate negative space is part of the horror pacing.
         /// </summary>
-        private void BuildAnchors(IList<string> names, IList<bool> machines, int corruption)
+        private void BuildAnchors(IList<string> names, IList<bool> machines, int corruption, int placementSeed)
         {
             for (int i = 0; i < _floors.Count; i++)
             {
@@ -494,6 +502,7 @@ namespace HRZeroDay.Core.Rules
                 WalkFigurePose pose;
                 int x, facing;
                 ContextFor(floor.FloorKey, out pose, out x, out facing);
+                x = ScatterStartX(floor.FloorKey, x, placementSeed);
                 var anchor = new WalkAnchor(WalkAnchorKind.Person, x, names[taken]);
                 anchor.Pose = pose;
                 anchor.Facing = facing;
@@ -512,6 +521,30 @@ namespace HRZeroDay.Core.Rules
                 }
                 floor.Anchors.Add(anchor);
                 taken++;
+            }
+        }
+
+        private static int PlacementSeed(int runSeed, int day)
+        {
+            unchecked { return (runSeed * 397) ^ (day * 7919) ^ 0x5f3759df; }
+        }
+
+        /// <summary>
+        /// A small measured scatter around the authored prop: archives 672..728, server rack 416..464,
+        /// corridor window 312..368. It changes only feet placement, not cast, pose, clue, or walk limits.
+        /// </summary>
+        private static int ScatterStartX(string floorKey, int centre, int seed)
+        {
+            int radius = floorKey == "database" ? 28 : floorKey == "server" ? 24 : 28;
+            unchecked
+            {
+                uint hash = (uint)seed;
+                foreach (char c in floorKey ?? string.Empty) hash = (hash ^ c) * 16777619u;
+                hash ^= hash >> 16;
+                hash *= 0x7feb352du;
+                hash ^= hash >> 15;
+                int span = radius * 2 + 1;
+                return centre + (int)(hash % (uint)span) - radius;
             }
         }
 

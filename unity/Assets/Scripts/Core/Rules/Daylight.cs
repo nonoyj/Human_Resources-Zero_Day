@@ -57,6 +57,12 @@ namespace HRZeroDay.Core.Rules
             return p < 0 ? 0 : (p > 1 ? 1 : p);
         }
 
+        /// <summary>
+        /// The window/floor source strength for ScreenLight. This is the authored exposure ramp, distinct from
+        /// the RGB tint: the desk light baker consumes it as a source multiplier, not as a colour.
+        /// </summary>
+        public static float RoomExposure(double progress) { return At(progress).WindowGlow; }
+
         /// <summary>The hour on the wall clock, so the CRT header and the sky never disagree.</summary>
         public static string ClockLabel(double progress)
         {
@@ -80,10 +86,9 @@ namespace HRZeroDay.Core.Rules
     }
 
     /// <summary>
-    /// Which background art to show. The three existing room images were painted as corruption levels
-    /// (L0 clean, L1, L2 breach); they are reused here as the three times of day, which is why the sky
-    /// needs no new art to change: L0 is dawn/dusk grey, L1 is the flat late evening, L2 is night with the
-    /// scan band. One sprite per stop, no runtime compositing.
+    /// Which background art to show. The M0 room is painted in three time-of-day variants. The L0/L1/L2
+    /// images remain reserved for their original legacy/menu and corruption uses; time must not stand in for
+    /// breach progression. One sprite per stop, no runtime compositing.
     /// </summary>
     public static class RoomStage
     {
@@ -92,6 +97,16 @@ namespace HRZeroDay.Core.Rules
             if (progress < 0.34) return 0;
             if (progress < 0.72) return 1;
             return 2;
+        }
+
+        public static string SpriteFileName(int index)
+        {
+            switch (index)
+            {
+                case 0: return "office_M0_day";
+                case 1: return "office_M0_dusk";
+                default: return "office_M0_night";
+            }
         }
 
         public static string Label(int index)

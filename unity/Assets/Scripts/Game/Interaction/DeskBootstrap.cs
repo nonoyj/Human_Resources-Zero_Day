@@ -14,8 +14,6 @@ namespace HRZeroDay.Game.Interaction
     {
         public int seed = 1000;
         public string watchCopy;             // supplied by content, never hardcoded here
-        public string correctHeading;
-        public string wrongHeading;
         public bool autoAdvance = true;
         [Range(0.5f, 10f)] public float debriefSeconds = 3f;
 
@@ -196,8 +194,6 @@ namespace HRZeroDay.Game.Interaction
         private void Awake()
         {
             if (string.IsNullOrEmpty(watchCopy)) watchCopy = "HOLD STILL. THE TELL IS SMALL.";
-            if (string.IsNullOrEmpty(correctHeading)) correctHeading = "DECISION RECORDED";
-            if (string.IsNullOrEmpty(wrongHeading)) wrongHeading = "DECISION RECORDED";
             var layout = DeskLayout.Load();
             var overlay = GetComponentInChildren<DeskEvidenceOverlay>(true);
             var stamps = FindStamp();
@@ -262,8 +258,6 @@ namespace HRZeroDay.Game.Interaction
             if (HudObjects != null) HudObjects.Build();
             BindGlass();             // the card on the tube gets the run the moment the session exists
             if (string.IsNullOrEmpty(watchCopy)) watchCopy = "HOLD STILL. THE TELL IS SMALL.";
-            if (string.IsNullOrEmpty(correctHeading)) correctHeading = "DECISION RECORDED";
-            if (string.IsNullOrEmpty(wrongHeading)) wrongHeading = "DECISION RECORDED";
             if (Letter != null) Letter.Close();
             EnsureSweep();
 
@@ -1787,7 +1781,7 @@ namespace HRZeroDay.Game.Interaction
             if (overlay != null)
             {
                 overlay.ShowCallout(Presenter.DocumentRect(),
-                                    result != null && result.IsCorrect ? correctHeading : wrongHeading,
+                                    "DECISION RECORDED",
                                     result == null ? string.Empty : result.DebriefLine);
             }
         }
@@ -1933,11 +1927,20 @@ namespace HRZeroDay.Game.Interaction
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused) PersistSave();          // Android: the app is about to be backgrounded
+            if (paused)
+            {
+                MenuView.MarkApplicationInactive();
+                PersistSave();                   // Android: the app is about to be backgrounded
+            }
+            else if (Menu != null && Menu.IsOpen)
+            {
+                Menu.ApplicationReturned();      // return from 10+ minutes away can reroll the window
+            }
         }
 
         private void OnApplicationQuit()
         {
+            MenuView.MarkApplicationInactive();
             // The run was persisted after every committed decision, so nothing is lost by skipping the
             // one write that cannot succeed: the file handle may already be closed under us.
             SaveSystem.MarkQuitting();

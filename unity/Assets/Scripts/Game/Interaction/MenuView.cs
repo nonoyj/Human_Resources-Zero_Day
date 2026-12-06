@@ -12,8 +12,9 @@
 //                                       source, which is what stops cyan being the only colour in the room.
 //
 // THE ONE THING THIS FILE MUST NOT DO
-//   Rebuild the room every frame. The room is composed ONCE (BuildRoom) and then kept; what changes is a
-//   small number of live cells: the six wall screens, their flicker, the breach flood, the motes, the
+//   Rebuild the room every frame. The room is composed at boot and only rebuilt when an idle-qualified
+//   day/dusk/night window is selected; what changes between rebuilds is a small number of live cells: the six
+//   wall screens, their flicker, the breach flood, the motes, the
 //   glass's scanline roll and the selection pulse. Paint() copies the composed room and stamps those on
 //   top, which is why the menu can be animated at 60 Hz without allocating a texture per frame.
 //
@@ -44,6 +45,9 @@ namespace HRZeroDay.Game.Interaction
         public const string RootName = "MenuView";
         private const string AtlasResource = "fonts/monitor_font_5x7";
         private const string KitRoot = "Art/Kit/";
+        private const string LastMenuClosedKey = "hr0d.menu.lastClosedUtcTicks";
+        private const string LastAppInactiveKey = "hr0d.menu.lastAppInactiveUtcTicks";
+        private const string WindowDaypartKey = "hr0d.menu.windowDaypart";
         private const float Ppu = 16f;
 
         private const int W = MenuLayout.W, H = MenuLayout.H;
@@ -60,6 +64,9 @@ namespace HRZeroDay.Game.Interaction
         private Texture2D _tex;
         private IGlyphSource _glyphs;
         private bool _ready;
+        // -1 keeps the approved default window; 0..2 select the dedicated day/dusk/night menu paintings.
+        private int _windowDaypart = -1;
+        private static readonly System.Random MenuDaypartRandom = new System.Random();
 
         // the composed room, built once; Paint() copies it and stamps the live cells on top
         private Color32[] _room;
@@ -194,7 +201,8 @@ namespace HRZeroDay.Game.Interaction
             // wall, window (the cold key's source), the rail of screens, the lamp (the warm key), the
             // monitor, the server in the corner, and the desk in front of all of it.
             Blit("menu/shell", 0, 0);
-            Blit("menu/window", MenuLayout.WindowX, MenuLayout.WindowY);
+            if (_windowDaypart < 0) Blit("menu/window", MenuLayout.WindowX, MenuLayout.WindowY);
+            else Blit(WindowSpriteResource(_windowDaypart), MenuLayout.WindowX, MenuLayout.WindowY);
             Blit("menu/monitor_stack", MenuLayout.StackX, MenuLayout.StackY);
             Blit("menu/crt", MenuLayout.CrtX, MenuLayout.CrtY);
             Blit("menu/server", MenuLayout.ServerX, MenuLayout.ServerY);
@@ -871,9 +879,87 @@ namespace HRZeroDay.Game.Interaction
 
         // ------------------------------------------------------------------ open / close
 
+        private static long ReadUtcTicks(string key)
+        {
+            long ticks;
+            return long.TryParse(PlayerPrefs.GetString(key, string.Empty),
+                                 System.Globalization.NumberStyles.Integer,
+                                 System.Globalization.CultureInfo.InvariantCulture, out ticks) ? ticks : 0L;
+        }
+
+        private static void SaveUtcTicks(string key)
+        {
+            PlayerPrefs.SetString(key, DateTime.UtcNow.Ticks.ToString(
+                System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Called by DeskBootstrap when the app backgrounds or quits.</summary>
+        public static void MarkApplicationInactive()
+        {
+            SaveUtcTicks(LastAppInactiveKey);
+        }
+
+        private void LoadSavedWindowDaypart()
+        {
+            if (_windowDaypart >= 0) return;
+            int saved;
+            if (int.TryParse(PlayerPrefs.GetString(WindowDaypartKey, string.Empty),
+                             System.Globalization.NumberStyles.Integer,
+                             System.Globalization.CultureInfo.InvariantCulture, out saved) &&
+                saved >= 0 && saved <= 2)
+                _windowDaypart = saved;
+        }
+
+        private void RerollWindow()
+        {
+            _windowDaypart = MenuDaypartRandom.Next(0, 3);
+            PlayerPrefs.SetString(WindowDaypartKey, _windowDaypart.ToString(
+                System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+            if (_ready)
+            {
+                BuildRoom();
+                Paint();
+            }
+        }
+
+        private bool ConsiderIdleReroll(bool includeTimeOutsideMenu)
+        {
+            long now = DateTime.UtcNow.Ticks;
+            long lastClosed = includeTimeOutsideMenu ? ReadUtcTicks(LastMenuClosedKey) : 0L;
+            long lastInactive = ReadUtcTicks(LastAppInactiveKey);
+            bool due = includeTimeOutsideMenu
+                ? MenuAppearanceRules.ShouldReroll(now, lastClosed, lastInactive)
+                : MenuAppearanceRules.AppWasInactiveLongEnough(now, lastInactive);
+            // An app-background interval is single-use. Time since leaving the menu remains independently
+            // tracked by LastMenuClosedKey, so a later eligible return still rerolls.
+            PlayerPrefs.DeleteKey(LastAppInactiveKey);
+            if (due) RerollWindow();
+            return due;
+        }
+
+        /// <summary>On resume from a long background interval, refresh immediately only if the menu is visible.</summary>
+        public void ApplicationReturned()
+        {
+            ConsiderIdleReroll(false);
+        }
+
+        private static string WindowSpriteResource(int daypart)
+        {
+            switch (daypart)
+            {
+                case 0: return "menu/window_day";
+                case 1: return "menu/window_dusk";
+                default: return "menu/window_night";
+            }
+        }
+
         public bool Open(bool hasSave, bool runInProgress, bool consentDecided, bool consentGranted,
                          float roomVolume, float sfxVolume, bool muted)
         {
+            LoadSavedWindowDaypart();
+            ConsiderIdleReroll(true);
             if (!Build()) return false;
             _hasSave = hasSave;
             _runInProgress = runInProgress;
@@ -912,6 +998,7 @@ namespace HRZeroDay.Game.Interaction
         public void Close()
         {
             _open = false;
+            SaveUtcTicks(LastMenuClosedKey);
             if (_root != null) _root.SetActive(false);
         }
 

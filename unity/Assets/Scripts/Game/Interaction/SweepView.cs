@@ -317,7 +317,9 @@ namespace HRZeroDay.Game.Interaction
             var machines = _game != null ? _game.SweepRosterIsMachine : null;
             if (machines == null) machines = new List<bool>();
             _place = new Core.Rules.WalkState();
-            _place.Build(keys, names, machines, corruption);
+            int runSeed = _game != null && _game.Session != null ? _game.Session.Seed : 0;
+            int closedDay = _game != null && _game.Session != null ? _game.Session.LastClosedDay : 0;
+            _place.Build(keys, names, machines, corruption, runSeed, closedDay);
             _lastX = _place.X;
             _walkerMoving = false;
             _interactionT = -1f;

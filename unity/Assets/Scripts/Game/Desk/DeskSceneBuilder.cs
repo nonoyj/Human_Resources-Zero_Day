@@ -16,6 +16,7 @@
 // anchor is the BOTTOM-LEFT corner in canvas pixels, y up.
 using System.Collections.Generic;
 using HRZeroDay.Core.Data;
+using HRZeroDay.Core.Rules;
 using UnityEngine;
 
 namespace HRZeroDay.Game
@@ -130,6 +131,7 @@ namespace HRZeroDay.Game
             // out lights the ceiling.
             var tube = ScreenLight.Attach(root);
             if (tube != null) tube.Bind(root, layout);
+            if (lighting != null) lighting.surfaces = tube;
 
             // ---- THE SECOND PRACTICAL (v130, hardened in v130.1 after BUG-031)
             // The player's screenshot: "[HR//0D] could not start the game: There is no 'SpriteRenderer'
@@ -187,11 +189,11 @@ namespace HRZeroDay.Game
         public static Sprite[] LoadRoomStages(SpriteManifest manifest)
         {
             var stages = new Sprite[3];
-            var names = new[] { "L0", "L1", "L2" };
             for (int i = 0; i < 3; i++)
             {
-                var entry = FindQuiet(manifest, "art/kit/backgrounds/office_" + names[i] + ".png")
-                         ?? FindQuiet(manifest, "Assets/Art/Kit/backgrounds/office_" + names[i] + ".png");
+                var fileName = RoomStage.SpriteFileName(i);
+                var entry = FindQuiet(manifest, "art/kit/backgrounds/" + fileName + ".png")
+                         ?? FindQuiet(manifest, "Assets/Art/Kit/backgrounds/" + fileName + ".png");
                 if (entry == null) continue;
                 try { stages[i] = LoadPrimarySprite(entry); }
                 catch (System.Exception) { stages[i] = null; }

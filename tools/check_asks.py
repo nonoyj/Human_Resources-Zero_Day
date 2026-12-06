@@ -36,7 +36,7 @@ PATH = os.path.join(ROOT, 'docs', '95-THE-ASKED-FOR-LIST.md')
 # subtracted, because the only reason to subtract a row is to forget a request.
 MIN_ROWS = 31
 
-STATES = ('DONE', 'PARTLY', 'BUILT-UNSEEN', 'DESIGNED', 'NOT STARTED', 'BLOCKED')
+STATES = ('DONE', 'PARTLY', 'BUILT-UNSEEN', 'DESIGNED', 'NOT STARTED', 'BLOCKED', 'SUPERSEDED')
 
 # The four the player found missing. They must be in the file; they must also still be open, which is checked
 # by refusing to let them read DONE until a human edits this line deliberately.
@@ -100,7 +100,8 @@ def main() -> int:
         print('FAIL: %d problem(s) in the asked-for list' % len(problems))
         return 1
 
-    open_rows = sum(1 for line in text.splitlines() if ROW.match(line) and 'DONE' not in line.split('|')[3])
+    open_rows = sum(1 for line in text.splitlines() if ROW.match(line) and
+                    not any(state in line.split('|')[3] for state in ('DONE', 'SUPERSEDED')))
     print('PASS: %d asked-for rows intact, %d of them still open, every row names a state and an evidence path'
           % (rows, open_rows))
     return 0

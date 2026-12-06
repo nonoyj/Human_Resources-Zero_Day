@@ -110,7 +110,10 @@ namespace HRZeroDay.Core.Data
         private static string RealBody(ApplicantRecord a, Random rng)
         {
             var sb = new StringBuilder();
-            sb.Append("Dear Hiring Team,\n\n");
+            sb.Append(Pick(rng, new[]
+            {
+                "Dear Hiring Team,", "Hello Hiring Team,", "To the Northstar Hiring Team,"
+            })).Append("\n\n");
             sb.Append("I am applying for the ").Append((a.role ?? "open").ToLowerInvariant())
               .Append(" position at ").Append(Company).Append(". ");
             if (!string.IsNullOrEmpty(a.employer))
@@ -125,7 +128,12 @@ namespace HRZeroDay.Core.Data
                 "I can provide references from my previous supervisor.",
                 "I work well with a fixed daily list and I do not need to be chased."
             }));
-            sb.Append("\n\nThank you for your time.");
+            sb.Append("\n\n").Append(Pick(rng, new[]
+            {
+                "Thank you for your time.",
+                "Thank you for considering my application.",
+                "I appreciate your consideration."
+            }));
             return sb.ToString();
         }
 
@@ -136,17 +144,21 @@ namespace HRZeroDay.Core.Data
             var sb = new StringBuilder();
             if (a.Truth == GroundTruth.HumanBait)
             {
-                sb.Append("Dear Sir/Madam,\n\n")
-                  .Append("Your application was selected immediately. To activate your slot you must pay a ")
-                  .Append("processing fee of 500 pesos and send a deposit today. This offer is urgent and ")
-                  .Append("expires in two hours, so reply now.\n\nThank you");
+                sb.Append(Pick(rng, new[]
+                {
+                    "Dear Sir/Madam,\n\nYour application was selected immediately. To activate your slot, pay a processing fee of 500 pesos and send a deposit today. This offer is urgent and expires in two hours, so reply now.\n\nThank you",
+                    "Dear Sir/Madam,\n\nSelected immediately: activate your slot with a processing fee of 500 pesos and a deposit today. The offer is urgent; it expires in two hours, so reply now.\n\nThank you",
+                    "Dear Sir/Madam,\n\nYour application was selected immediately. A processing fee of 500 pesos and a deposit today will activate the slot. This urgent offer expires in two hours; reply now.\n\nThank you"
+                }));
             }
             else
             {
-                sb.Append("Dear [NAME],\n\n")
-                  .Append("I have reviewed your requirements and I meet every one of them. My records are ")
-                  .Append("complete and my references are available immediately. I can start today and I ")
-                  .Append("require no training.\n\nThank you");
+                sb.Append(Pick(rng, new[]
+                {
+                    "Dear [NAME],\n\nI have reviewed your requirements and I meet every one of them. My records are complete and my references are available immediately. I can start today and require no training.\n\nThank you",
+                    "Dear [NAME],\n\nEvery requirement has been reviewed and met. My records are complete; references are available immediately. I can begin today and require no training.\n\nThank you",
+                    "Dear [NAME],\n\nI meet each requirement on your list. My records are complete, references are available immediately, and I can start today without training.\n\nThank you"
+                }));
             }
             return sb.ToString();
         }

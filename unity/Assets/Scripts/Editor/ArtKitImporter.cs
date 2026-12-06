@@ -146,6 +146,7 @@ namespace HRZeroDay.EditorTools
             var fallback = new[]
             {
                 "backgrounds/office_L0", "backgrounds/office_L1", "backgrounds/office_L2",
+                "backgrounds/office_M0_day", "backgrounds/office_M0_dusk", "backgrounds/office_M0_night",
                 "desk/monitor_small", "desk/monitor_stand", "desk/document_small", "desk/desk_foreground",
                 "desk/monitor_M", "desk/monitor_stand_M", "desk/foreground_M", "backgrounds/office_M0",
                 "desk/props_coffee", "desk/props_keyboard", "desk/props_mouse", "desk/props_clipboard",
@@ -169,6 +170,11 @@ namespace HRZeroDay.EditorTools
                     var rel = line.Substring(a + "art/kit/".Length, b - a - "art/kit/".Length);
                     if (!found.Contains(rel)) found.Add(rel);
                 }
+                // RoomLighting swaps the three shift paintings at runtime and ScreenLight reads their pixels.
+                // They are not ordinary layout layers, so append them explicitly to the readability contract.
+                foreach (var stage in new[] { "backgrounds/office_M0_day", "backgrounds/office_M0_dusk",
+                                               "backgrounds/office_M0_night" })
+                    if (!found.Contains(stage)) found.Add(stage);
                 return found.Count > 0 ? found.ToArray() : fallback;
             }
             catch { return fallback; }
@@ -178,7 +184,8 @@ namespace HRZeroDay.EditorTools
         {
             return new[]
             {
-                "shell", "window", "monitor_stack", "crt", "server", "desk", "lamp",
+                "shell", "window", "window_day", "window_dusk", "window_night",
+                "monitor_stack", "crt", "server", "desk", "lamp",
                 "glow", "glow_lamp", "glow_tube", "glow_window",
             };
         }

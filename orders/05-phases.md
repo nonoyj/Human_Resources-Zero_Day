@@ -100,7 +100,7 @@ The original ten receipt checks were completed in v97, but two of those slots ar
 6. [x] clean/low-damage runs remain bounded and do not invent incidents
 7. [x] floor art, walk rules and rendering have offline tests/gates
 8. [x] the original page/HUD receipt layout is gated and historically reviewed
-9. [ ] **Visible walk completion:** Unity evidence across available corruption-scaled floors; v130.186 screenshots/user confirmation show corridor, records/database, WATCH and lift scenes; the isolated prototype caps visible figures at two total across the walk, with contextual poses; offline gates pass but Unity review is pending. v130.190's frameless menu-window treatment was rejected by the user as "a wall painting"; v130.191 restores the previous framed windows alone. The user's v130.198 screenshot shows the live walk at page 1/4; it does not prove route completion, movement over time, or the source-facing 1px character-edge shine and sparse object-bevel glints. Await original-project review of those remaining visuals (not a player halo). Source/offline tests alone do not close this bar.
+9. [ ] **Visible walk completion:** Unity evidence across available corruption-scaled floors; v130.186 screenshots/user confirmation show corridor, records/database, WATCH and lift scenes. v149 adds deterministic seed+closed-day scatter only within measured prop-context zones; casts, anchors and the two-figure total remain invariant. Source/CoreTests pass; original-project visual/motion review remains pending. v130.190's frameless menu-window treatment was rejected by the user as "a wall painting"; v130.191 restores the previous framed windows alone. The user's v130.198 screenshot shows the live walk at page 1/4; it does not prove route completion, movement over time, or the source-facing 1px character-edge shine and sparse object-bevel glints. Await original-project review of those remaining visuals (not a player halo). Source/offline tests alone do not close this bar.
 10. [x] **Infiltration and identity:** v130.193 implements and rule-tests corruption-scaled AI presence/roaming. v130.196 adds the saved slow-burn next-shift clue and a later corroboration/reveal event; CoreTests cover lead privacy, delayed reveal and save/resume. The user's v130.198 SECURITY screenshot visibly carries a badge/chair lead (`BADGE AND CHAIR DISAGREE. C~`); it does not show the later identity reveal. v130.199 adds a day-summary receipt on the first lead: `AFTER-HOURS INTRUDER. A NORTHSTAR APPLICATION WAS LEFT OPEN.` This flags an intruder and a small hiring-application clue without identifying AI. Now verify the line appears after the first substantive walk and the summary backscreen is pure black, with 2.00 seconds per card; then complete a distinct later walk with substantive evidence and verify the SECURITY panel prints `THE RECORDS CORROBORATE IT: THE AFTER-HOURS PRESENCE WAS AN AI.` The initial v130.199 apply failed because of stale embedded history (BUG-268), but the corrected official bundle was subsequently applied successfully to the original project: exact 1,747-file manifest, clean HEAD `89dfb7f`, BuildVersion 130.199, successful build and `ALL TESTS PASSED`; user-side `check_menu_copy` remains **UNCHECKED**. v130.200 introduced centered day-summary cards and automatic advance; v130.201 made the backscreen opaque black. v130.202 sets each card to 2.00 seconds (0.35s fade-in, 1.30s hold, 0.35s fade-out). The original-project HANDOVER confirms apply/build/tests; the user explicitly confirms timing. The visual details and Unity Console were not supplied. Next, verify the first-walk clue and later reveal separately. The user now conditionally confirms both distinct gameplay events happened earlier in v130.202; treat as user-reported Unity confirmation (not screenshot evidence). Automated gates are not Unity proof.
 
 ## P4 -- steps, written down for the first time (v130.60)
@@ -110,7 +110,7 @@ The original ten receipt checks were completed in v97, but two of those slots ar
 1. [x] save and resume the run at any day boundary
 2. [x] a checksum that detects tampering
 3. [x] the three endings reachable and costed
-4. [x] the room's day -> dusk -> night tint (`Daylight`, `RoomLighting`)
+4. [x] the room's day -> dusk -> night tint (`Daylight`, `RoomLighting`); v149 adds dedicated `office_M0_day/dusk/night` gameplay paintings and a monotone 0.85 -> 0.45 -> 0.15 baked exposure ramp. Source gates pass; original-project Unity import/Play review remains open; L0/L1/L2 remain reserved for their existing uses.
 5. [x] seven audio cues, each >= 6 dB over the bed, mute exactly 0.0
 6. [x] the five-beat intro card, 15.5 s, skippable
 7. [x] resume lands on the same applicant with the same counters
@@ -136,6 +136,9 @@ is the open one:
 
 ## P6 -- steps left (the player asks about these too)
 
+**Scope correction:** A25 player cosmetics are superseded by the user's 2026-11-25 decision to keep one character; do not schedule customization. The historical row remains in `docs/95`.
+
+
 1. [x] live hires + security in the HUD
 2. [x] ALERTS popup explains the rating
 3. [ ] QA matrix on three screen shapes, including A16's first-time-player clarity, decisive action acknowledgements, font/readability and visual-cue polish. v143 adds an offline-gated APPROVE/REJECT stamp affordance + one-shot feedback pass; v144 source adds verdict impressions and five click animations after investigating applicant-two click loss; the user's v144 HANDOVER confirms apply/build/CoreTests. Their screenshots exposed that the impression survives onto the next applicant; v145 clears it on transition and hit-tests the fresh pads. Original-project v145 Unity/device review is still required. Inspect/pacing reward remains a design proposal for approval before implementation
@@ -149,7 +152,7 @@ is the open one:
 
 | Item | Where it lives | When | What it needs |
 |---|---|---|---|
-| **Day/night cycle** | `RoomLighting` + `office_L0/L1/L2` | next art round after v129 | `office_M0` repainted in three shift stages, `ScreenLight` reading the clock instead of one fixed state, a gate that measures all three |
+| **Day/night cycle** | `RoomLighting` + `office_M0_day/dusk/night` | v149 source implemented; original-project Unity review pending | Separate gameplay M0 stage art and monotone ScreenLight exposure now follow shift progress; keep L0/L1/L2 out of time-of-day mapping; verify all three stages in the original project |
 | **Staff photo on the CRT** | `MonitorScreen` (text only today) | this round, as a spec item; the art follows the photo pass | 96x96 ID portrait sprite per applicant, cropped from the same sprite (`docs/08` #5), drawn on the glass beside the card text |
 | **Applicant portraits, 96x96, with artifacts** | `docs/00` 3.6, `docs/07` | with the photo pass | the synthetic tells must be *in* the portrait (asymmetry, blend seam, odd light) |
 | **Consent screen** | owed | before the ship build | the most important missing screen |

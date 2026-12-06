@@ -52,6 +52,7 @@ internal static class Program
         Run(lines, ref failed, () => ManifestBridgeTests.RunAll());
         Run(lines, ref failed, () => RepoShapeTests.RunAll());
         Run(lines, ref failed, () => DaylightTests.RunAll());
+        Run(lines, ref failed, () => DecisionReceiptTests.RunAll());
         Run(lines, ref failed, () => InteractionTests.RunAll());
         Run(lines, ref failed, () => SweepTests.RunAll());
         Run(lines, ref failed, () => PuzzleTests.RunAll());

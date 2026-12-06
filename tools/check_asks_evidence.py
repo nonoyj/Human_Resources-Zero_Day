@@ -22,7 +22,8 @@ So this gate asks each closed-ish row (DONE / BUILT-UNSEEN / DESIGNED / PARTLY) 
     4. is every gate name it cites one the suite really PRINTS? (a gate name in a row that no test yields is a
        gate the player cannot see in his own log)
 
-NOT STARTED / BLOCKED rows are exempt from 1 and 2 by design: they have no evidence yet, which is the point.
+NOT STARTED / BLOCKED rows are exempt from 1 and 2 by design: they have no evidence yet. SUPERSEDED rows
+are retained as history and are not treated as implementation claims.
 """
 import glob
 import os
@@ -101,7 +102,7 @@ def main(argv):
             problems.append(rid + ": the row does not have a state column")
             continue
         state = cells[2]
-        if not re.search(r"\b(DONE|PARTLY|BUILT-UNSEEN|DESIGNED|NOT STARTED|BLOCKED)\b", state):
+        if not re.search(r"\b(DONE|PARTLY|BUILT-UNSEEN|DESIGNED|NOT STARTED|BLOCKED|SUPERSEDED)\b", state):
             problems.append(rid + ": no state word")
             continue
         for word in BANNED:

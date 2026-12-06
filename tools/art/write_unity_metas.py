@@ -74,6 +74,9 @@ READABLE = (
     # (ManifestBridgeTests.CheckTheMenuRoomIsReadable) fails if they drift apart.
     'Art/Kit/menu/shell.png',
     'Art/Kit/menu/window.png',
+    'Art/Kit/menu/window_day.png',
+    'Art/Kit/menu/window_dusk.png',
+    'Art/Kit/menu/window_night.png',
     'Art/Kit/menu/monitor_stack.png',
     'Art/Kit/menu/crt.png',
     'Art/Kit/menu/server.png',
@@ -92,6 +95,11 @@ READABLE = (
     'Art/Kit/backgrounds/office_L0.png',
     'Art/Kit/backgrounds/office_L1.png',
     'Art/Kit/backgrounds/office_L2.png',
+    # The gameplay day/dusk/night stages are separate M0 paintings. RoomLighting swaps them while
+    # ScreenLight re-bakes their pixels, so each source must remain readable in both import roots.
+    'Art/Kit/backgrounds/office_M0_day.png',
+    'Art/Kit/backgrounds/office_M0_dusk.png',
+    'Art/Kit/backgrounds/office_M0_night.png',
     'Art/Kit/desk/desk_foreground.png',
     # THE THREE THE WARNING WAS ABOUT (v127, the player's console). ScreenLight lights EVERY layer of the
     # layout, and the log said so out loud on the player's machine:
@@ -512,9 +520,9 @@ MonoImporter:
   defaultReferences: []
   executionOrder: 0
   icon: {instanceID: 0}
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
+  userData:
+  assetBundleName:
+  assetBundleVariant:
 """
 
 

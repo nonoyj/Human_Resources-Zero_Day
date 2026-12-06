@@ -31,7 +31,9 @@ namespace HRZeroDay.Tests
             yield return EverySpriteMetaIsUncompressed();
             yield return EveryMultipleStripIsSliceImported();
             yield return CheckTheMenuRoomIsReadable();
+            yield return CheckMenuDaypartWindowsArePublishedAndReadable();
             yield return CheckEveryDeskLayerIsReadable();
+            yield return CheckEveryDaylightStageIsReadable();
         }
 
         /// <summary>
@@ -55,16 +57,32 @@ namespace HRZeroDay.Tests
             return "PASS  SpriteEntry, SpriteFrameRect and SpriteManifest are all [Serializable]";
         }
 
-        /// <summary>
-        /// THE PLAYER'S CONSOLE (v127). On their machine ScreenLight said, three times:
-        ///
-        ///   cannot read 'monitor' / 'monitor_stand' / 'document', so the tube will not light it
-        ///
-        /// The tube lights every static layer of the desk, so every static layer must be Read/Write or the
-        /// light lands on the wall and nowhere else -- the "it lights the back, not the desk" report. This test
-        /// reads the LAYOUT, not a list: every sprite the desk names must have isReadable: 1 in BOTH copies of
-        /// its .meta, and must be on the importer's DeskLayers() list, or a fresh machine is broken again.
-        /// </summary>
+        /// <summary>Menu daypart variants must exist, be readable in both copies, and be selected by the view.</summary>
+        private static string CheckMenuDaypartWindowsArePublishedAndReadable()
+        {
+            var menu = File.ReadAllText("unity/Assets/Scripts/Game/Interaction/MenuView.cs");
+            var importer = File.ReadAllText("unity/Assets/Scripts/Editor/ArtKitImporter.cs");
+            var metadataTool = File.ReadAllText("tools/art/write_unity_metas.py");
+            if (!menu.Contains("LoadSavedWindowDaypart") || !menu.Contains("PlayerPrefs.SetString(WindowDaypartKey"))
+                return "FAIL  selected menu daypart is not persisted between eligible idle returns";
+            string[] variants = { "day", "dusk", "night" };
+            foreach (var variant in variants)
+            {
+                string name = "window_" + variant;
+                if (!menu.Contains("menu/" + name)) return "FAIL  MenuView does not map " + variant + " to its window painting";
+                if (!importer.Contains("\"" + name + "\"")) return "FAIL  ArtKitImporter omits " + name;
+                if (!metadataTool.Contains("Art/Kit/menu/" + name + ".png")) return "FAIL  readable metadata omits " + name;
+                foreach (var root in new[] { "unity/Assets/Art/Kit/menu/", "unity/Assets/Resources/Art/Kit/menu/" })
+                {
+                    string png = root + name + ".png";
+                    string meta = png + ".meta";
+                    if (!File.Exists(png) || !File.Exists(meta)) return "FAIL  missing published menu art or metadata: " + png;
+                    if (!File.ReadAllText(meta).Contains("isReadable: 1")) return "FAIL  " + meta + " is not readable";
+                }
+            }
+            return "PASS  day/dusk/night menu windows are selected by MenuView and readable in both published copies";
+        }
+
         private static string CheckEveryDeskLayerIsReadable()
         {
             var layoutPath = "unity/Assets/Resources/desk_layout.json";
@@ -111,6 +129,31 @@ namespace HRZeroDay.Tests
                 return "FAIL  the tube cannot light the desk it is standing on: " +
                        string.Join("; ", problems.ToArray());
             return "PASS  all " + names.Count + " desk layers the layout names are Read/Write in both copies";
+        }
+
+        private static string CheckEveryDaylightStageIsReadable()
+        {
+            var names = new[] { "backgrounds/office_M0_day", "backgrounds/office_M0_dusk",
+                                "backgrounds/office_M0_night" };
+            var problems = new List<string>();
+            var importer = File.ReadAllText("unity/Assets/Scripts/Editor/ArtKitImporter.cs");
+            var metas = File.ReadAllText("tools/art/write_unity_metas.py");
+            foreach (var name in names)
+            {
+                if (!importer.Contains("\"" + name + "\""))
+                    problems.Add("ArtKitImporter.DeskLayers() omits " + name);
+                if (!metas.Contains("Art/Kit/" + name + ".png"))
+                    problems.Add("write_unity_metas.py READABLE omits " + name);
+                foreach (var root in new[] { "unity/Assets/Resources/Art/Kit/", "unity/Assets/Art/Kit/" })
+                {
+                    var meta = root + name + ".png.meta";
+                    if (!File.Exists(meta)) { problems.Add(meta + " (missing)"); continue; }
+                    if (!File.ReadAllText(meta).Contains("isReadable: 1")) problems.Add(meta + " (not readable)");
+                }
+            }
+            if (problems.Count > 0) return "FAIL  daylight stage source pixels are not available to ScreenLight: " +
+                string.Join("; ", problems.ToArray());
+            return "PASS  all three M0 shift paintings are readable in source and Resources imports";
         }
 
         /// <summary>

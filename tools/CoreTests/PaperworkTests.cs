@@ -22,6 +22,7 @@ namespace HRZeroDay.Tests
             yield return TrustDeltaMatchesTheFlagScoreDirection();
             yield return LetterIsDeterministicPerRunAndApplicant();
             yield return GeneratedLetterAgreesWithItsOwnFlags();
+            yield return LettersVaryWithoutChangingTheirClueSignals();
         }
 
         private static ApplicantRecord Human(bool bait = false, string referral = "WALK-IN") => new ApplicantRecord
@@ -152,6 +153,44 @@ namespace HRZeroDay.Tests
                     return $"FAIL  bait_letter_seed_{seed}_has_no_true_flag";
             }
             return "PASS  40 seeds: honest letters raise 0 true flags, synthetic and bait letters always raise at least one";
+        }
+
+        private static string LettersVaryWithoutChangingTheirClueSignals()
+        {
+            var honestBodies = new HashSet<string>();
+            var synthBodies = new HashSet<string>();
+            var baitBodies = new HashSet<string>();
+            bool[] honestFlags = null, synthFlags = null, baitFlags = null;
+            for (int seed = 1; seed <= 96; seed++)
+            {
+                var honest = Paperwork.For(Human(), seed);
+                var synth = Paperwork.For(Synthetic(), seed);
+                var bait = Paperwork.For(Human(true), seed);
+                honestBodies.Add(honest.body);
+                synthBodies.Add(synth.body);
+                baitBodies.Add(bait.body);
+                // The fifth signal is intentionally allowed to vary: fake signatures can be absent by design.
+                // Compare the four body/referral clues across variants, and separately prove the signature flag
+                // follows the actual signature instead of being changed by body wording.
+                var hf = honest.flags.Take(4).Select(f => f.isReal).ToArray();
+                var sf = synth.flags.Take(4).Select(f => f.isReal).ToArray();
+                var bf = bait.flags.Take(4).Select(f => f.isReal).ToArray();
+                if (honestFlags == null) { honestFlags = hf; synthFlags = sf; baitFlags = bf; }
+                if (!honestFlags.SequenceEqual(hf) || !synthFlags.SequenceEqual(sf) || !baitFlags.SequenceEqual(bf))
+                    return "FAIL  letter wording variation changed a stable money/urgency/template/reference clue across seeds";
+                foreach (var paper in new[] { honest, synth, bait })
+                {
+                    bool hasRegards = (paper.body + "\n" + paper.signature).IndexOf("Regards", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool missingSignature = paper.flags.First(f => f.id == LetterFlags.FlagMissingSignature).isReal;
+                    if (missingSignature == hasRegards)
+                        return "FAIL  missing-signature flag disagrees with the generated letter";
+                }
+                if (Paperwork.For(Synthetic(), seed).body != synth.body)
+                    return "FAIL  same seed and applicant produced different varied letter text";
+            }
+            if (honestBodies.Count < 3 || synthBodies.Count < 3 || baitBodies.Count < 3)
+                return "FAIL  one or more applicant classes still has fewer than three deterministic letter variants";
+            return "PASS  honest, synthetic and bait letters vary by run seed while each class keeps identical clue flags and deterministic replay";
         }
     }
 }

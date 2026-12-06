@@ -195,6 +195,8 @@ namespace HRZeroDay.Game.Interaction
             // Paperwork is a rule, not a view: right flags pay trust, wrong flags take it.
             // ScoringService folds this into TrustDelta before ShiftController applies it.
             input.PaperworkTrustDelta = PaperTrustDelta;
+            // The receipt varies with run/day/applicant, not truth, quality, selected reason or evidence.
+            input.ReceiptVariant = unchecked(Seed * 397 ^ _shift.Day * 31 ^ _shift.CurrentIndex * 17) & 3;
             var result = _shift.Submit(input);
             if (DecisionCommitted != null) DecisionCommitted(result, ApplicantViewData.From(input.Applicant));
             return result;

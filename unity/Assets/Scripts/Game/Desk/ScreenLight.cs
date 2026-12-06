@@ -148,6 +148,7 @@ namespace HRZeroDay.Game
             public int w, h, x0, y0;       // its canvas rect, top-down
             public Color originalColor;
             public bool ok;                // did we get the pixels?
+            public string sourcePath;       // repo path used to refresh the background when its time stage changes
         }
 
         private readonly List<Part> _parts = new List<Part>();
@@ -175,9 +176,21 @@ namespace HRZeroDay.Game
             }
         }
         private bool _lampOn = true;
-        /// <summary>How much of the room's own light (window + floor bounce) is present, 0..1: the daylight
-        /// stages multiply this, so a night shift does not look like a noon one with a different tint.</summary>
-        public float roomLevel = 1f;
+        /// <summary>How much of the room's own light (window + floor bounce) is present, 0..1. Values are
+        /// quantized to 1/32 so the CPU baker only repaints when the ordered-dither pattern can change.</summary>
+        public float roomLevel
+        {
+            get { return _roomLevel; }
+            set
+            {
+                float clamped = Mathf.Clamp01(value);
+                float quantized = Mathf.RoundToInt(clamped * 32f) / 32f;
+                if (Mathf.Abs(quantized - _roomLevel) < 0.0001f) return;
+                _roomLevel = quantized;
+                Repaint();
+            }
+        }
+        private float _roomLevel = 1f;
 
         public static ScreenLight Attach(Transform root)
         {
@@ -217,6 +230,7 @@ namespace HRZeroDay.Game
                     renderer = sr,
                     w = w, h = h,
                     x0 = layer.anchor[0],
+                    sourcePath = layer.sprite,
                     // desk_layout anchors are BOTTOM-LEFT in y-up canvas space; this file works top-down
                     y0 = CanvasH - (layer.anchor[1] + h),
                     originalColor = sr.color,
@@ -320,6 +334,46 @@ namespace HRZeroDay.Game
                 part.texture = part.tex;
                 sr.sprite = Sprite.Create(part.tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 16f);
             }
+            Repaint();
+        }
+
+        /// <summary>
+        /// Replaces only the authored background pixels for a new time-of-day stage while keeping the light's
+        /// owned output texture attached to the renderer. RoomLighting cannot assign the source sprite directly
+        /// after Bind, because that would bypass the CPU-baked tube. The stage assets are full-size single sprites.
+        /// </summary>
+        public void SetRoomStageSprite(SpriteRenderer roomLayer, Sprite source, int stageIndex)
+        {
+            if (source == null) return;
+            Part background = null;
+            for (int i = 0; i < _parts.Count; i++)
+                if (_parts[i].renderer != null && _parts[i].renderer.name == "L_background")
+                { background = _parts[i]; break; }
+            if (background == null)
+            {
+                // If the background was not captured as a bake surface, still update its visible renderer.
+                // RoomLighting supplies the exact L_background renderer it already resolved.
+                if (roomLayer != null) roomLayer.sprite = source;
+                return;
+            }
+
+            string path = "art/kit/backgrounds/" + RoomStage.SpriteFileName(stageIndex) + ".png";
+            Color32[] raw = null;
+            try { raw = source.texture == null ? null : source.texture.GetPixels32(); }
+            catch (System.Exception) { raw = null; }
+            if (raw == null || raw.Length < background.w * background.h)
+                raw = SurfacePixels(path, background.w, background.h);
+            if (raw == null || raw.Length < background.w * background.h)
+            {
+                HrLog.WarnOnce("screenlight.stage." + stageIndex,
+                    "ScreenLight could not read the selected room stage '" + path + "'; keeping the previous " +
+                    "baked background. Check Read/Write and Publish Art To Resources.");
+                return;
+            }
+
+            background.basePixels = TopDown(raw, background.w, background.h,
+                source.texture == null ? background.w : source.texture.width,
+                source.texture == null ? background.h : source.texture.height);
             Repaint();
         }
 

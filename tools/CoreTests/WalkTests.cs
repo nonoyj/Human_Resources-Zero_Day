@@ -33,6 +33,7 @@ namespace HRZeroDay.Tests
             r.Add(PeopleStandOnTheFloorsAboveYours());
             r.Add(PeopleStaySparseAcrossTheBuilding());
             r.Add(TheRoamingCastScalesWithActualInfiltration());
+            r.Add(StartingPositionsScatterDeterministicallyWithinPropZones());
             r.Add(NobodyStandsOnTheStairsOrTheLift());
             r.Add(TheWalkBuildsTheSameBuildingTheRulesDeal());
             r.Add(ThePlateDBusinessIsAD());
@@ -354,18 +355,21 @@ namespace HRZeroDay.Tests
                 }
             True(total == WalkState.MaxVisiblePeopleTotal,
                  "the five-floor walk has " + total + " visible people; whole-building cap is " + WalkState.MaxVisiblePeopleTotal);
-            True(archive != null && archive.Pose == WalkFigurePose.Huddle && archive.X == 700 && archive.Facing == -1,
-                 "the archive figure is not crouched beside the cartons: " +
+            True(archive != null && archive.Pose == WalkFigurePose.Huddle &&
+                 archive.X >= 672 && archive.X <= 728 && archive.Facing == -1,
+                 "the archive figure is not crouched inside the measured cartons zone: " +
                  (archive == null ? "missing" : archive.Pose + " at " + archive.X));
-            True(server != null && server.Pose == WalkFigurePose.RepairServer && server.X == 440 && server.Facing == -1,
-                 "the server figure is not kneeling toward its rack: " +
+            True(server != null && server.Pose == WalkFigurePose.RepairServer &&
+                 server.X >= 416 && server.X <= 464 && server.Facing == -1,
+                 "the server figure is not kneeling toward its rack inside the measured zone: " +
                  (server == null ? "missing" : server.Pose + " at " + server.X));
 
             var fallback = Build(2, 5);
             WalkAnchor corridor = null;
             for (int i = 0; i < fallback.Floors[1].Anchors.Count; i++)
                 if (fallback.Floors[1].Anchors[i].Kind == WalkAnchorKind.Person) corridor = fallback.Floors[1].Anchors[i];
-            True(corridor != null && corridor.Pose == WalkFigurePose.InspectWall && corridor.X == 320 && corridor.Facing == 1,
+            True(corridor != null && corridor.Pose == WalkFigurePose.InspectWall &&
+                 corridor.X >= 292 && corridor.X <= 348 && corridor.Facing == 1,
                  "without archive/server floors, the corridor fallback is " +
                  (corridor == null ? "missing" : corridor.Pose + " at " + corridor.X));
             var shortBuilding = Build(3, 5);
@@ -657,7 +661,7 @@ namespace HRZeroDay.Tests
             True(bootstrap.Contains("_sweepCorruption = Session.CorruptionLevel") &&
                  bootstrap.Contains("Sweep.ForClosedDay(_sweepCorruption"),
                  "runtime walk damage is still derived from the day number instead of actual run corruption");
-            True(view.Contains("_place.Build(keys, names, machines, corruption)") &&
+            True(view.Contains("_place.Build(keys, names, machines, corruption, runSeed, closedDay)") &&
                  view.Contains("_place.TickRoaming(dt)"),
                  "the live view does not pass corruption into the walk rules and tick AI patrols");
             string people = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
@@ -667,6 +671,71 @@ namespace HRZeroDay.Tests
                  people.Contains("WalkFigureAction.LookBack") && people.Contains("WalkFigureAction.Withdraw"),
                  "the live figure renderer does not draw distinct slow contextual action poses");
             return "PASS  actual-corruption cast scales 0/1/2; bounded 1.0-1.7 px/s crawl, slow action cycle, interaction pause and global two-figure cap";
+        }
+
+        private static string StartingPositionsScatterDeterministicallyWithinPropZones()
+        {
+            var keys = new List<string> { "desk", "corridor", "database", "server" };
+            var names = new List<string> { "AI ONE", "AI TWO", "AI THREE" };
+            var machines = new List<bool> { true, true, true };
+            var sameA = new WalkState();
+            var sameB = new WalkState();
+            sameA.Build(keys, names, machines, 3, 81234, 4);
+            sameB.Build(keys, names, machines, 3, 81234, 4);
+            var aPositions = PersonPositions(sameA);
+            var bPositions = PersonPositions(sameB);
+            True(aPositions.Count == bPositions.Count, "same seed/day generated a different walk cast size");
+            foreach (var p in aPositions)
+                True(bPositions.ContainsKey(p.Key) && bPositions[p.Key] == p.Value,
+                     "same seed/day moved " + p.Key + " from " + p.Value + " to " + (bPositions.ContainsKey(p.Key) ? bPositions[p.Key] : -1));
+
+            var databasePositions = new HashSet<int>();
+            var serverPositions = new HashSet<int>();
+            for (int seed = 1; seed <= 64; seed++)
+            {
+                var walk = new WalkState();
+                walk.Build(keys, names, machines, 3, seed, 2);
+                int total = 0;
+                for (int f = 0; f < walk.Floors.Count; f++)
+                for (int i = 0; i < walk.Floors[f].Anchors.Count; i++)
+                {
+                    var person = walk.Floors[f].Anchors[i];
+                    if (person.Kind != WalkAnchorKind.Person) continue;
+                    total++;
+                    True(f > 0, "the player's office acquired a scattered NPC");
+                    if (walk.Floors[f].FloorKey == "database")
+                    {
+                        True(person.X >= 672 && person.X <= 728,
+                             "database figure escaped measured archive zone: x=" + person.X);
+                        databasePositions.Add(person.X);
+                    }
+                    else if (walk.Floors[f].FloorKey == "server")
+                    {
+                        True(person.X >= 416 && person.X <= 464,
+                             "server figure escaped measured rack zone: x=" + person.X);
+                        serverPositions.Add(person.X);
+                    }
+                }
+                True(total <= WalkState.MaxVisiblePeopleTotal,
+                     "seed " + seed + " exceeded the global two-person cap with " + total);
+            }
+            True(databasePositions.Count >= 8,
+                 "database placement barely varies across 64 seeds: " + databasePositions.Count + " positions");
+            True(serverPositions.Count >= 8,
+                 "server placement barely varies across 64 seeds: " + serverPositions.Count + " positions");
+            return "PASS  NPC start positions vary across run seeds, repeat on the same run/day, stay by measured props, and keep the global two-person cap";
+        }
+
+        private static Dictionary<string, int> PersonPositions(WalkState walk)
+        {
+            var result = new Dictionary<string, int>();
+            for (int f = 0; f < walk.Floors.Count; f++)
+                for (int i = 0; i < walk.Floors[f].Anchors.Count; i++)
+                {
+                    var person = walk.Floors[f].Anchors[i];
+                    if (person.Kind == WalkAnchorKind.Person) result[walk.Floors[f].FloorKey] = person.X;
+                }
+            return result;
         }
 
         private static string NobodyStandsOnTheStairsOrTheLift()

@@ -339,11 +339,12 @@ namespace HRZeroDay.Tests
             var result = ScoringService.Evaluate(input);
             True(result.IsCorrect && result.Quality == DecisionQuality.CorrectWrongReason,
                  "the correct contain should remain correct while marking its unsupported reason");
-            True(result.DebriefLine.Contains("INSUFFICIENT") && result.DebriefLine.Contains(tell.DebriefWording),
-                 "the contain debrief does not compare the selected reason with its actual tell: " + result.DebriefLine);
+            True(result.DebriefLine == DecisionReceipt.ForVariant(0) &&
+                 !result.DebriefLine.Contains(tell.DebriefWording) && !result.DebriefLine.Contains("INSUFFICIENT"),
+                 "the neutral receipt exposes the reason/tell after the verdict: " + result.DebriefLine);
             True(result.TrustDelta == ScoringService.TrustCorrectContain,
-                 "the explanation changed the existing contain price to " + result.TrustDelta);
-            return "PASS  a correct contain with an unsupported reason names that reason and its tell without changing the contain price";
+                 "the copy change altered the existing contain price to " + result.TrustDelta);
+            return "PASS  a correct contain keeps its quality and price while the receipt withholds reason and tell feedback";
         }
 
         /// <summary>

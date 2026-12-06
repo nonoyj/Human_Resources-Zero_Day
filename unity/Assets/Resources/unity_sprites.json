@@ -20,8 +20,8 @@
     "icons": 18,
     "stamps": 2,
     "desk": 25,
-    "backgrounds": 4,
-    "menu": 9,
+    "backgrounds": 7,
+    "menu": 12,
     "fx": 3,
     "fonts": 1,
     "sweep": 17
@@ -2881,7 +2881,64 @@
       "ppu": 16,
       "spriteMode": "Single",
       "kind": "background",
-      "sha256_16": "6ce118a1b1f00ed5",
+      "sha256_16": "5fbf6b30b4f74265",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/backgrounds/office_M0_day.png",
+      "assetPath": "Assets/Art/Kit/backgrounds/office_M0_day.png",
+      "width": 480,
+      "height": 270,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "background",
+      "sha256_16": "64c2812920ff81a6",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/backgrounds/office_M0_dusk.png",
+      "assetPath": "Assets/Art/Kit/backgrounds/office_M0_dusk.png",
+      "width": 480,
+      "height": 270,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "background",
+      "sha256_16": "73785a94588596c2",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/backgrounds/office_M0_night.png",
+      "assetPath": "Assets/Art/Kit/backgrounds/office_M0_night.png",
+      "width": 480,
+      "height": 270,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "background",
+      "sha256_16": "5fbf6b30b4f74265",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",
@@ -3047,6 +3104,63 @@
     {
       "source": "art/kit/menu/window.png",
       "assetPath": "Assets/Art/Kit/menu/window.png",
+      "width": 88,
+      "height": 160,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "menu",
+      "sha256_16": "f542568588972e7c",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/menu/window_day.png",
+      "assetPath": "Assets/Art/Kit/menu/window_day.png",
+      "width": 88,
+      "height": 160,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "menu",
+      "sha256_16": "cf9d726843de1a7e",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/menu/window_dusk.png",
+      "assetPath": "Assets/Art/Kit/menu/window_dusk.png",
+      "width": 88,
+      "height": 160,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "menu",
+      "sha256_16": "98cde7ff3cc2d713",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/menu/window_night.png",
+      "assetPath": "Assets/Art/Kit/menu/window_night.png",
       "width": 88,
       "height": 160,
       "ppu": 16,

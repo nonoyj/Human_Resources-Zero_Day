@@ -30,7 +30,10 @@ MODELLED VIEW (the player asked for an angle)
 
 Sprites written (all palette-only):
     menu/shell.png          480x270  wall, floor, their perspective, and the room's ambient occlusion
-    menu/window.png         104x132  the city at night, seen through wet glazing
+    menu/window.png          88x160  approved default city window; kept unchanged
+    menu/window_day.png      88x160  brighter overcast day treatment of the same window
+    menu/window_dusk.png     88x160  warm dusk treatment of the same window
+    menu/window_night.png    88x160  night treatment of the same window
     menu/monitor_stack.png  112x96   a steel table and the six screens on it
     menu/server.png          44x116  the cabinet, three-quarter view (the player's "face sideways")
     menu/crt.png            260x196  the monitor the menu lives in
@@ -470,6 +473,51 @@ def window(w=None, h=None, silhouette=False):
     result = Image.new('RGBA', (mw, mh), (0, 0, 0, 0))
     result.alpha_composite(pane, (gx0, gy0))
     return result
+
+
+def menu_window_variant(time_of_day):
+    """Keep the approved window framing and city, but repaint the pane for menu day/dusk/night choices."""
+    img = window()
+    if time_of_day == 'night':
+        return img
+
+    gx0, gy0, gx1, gy1 = 5, 5, WIN_W - 6, WIN_H - 14
+    if time_of_day == 'day':
+        mapping = {
+            'wall_0': 'wall_1', 'wall_1': 'wall_2', 'wall_2': 'wall_3',
+            'wall_3': 'steel_2', 'steel_1': 'steel_3', 'steel_2': 'paper_1',
+        }
+    elif time_of_day == 'dusk':
+        mapping = {
+            'wall_0': 'floor_1', 'wall_1': 'floor_2', 'wall_2': 'floor_3',
+            'wall_3': 'amber_1', 'steel_1': 'amber_2', 'steel_2': 'amber_1',
+        }
+    else:
+        raise ValueError('unknown menu window time of day: ' + str(time_of_day))
+
+    rgb_to_rgb = {PALETTE[src]: PALETTE[dst] for src, dst in mapping.items()}
+    pixels = img.load()
+    for y in range(gy0 + 1, gy1):
+        for x in range(gx0 + 1, gx1):
+            r, g, b, a = pixels[x, y]
+            replacement = rgb_to_rgb.get((r, g, b))
+            if replacement is not None:
+                pixels[x, y] = replacement + (a,)
+
+    # A small sun shares the original moon's clear patch in the sky; glazing bars and the approved frame
+    # remain exactly where they are. Day is a pale overcast disc, dusk an amber one.
+    d = ImageDraw.Draw(img)
+    mx, my = gx0 + int((gx1 - gx0) * 0.70), gy0 + int(14 * WIN_W / 88.0)
+    radius = max(4, int(6 * WIN_W / 88.0))
+    if time_of_day == 'day':
+        d.ellipse([mx - radius, my - radius, mx + radius, my + radius], fill=rgba('paper_1'))
+        d.ellipse([mx - radius // 2, my - radius // 2, mx + radius // 2, my + radius // 2],
+                  fill=rgba('paper_2'))
+    else:
+        d.ellipse([mx - radius, my - radius, mx + radius, my + radius], fill=rgba('amber_2'))
+        d.ellipse([mx - radius // 2, my - radius // 2, mx + radius // 2, my + radius // 2],
+                  fill=rgba('amber_3'))
+    return img
 
 
 # ===================================================================================== monitor table
@@ -1335,6 +1383,11 @@ def structural_gate(pieces):
         window tucked behind the monitor stack).
     """
     problems = []
+    baseline_window = pieces.get('menu/window.png')
+    for variant in ('day', 'dusk', 'night'):
+        candidate = pieces.get('menu/window_' + variant + '.png')
+        if baseline_window is None or candidate is None or candidate.size != baseline_window.size:
+            problems.append('menu/window_' + variant + '.png does not preserve the approved window bounds')
     gx, gy, gw, gh = CRT_GLASS
     if gx - 6 < 0 or gy - 6 < 0 or gx + gw + 6 > CRT_W or gy + gh + 10 > CRT_H:
         problems.append('the bezel does not fit the case')
@@ -1506,7 +1559,10 @@ def main():
         return 1
     pieces = {
         'menu/shell.png': shell(),
-        'menu/window.png': window(),
+        'menu/window.png': window(),                 # unchanged approved default
+        'menu/window_day.png': menu_window_variant('day'),
+        'menu/window_dusk.png': menu_window_variant('dusk'),
+        'menu/window_night.png': menu_window_variant('night'),
         'menu/monitor_stack.png': monitor_stack(),
         'menu/server.png': server(),
         'menu/crt.png': crt(),

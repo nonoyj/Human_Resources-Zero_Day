@@ -47,7 +47,10 @@ namespace HRZeroDay.Game
         {
             double progress = ProgressOf(shift, currentApplicantRemaining);
             if (lighting != null) lighting.Apply(progress);
-            // ONE progress, three readers: the room's tint, the lamp's level and the wall clock's hands.
+            // The same clock now controls the CPU-baked window/floor contribution as well as tint and stages.
+            // ScreenLight quantizes its exposed roomLevel and repaints only when a visible ramp step changes.
+            if (surfaces != null) surfaces.roomLevel = Daylight.RoomExposure(progress);
+            // ONE progress, four readers: room tint/stage, baked room exposure, lamp level, and wall-clock hands.
             if (clock != null) clock.progress = (float)progress;
             if (lamp != null)
             {

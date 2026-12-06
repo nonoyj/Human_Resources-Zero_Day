@@ -25,6 +25,8 @@ namespace HRZeroDay.Core.Rules
         /// letter mechanic can pay trust through the one place trust is changed (Submit).
         /// </summary>
         public int PaperworkTrustDelta;
+        /// <summary>Seeded neutral post-verdict copy variant; never derived from the applicant's truth or score.</summary>
+        public int ReceiptVariant;
     }
 
     public sealed class DecisionResult
@@ -33,7 +35,7 @@ namespace HRZeroDay.Core.Rules
         public DecisionQuality Quality;
         /// <summary>Tells that were present but the player never looked at.</summary>
         public List<string> MissedEvidence = new List<string>();
-        /// <summary>The single most important thing the debrief should say.</summary>
+        /// <summary>Neutral procedural acknowledgement; deliberately does not disclose truth, tells, or correctness.</summary>
         public string DebriefLine;
         public int TrustDelta;
         public int WrongfulRejection;   // +1 when a human was rejected
@@ -45,6 +47,24 @@ namespace HRZeroDay.Core.Rules
         public int HumanContained;
         /// <summary>True when the player pressed CONTAIN without having opened a single surface.</summary>
         public bool ContainWasBlind;
+    }
+
+    public static class DecisionReceipt
+    {
+        private static readonly string[] Lines =
+        {
+            "DECISION FILED. THE NEXT RECORD IS READY.",
+            "ENTRY RECORDED. CONTINUE WHEN READY.",
+            "REVIEW CLOSED. THE QUEUE IS UPDATED.",
+            "STAMP LOGGED. THE NEXT FILE AWAITS."
+        };
+
+        public static string ForVariant(int variant)
+        {
+            int index = variant % Lines.Length;
+            if (index < 0) index += Lines.Length;
+            return Lines[index];
+        }
     }
 
     public static class ScoringService
@@ -65,6 +85,7 @@ namespace HRZeroDay.Core.Rules
         {
             var result = EvaluateCore(input);
             result.TrustDelta += input.PaperworkTrustDelta;
+            result.DebriefLine = DecisionReceipt.ForVariant(input.ReceiptVariant);
             return result;
         }
 

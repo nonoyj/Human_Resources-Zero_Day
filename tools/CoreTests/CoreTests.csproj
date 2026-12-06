@@ -22,6 +22,7 @@
     <Compile Include="ManifestBridgeTests.cs" />
     <Compile Include="RepoShapeTests.cs" />
     <Compile Include="DaylightTests.cs" />
+    <Compile Include="DecisionReceiptTests.cs" />
     <Compile Include="SweepTests.cs" />
     <Compile Include="PuzzleTests.cs" />
     <Compile Include="WalkTests.cs" />

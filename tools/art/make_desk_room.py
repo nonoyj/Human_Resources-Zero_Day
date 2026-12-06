@@ -264,20 +264,46 @@ def desk_slab_sprite():
 
 
 # ===================================================================================== the window
-def window():
+def window(time_of_day='night'):
     """
     THE MENU'S WINDOW. Not "a window in the menu's materials" -- the same function that paints the front
     door's window, called at desk scale.
 
     v127 hand-painted a window here: a sky gradient, hashed stars, a skyline of its own invention. The player
     put it in one sentence -- "the windows does not look like to be the one in the menu" -- and they were
-    right, because two drawings of one object are two objects. `make_menu_room.window()` was already
-    size-driven apart from two globals, so it is parametric now (v128, verified byte-identical at 88x160) and
-    this sprite IS its output at 176x236: the same concrete reveal, the same five-step sky with 12 px dither
-    seams, the same smear of a moon, the same two skylines, the same dark mullion cross, the same cold sill
-    specular. The only difference is scale.
+    right, because two drawings of one object are two objects. `make_menu_room.window()` is still the shape
+    generator for every stage. Its default/night output is unchanged; day and dusk recolor only the PANE using
+    existing palette entries, leaving the approved menu window and the concrete reveal/sill byte-identical.
     """
-    return M.window(WIN_X1 - WIN_X0, WIN_Y1 - WIN_Y0)
+    img = M.window(WIN_X1 - WIN_X0, WIN_Y1 - WIN_Y0)
+    if time_of_day == 'night':
+        return img
+    if time_of_day not in ('day', 'dusk'):
+        raise ValueError('unknown time_of_day: ' + str(time_of_day))
+    # Palette-only changes, restricted to the glass area; outlines, mullions, reveal and sill stay exact.
+    # These ramps keep the overcast daytime cool and subdued, dusk between the two states, and preserve
+    # the existing art's value ordering. No new RGB values or blended pixels are introduced.
+    remaps = {
+        'day': {
+            'wall_0': 'wall_2', 'wall_1': 'wall_3', 'wall_2': 'steel_2',
+            'wall_3': 'steel_3', 'steel_1': 'steel_3', 'steel_2': 'steel_3',
+            'floor_2': 'wall_1'
+        },
+        'dusk': {
+            'wall_0': 'wall_1', 'wall_1': 'wall_2', 'wall_2': 'wall_3',
+            'wall_3': 'steel_2', 'steel_1': 'steel_2', 'steel_2': 'steel_2',
+            'floor_2': 'floor_2'
+        }
+    }
+    mapping = {PALETTE[src] + (255,): PALETTE[dst] + (255,)
+               for src, dst in remaps[time_of_day].items()}
+    pane = img.load()
+    for y in range(5, WIN_Y1 - WIN_Y0 - 14):
+        for x in range(5, WIN_X1 - WIN_X0 - 6):
+            px = pane[x, y]
+            if px in mapping:
+                pane[x, y] = mapping[px]
+    return img
 
 
 # ===================================================================================== the lamp
@@ -508,13 +534,13 @@ def palette_gate(images):
     return bad
 
 
-def room():
+def room(time_of_day='night'):
     img = Image.new('RGBA', (W, H), rgba('void'))
     d = ImageDraw.Draw(img)
     wall(img, d)
     floor(img, d)
 
-    win = window()
+    win = window(time_of_day)
     img.alpha_composite(win, (WIN_X0, WIN_Y0))
 
     # ---- THE LAMP'S LIGHT is painted into the wall here (its own sprite is a LAYER now -- see `lamp()`),
@@ -560,6 +586,9 @@ def main():
     # the monitor's stand retired (v128): the menu's CRT carries its own plinth.
     pieces = {
         'backgrounds/office_M0.png': room(),
+        'backgrounds/office_M0_day.png': room('day'),
+        'backgrounds/office_M0_dusk.png': room('dusk'),
+        'backgrounds/office_M0_night.png': room('night'),
         'desk/monitor_M.png': monitor(),
         'desk/desk_slab_M.png': desk_slab_sprite(),
         'desk/foreground_M.png': foreground(),
