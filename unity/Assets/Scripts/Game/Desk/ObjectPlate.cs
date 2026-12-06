@@ -31,7 +31,7 @@ namespace HRZeroDay.Game.Desk
         /// caller (or a test) can prove the plate is not empty -- an invisible button is a bug, not a style.
         /// </summary>
         public static int Draw(Color32[] buffer, int w, int h, HudObject o, IDictionary<string, Color32> palette,
-                               IGlyphSource glyphs, bool flagged = false, bool held = false)
+                               IGlyphSource glyphs, bool flagged = false, bool held = false, float pressProgress = -1f)
         {
             if (buffer == null || o == null || palette == null) return 0;
 
@@ -43,6 +43,15 @@ namespace HRZeroDay.Game.Desk
             // The physical clipboard already supplies its own shape and label. Never turn its hit region into a
             // generic HUD button: on hover/press, lift only a small set of bright corner marks around that prop.
             if (o.Id == HudId.Clipboard) return DrawClipboardCue(buffer, w, h, o, palette);
+
+            // Page-owned controls are not generic plates with tiny glyphs. Each page gives the same action a
+            // material-appropriate physical control: paper/file tabs, a bound-book page edge, or CRT bezel keys.
+            // The label and hit rectangle stay exactly as HudRules authored them.
+            if (IsPageControl(o))
+            {
+                float amount = pressProgress < 0f ? (held ? 1f : 0f) : Mathf.Clamp01(pressProgress);
+                return DrawPageControl(buffer, w, h, o, palette, glyphs, held, amount);
+            }
 
             string fillKey = IsFlag(o.Id) ? HudRules.FlagFillKey(flagged, o.State) : HudRules.FillKey(o.Id, o.State);
             string inkKey = IsFlag(o.Id) ? HudRules.FlagInkKey(flagged, o.State) : HudRules.InkKey(o.Id, o.State);
@@ -134,6 +143,210 @@ namespace HRZeroDay.Game.Desk
                 for (int i = 0; i < 2; i++) Plot(buffer, w, h, tx - 1 - i, ty + 3 + i, ink);
             }
             return painted;
+        }
+
+        private static bool IsPageControl(HudObject o)
+        {
+            if (o == null) return false;
+            switch (o.Id)
+            {
+                case HudId.Letter: return o.Label == "CLOSE FILE";
+                case HudId.Alerts:
+                    return o.Label == "CLOSE" && o.X == HudRules.PanelCloseX && o.Y == HudRules.PanelCloseY &&
+                           o.W == HudRules.PlaqueW && o.H == HudRules.PlaqueH;
+                case HudId.PrevPage: case HudId.NextPage:
+                case HudId.HelpPage: case HudId.HelpPrev: case HudId.HelpNext:
+                case HudId.InboxClose: case HudId.InboxPrev: case HudId.InboxNext:
+                    return true;
+                default: return false;
+            }
+        }
+
+        private static int DrawPageControl(Color32[] b, int w, int h, HudObject o,
+                                           IDictionary<string, Color32> palette, IGlyphSource glyphs, bool held,
+                                           float pressProgress)
+        {
+            bool letter = o.Id == HudId.Letter || o.Id == HudId.PrevPage || o.Id == HudId.NextPage;
+            bool manual = o.Id == HudId.HelpPage || o.Id == HudId.HelpPrev || o.Id == HudId.HelpNext;
+            bool inbox = o.Id == HudId.InboxClose || o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext;
+            bool panelClose = o.Id == HudId.Alerts && o.Label == "CLOSE" &&
+                              o.X == HudRules.PanelCloseX && o.Y == HudRules.PanelCloseY;
+            if (!letter && !manual && !inbox && !panelClose) return 0;
+
+            bool close = o.Label == "CLOSE" || o.Label == "CLOSE FILE";
+            bool previous = o.Label == "PREV";
+            bool disabled = o.State == HudState.Disabled;
+            bool hover = o.State == HudState.Hover;
+            // Timed press travel: a held finger compresses this page-owned prop over 120 ms, then it
+            // remains seated for as long as the pointer stays down. A file leaf, book leaf, or CRT rocker
+            // sinks no more than two raster pixels. The HudRules hit rectangle never moves or shrinks.
+            int pressDepth = Mathf.RoundToInt(Mathf.Clamp01(pressProgress) * 2f);
+            int x = o.X + 1;
+            int y = o.Y + (hover ? 0 : 1) + pressDepth;
+            int rw = o.W - 2;
+            int rh = o.H - 1 - pressDepth;
+            Color32 face, faceLight, faceShade, ink, edge, dark;
+            if (letter)
+            {
+                face = Key(palette, disabled ? "steel_1" : "paper_3");
+                faceLight = Key(palette, disabled ? "steel_2" : "paperdim");
+                faceShade = Key(palette, disabled ? "steel_0" : "brass");
+                ink = Key(palette, disabled ? "steel_3" : "void");
+                edge = Key(palette, disabled ? "steel_2" : (held ? "warn" : "wood_3"));
+                dark = Key(palette, "void");
+            }
+            else if (manual)
+            {
+                face = Key(palette, disabled ? "steel_1" : "amber_2");
+                faceLight = Key(palette, disabled ? "steel_2" : "paperdim");
+                faceShade = Key(palette, disabled ? "steel_0" : "wood_3");
+                ink = Key(palette, disabled ? "steel_3" : "paper");
+                edge = Key(palette, disabled ? "steel_2" : (held ? "signal" : "wood_3"));
+                dark = Key(palette, "void");
+            }
+            else
+            {
+                face = Key(palette, disabled ? "steel_0" : "steel_2");
+                faceLight = Key(palette, disabled ? "steel_1" : "steel_3");
+                faceShade = Key(palette, disabled ? "steel_2" : "void");
+                ink = Key(palette, disabled ? "steel_3" : "white");
+                edge = Key(palette, disabled ? "steel_2" : (held ? "signal" : "cyan_2"));
+                dark = Key(palette, "void");
+            }
+
+            int n = 0;
+            if (letter && close)
+            {
+                // CLOSE FILE is a pocket folder tab, not a latch icon inside a plate. The cut tab and stepped
+                // jacket edge are the silhouette; CLOSE FILE is printed on the file itself.
+                n += FillSlantedRect(b, w, h, x + 5, y + 8, rw - 11, rh - 12, dark, 1);
+                n += FillSlantedRect(b, w, h, x + 4, y + 7, rw - 11, rh - 12, faceShade, 1);
+                n += FillSlantedRect(b, w, h, x + 4, y + 6, rw - 12, rh - 12, face, 1);
+                n += FillRect(b, w, h, x + 8, y + 2, 22, 5, faceShade);
+                n += FillRect(b, w, h, x + 9, y + 2, 19, 1, faceLight);
+                n += FillRect(b, w, h, x + 7, y + 7, 2, 2, edge); // jacket's metal catch
+                n += FillRect(b, w, h, x + 10, y + rh - 4, rw - 19, 1, faceShade);
+            }
+            else if (letter)
+            {
+                // LETTER TURNS are loose leaves. Three staggered sheets and a deep folded corner identify the
+                // object before the word; the page edge curls left for PREV and right for NEXT.
+                n += FillSlantedRect(b, w, h, x + 11, y + 7, rw - 23, rh - 12, dark, 1);
+                n += FillSlantedRect(b, w, h, x + 9, y + 5, rw - 22, rh - 12, faceShade, 1);
+                n += FillSlantedRect(b, w, h, x + 7, y + 4, rw - 21, rh - 11, faceLight, 1);
+                n += FillSlantedRect(b, w, h, x + 6, y + 3, rw - 21, rh - 11, face, 1);
+                int foldX = previous ? x + 6 : x + rw - 15;
+                for (int i = 0; i < 8; i++)
+                {
+                    int fx = previous ? foldX + i : foldX + 7 - i;
+                    for (int yy = 0; yy <= i / 2; yy++) Plot(b, w, h, fx, y + 3 + yy, faceLight);
+                }
+                n += FillRect(b, w, h, x + 15, y + rh - 5, rw - 31, 1, faceShade); // paper grain rule
+                n += FillRect(b, w, h, x + 17, y + rh - 3, rw - 35, 1, edge); // stacked page edges
+            }
+            else if (manual)
+            {
+                // FIELD MANUAL is a bound volume: stitched leather cover, visible page block and a leaf that
+                // lifts at the requested edge. CLOSE exposes the cover clasp. No enclosing shared plate.
+                n += FillRect(b, w, h, x + 3, y + 4, rw - 6, rh - 8, dark);
+                n += FillRect(b, w, h, x + 2, y + 3, rw - 6, rh - 8, faceShade);
+                n += FillRect(b, w, h, x + 2, y + 2, rw - 7, rh - 8, face);
+                n += FillRect(b, w, h, x + 8, y + 3, 3, rh - 10, dark); // bound spine
+                for (int sy = y + 7; sy < y + rh - 5; sy += 3) Plot(b, w, h, x + 14, sy, faceLight);
+                n += FillRect(b, w, h, x + rw - 10, y + 6, 2, rh - 11, faceLight); // page block
+                if (close)
+                {
+                    n += FillRect(b, w, h, x + rw - 16, y + 7, 4, rh - 13, edge);
+                    n += FillRect(b, w, h, x + rw - 15, y + 8, 2, rh - 15, faceLight);
+                }
+                else
+                {
+                    int leafX = previous ? x + 3 : x + rw - 8;
+                    n += FillRect(b, w, h, leafX, y + 6, 4, rh - 11, faceLight);
+                    n += FillRect(b, w, h, previous ? leafX + 1 : leafX + 2, y + 7, 2, rh - 13, edge);
+                }
+            }
+            else if (inbox)
+            {
+                // INBOX controls are captive CRT hardware: two screw heads, a recessed slot and a spring rocker.
+                // The rocker itself compresses one pixel under a hold; directional arrows sit at its ends.
+                n += FillRect(b, w, h, x + 8, y + 5, rw - 16, rh - 9, dark);
+                n += FillRect(b, w, h, x + 7, y + 4, rw - 16, rh - 9, faceShade);
+                n += FillRect(b, w, h, x + 7, y + 3, rw - 16, rh - 9, face);
+                n += FillRect(b, w, h, x + 9, y + 5, rw - 20, 1, faceLight);
+                Plot(b, w, h, x + 4, y + 6, faceLight);
+                Plot(b, w, h, x + rw - 5, y + 6, faceLight);
+                if (close)
+                {
+                    n += FillRect(b, w, h, x + 3, y + 6, 3, rh - 11, edge); // monitor eject lever
+                    n += FillRect(b, w, h, x + 2, y + 6, 5, 1, faceLight);
+                }
+                else
+                {
+                    int cx = previous ? x + 5 : x + rw - 9;
+                    for (int i = 0; i < 5; i++)
+                        Plot(b, w, h, previous ? cx + i : cx - i, y + 7 + i / 2, edge);
+                }
+            }
+            else
+            {
+                // SECURITY CLOSE is a sliding latch fixed to the popup's lower rail, not a detached button.
+                n += FillRect(b, w, h, x + 2, y + 2, rw - 10, 1, faceShade);
+                n += FillRect(b, w, h, x + 2, y + rh - 3, rw - 10, 1, dark);
+                n += FillRect(b, w, h, x + rw - 8, y + 2, 4, rh - 5, edge);
+                n += FillRect(b, w, h, x + rw - 7, y + 3, 2, rh - 7, faceLight);
+                n += FillRect(b, w, h, x + rw - 11, y + 4, 3, rh - 8, faceShade);
+            }
+
+            int labelShift = held ? 1 : (hover ? -1 : 0);
+            int motifWidth = close ? 0 : 13;
+            n += DrawLabel(b, w, h, o, ink, glyphs, true, 0, motifWidth, labelShift);
+            if (motifWidth > 0 && letter)
+            {
+                // A loose leaf with its folded corner and three ruled lines sits beside PREV/NEXT. That small
+                // pictogram survives the 480x270 scale better than relying on a material tint alone.
+                int ix = x + 4, iy = y + 6;
+                n += FillRect(b, w, h, ix + 2, iy + 1, 8, 12, dark);
+                n += FillRect(b, w, h, ix + 1, iy, 8, 12, faceShade);
+                n += FillRect(b, w, h, ix, iy, 7, 11, faceLight);
+                n += FillRect(b, w, h, ix + 1, iy + 1, 5, 1, faceShade);
+                n += FillRect(b, w, h, ix + 1, iy + 4, 4, 1, faceShade);
+                n += FillRect(b, w, h, ix + 1, iy + 7, 4, 1, faceShade);
+                if (Plot(b, w, h, ix + 6, iy, edge)) n++;
+            }
+            else if (motifWidth > 0 && manual)
+            {
+                // Miniature hand-stitched bound manual: amber cover, dark hinge, ivory page block, warm stitch.
+                int ix = x + 4, iy = y + 5;
+                n += FillRect(b, w, h, ix + 2, iy + 1, 9, 14, dark);
+                n += FillRect(b, w, h, ix, iy, 9, 14, face);
+                n += FillRect(b, w, h, ix + 1, iy + 1, 2, 12, faceShade);
+                n += FillRect(b, w, h, ix + 6, iy + 2, 2, 10, faceLight);
+                for (int sy = 2; sy < 13; sy += 3) if (Plot(b, w, h, ix + 2, iy + sy, edge)) n++;
+            }
+            else if (motifWidth > 0 && inbox)
+            {
+                // A miniature CRT bezel and its two arrow pixels distinguish monitor hardware from a page tab.
+                int ix = x + 3, iy = y + 7;
+                n += FillRect(b, w, h, ix, iy, 11, 11, dark);
+                n += FillRect(b, w, h, ix + 1, iy + 1, 9, 8, face);
+                n += FillRect(b, w, h, ix + 2, iy + 2, 7, 1, faceLight);
+                if (previous)
+                {
+                    if (Plot(b, w, h, ix + 4, iy + 4, edge)) n++;
+                    if (Plot(b, w, h, ix + 3, iy + 5, edge)) n++;
+                    if (Plot(b, w, h, ix + 4, iy + 6, edge)) n++;
+                }
+                else
+                {
+                    if (Plot(b, w, h, ix + 7, iy + 4, edge)) n++;
+                    if (Plot(b, w, h, ix + 8, iy + 5, edge)) n++;
+                    if (Plot(b, w, h, ix + 7, iy + 6, edge)) n++;
+                }
+                n += FillRect(b, w, h, ix + 3, iy + 10, 1, 1, faceLight);
+                n += FillRect(b, w, h, ix + 8, iy + 10, 1, 1, faceLight);
+            }
+            return n;
         }
 
         private static bool HasDeskOpenables(IList<HudObject> objects)
@@ -762,8 +975,11 @@ namespace HRZeroDay.Game.Desk
                     int idx = HudRules.IndexOf(o.Id);
                     flagged = idx >= 0 && idx < 5 && m.Flagged[idx];
                 }
-                painted += Draw(buffer, w, h, o, palette, glyphs, flagged,
-                                HudRules.DrawnHeld(o.Id, o.State, m));
+                bool held = HudRules.DrawnHeld(o.Id, o.State, m);
+                float pressProgress = -1f;
+                if (IsPageControl(o) && m.Pressed.HasValue && m.Pressed.Value == o.Id)
+                    pressProgress = Mathf.Clamp01(m.HeldSeconds / 0.12f);
+                painted += Draw(buffer, w, h, o, palette, glyphs, flagged, held, pressProgress);
             }
             return painted;
         }

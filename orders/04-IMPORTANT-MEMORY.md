@@ -36,7 +36,11 @@ Current v140 continuation: the four already-physical openables now occupy a rece
 
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
 
-## Newest (explicit test-only handoff authorization, 2026-11-25)
+## Current A16 follow-up authorization
+
+The user said: **"Everything approved, proceed"**, reminded me to **"check must read files,"** and asked whether the other buttons were also changed to object versions and whether appearance research was done. This authorizes completing the already-batched Letter/file, Field Manual/book, Inbox/CRT page-navigation and timed press-feedback source batch and its official artifact gates; it does **not** expand scope to redesign every remaining control family. Answer plainly: the four desk openables already use physical objects; the approved page controls are object-specific; other families (stamp/verdict, incident, menu and remaining actions) are not all newly redesigned in this batch. The evidence/research note must say which prior deep reference work exists and its limits. Preserve labels, actions, owners and target bounds. `check_menu_copy` stays **UNCHECKED** unless the user reports it passing. Runtime/player approval is not established by offline renders.
+
+## Previous (explicit test-only handoff authorization, 2026-11-25)
 
 The user answered the preflight question: **"Yes -- test-only handoff."** This is a one-time, explicit exception authorizing a clearly labeled v138 TEST-ONLY candidate so the physical openables can be checked in Unity/the original project and at Android-scale, followed by first-time-player comprehension. It is **not** release approval and does not waive or satisfy those validation gates. The target remains only `C:\\Users\\User\\HR-ZeroDay`; no second Unity project/copy. Use the official versioned bundle builder and exact SHA, label the Drive archive and reply TEST ONLY / NOT RELEASE, and preserve the read-only preflight as the first step. Do not ask for Unity screenshots before the valid test-only bundle and PowerShell are delivered. After the user runs `HANDOVER.ps1 -Check`, review the complete output before asking them to apply; then request original-project Unity/device and first-time-player evidence. No expansion to other non-movement controls.
 

@@ -1,25 +1,39 @@
-# Page navigation controls -- research and implementation record
+# A16 page-navigation objects and motion -- v142 research / implementation record
 
-## Scope
+## Decision and scope
 
-This batch covers only the existing `Close / Prev / Next` controls owned by the Letter, Inbox and Field Manual (Help) views. It does not alter page content, action routing, verdict/stamp controls, the night incident, menus, visible labels, or hit rectangles.
+This is the approved page-navigation follow-up for Letter, Inbox, and Field Manual (Help): page-owned `CLOSE` / `PREV` / `NEXT` controls keep their exact labels, `HudId` owners, action paths, positions, dimensions, and control-row order. The page-specific art remains recognizable as loose letter leaves, a bound handbook's page edge, and recessed CRT bezel hardware. Pointer-down adds a short timed seating/compression response; it does not replace text labels with icons or gestures.
 
-## Research reviewed
+This is **not** a global re-skin of every action control. The desk's four openables already have object forms: Letter/file jacket, Inbox/wire mail tray, Alerts/status annunciator, and Field Manual/book. This round modifies only the page-navigation family and its timed press feedback. Verdict/stamp actions, incident answers, menu controls, movement/interaction inputs and other action families stay on their separate existing treatments and are not newly redesigned here.
 
-1. **Nielsen Norman Group -- "Touch Targets on Touchscreens"** (April 2023): recommends touch targets at least 1 cm x 1 cm and notes that size alone is insufficient if adjacent targets are too close; larger targets and adequate spacing reduce mistaps. [Article](https://www.nngroup.com/articles/touch-target-size/)
-2. **Android Developers -- "Make apps more accessible"** (current guidance): recommends a 48 dp x 48 dp focusable area for each interactive element, with larger targets preferred. [Guidance](https://developer.android.com/guide/topics/ui/accessibility/apps)
-3. **W3C WAI -- WCAG 2.2, SC 2.5.8 "Target Size (Minimum)"**: requires a 24 x 24 CSS-pixel pointer target unless an enumerated exception applies; its explanation explicitly notes that larger targets help many people and that spacing reduces accidental activation. [Understanding SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
-4. **Peacocke, Teather, Carette, MacKenzie & McArthur (2018), "An empirical comparison of first-person shooter information displays"**: four experiments found no one display class universally best; results varied by information/task. The useful implication here is not "make everything diegetic" or "make everything HUD"; preserve the familiar page-attached control system when it already supports the task, rather than adding novelty without task-specific evidence. [Paper (PDF)](https://www.yorku.ca/mack/ec2018.pdf)
-5. **Nielsen Norman Group -- "10 Usability Heuristics Applied to Complex Applications"**: visibility, recognition over recall, consistent terminology and consistent behavior reduce learning and memory burden. [Article](https://www.nngroup.com/articles/usability-heuristics-complex-applications/)
+## Appearance research: page, book, and screen hardware
 
-## Concrete design decisions
+1. **Paper leaves / Letter.** Kim, Kim & Lee's W3C Electronic Books workshop submission describes the physical book's fore-edge as a bound stack of paper that communicates thickness and relative reading position; its prototype work treats turning as manipulation of a page edge, not simply an arrow glyph. This supports staggered sheet edges, a folded page corner, and a directional edge/leaf as the Letter's material cue. It does **not** imply that a realistic animated page curl is necessary for a small, labeled hit target. [W3C workshop submission (2012), "Enrichment of eBook User Interfaces: A Skeuomorphic Approach"](https://www.w3.org/2012/08/electronic-books/submissions/webooks2013_submission_20.pdf).
+2. **Bound manual / Field Manual.** The project's existing book-construction research uses binding/spine, hinge, cover boards, and exposed text block as book-identifying anatomy (Berkeley Library Bindery; Princeton Public Library). The page controls reuse that semantic distinction: book edge/leaf rather than folder paper or a generic shared plate. [Berkeley Library Bindery terms](https://bindery.berkeley.edu/campus-libraries/definitions-common-terms); [Princeton Public Library book anatomy](https://princetonlibrary.org/book-anatomy/).
+3. **CRT / Inbox.** An eReader-interface audit identified several page-turn methods (arrows, swipe, page curl, tap, slider, mini-view) and reported that tested apps used multiple methods and supplied visual cues. The current design intentionally keeps explicit, named, page-local turn controls: this is a fixed 480x270 CRT surface and the user's Android/touch requirement rules out making a hidden swipe gesture the only route. [Huang & Wang (2018), "eReader Interface Design for Page-turning"](https://www.researchgate.net/publication/328893353_eReader_Interface_Design_for_Page-turning).
+4. **Hardware form limits.** The Inbox controls are based on the established CRT-bezel/recessed-rocker treatment in `ObjectPlate`, with screen-side metal and directional marks. I found no controlled study that establishes a specific "CRT rocker" raster as more usable; that exact shape is a design interpretation, not an empirical result. Preserve the clear `PREV`/`NEXT` label and the existing visible hit area so the metaphor never carries the whole burden of discoverability.
+5. **Diegetic UI is not automatically clearer.** The broader game-UI study in the existing A16 research emphasizes matching the object to its action but keeping text readable and testing with novices. Evidence from VR/3D is not directly transferable to this fixed-view pixel-art desk. Accordingly, the art communicates material/owner, while explicit words remain primary. [A16 diegetic-openables research](A16-diegetic-openables-research.md).
 
-- Keep the page-owned `CLOSE`, `PREV`, and `NEXT` wording (Letter retains `CLOSE FILE`) and each existing owner/ID. Explicit labels remain; navigation is not hidden behind gestures or icon-only affordances.
-- Keep the established common control row and 4 px separations. Sharing one geometry helper across the three page owners makes the same action occupy the same place and keeps target bounds from drifting independently.
-- Preserve the current canvas rectangles exactly: turn targets remain 74 x 26 at y=232, with `NEXT` right-aligned to x=464; `PREV` is 4 px to its left; Close remains label-sized and 4 px to the left of Prev. The longer Letter label retains its 70 px band; `CLOSE` retains its 40 px band.
-- The research standards use physical dp/CSS-pixel dimensions, while these controls are authored in a 480 x 270 game canvas. A headless canvas rectangle cannot establish physical device target size. This batch therefore does not claim 48 dp compliance or enlarge bounds against the user's explicit constraint; Unity/device scaling and touch testing remain necessary.
-- Keep the existing live/dead state feedback and semantic directional/latch cues already painted by `ObjectPlate`; this batch does not redesign their appearance or change action timing.
+## Motion research and concrete choice
 
-## Source and verification boundary
+- Apple HIG says custom motion should be purposeful, gesture-consistent, brief, precise, and cancellable; motion should not be the only feedback channel. [Apple HIG: Motion](https://developer.apple.com/design/human-interface-guidelines/motion).
+- Material Design 3 separates transitions from small utility feedback, calls for coherent direction and restrained style, and says reduced-motion settings should replace strong spatial effects with subtle fades. [Material 3: applying transitions](https://m3.material.io/styles/motion/transitions/applying-transitions); [Material 3: easing and duration](https://m3.material.io/styles/motion/easing-and-duration).
+- **Implementation decision:** while the pointer is held on one of these page-owned controls, the existing object seats downward/compresses within its fixed hit rectangle over 120 ms, in four repaint phases. It does not run while idle; release/page action remains immediate. The visual is confined to the pressed control, with no simultaneous independent page-object movement, decorative loop, full-screen slide, or spring overshoot. The label and state ink stay visible, so motion is supplemental. The 120 ms is a project-specific short-feedback choice (not a measured optimum).
+- **Not implemented:** full page-turn/curl animation, separate page-slide-in/out, system Reduce Motion setting integration, audio/haptics, Unity/device animation verification. The source motion plan's larger page transition remains separate work.
 
-`HudRules.AddPageNavigation` now owns the shared placement calculation for Letter, Inbox and Field Manual. A new CoreTests gate checks all three sets for ownership, exact labels, target dimensions, positions and spacing. This gate is source/headless evidence only; it is not Unity rendering, device-scale, touch-overlap or player-comprehension evidence.
+## Targets and checks
+
+- Existing shared geometry remains the source of truth in `HudRules.AddPageNavigation`; this round does not edit its rectangles. Letter, Inbox and Manual retain page-owned close/turn controls at the pre-existing 480x270 positions and 74x26 turn targets. TapMin and bounds remain unchanged.
+- `ObjectPlate.DrawPageControl` uses pointer-held elapsed time from `GameHudObjects`; the signature changes only in four timed phases during the 120 ms press, not every frame. Tests render intermediate rasters and assert pixels stay inside the unchanged target rect.
+- Offline proof frames: `proof/v142-page-controls/letter-full-press-0.png`, `letter-full-press-1.png`, `letter-full-press-2.png` (full Letter-page renders at 0%, 50%, and 100% press travel), plus the idle page renders in the same folder. These are headless raster output, not Unity or Android captures.
+- Source-space pixels do not establish device dp. Original-project Unity, Android scale/touch-overlap, and first-time-player comprehension remain open; `check_menu_copy` remains **UNCHECKED** unless the user supplies a passing handover.
+
+## Sources
+
+- Kim, J., Kim, S., & Lee, S. (2012). "Enrichment of eBook User Interfaces: A Skeuomorphic Approach." W3C Workshop on Electronic Books and the Open Web Platform. https://www.w3.org/2012/08/electronic-books/submissions/webooks2013_submission_20.pdf
+- Huang & Wang (2018). "eReader Interface Design for Page-turning." https://www.researchgate.net/publication/328893353_eReader_Interface_Design_for_Page-turning
+- UC Berkeley Library Bindery. "Definitions of Common Terms." https://bindery.berkeley.edu/campus-libraries/definitions-common-terms
+- Princeton Public Library. "Book anatomy." https://princetonlibrary.org/book-anatomy/
+- Apple Developer. "Motion." https://developer.apple.com/design/human-interface-guidelines/motion
+- Material Design 3. "Applying transitions." https://m3.material.io/styles/motion/transitions/applying-transitions
+- Material Design 3. "Easing and duration." https://m3.material.io/styles/motion/easing-and-duration

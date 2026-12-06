@@ -279,6 +279,13 @@ namespace HRZeroDay.Game.Interaction
         /// change instead of every frame -- 480x270 of texture upload per frame would be a fine way to make
         /// a 16-bit game run at nine frames a second.
         /// </summary>
+        private static bool IsAnimatedPageControl(HudId id)
+        {
+            return id == HudId.PrevPage || id == HudId.NextPage || id == HudId.HelpPage ||
+                   id == HudId.HelpPrev || id == HudId.HelpNext || id == HudId.InboxClose ||
+                   id == HudId.InboxPrev || id == HudId.InboxNext || id == HudId.Letter;
+        }
+
         private static string Signature(HudModel m, List<HudObject> list)
         {
             var sb = new System.Text.StringBuilder(64);
@@ -328,6 +335,11 @@ namespace HRZeroDay.Game.Interaction
             // pressed" the player asked for would have been a state change nothing drew. The seconds are kept as
             // a BUCKET (past the bar or not) so a hold repaints once, at the threshold, not every frame.
             sb.Append(m.Pressed.HasValue ? m.Pressed.Value.ToString() : ".");
+            // Repaint only at four time buckets during the short 120 ms travel, not on every frame.
+            // This keeps the raster upload bounded while the physical page control visibly seats itself.
+            int pagePressPhase = m.Pressed.HasValue && IsAnimatedPageControl(m.Pressed.Value)
+                ? System.Math.Min(4, (int)System.Math.Ceiling(System.Math.Max(0f, m.HeldSeconds) / 0.12f * 4f)) : 0;
+            sb.Append(pagePressPhase);
             sb.Append(PointerRules.IsLongPress(true, m.Pressed.HasValue,
                                                m.Pressed.HasValue ? m.HeldSeconds : 0f) ? "H" : "-");
             // how many flag tabs exist TODAY is painted (the letter's spine), so it repaints too

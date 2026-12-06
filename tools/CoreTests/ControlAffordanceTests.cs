@@ -15,6 +15,7 @@ namespace HRZeroDay.Tests
             yield return OpenablePropsAndRemainingCuesPaint();
             yield return FourOpenableShapesAreDistinctPhysicalObjects();
             yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
+            yield return PageControlsAreOwnerSpecificPhysicalObjects();
             yield return RelocatedOpenablesSitOnTheirOwnApronRail();
             yield return PointerStatesHaveDifferentRasterShapes();
             yield return PassiveReadingsAreNotConvertedIntoPlates();
@@ -71,6 +72,17 @@ namespace HRZeroDay.Tests
                             if (!pixels[y * 480 + x].Equals(default(Color32))) objectPixels++;
                     True(objectPixels >= 120, o.Id + " physical silhouette did not paint into its matching hit bounds");
                 }
+                else if (o.Id == HudId.Letter || o.Id == HudId.PrevPage || o.Id == HudId.NextPage ||
+                         o.Id == HudId.HelpPage || o.Id == HudId.HelpPrev || o.Id == HudId.HelpNext ||
+                         o.Id == HudId.InboxClose || o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext ||
+                         (o.Id == HudId.Alerts && o.X == HudRules.PanelCloseX))
+                {
+                    int objectPixels = 0;
+                    for (int y = o.Y; y < o.Y + o.H; y++)
+                        for (int x = o.X; x < o.X + o.W; x++)
+                            if (!pixels[y * 480 + x].Equals(default(Color32))) objectPixels++;
+                    True(objectPixels >= 120, o.Id + " has no physical page-control shape inside its hit rectangle");
+                }
                 else
                 {
                     int propInk = 0;
@@ -94,16 +106,16 @@ namespace HRZeroDay.Tests
                  "a prop overlaps the HELP label on a too-small plate");
             True(ObjectPlate.SemanticCueFor(HudId.Letter, "CLOSE FILE") == "LATCH",
                  "the live close action kept the letter/paper icon instead of a latch");
-            // HudId.Letter is reused for CLOSE FILE on the letter page. That page-owned action must retain its
-            // ordinary control plate rather than being mistaken for the desk folder by id alone.
+            // HudId.Letter is reused for CLOSE FILE on the page and LETTER on the desk. The page-owned action
+            // now gets its own layered file-tab object; it must not collapse back to the desk's large folder prop.
             var closeFile = new HudObject { Id = HudId.Letter, X = 12, Y = 232, W = 70, H = 26,
                                             Label = "CLOSE FILE", State = HudState.Idle };
             var closePixels = new Color32[480 * 270];
             ObjectPlate.Draw(closePixels, 480, 270, closeFile, palette, glyphs);
-            Color32 closeFill = ObjectPlate.Key(palette, HudRules.FillKey(closeFile.Id, closeFile.State));
-            True(closePixels[(closeFile.Y + 3) * 480 + closeFile.X + 3].Equals(closeFill),
-                 "the page's CLOSE FILE action was painted as the desk folder instead of its existing control plate");
-            return "PASS  four openables paint as full physical objects; page-owned CLOSE FILE remains its existing control";
+            Color32 genericFill = ObjectPlate.Key(palette, HudRules.FillKey(closeFile.Id, closeFile.State));
+            True(!closePixels[(closeFile.Y + 3) * 480 + closeFile.X + 3].Equals(genericFill),
+                 "the page's CLOSE FILE fell back to the generic plate rather than its layered file-tab treatment");
+            return "PASS  four desk openables and the page-owned CLOSE FILE each paint as their own physical object";
         }
 
         private static string FourOpenableShapesAreDistinctPhysicalObjects()
@@ -173,6 +185,82 @@ namespace HRZeroDay.Tests
                     }
             }
             return "PASS  each openable visibly changes on hover/press, with every state clipped to its own tap bounds";
+        }
+
+        private static string PageControlsAreOwnerSpecificPhysicalObjects()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var objects = new List<HudObject>
+            {
+                new HudObject { Id = HudId.Letter, X = 238, Y = 232, W = 70, H = 26, Label = "CLOSE FILE" },
+                new HudObject { Id = HudId.PrevPage, X = 312, Y = 232, W = 74, H = 26, Label = "PREV" },
+                new HudObject { Id = HudId.NextPage, X = 390, Y = 232, W = 74, H = 26, Label = "NEXT" },
+                new HudObject { Id = HudId.InboxClose, X = 238, Y = 232, W = 40, H = 26, Label = "CLOSE" },
+                new HudObject { Id = HudId.InboxPrev, X = 282, Y = 232, W = 74, H = 26, Label = "PREV" },
+                new HudObject { Id = HudId.InboxNext, X = 360, Y = 232, W = 74, H = 26, Label = "NEXT" },
+                new HudObject { Id = HudId.HelpPage, X = 268, Y = 232, W = 40, H = 26, Label = "CLOSE" },
+                new HudObject { Id = HudId.HelpPrev, X = 312, Y = 232, W = 74, H = 26, Label = "PREV" },
+                new HudObject { Id = HudId.HelpNext, X = 390, Y = 232, W = 74, H = 26, Label = "NEXT" },
+                new HudObject { Id = HudId.Alerts, X = HudRules.PanelCloseX, Y = HudRules.PanelCloseY,
+                                W = HudRules.PlaqueW, H = HudRules.PlaqueH, Label = "CLOSE" }
+            };
+            Color32[][] idleFrames = new Color32[objects.Count][];
+            for (int i = 0; i < objects.Count; i++)
+            {
+                var o = objects[i];
+                o.State = HudState.Idle;
+                var idle = new Color32[480 * 270];
+                int painted = ObjectPlate.Draw(idle, 480, 270, o, palette, glyphs);
+                True(painted > 0, o.Id + " paints no object affordance");
+                for (int y = 0; y < 270; y++)
+                    for (int x = 0; x < 480; x++)
+                    {
+                        if (x >= o.X && x < o.X + o.W && y >= o.Y && y < o.Y + o.H) continue;
+                        True(idle[y * 480 + x].Equals(default(Color32)),
+                             o.Id + " paints outside its existing page-control hit rectangle");
+                    }
+                idleFrames[i] = idle;
+
+                o.State = HudState.Hover;
+                var hover = new Color32[480 * 270];
+                ObjectPlate.Draw(hover, 480, 270, o, palette, glyphs);
+                True(!Same(idle, hover), o.Id + " has no visible hover/lift frame");
+
+                o.State = HudState.Armed;
+                var pressed = new Color32[480 * 270];
+                ObjectPlate.Draw(pressed, 480, 270, o, palette, glyphs, held: true);
+                True(!Same(hover, pressed), o.Id + " has no distinct pressed/settled frame");
+
+                var travelStart = new Color32[480 * 270];
+                var travelMid = new Color32[480 * 270];
+                var travelEnd = new Color32[480 * 270];
+                ObjectPlate.Draw(travelStart, 480, 270, o, palette, glyphs, held: true, pressProgress: 0f);
+                ObjectPlate.Draw(travelMid, 480, 270, o, palette, glyphs, held: true, pressProgress: 0.5f);
+                ObjectPlate.Draw(travelEnd, 480, 270, o, palette, glyphs, held: true, pressProgress: 1f);
+                True(!Same(travelStart, travelMid) && !Same(travelMid, travelEnd),
+                     o.Id + " has no distinct timed press-travel frames");
+                for (int y = 0; y < 270; y++)
+                    for (int x = 0; x < 480; x++)
+                    {
+                        if (x >= o.X && x < o.X + o.W && y >= o.Y && y < o.Y + o.H) continue;
+                        True(travelMid[y * 480 + x].Equals(default(Color32)) &&
+                             travelEnd[y * 480 + x].Equals(default(Color32)),
+                             o.Id + " timed press travel escaped its unchanged hit rectangle");
+                    }
+            }
+
+            // The same words and same turn bounds must look like their owner's material, not one shared plate.
+            True(!Same(idleFrames[1], idleFrames[4]), "Letter and Inbox PREV still share the same generic plate raster");
+            True(!Same(idleFrames[1], idleFrames[7]), "Letter and Field Manual PREV still share the same generic plate raster");
+            True(!Same(idleFrames[4], idleFrames[7]), "Inbox and Field Manual PREV still share the same generic plate raster");
+
+            var generic = new HudObject { Id = HudId.Approve, X = 312, Y = 232, W = 74, H = 26,
+                                          Label = "PREV", State = HudState.Idle };
+            var genericFrame = new Color32[480 * 270];
+            ObjectPlate.Draw(genericFrame, 480, 270, generic, palette, glyphs);
+            True(!Same(idleFrames[1], genericFrame), "page PREV still paints as an icon on a generic button plate");
+            return "PASS  nine page controls plus the Security panel Close paint owner-specific physical objects with idle/hover/pressed frames, preserved labels and bounds";
         }
 
         private static string RelocatedOpenablesSitOnTheirOwnApronRail()

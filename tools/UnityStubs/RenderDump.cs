@@ -222,9 +222,11 @@ public static class RenderDump
         if (mode == "hudopenhover") { m.Hovered = HudId.Letter; }
         if (mode == "hudopenpressed") { m.Hovered = HudId.Letter; m.Pressed = HudId.Letter; m.HeldSeconds = 0.60f; }
         if (mode == "huddab") { m.Hovered = HudId.Reject; m.Pressed = HudId.Reject; m.HeldSeconds = 0.12f; }
-        if (mode == "hudletter")
+        if (mode == "hudletter" || mode.StartsWith("hudletterpress"))
         {
             m.LetterOpen = true;
+            m.LetterPageIndex = 0;
+            m.LetterPageCount = 2;
             m.Flagged = new[] { true, false, true, false, true };
             var letterView = new LetterView();
             letterView.SetSessionForTest(new LetterSession
@@ -238,11 +240,35 @@ public static class RenderDump
             });
             m.LetterPage = letterView;
         }
+        if (mode.StartsWith("hudletterpress"))
+        {
+            int phase = Math.Max(0, Math.Min(2, int.Parse(mode.Substring("hudletterpress".Length))));
+            m.Pressed = HudId.NextPage;
+            m.Hovered = HudId.NextPage;
+            m.HeldSeconds = phase * 0.06f;
+        }
         if (mode == "hudhelp")
         {
             m.HelpVisible = true;
             m.HelpPageIndex = 0;
             m.HelpPageCount = HelpCopy.PageCount;
+        }
+        if (mode == "hudInbox")
+        {
+            m.InboxOpen = true;
+            m.InboxAvailable = true;
+            m.InboxPlateLabel = "INBOX";
+            var day = new InboxDay { Day = 3 };
+            day.Items.Add(new InboxItem
+            {
+                id = "regional-recruitment", kind = "real", from = "REGIONAL RECRUITMENT",
+                fromAddress = "recruitment-company-hr.example", subject = "QUOTA TRACKER - WEEK 47",
+                body = "PLEASE REVIEW THE UPDATED STAFFING PLAN."
+            });
+            day.Answered.Add(InboxVerdict.None);
+            m.InboxDay = day;
+            m.InboxAnswered = false;
+            m.InboxSheet = 0;
         }
         var objs = HudRules.Objects(m);
         var buf = new Color32[480 * 270];
@@ -255,8 +281,38 @@ public static class RenderDump
         typeof(MenuView).GetMethod("BuildRoom", flags).Invoke(view, null);
         var room = typeof(MenuView).GetField("_room", flags).GetValue(view) as Color32[];
         if (room != null) Array.Copy(room, buf, Math.Min(room.Length, buf.Length));
+        if (mode.StartsWith("hudpagepress"))
+        {
+            // Three exact painter frames of a Letter NEXT control under a held pointer.
+            // The suffix 0, 1, 2 selects 0%, 50%, and 100% of the 120 ms press travel.
+            int phase = mode.Length > "hudpagepress".Length
+                ? Math.Max(0, Math.Min(2, int.Parse(mode.Substring("hudpagepress".Length)))) : 0;
+            var control = new HudObject
+            {
+                Id = HudId.NextPage, X = 390, Y = 232, W = 74, H = 26,
+                Label = "NEXT", State = HudState.Armed
+            };
+            ObjectPlate.Draw(buf, 480, 270, control, palette, glyphs,
+                held: true, pressProgress: phase * 0.5f);
+            Write(buf, 480, 270, outPath);
+            Console.WriteLine("Letter NEXT press frame " + phase + "/2; unchanged bounds 390,232 74x26");
+            return 0;
+        }
+        if (mode == "hudInbox")
+        {
+            // The monitor's local glass rectangle (20,9,175,116) at anchor (256,84) maps to canvas
+            // top-left (276,61) under the repository's y-up anchor convention.
+            var mail = m.InboxDay as InboxDay;
+            var glass = new Color32[175 * 116];
+            int mailPixels = InboxGlass.Draw(glass, 175, 116, mail, palette, glyphs,
+                                              ObjectPlate.Key(palette, "void"));
+            for (int y = 0; y < 116; y++)
+                for (int x = 0; x < 175; x++)
+                    buf[(61 + y) * 480 + 276 + x] = glass[y * 175 + x];
+            Console.WriteLine("mail glass painted px: " + mailPixels);
+        }
 
-        int painted = mode == "hudletter" || mode == "hudhelp"
+        int painted = mode == "hudletter" || mode.StartsWith("hudletterpress") || mode == "hudhelp"
             ? GameHudObjects.PaintPage(buf, 480, 270, m, objs, palette, glyphs)
             : HRZeroDay.Game.Desk.ObjectPlate.DrawHud(buf, 480, 270, m, objs, palette, glyphs);
 
