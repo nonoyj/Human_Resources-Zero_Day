@@ -76,7 +76,7 @@ namespace HRZeroDay.Tests
             if (!layout.Contains("\"id\": \"clipboard\"") || !layout.Contains("\"sprite\": \"art/kit/desk/props_clipboard.png\""))
                 return "FAIL  the rule target has no physical clipboard sprite in the desk layout";
             string painter = File.ReadAllText("unity/Assets/Scripts/Game/Desk/ObjectPlate.cs");
-            if (!painter.Contains("DrawClipboardCue") || !painter.Contains("int lift = o.State == HudState.Armed ? 2 : 1"))
+            if (!painter.Contains("DrawClipboardCue") || !painter.Contains("int lift = (o.State == HudState.Armed ? 2 : 1) + pressedLift"))
                 return "FAIL  the physical clipboard has no visible lifted hover/press cue";
             return "PASS  physical prop hit is in the same pointer down/release route, with hover/press corner lift";
         }

@@ -102,5 +102,18 @@ namespace HRZeroDay.Core.Rules
             if (!startedOnObject || !endedOnObject) return false;
             return dx * dx + dy * dy <= PressSlopCanvasPx * PressSlopCanvasPx;
         }
+
+        /// <summary>
+        /// Suppress duplicate delivery of one physical pointer release without suppressing a fast, intentional
+        /// second tap. The previous router used a 120 ms global lockout, which also ate legitimate clicks on the
+        /// next screen/applicant. Input backends can duplicate one release in adjacent frames; only a near-identical
+        /// point inside this tiny frame window is treated as the same event.
+        /// </summary>
+        public static bool IsDuplicateDispatch(int frame, int previousFrame, float dx, float dy,
+                                               int frameWindow, float positionSlop)
+        {
+            if (previousFrame < 0 || frame < previousFrame || frame - previousFrame > frameWindow) return false;
+            return dx * dx + dy * dy <= positionSlop * positionSlop;
+        }
     }
 }

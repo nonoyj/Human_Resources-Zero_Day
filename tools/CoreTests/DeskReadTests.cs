@@ -195,6 +195,15 @@ namespace HRZeroDay.Tests
             True(!PointerRules.StayedOnTarget(false, true, 0f, 0f),
                  "a press that went down on the desk is a press on the pad");
 
+            // BUG-144: suppress a duplicate backend release, not a legitimate rapid next tap. Same location
+            // within adjacent frames is the same delivery; a later frame or another point is a new action.
+            True(PointerRules.IsDuplicateDispatch(40, 39, 0.5f, 0f, 2, 1.5f),
+                 "same physical pointer release delivered on the next frame was not deduplicated");
+            True(!PointerRules.IsDuplicateDispatch(45, 40, 0f, 0f, 2, 1.5f),
+                 "a valid second tap after a short transition is still blocked by the old global debounce");
+            True(!PointerRules.IsDuplicateDispatch(41, 40, 3f, 0f, 2, 1.5f),
+                 "a distinct nearby action was treated as a duplicate release");
+
             // a hover is no button at all
             True(PointerRules.IsHover(true, false), "the pointer resting on a pad is not a hover");
             True(!PointerRules.IsHover(false, false), "the pointer on empty desk is drawn as a hover");

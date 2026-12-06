@@ -46,11 +46,19 @@ namespace HRZeroDay.Game.Desk
             // These four desk openables are their own physical targets, not icon-decorated button plates.
             // The visible object and hit rect share the same bounds in HudRules; this painter supplies material,
             // state, label, and quiet handling wear without changing the action or its routing.
-            if (IsDeskOpenable(o)) return DrawDeskOpenable(buffer, w, h, o, palette, glyphs, held);
+            if (IsDeskOpenable(o))
+            {
+                float amount = pressProgress < 0f ? (held ? 1f : 0f) : Mathf.Clamp01(pressProgress);
+                return DrawDeskOpenable(buffer, w, h, o, palette, glyphs, held, amount);
+            }
 
             // The physical clipboard already supplies its own shape and label. Never turn its hit region into a
             // generic HUD button: on hover/press, lift only a small set of bright corner marks around that prop.
-            if (o.Id == HudId.Clipboard) return DrawClipboardCue(buffer, w, h, o, palette);
+            if (o.Id == HudId.Clipboard)
+            {
+                float amount = pressProgress < 0f ? (held ? 1f : 0f) : Mathf.Clamp01(pressProgress);
+                return DrawClipboardCue(buffer, w, h, o, palette, amount);
+            }
 
             // Page-owned controls are not generic plates with tiny glyphs. Each page gives the same action a
             // material-appropriate physical control: paper/file tabs, a bound-book page edge, or CRT bezel keys.
@@ -496,12 +504,14 @@ namespace HRZeroDay.Game.Desk
         /// suggest handling; they are restrained, material-specific, and never reduce label contrast.
         /// </summary>
         private static int DrawDeskOpenable(Color32[] b, int w, int h, HudObject o,
-                                            IDictionary<string, Color32> palette, IGlyphSource glyphs, bool held)
+                                            IDictionary<string, Color32> palette, IGlyphSource glyphs,
+                                            bool held, float pressProgress)
         {
             // A press settles the object one canvas pixel into the desk. The entire shifted silhouette stays
             // inside its own target; hover only changes the object's own rim, so no painted affordance escapes
             // the matching hit rectangle or borrows a neighbor's pixels.
-            int x = o.X, y = o.Y + (held ? 1 : 0), rw = o.W, rh = o.H - (held ? 1 : 0);
+            int pressDepth = Mathf.RoundToInt(Mathf.Clamp01(pressProgress) * 2f);
+            int x = o.X, y = o.Y + pressDepth, rw = o.W, rh = o.H - pressDepth;
             bool disabled = o.State == HudState.Disabled;
             bool active = o.State != HudState.Idle && !disabled;
             Color32 wood = Key(palette, disabled ? "steel_1" : "wood_2");
@@ -671,12 +681,33 @@ namespace HRZeroDay.Game.Desk
             return n;
         }
 
+        private static int DrawStampImpression(Color32[] b, int w, int h, HudModel m,
+                                               IDictionary<string, Color32> palette, IGlyphSource glyphs)
+        {
+            bool approved = m.StampImpressionApproved;
+            int x = approved ? HudRules.ApproveX : HudRules.RejectX;
+            int y = HudRules.StampY;
+            Color32 ink = Key(palette, approved ? "signal" : "red_2");
+            Color32 shadow = Key(palette, approved ? "glow_teal" : "glow_red");
+            int n = FrameRect(b, w, h, x + 4, y + 4, HudRules.StampW - 8, 16, ink);
+            n += FrameRect(b, w, h, x + 5, y + 5, HudRules.StampW - 10, 14, shadow);
+            var mark = new HudObject
+            {
+                Id = approved ? HudId.Approve : HudId.Reject,
+                X = x + 2, Y = y + 8, W = HudRules.StampW - 4, H = 8,
+                Label = approved ? "APPROVED" : "REJECTED", State = HudState.Idle, LabelScale = 1
+            };
+            n += DrawLabel(b, w, h, mark, ink, glyphs, true);
+            return n;
+        }
+
         private static int DrawClipboardCue(Color32[] b, int w, int h, HudObject o,
-                                            IDictionary<string, Color32> palette)
+                                            IDictionary<string, Color32> palette, float pressProgress)
         {
             if (o.State == HudState.Disabled || o.State == HudState.Idle) return 0;
-            Color32 cue = Key(palette, o.State == HudState.Armed ? "signal" : "cyan_2");
-            int lift = o.State == HudState.Armed ? 2 : 1;
+            int pressedLift = Mathf.RoundToInt(Mathf.Clamp01(pressProgress) * 2f);
+            Color32 cue = Key(palette, pressedLift > 0 || o.State == HudState.Armed ? "signal" : "cyan_2");
+            int lift = (o.State == HudState.Armed ? 2 : 1) + pressedLift;
             int x0 = o.X - 3, x1 = o.X + o.W + 2;
             int y0 = o.Y - lift, y1 = o.Y + o.H - 1 - lift;
             int arm = o.State == HudState.Armed ? 8 : 6;
@@ -1056,12 +1087,34 @@ namespace HRZeroDay.Game.Desk
                 }
                 bool held = HudRules.DrawnHeld(o.Id, o.State, m);
                 float pressProgress = -1f;
-                if ((IsPageControl(o) || o.Id == HudId.Approve || o.Id == HudId.Reject) &&
+                if ((IsPageControl(o) || IsTimedPressControl(o) || o.Id == HudId.Approve || o.Id == HudId.Reject) &&
                     m.Pressed.HasValue && m.Pressed.Value == o.Id)
                     pressProgress = Mathf.Clamp01(m.HeldSeconds / 0.12f);
                 painted += Draw(buffer, w, h, o, palette, glyphs, flagged, held, pressProgress);
             }
             return painted;
+        }
+
+        private static bool IsTimedPressControl(HudObject o)
+        {
+            if (o == null) return false;
+            switch (o.Id)
+            {
+                case HudId.Letter:
+                    return o.X == HudRules.LetterX && o.Y == HudRules.LetterY &&
+                           o.W == HudRules.LetterW && o.H == HudRules.LetterH;
+                case HudId.Alerts:
+                    return o.X == HudRules.AlertsX && o.Y == HudRules.AlertsY &&
+                           o.W == HudRules.AlertsW && o.H == HudRules.AlertsH;
+                case HudId.Help:
+                    return o.X == HudRules.HelpX && o.Y == HudRules.HelpY &&
+                           o.W == HudRules.HelpW && o.H == HudRules.HelpH;
+                case HudId.Inbox:
+                    return o.X == HudRules.InboxX && o.Y == HudRules.InboxY &&
+                           o.W == HudRules.InboxW && o.H == HudRules.InboxH;
+                case HudId.Clipboard: return true;
+                default: return false;
+            }
         }
 
         public static int DrawHud(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,
@@ -1087,6 +1140,10 @@ namespace HRZeroDay.Game.Desk
                 painted += DrawOpenableRail(buffer, w, h, palette);
 
             painted += DrawObjects(buffer, w, h, m, objects, palette, glyphs);
+            if (m.StampImpressionVisible && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding &&
+                !m.ShowingWalk && !m.IncidentOpen && !m.LetterOpen && !m.HelpVisible && !m.AlertsOpen &&
+                !m.InboxOpen && !m.ClipboardOpen)
+                painted += DrawStampImpression(buffer, w, h, m, palette, glyphs);
 
             // ---- THE TRAY: SAID ONCE (v130.25, UI pass). The desk drew its readings twice -- `HIRED 1/3` in
             // the top-left column and again on the security board, the same number in two places at two

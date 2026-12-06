@@ -20,6 +20,8 @@ namespace HRZeroDay.Tests
             yield return StampAnimatorLandsOnTheSelectedVerdictTarget();
             yield return FourOpenableShapesAreDistinctPhysicalObjects();
             yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
+            yield return VerdictImpressionPersistsInInkAtTheSelectedStampLocation();
+            yield return ApplicantTwoVerdictTargetsRemainEnabledAndReachable();
             yield return PageControlsAreOwnerSpecificPhysicalObjects();
             yield return RelocatedOpenablesSitOnTheirOwnApronRail();
             yield return PointerStatesHaveDifferentRasterShapes();
@@ -367,6 +369,27 @@ namespace HRZeroDay.Tests
                 ObjectPlate.Draw(held, 480, 270, o, palette, glyphs, held: true);
                 True(!Same(idle, hover), o.Id + " has no visible idle-to-hover affordance");
                 True(!Same(hover, held), o.Id + " has no distinct pressed/settled shape");
+
+                // The short click itself needs motion before the long-hold threshold. Sample the same four
+                // quantized press phases the live HUD paints; all pixels remain inside the authored target.
+                o.State = HudState.Hover;
+                var press0 = new Color32[480 * 270];
+                var pressHalf = new Color32[480 * 270];
+                var press1 = new Color32[480 * 270];
+                ObjectPlate.Draw(press0, 480, 270, o, palette, glyphs, pressProgress: 0f);
+                ObjectPlate.Draw(pressHalf, 480, 270, o, palette, glyphs, pressProgress: 0.5f);
+                ObjectPlate.Draw(press1, 480, 270, o, palette, glyphs, pressProgress: 1f);
+                True(!Same(press0, pressHalf) && !Same(pressHalf, press1),
+                     o.Id + " click has no animated seat/compression travel");
+                for (int yy = 0; yy < 270; yy++)
+                    for (int xx = 0; xx < 480; xx++)
+                    {
+                        if (xx >= o.X && xx < o.X + o.W && yy >= o.Y && yy < o.Y + o.H) continue;
+                        True(press0[yy * 480 + xx].Equals(default(Color32)) &&
+                             pressHalf[yy * 480 + xx].Equals(default(Color32)) &&
+                             press1[yy * 480 + xx].Equals(default(Color32)),
+                             o.Id + " click animation paints outside its authored hit bounds");
+                    }
                 for (int y = 0; y < 270; y++)
                     for (int x = 0; x < 480; x++)
                     {
@@ -375,7 +398,67 @@ namespace HRZeroDay.Tests
                              held[y * 480 + x].Equals(default(Color32)), o.Id + " paints beyond its own hit rectangle");
                     }
             }
-            return "PASS  each openable visibly changes on hover/press, with every state clipped to its own tap bounds";
+            // The application/ID clipboard is a special prop with corner cues rather than the four desk-openable
+            // silhouettes. It still needs an actual animated down response on a pointer press.
+            var clip = new HudObject { Id = HudId.Clipboard, X = HudRules.ClipboardPropX,
+                Y = HudRules.ClipboardPropY, W = HudRules.ClipboardPropW, H = HudRules.ClipboardPropH,
+                Label = string.Empty, State = HudState.Hover };
+            var clipStart = new Color32[480 * 270];
+            var clipMid = new Color32[480 * 270];
+            var clipEnd = new Color32[480 * 270];
+            ObjectPlate.Draw(clipStart, 480, 270, clip, palette, glyphs, pressProgress: 0f);
+            ObjectPlate.Draw(clipMid, 480, 270, clip, palette, glyphs, pressProgress: 0.5f);
+            ObjectPlate.Draw(clipEnd, 480, 270, clip, palette, glyphs, pressProgress: 1f);
+            True(!Same(clipStart, clipMid) && !Same(clipMid, clipEnd),
+                 "Clipboard pointer press has no visibly changing tactile animation");
+            return "PASS  Letter, Inbox, Alerts, Help and Clipboard each show a timed click response without moving their hit targets";
+        }
+
+        private static string VerdictImpressionPersistsInInkAtTheSelectedStampLocation()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            foreach (bool approved in new[] { true, false })
+            {
+                var model = new HudModel
+                {
+                    LetterAvailable = true,
+                    InboxAvailable = true,
+                    StampImpressionVisible = true,
+                    StampImpressionApproved = approved
+                };
+                var pixels = new Color32[480 * 270];
+                ObjectPlate.DrawHud(pixels, 480, 270, model, HudRules.Objects(model), palette, glyphs);
+                int targetX = approved ? HudRules.ApproveX : HudRules.RejectX;
+                Color32 expected = ObjectPlate.Key(palette, approved ? "signal" : "red_2");
+                int colored = 0;
+                for (int y = HudRules.StampY; y < HudRules.StampY + HudRules.StampH; y++)
+                    for (int x = targetX; x < targetX + HudRules.StampW; x++)
+                        if (pixels[y * 480 + x].Equals(expected)) colored++;
+                True(colored >= 16, (approved ? "APPROVED" : "REJECTED") +
+                     " has no persistent palette-colored mark at the selected stamp target");
+            }
+            return "PASS  approved/rejected word impressions are retained at the corresponding stamp target in green/red palette ink";
+        }
+
+        private static string ApplicantTwoVerdictTargetsRemainEnabledAndReachable()
+        {
+            var model = new HudModel { Subject = 2, SubjectCount = 4, LetterAvailable = true,
+                                      StampedToday = false, ShowingDebrief = false };
+            var objects = HudRules.Objects(model);
+            foreach (var id in new[] { HudId.Approve, HudId.Reject })
+            {
+                HudObject target = null;
+                foreach (var o in objects) if (o.Id == id) target = o;
+                True(target != null && target.State != HudState.Disabled,
+                     "applicant 2 " + id + " is missing or disabled despite an active un-stamped applicant");
+                int cx = target.X + target.W / 2, cy = target.Y + target.H / 2;
+                var screen = GameInputRouter.CanvasToScreenForTest(cx, cy, 881, 382);
+                var hit = GameInputRouter.EncodePressForTest(screen, 881, 382, objects);
+                True(hit.HasValue && hit.Value == id,
+                     "applicant 2 " + id + " does not route from its visible target centre");
+            }
+            return "PASS  applicant 2 APPROVE and REJECT remain live and route through the shared hit-test";
         }
 
         private static string PageControlsAreOwnerSpecificPhysicalObjects()
@@ -526,7 +609,7 @@ namespace HRZeroDay.Tests
             True(src.Contains("DrawReading("), "the shared reading painter disappeared");
             True(src.Contains("if (o.Flat)"), "flat explanatory/manual rows no longer bypass plate chrome");
             True(src.Contains("passive prose never enters this path"), "flat action/passive copy distinction is undocumented or lost");
-            True(src.Contains("if (o.Id == HudId.Clipboard) return DrawClipboardCue"),
+            True(src.Contains("if (o.Id == HudId.Clipboard)") && src.Contains("DrawClipboardCue"),
                  "the physical clipboard prop was replaced by a generic plate");
             return "PASS  readings, flat manual copy, and clipboard prop keep their distinct non-generic treatments";
         }

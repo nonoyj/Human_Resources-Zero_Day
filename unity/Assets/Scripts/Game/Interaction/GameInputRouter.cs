@@ -739,15 +739,12 @@ namespace HRZeroDay.Game.Interaction
         /// A press delivered ONLY to the HUD object layer (v130.19). The night and the ending are full-screen
         /// moments: the rows, the plaque and the arrow are the only targets on the screen, and a press that
         /// lands on the card's field must not reach the applicant behind it or switch the lamp.
-        /// It uses the same canvas conversion and the same debounce as DispatchPointer, so the two paths cannot
+        /// It uses the same canvas conversion as DispatchPointer; duplicate suppression belongs to the physical
+        /// release boundary, never inside this helper, which is also called from that boundary.
         /// disagree about where a press landed.
         /// </summary>
         private void HudClick(Vector2 screenPoint)
         {
-            float now = Time.unscaledTime;
-            if (now - _lastPressAt < PressDebounceSeconds) return;
-            _lastPressAt = now;
-
             var game = bootstrap;
             if (game == null || game.HudObjects == null || game.HudObjects.IsEmpty) return;
 
@@ -758,9 +755,27 @@ namespace HRZeroDay.Game.Interaction
             if (game.HudObjects != null) game.HudObjects.Hover(hx, hy);
         }
 
-        /// <summary>Two deliveries of one press inside this window are one press. See DispatchPointer.</summary>
-        public const float PressDebounceSeconds = 0.12f;
-        private float _lastPressAt = -1f;
+        // Input backends can report one physical release twice in adjacent frames. A global 120 ms lockout
+        // dropped legitimate second taps after a state transition (including the next applicant); deduplicate
+        // only same-location deliveries within two frames instead.
+        public const int DuplicateDispatchFrameWindow = 2;
+        public const float DuplicateDispatchSlopCanvasPx = 1.5f;
+        private int _lastDispatchFrame = -1;
+        private Vector2 _lastDispatchCanvasPoint;
+
+        private bool IsDuplicateDispatch(Vector2 screenPoint)
+        {
+            var point = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
+            bool duplicate = PointerRules.IsDuplicateDispatch(Time.frameCount, _lastDispatchFrame,
+                point.X - _lastDispatchCanvasPoint.x, point.Y - _lastDispatchCanvasPoint.y,
+                DuplicateDispatchFrameWindow, DuplicateDispatchSlopCanvasPx);
+            if (!duplicate)
+            {
+                _lastDispatchFrame = Time.frameCount;
+                _lastDispatchCanvasPoint = new Vector2(point.X, point.Y);
+            }
+            return duplicate;
+        }
 
         /// <summary>
         /// Turns a touch into an artifact. The applicant's hotspots are the only world-space targets;
@@ -800,13 +815,11 @@ namespace HRZeroDay.Game.Interaction
             // the next press, which from the chair looks like a control that is stuck down -- and, worse, it
             // threw away its own release on the way. Dropping the ACTION is the point; dropping the RELEASE is
             // a plate that never comes back up.
-            float now = Time.unscaledTime;
-            if (now - _lastPressAt < PressDebounceSeconds)
+            if (IsDuplicateDispatch(screenPoint))
             {
                 if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
                 return;
             }
-            _lastPressAt = now;
 
             // A SCREEN THAT IS UP GETS THE PRESS, IN THE SAME ORDER AS THE KEYS (v130.21, BUG-100).
             // The night first -- an emergency outranks a receipt -- then the walk, whose tap turns its page.

@@ -217,6 +217,19 @@ public static class RenderDump
             Console.WriteLine("wrote " + outPath);
             return 0;
         }
+        if (mode == "hudapproved") { m.StampImpressionVisible = true; m.StampImpressionApproved = true; }
+        if (mode == "hudrejected") { m.StampImpressionVisible = true; m.StampImpressionApproved = false; }
+        if (mode == "hudletterclick" || mode == "hudalertsclick" || mode == "hudhelpclick" ||
+            mode == "hudinboxclick" || mode == "hudclipboardclick")
+        {
+            HudId pressed = mode == "hudletterclick" ? HudId.Letter :
+                mode == "hudalertsclick" ? HudId.Alerts : mode == "hudhelpclick" ? HudId.Help :
+                mode == "hudclipboardclick" ? HudId.Clipboard : HudId.Inbox;
+            if (pressed == HudId.Clipboard) m.ClipboardApplicant = new object();
+            m.Pressed = pressed;
+            m.Hovered = pressed;
+            m.HeldSeconds = 0.06f;
+        }
         if (mode == "hudhover") { m.Hovered = HudId.Approve; }
         if (mode == "hudarmed") { m.Hovered = HudId.Approve; m.Pressed = HudId.Approve; m.HeldSeconds = 0.60f; }
         if (mode == "hudrejectheld") { m.Hovered = HudId.Reject; m.Pressed = HudId.Reject; m.HeldSeconds = 0.60f; }

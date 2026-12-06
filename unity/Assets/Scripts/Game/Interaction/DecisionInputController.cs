@@ -19,6 +19,7 @@ namespace HRZeroDay.Game.Interaction
         public event Action<DecisionResult> Committed;
 
         public EvidenceCategory? Reason { get; private set; }
+        public Decision? LastCommittedDecision { get; private set; }
         public bool Locked { get { return _locked; } }
 
         private bool _locked;
@@ -28,6 +29,7 @@ namespace HRZeroDay.Game.Interaction
         {
             _locked = false;
             Reason = null;
+            LastCommittedDecision = null;
         }
 
         /// <summary>0..4 select a real category; 5 = Insufficient. -1 clears.</summary>
@@ -77,6 +79,7 @@ namespace HRZeroDay.Game.Interaction
         {
             _locked = false;
             Reason = null;
+            LastCommittedDecision = null;
             _secondsOnCard = 0;
             if (presenter != null) presenter.Hide();
         }
@@ -85,6 +88,8 @@ namespace HRZeroDay.Game.Interaction
         {
             if (_locked || session == null || session.Finished || session.DayFinished) return;
             _locked = true;                       // standing rule 9: irreversible action, one shot
+            if (decision == Decision.Approve || decision == Decision.Reject)
+                LastCommittedDecision = decision;
             if (presenter != null) presenter.Hide();
 
             var result = session.Stamp(decision, reason, _secondsOnCard);

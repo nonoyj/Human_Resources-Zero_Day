@@ -35,6 +35,7 @@ namespace HRZeroDay.Tests
             yield return Check("the_letterbox_is_not_the_canvas", TheLetterboxIsNotTheCanvas);
             yield return Check("pointer_conversion_agrees_with_the_hit_test", PointerConversionAgreesWithHitTest);
             yield return Check("a_centre_press_lands_in_the_middle_of_the_page", ACentrePressLandsInTheMiddle);
+            yield return Check("rapid_next_action_is_not_globally_debounced", RapidNextActionIsNotGloballyDebounced);
         }
 
         private static string Check(string name, Action test)
@@ -240,6 +241,21 @@ namespace HRZeroDay.Tests
                  left.X.ToString("0.0"));
             GC.KeepAlive(cam);
             Camera.main = null;      // same reason as above
+        }
+
+        private static void RapidNextActionIsNotGloballyDebounced()
+        {
+            string source = System.IO.File.ReadAllText("unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs");
+            True(source.Contains("IsDuplicateDispatch(screenPoint)"),
+                 "the live release path does not call the frame/position duplicate guard");
+            True(!source.Contains("PressDebounceSeconds") && !source.Contains("_lastPressAt"),
+                 "the old elapsed-time global debounce still blocks a legitimate immediate applicant-2 tap");
+            int helper = source.IndexOf("private void HudClick(Vector2 screenPoint)", StringComparison.Ordinal);
+            int bodyEnd = source.IndexOf("public const int DuplicateDispatchFrameWindow", helper, StringComparison.Ordinal);
+            True(helper >= 0 && bodyEnd > helper, "cannot locate HudClick debounce ownership boundary");
+            string hudClick = source.Substring(helper, bodyEnd - helper);
+            True(!hudClick.Contains("IsDuplicateDispatch") && !hudClick.Contains("Time.unscaledTime"),
+                 "HudClick is still suppressing an action invoked from DispatchPointer itself");
         }
 
         /// <summary>The camera, built exactly as DeskSceneBuilder.ConfigureCamera builds it.</summary>

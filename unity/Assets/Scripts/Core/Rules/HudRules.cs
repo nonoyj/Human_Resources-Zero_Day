@@ -143,6 +143,8 @@ namespace HRZeroDay.Core.Rules
         public int Trust = 50, Security = 50;
         public int Hired, HireLimit = 3;
         public bool LetterOpen, LetterAvailable, StampedToday;
+        /// <summary>Last APPROVE/REJECT transfer mark, retained across the next applicant until replaced.</summary>
+        public bool StampImpressionVisible, StampImpressionApproved;
         /// <summary>
         /// v130.16 (docs/20): has the player opened a surface on THIS applicant? The CONTAIN pad is drawn
         /// grey and refuses the click until they have. This is the same "grey means dead" rule the disabled

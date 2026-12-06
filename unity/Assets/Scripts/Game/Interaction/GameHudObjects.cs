@@ -178,6 +178,11 @@ namespace HRZeroDay.Game.Interaction
             m.LetterOpen = _game.LetterOpen;
             m.LetterAvailable = s.Paperwork != null && s.Paperwork.CanOpen;
             m.StampedToday = _game.StampedToday;
+            if (_game.Decision != null && _game.Decision.LastCommittedDecision.HasValue)
+            {
+                m.StampImpressionVisible = true;
+                m.StampImpressionApproved = _game.Decision.LastCommittedDecision.Value == HRZeroDay.Core.Data.Decision.Approve;
+            }
             // v130.16: the CONTAIN pad's one and only condition, read from the live evidence ledger. It is
             // the same property the click path refuses on, so the paint and the rule cannot disagree.
             m.EvidenceOpen = _game.EvidenceOpen;
@@ -282,9 +287,11 @@ namespace HRZeroDay.Game.Interaction
         private static bool IsAnimatedPressControl(HudId id)
         {
             return id == HudId.Approve || id == HudId.Reject ||
+                   id == HudId.Letter || id == HudId.Alerts || id == HudId.Help ||
+                   id == HudId.Inbox || id == HudId.Clipboard ||
                    id == HudId.PrevPage || id == HudId.NextPage || id == HudId.HelpPage ||
                    id == HudId.HelpPrev || id == HudId.HelpNext || id == HudId.InboxClose ||
-                   id == HudId.InboxPrev || id == HudId.InboxNext || id == HudId.Letter;
+                   id == HudId.InboxPrev || id == HudId.InboxNext;
         }
 
         private static string Signature(HudModel m, List<HudObject> list)
@@ -301,6 +308,7 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.IncidentSettled ? 'r' : '-').Append(m.IncidentReceipt)
               .Append(',').Append(m.Name).Append(',').Append(m.Role)
               .Append(m.LetterOpen ? 'L' : '-').Append(m.StampedToday ? 'S' : '-')
+              .Append(m.StampImpressionVisible ? (m.StampImpressionApproved ? "IA" : "IR") : "I-")
               .Append(m.AlertsOpen ? 'A' : '-').Append(m.HelpVisible ? 'H' : '-')
               // THE LETTER'S SHEET INDEX MUST REPAINT (v130.29). It was added to the model and NOT to this
               // signature, so tapping NEXT changed a number nothing drew: the page would have stood still while
