@@ -1,3 +1,11 @@
+# CURRENT TASK (next batch after v150, 2026-11-25)
+
+User's exact new ask: **"the full stamping animation when approve or reject is clicked where the stamp swings to stamp the button like an actual stamp do deep research about it."** They then said **"We'll proceed to the next batch."** Build this in the original project/repository, not a separate project. Research first, then implement both APPROVE and REJECT physical handled-stamp swings. Do not alter verdict meanings or scoring. Batch source tests/renders/gates, update docs and asked-for row, build the official bundle, upload ZIP/report/research note to Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`, verify, then remove only verified local duplicate delivery artifacts. Keep the active repository and source edits. Give exact PowerShell HANDOVER commands. Do not state Unity Play verification or `check_menu_copy` passed unless the user's HANDOVER explicitly proves it.
+
+The user's v150 HANDOVER says the original repo apply was manifest-exact (1,861 files), clean HEAD `5722c5a`, BuildVersion 150, build success with 0 warnings/errors and `ALL TESTS PASSED`; `check_menu_copy` explicitly UNCHECKED. No Play-mode evidence was included. Do not ask them to repeat v150 apply/build/tests; v151 requires its own new bundle and application.
+
+---
+
 # !!! STOP - READ THIS FIRST: REQUIRED DELIVERY RULE FOR EVERY TURN !!!
 
 ## CURRENT TASK (v149): DAYPART ART + MENU WINDOW REROLL + NEUTRAL RECEIPTS + SEEDED WALK SCATTER

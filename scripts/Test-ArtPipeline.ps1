@@ -92,6 +92,10 @@ try {
     if ($code -eq 3) { }   # already a SKIP line
     elseif ($code -ne 0) { D 'manifest verify failed' } else { OK 'manifest current' }
 
+    S 'handled verdict-stamp sprite contract'
+    $c = Invoke-PyGate 'handled-stamp art' @('tools/art/check_handstamp_assets.py')
+    if ($c -eq 3) { } elseif ($c -ne 0) { D 'handled-stamp art contract failed' } else { OK 'APPROVE/REJECT handled stamps are manifest-bound and use the shared palette' }
+
     S 'unity copy matches art/kit'
     $c = Invoke-PyGate 'publish verify' @('tools/art/publish_to_unity.py', '--verify')
     if ($c -eq 3) { } elseif ($c -ne 0) { D 'published art is stale' } else { OK 'Assets/Art/Kit byte-identical' }

@@ -18,7 +18,7 @@
     "portraits": 14,
     "ui": 18,
     "icons": 18,
-    "stamps": 2,
+    "stamps": 4,
     "desk": 25,
     "backgrounds": 7,
     "menu": 12,
@@ -2293,6 +2293,44 @@
       "spriteMode": "Single",
       "kind": "icon",
       "sha256_16": "837dc9d2c1665c7b",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/stamps/handstamp_approve.png",
+      "assetPath": "Assets/Art/Kit/stamps/handstamp_approve.png",
+      "width": 40,
+      "height": 56,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "stamp",
+      "sha256_16": "6855c7be06c94f8a",
+      "import": {
+        "textureType": "Sprite",
+        "filterMode": "Point",
+        "compression": "None",
+        "mipmaps": false,
+        "alphaIsTransparency": true,
+        "meshType": "FullRect",
+        "wrapMode": "Clamp"
+      }
+    },
+    {
+      "source": "art/kit/stamps/handstamp_reject.png",
+      "assetPath": "Assets/Art/Kit/stamps/handstamp_reject.png",
+      "width": 40,
+      "height": 56,
+      "ppu": 16,
+      "spriteMode": "Single",
+      "kind": "stamp",
+      "sha256_16": "78194a9737d3e60d",
       "import": {
         "textureType": "Sprite",
         "filterMode": "Point",

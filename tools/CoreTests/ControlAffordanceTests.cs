@@ -193,30 +193,46 @@ namespace HRZeroDay.Tests
 
         private static string StampImpactMotionIsBriefAndReturnsToRest()
         {
-            float lift0, sx0, sy0, liftDrop, sxImpact, syImpact, liftEnd, sxEnd, syEnd;
-            StampMotion.Sample(0f, out lift0, out sx0, out sy0);
-            StampMotion.Sample(0.51f, out liftDrop, out sxImpact, out syImpact);
-            float compressedX = sxImpact, compressedY = syImpact;
-            StampMotion.Sample(1f, out liftEnd, out sxEnd, out syEnd);
-            True(lift0 > 0f && sx0 == 1f && sy0 == 1f, "stamp begins at its raised rest offset");
-            True(liftDrop == 0f && compressedX > 1f && compressedY < 1f,
-                 "stamp has no brief squash against the page on impact");
-            True(liftEnd == 0f && sxEnd == 1f && syEnd == 1f, "stamp does not return to rest after one impact");
+            float dx0, dy0, angle0, sx0, sy0;
+            float dxMid, dyMid, angleMid, sxMid, syMid;
+            float dxHit, dyHit, angleHit, sxHit, syHit;
+            float dxEnd, dyEnd, angleEnd, sxEnd, syEnd;
+            StampMotion.SampleSwing(0f, 1f, out dx0, out dy0, out angle0, out sx0, out sy0);
+            StampMotion.SampleSwing(0.40f, 1f, out dxMid, out dyMid, out angleMid, out sxMid, out syMid);
+            StampMotion.SampleSwing(0.76f, 1f, out dxHit, out dyHit, out angleHit, out sxHit, out syHit);
+            StampMotion.SampleSwing(1f, 1f, out dxEnd, out dyEnd, out angleEnd, out sxEnd, out syEnd);
+            True(Math.Abs(dx0) > 10f && dy0 > 30f && Math.Abs(angle0) >= 42f,
+                 "handled stamp has no raised, tilted anticipation pose");
+            True(Math.Abs(dxMid) < Math.Abs(dx0) && dyMid < dy0 && Math.Abs(angleMid) < Math.Abs(angle0),
+                 "the handled stamp does not travel on an inward/downward swing arc");
+            True(dxHit == 0f && dyHit == 0f && angleHit == 0f && sxHit > 1f && syHit < 1f,
+                 "the die does not land flat with one compressed contact");
+            True(dxEnd == 0f && dyEnd == 0f && angleEnd == 0f && sxEnd == 1f && syEnd == 1f,
+                 "the handled stamp does not settle to the pad pose after one stroke");
 
-            // The 56x20 imprint must stay within the existing 74x24 verdict target at every sampled phase.
-            // Two vertical pixels are the entire available top/bottom travel; no hit rect is enlarged.
-            const float ppu = PageTransform.DefaultPpu;
-            const float spriteW = 56f, spriteH = 20f;
-            foreach (float t in new[] { 0f, 0.2f, 0.42f, 0.51f, 0.6f, 0.8f, 1f })
+            // Check face trajectory and rotated 40x56 silhouette remain on the fixed 480x270 canvas.
+            // The *hit rectangles* remain the existing 74x24 HudRules values; only the visual stamp travels.
+            foreach (float side in new[] { 1f, -1f })
+            foreach (float t in new[] { 0f, 0.08f, 0.12f, 0.40f, 0.69f, 0.76f, 0.90f, 1f })
             {
-                float lift, sx, sy;
-                StampMotion.Sample(t, out lift, out sx, out sy);
-                True(Math.Abs(lift) * ppu + spriteH * sy * 0.5f <= HudRules.StampH * 0.5f + 0.0001f,
-                     "stamp vertical travel escapes its unchanged hit target at t=" + t);
-                True(spriteW * sx * 0.5f <= HudRules.StampW * 0.5f + 0.0001f,
-                     "stamp squash escapes its unchanged hit target at t=" + t);
+                float dx, dy, angle, sx, sy;
+                StampMotion.SampleSwing(t, side, out dx, out dy, out angle, out sx, out sy);
+                float centerX = (side > 0f ? HudRules.ApproveX : HudRules.RejectX) + HudRules.StampW * 0.5f + dx;
+                float centerScreenY = HudRules.StampY + HudRules.StampH * 0.5f - dy;
+                float rad = angle * 0.01745329252f;
+                float halfW = 20f * sx, halfH = 28f * sy;
+                float rotatedHalfW = (float)Math.Abs(Math.Cos(rad)) * halfW + (float)Math.Abs(Math.Sin(rad)) * halfH;
+                float rotatedHalfH = (float)Math.Abs(Math.Sin(rad)) * halfW + (float)Math.Abs(Math.Cos(rad)) * halfH;
+                float spriteCenterX = centerX - (float)Math.Sin(rad) * 28f * sy;
+                float spriteCenterY = centerScreenY - (float)Math.Cos(rad) * 28f * sy;
+                True(spriteCenterX - rotatedHalfW >= 0f && spriteCenterX + rotatedHalfW <= 480f,
+                     "the swung stamp silhouette leaves the canvas horizontally at t=" + t);
+                True(spriteCenterY - rotatedHalfH >= 0f && spriteCenterY + rotatedHalfH <= 270f,
+                     "the swung stamp silhouette leaves the canvas vertically at t=" + t);
             }
-            return "PASS  the stamp drops, compresses once, and settles at rest without looping or escaping its hit bounds";
+            True(HudRules.StampW == 74 && HudRules.StampH == 24 && HudRules.ApproveX == 6 && HudRules.RejectX == 86,
+                 "the handled animation moved or resized the existing verdict hit targets");
+            return "PASS  handled stamp has anticipation, inward/downward swing, flat squash contact and settle; visual path stays on-screen and verdict bounds remain 74x24";
         }
 
         private static string StampAnimatorLandsOnTheSelectedVerdictTarget()
@@ -226,44 +242,48 @@ namespace HRZeroDay.Tests
             foreach (var choice in new[]
             {
                 new { Decision = HRZeroDay.Core.Data.Decision.Approve, Id = HudId.Approve,
-                      X = HudRules.ApproveX, SpriteIsApprove = true },
+                      X = HudRules.ApproveX, SpriteIsApprove = true, Side = 1f },
                 new { Decision = HRZeroDay.Core.Data.Decision.Reject, Id = HudId.Reject,
-                      X = HudRules.RejectX, SpriteIsApprove = false }
+                      X = HudRules.RejectX, SpriteIsApprove = false, Side = -1f }
             })
             {
                 var stampObject = new GameObject("StampTest");
                 stampObject.transform.gameObject = stampObject;
+                var visualObject = new GameObject("StampBodyTest");
+                visualObject.transform.gameObject = visualObject;
                 var approveSprite = new Sprite();
                 var rejectSprite = new Sprite();
+                var renderer = new SpriteRenderer { sprite = approveSprite };
                 var animator = new StampAnimator
                 {
                     stampTransform = stampObject.transform,
-                    stampRenderer = new SpriteRenderer(),
+                    visualTransform = visualObject.transform,
+                    stampRenderer = renderer,
                     approveSprite = approveSprite,
                     rejectSprite = rejectSprite,
-                    duration = 0.32f
+                    duration = 0.54f,
+                    spriteHeightPixels = 56f
                 };
                 int completed = 0;
                 animator.Play(choice.Decision, delegate { completed++; });
-                var rest = PageTransform.TopLeftToWorld(choice.X + HudRules.StampW * 0.5f,
-                    HudRules.StampY + HudRules.StampH * 0.5f, PageTransform.DefaultPpu, PageTransform.DefaultHeight);
                 True(stampObject.activeSelf && animator.IsPlaying, choice.Id + " stamp never became active");
-                True(Math.Abs(stampObject.transform.localPosition.x - rest.x) < 0.0001f &&
-                     Math.Abs(stampObject.transform.localPosition.y - (rest.y + StampMotion.LiftUnits)) < 0.0001f,
-                     choice.Id + " stamp did not begin centered over its existing tap target");
-                True(ReferenceEquals(animator.stampRenderer.sprite,
-                                     choice.SpriteIsApprove ? approveSprite : rejectSprite),
-                     choice.Id + " selected the wrong stamp impression art");
+                True(Math.Abs(stampObject.transform.localEulerAngles.z) >= 42f &&
+                     visualObject.transform.localScale.x == 1f && visualObject.transform.localScale.y == 1f,
+                     choice.Id + " handled stamp did not begin raised and tilted");
+                True(ReferenceEquals(renderer.sprite, choice.SpriteIsApprove ? approveSprite : rejectSprite),
+                     choice.Id + " selected the wrong handled stamp art");
                 True(completed == 0, choice.Id + " committed before the feedback motion completed");
 
-                Time.unscaledDeltaTime = 0.16f;
+                Time.unscaledDeltaTime = 0.54f * 0.76f;
                 update.Invoke(animator, null);
-                True(animator.IsPlaying && Math.Abs(stampObject.transform.localPosition.y - rest.y) < 0.0001f &&
-                     stampObject.transform.localScale.x > 1f && stampObject.transform.localScale.y < 1f,
-                     choice.Id + " has no restrained seated impact frame");
+                True(Math.Abs(stampObject.transform.localEulerAngles.z) < 0.001f &&
+                     visualObject.transform.localScale.x > 1f && visualObject.transform.localScale.y < 1f,
+                     choice.Id + " did not rotate the full stamp upright and compress at pad contact");
+                True(completed == 0, choice.Id + " committed at impact before the follow-through settled");
+                Time.unscaledDeltaTime = 0.54f * 0.24f;
                 update.Invoke(animator, null);
                 True(!animator.IsPlaying && !stampObject.activeSelf && completed == 1,
-                     choice.Id + " did not finish once, hide, and release the existing completion callback");
+                     choice.Id + " did not finish once, hide and release its existing completion callback");
                 update.Invoke(animator, null);
                 True(completed == 1, choice.Id + " completion callback fired more than once");
             }
@@ -287,13 +307,16 @@ namespace HRZeroDay.Tests
                  "cancelling the stamp left motion or its action callback alive");
 
             // BuildStamp deliberately starts inactive. The decision router must still call Play(), which
-            // activates the target; gating on activeInHierarchy would silently skip every stamp animation.
+            // activates the handled stamp; checking activeInHierarchy here would skip the entire motion.
             var routedObject = new GameObject("InactiveStampRouteTest");
             routedObject.transform.gameObject = routedObject;
+            var routedBody = new GameObject("InactiveStampRouteBody");
+            routedBody.transform.gameObject = routedBody;
             var routedAnimator = new StampAnimator
             {
                 gameObject = routedObject,
                 stampTransform = routedObject.transform,
+                visualTransform = routedBody.transform,
                 stampRenderer = new SpriteRenderer(),
                 approveSprite = new Sprite(),
                 rejectSprite = new Sprite()
@@ -304,13 +327,12 @@ namespace HRZeroDay.Tests
             controller.Approve();
             True(controller.Locked && routedAnimator.IsPlaying && routedObject.activeSelf && routedCompleted == 0,
                  "the inactive stamp child bypassed verdict feedback or committed before its animation");
-            Time.unscaledDeltaTime = 0.16f;
-            update.Invoke(routedAnimator, null);
+            Time.unscaledDeltaTime = 0.54f;
             update.Invoke(routedAnimator, null);
             True(!routedAnimator.IsPlaying && !routedObject.activeSelf && routedCompleted == 1,
                  "the routed verdict did not complete through the existing callback exactly once");
             Time.unscaledDeltaTime = 0f;
-            return "PASS  both verdicts place the right imprint over fixed targets; inactive stamp routing, completion, cancel and reduce-motion are covered";
+            return "PASS  APPROVE and REJECT each route through their handled stamp art and swing; completion, cancel and reduce-motion are covered";
         }
 
         private sealed class DisableLifecycleProbe : MonoBehaviour

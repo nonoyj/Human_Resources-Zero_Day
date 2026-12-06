@@ -1,6 +1,5 @@
-// HR//0D -- APPROVE / REJECT stamp feedback.
-// A short drop lands on the selected verdict object, gives one restrained impact response,
-// then yields to the game's existing receipt/debrief. Motion is never the sole acknowledgement.
+// HR//0D -- APPROVE / REJECT physical handled-stamp feedback.
+// The entire handled object swings around a top pivot; the die, not a detached overlay, meets the chosen pad.
 using System;
 using UnityEngine;
 using HRZeroDay.Core.Data;
@@ -11,15 +10,18 @@ namespace HRZeroDay.Game.Interaction
     public sealed class StampAnimator : MonoBehaviour
     {
         public Transform stampTransform;
+        public Transform visualTransform;
         public SpriteRenderer stampRenderer;
         public Sprite approveSprite;
         public Sprite rejectSprite;
-        [Range(0.05f, 1f)] public float duration = 0.32f;
+        [Range(0.05f, 1f)] public float duration = 0.54f;
         public bool reduceMotion;
+        public float spriteHeightPixels = 56f;
 
         private bool _playing;
         private float _elapsed;
-        private Vector3 _restPosition;
+        private Vector3 _targetFacePosition;
+        private float _sideSign = 1f;
         private Action _onComplete;
 
         public bool IsPlaying { get { return _playing; } }
@@ -27,20 +29,20 @@ namespace HRZeroDay.Game.Interaction
         public void Play(Decision decision, Action onComplete)
         {
             if (stampTransform == null) { if (onComplete != null) onComplete(); return; }
-            if (stampRenderer != null)
-                stampRenderer.sprite = decision == Decision.Approve ? approveSprite : rejectSprite;
-
-            // Place the impression directly over the selected, persistent object. The stamp sprite is exactly
-            // 56x20 px, so it stays inside the existing 74x24 touch target with a 9 px side margin.
             bool approve = decision == Decision.Approve;
+            if (stampRenderer != null)
+                stampRenderer.sprite = approve ? approveSprite : rejectSprite;
+            if (visualTransform == null) visualTransform = stampTransform;
+
+            // Keep both existing verdict hit rectangles, labels and routes fixed. The die face lands at
+            // the same 56x20 impression center used before; the 40x56 handled silhouette swings above it.
             float centerX = approve
                 ? HudRules.ApproveX + HudRules.StampW * 0.5f
                 : HudRules.RejectX + HudRules.StampW * 0.5f;
             float centerYFromTop = HudRules.StampY + HudRules.StampH * 0.5f;
-            _restPosition = PageTransform.TopLeftToWorld(centerX, centerYFromTop,
-                                                         PageTransform.DefaultPpu,
-                                                         PageTransform.DefaultHeight);
-            stampTransform.localPosition = _restPosition;
+            _targetFacePosition = PageTransform.TopLeftToWorld(centerX, centerYFromTop,
+                PageTransform.DefaultPpu, PageTransform.DefaultHeight);
+            _sideSign = approve ? 1f : -1f;
             _onComplete = onComplete;
             _elapsed = 0f;
             _playing = true;
@@ -51,9 +53,7 @@ namespace HRZeroDay.Game.Interaction
                 Finish();
                 return;
             }
-
-            stampTransform.localPosition = _restPosition + new Vector3(0f, StampMotion.LiftUnits, 0f);
-            stampTransform.localScale = Vector3.one;
+            ApplyPose(0f);
         }
 
         public void Cancel()
@@ -69,19 +69,35 @@ namespace HRZeroDay.Game.Interaction
             if (!_playing) return;
             _elapsed += Time.unscaledDeltaTime;
             float t = duration > 0f ? Mathf.Clamp01(_elapsed / duration) : 1f;
-            float lift, scaleX, scaleY;
-            StampMotion.Sample(t, out lift, out scaleX, out scaleY);
-            stampTransform.localPosition = _restPosition + new Vector3(0f, lift, 0f);
-            stampTransform.localScale = new Vector3(scaleX, scaleY, 1f);
+            ApplyPose(t);
             if (t >= 1f) Finish();
+        }
+
+        private void ApplyPose(float t)
+        {
+            float dx, dy, angle, scaleX, scaleY;
+            StampMotion.SampleSwing(t, _sideSign, out dx, out dy, out angle, out scaleX, out scaleY);
+            visualTransform.localScale = new Vector3(scaleX, scaleY, 1f);
+            visualTransform.localPosition = new Vector3(0f, -spriteHeightPixels / 32f * scaleY, 0f);
+            stampTransform.localEulerAngles = new Vector3(0f, 0f, angle);
+
+            // Keep the rubber die's bottom-center on its sampled arc. This makes rotation read as one rigid
+            // object pivoting, while the separate trajectory makes the face actually travel into the pad.
+            float angleRad = angle * 0.017453292519943295f;
+            float dieBottom = spriteHeightPixels / 16f * scaleY;
+            float bottomX = (float)Math.Sin(angleRad) * dieBottom;
+            float bottomY = -(float)Math.Cos(angleRad) * dieBottom;
+            stampTransform.localPosition = new Vector3(
+                _targetFacePosition.x + dx / PageTransform.DefaultPpu - bottomX,
+                _targetFacePosition.y + dy / PageTransform.DefaultPpu - bottomY,
+                _targetFacePosition.z);
         }
 
         private void Finish()
         {
             _playing = false;
             ResetVisual();
-            // Deactivating this object synchronously invokes OnDisable in Unity. Capture and clear first,
-            // otherwise OnDisable erases the only reference to the verdict/debrief completion callback.
+            // Capture before SetActive(false); Unity synchronously invokes OnDisable on this object.
             var done = _onComplete;
             _onComplete = null;
             if (stampTransform != null) stampTransform.gameObject.SetActive(false);
@@ -90,10 +106,20 @@ namespace HRZeroDay.Game.Interaction
 
         private void ResetVisual()
         {
-            if (stampTransform == null) return;
-            stampTransform.localPosition = _restPosition;
-            stampTransform.localScale = Vector3.one;
-            stampTransform.localRotation = Quaternion.identity;
+            if (stampTransform != null)
+            {
+                stampTransform.localEulerAngles = Vector3.zero;
+                stampTransform.localRotation = Quaternion.identity;
+                if (_targetFacePosition.x != 0f || _targetFacePosition.y != 0f)
+                    stampTransform.localPosition = new Vector3(_targetFacePosition.x,
+                        _targetFacePosition.y + spriteHeightPixels / 16f, _targetFacePosition.z);
+            }
+            if (visualTransform != null)
+            {
+                visualTransform.localPosition = new Vector3(0f, -spriteHeightPixels / 32f, 0f);
+                visualTransform.localScale = Vector3.one;
+                visualTransform.localEulerAngles = Vector3.zero;
+            }
         }
 
         private void OnDisable()
@@ -103,5 +129,4 @@ namespace HRZeroDay.Game.Interaction
             ResetVisual();
         }
     }
-
 }

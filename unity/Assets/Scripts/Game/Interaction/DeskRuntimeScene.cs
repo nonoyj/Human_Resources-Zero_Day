@@ -135,17 +135,20 @@ namespace HRZeroDay.Game.Interaction
         {
             var stamp = new GameObject("Stamp");
             stamp.transform.SetParent(root, false);
-            var sprite = stamp.AddComponent<SpriteRenderer>();
-            var approved = SpriteOrFallback("art/kit/stamps/stamp_approve.png");
+            var body = new GameObject("HandledStampBody");
+            body.transform.SetParent(stamp.transform, false);
+            var sprite = body.AddComponent<SpriteRenderer>();
+            var approved = SpriteOrFallback("art/kit/stamps/handstamp_approve.png");
             sprite.sprite = approved;
-            // The transient imprint must sit above the shared HUD raster so the player sees the press land;
-            // it is hidden again before the debrief owns the frame.
+            // The whole handled silhouette swings above the HUD, with its die face meeting the unchanged pad.
             sprite.sortingOrder = GameHudObjects.HudOrder + 1;
             var anim = stamp.AddComponent<StampAnimator>();
             anim.stampTransform = stamp.transform;
+            anim.visualTransform = body.transform;
             anim.stampRenderer = sprite;
             anim.approveSprite = approved;
-            anim.rejectSprite = SpriteOrFallback("art/kit/stamps/stamp_reject.png");
+            anim.rejectSprite = SpriteOrFallback("art/kit/stamps/handstamp_reject.png");
+            anim.spriteHeightPixels = 56f;
             stamp.SetActive(false);
             return anim;
         }
