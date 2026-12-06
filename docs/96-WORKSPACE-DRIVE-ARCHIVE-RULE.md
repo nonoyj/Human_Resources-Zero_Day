@@ -19,7 +19,8 @@ The complete official bundle contains the source snapshot and history. Do not sc
 
 ## Current Drive layout
 
-- Current delivery folder: `v134-current-delivery` (`17O4kzGmVIxEKK5voWPS_1TisPRCmLhc8`), holding the final official bundle plus directly readable research, proof, and archive-policy notes. The bundle passed local manifest/history, bundle-shape and read-only HANDOVER gates; its exact SHA-256 is in the round reply. Drive metadata size and MD5 matched the local file at upload.
+- Latest validation candidate: `v138-test-only` (`1ojoFKiZej20o19JnTTNZQytaxMkQQBQp`), inside the approved HR-ZeroDay archive. This is TEST ONLY / NOT RELEASE; it exists only to collect original-project Unity, Android-scale touch/overlap, and first-time-player evidence. Current bundle, readable A16 research note, and headless preview are in that folder; exact bundle ID/SHA-256/MD5/size are in the current round ledger/reply. The exact Drive ZIP bytes were downloaded and SHA-256 compared to the locally built artifact. Do not apply anything from `superseded-builds-and-notes` (`1F4JoC3koCPAqiDYc5TWRywz2rdb1h14-`).
+- Last release delivery: `v134-current-delivery` (`17O4kzGmVIxEKK5voWPS_1TisPRCmLhc8`), retained as the latest approved production bundle.
 - Superseded-build folder: `v134-superseded-builds` (`1G6WSs246vTX453ye89Th7e1q82tdYWbE`) retains superseded v134 ZIP attempts under explicit filenames for audit. Use only the bundle in the current-delivery folder; do not apply an item from the superseded folder.
 - Previous round: `v133-previous-round` (`1U6wu1gd9HDIYoyuW-m_HG4OY4unp6CJZ`), formerly `v133-current-delivery`; it contains the v133 bundle and readable clipboard research note.
 - Older archive: `v130.203-previous-round` (`1fLgNEsNX8ZO24rwi1HwqP2dPMjR0ui--`) with its v130.203 bundle, four screenshots, and review note.

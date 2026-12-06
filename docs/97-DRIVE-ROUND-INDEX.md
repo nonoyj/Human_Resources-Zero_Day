@@ -1,15 +1,23 @@
 # Drive round index
 
-Authorized parent: `v130.203-original-project-review` (`1fny-poVYyAEJV-DL7Yzn8pRJB5ozjfsZ`). Folder names distinguish current official delivery from prior and superseded rounds. For the active v134 ZIP, use the only ZIP in current-delivery; the delivery reply records its local commit, SHA-256, MD5, byte size, and Drive comparison. Drive size/MD5 is not an independent Drive-side SHA-256 calculation.
-
-Workspace size with the temporary delivery ZIP removed: **17.4 MB across 1,774 files** under the workspace check (PASS; budget 128 MB / 10,000 files). Raw `du -sh /home/user` without the ZIP: **69 MB**. The temporary official ZIP is a generated delivery artifact and is excluded from these steady-state workspace figures.
+Authorized parent: `v130.203-original-project-review` (`1fny-poVYyAEJV-DL7Yzn8pRJB5ozjfsZ`), within Drive `HR-ZeroDay` (`1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`). The v134 folder remains the last release delivery. v138 is a separate, explicitly authorized **TEST ONLY / NOT RELEASE** validation candidate; it is not production approval. Use only the ZIP in `v138-test-only`; entries in the superseded folder are audit-only and must not be applied. The current reply/ledger carries the final bundle ID, SHA-256, MD5 and byte size. Drive MD5/size is not by itself a Drive-side SHA-256 calculation. Workspace size is round-specific; do not reuse measurements from older entries.
 
 | Round folder | Drive ID | Contents/status |
 |---|---|---|
+| `v138-test-only` | `1ojoFKiZej20o19JnTTNZQytaxMkQQBQp` | One final corrected v138 TEST-ONLY bundle, current A16 research note, and offline preview. Use only for original-project Unity/Android/player validation; not a release. |
+| `superseded-builds-and-notes` | `1F4JoC3koCPAqiDYc5TWRywz2rdb1h14-` | Earlier v138 uploads retained for audit; explicitly named superseded; never apply. |
 | `v134-current-delivery` | `17O4kzGmVIxEKK5voWPS_1TisPRCmLhc8` | Exactly one official v134 bundle; Field Manual research and page previews; archive policy and this index. |
 | `v134-superseded-builds` | `1G6WSs246vTX453ye89Th7e1q82tdYWbE` | Five superseded v134 bundle attempts retained for audit; full identities below. Never apply these. |
 | `v133-previous-round` | `1U6wu1gd9HDIYoyuW-m_HG4OY4unp6CJZ` | Official v133 ZIP; readable v133 clipboard research note. Renamed from current-delivery after preparing v134. |
 | `v130.203-previous-round` | `1fLgNEsNX8ZO24rwi1HwqP2dPMjR0ui--` | v130.203 official ZIP; four round screenshots; original project review note. |
+
+
+## v138 TEST-ONLY candidate (not a release)
+
+- `HR-ZeroDay-bundle-v138.zip` -- the sole current candidate in `v138-test-only`; built from a clean committed tree with the official builder. Exact Drive ID, SHA-256, MD5 and byte size are recorded in the current round reply/ledger. Downloaded Drive bytes were SHA-256 checked against the local build; bundle shape/history and read-only HANDOVER passed.
+- `v138-A16-diegetic-openables-research.md` -- readable research and validation note; no runtime claim.
+- `A16-object-material-art-pass-2026-11-25.png` -- 480x270 headless painter proof, not Unity/device evidence.
+- Required validation after read-only preflight: original-project Unity inspection, Android display/touch/overlap measurement, and a first-time-player comprehension check.
 
 ## v134 current-delivery files
 
