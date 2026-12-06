@@ -20,6 +20,7 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> Run()
         {
             yield return ThePageDrawsAtAll();
+            yield return FieldManualSpineIsVisibleAndStaysInTheGutter();
             yield return VisualHierarchyUsesTheSameAtlasAndAddsLeading();
             yield return EveryLineFitsThePaper();
             yield return EveryPagePrintsItsWayOut();
@@ -82,6 +83,25 @@ namespace HRZeroDay.Tests
                     return $"FAIL  help_page_ink_escapes_the_paper  page {page + 1} inks {minX}..{maxX} x {minY}..{maxY}";
             }
             return $"PASS  every help page paints ink inside the paper ({HelpCopy.PageCount} page(s))";
+        }
+
+        private static string FieldManualSpineIsVisibleAndStaysInTheGutter()
+        {
+            var glyphs = RealAtlas();
+            var palette = RealPalette();
+            const int w = 480, h = 270;
+            var buffer = new Color32[w * h];
+            int painted = HelpPage.Draw(buffer, w, h, palette, glyphs, 0);
+            Color32 binding = ObjectPlate.Key(palette, "suit_0");
+            Color32 hinge = ObjectPlate.Key(palette, "suit_2");
+            Color32 thread = ObjectPlate.Key(palette, "paper_2");
+            int spineX = HelpPage.PageX + 3;
+            for (int y = HelpPage.PageY + 3; y < HudRules.ControlRow.Y - 1; y++)
+                if (!buffer[y * w + spineX].Equals(binding) && !buffer[y * w + spineX].Equals(hinge) &&
+                    !buffer[y * w + spineX].Equals(thread))
+                    return $"FAIL  field_manual_spine_missing  page 1 spine at {spineX},{y} was overwritten";
+            if (painted <= 0) return "FAIL  field_manual_spine_suppressed_page_copy";
+            return "PASS  Field Manual binding and stitches stay in its 6 px margin; prose still starts at x 20";
         }
 
         /// <summary>

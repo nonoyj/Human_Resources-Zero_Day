@@ -1,4 +1,4 @@
-﻿<#
+<#
     HR//0D -- THE HANDOVER. One file, every round. This replaces orders/108, 109, 110 and the v130.51 set.
 
     WHY THERE IS NOW ONE SCRIPT (docs/97, Mechanism A).
@@ -160,6 +160,7 @@ $PLAN = @(
     "history.bundle, history.branch, Apply-Bundle.ps1, bundle-manifest.sha256",
     "which build is on disk now, before anything is changed",
     "THIS LAUNCHER re-created from the bundle, so the round is checked by its own copy (BUG-221)",
+    "before any reset/copy, a SHA-256-verified sibling snapshot of the prior .git plus staged, unstaged and untracked files; abort if it cannot be verified",
     "a working folder that exists and can be written to, then the apply, verified against the bundle's own manifest (BUG-223)",
     "the code on disk calls itself the bundle's version (before any verdict)",
     "dotnet build exits 0 (before any test runs)",

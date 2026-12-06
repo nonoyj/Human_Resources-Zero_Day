@@ -335,12 +335,15 @@ namespace HRZeroDay.Core.Rules
             return lines;
         }
         // The four desk openables are physical, labeled objects; each tap target follows the full visible prop.
-        // HudRules uses top-left/y-down canvas pixels. desk_layout.json stores desk objects bottom-left/y-up,
-        // so the approved desktop row at y-up 60..94 maps to painter/hit-test rows 176..210 on this 270 px canvas.
+        // HudRules uses top-left/y-down canvas pixels. desk_layout.json stores the desk slab at canvas rows
+        // 170..213. These four targets sit wholly on that 44 px wood surface and are deliberately staggered
+        // by up to 4 px vertically for a less catalogued, more used desk. Their horizontal clearances are
+        // measured against the actual neighboring props: Letter 8..100, Inbox 110..198, clipboard 208..246,
+        // Alerts 254..332, Help 340..412, lamp 420..476 => gaps 10/10/8/8/8 px and zero overlap.
         public const int LetterX = 8, LetterY = 176, LetterW = 92, LetterH = 34;
-        public const int InboxX = 108, InboxY = 176, InboxW = 92, InboxH = 34;
-        public const int AlertsX = 250, AlertsY = 176, AlertsW = 78, AlertsH = 34;
-        public const int HelpX = 338, HelpY = 176, HelpW = 72, HelpH = 34;
+        public const int InboxX = 110, InboxY = 178, InboxW = 88, InboxH = 34;
+        public const int AlertsX = 254, AlertsY = 174, AlertsW = 78, AlertsH = 34;
+        public const int HelpX = 340, HelpY = 176, HelpW = 72, HelpH = 34;
         public const int BoardX = 372, BoardY = 6, BoardW = 102, BoardH = 30;
 
         // ---- THE ALERTS PANEL (v130.25). The panel's rect lives HERE, in the rules, for one reason: the CLOSE

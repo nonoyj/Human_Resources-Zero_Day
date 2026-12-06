@@ -160,7 +160,10 @@ namespace HRZeroDay.Game.Desk
         private static int DrawDeskOpenable(Color32[] b, int w, int h, HudObject o,
                                             IDictionary<string, Color32> palette, IGlyphSource glyphs, bool held)
         {
-            int x = o.X, y = o.Y, rw = o.W, rh = o.H;
+            // A press settles the object one canvas pixel into the desk. The entire shifted silhouette stays
+            // inside its own target; hover only changes the object's own rim, so no painted affordance escapes
+            // the matching hit rectangle or borrows a neighbor's pixels.
+            int x = o.X, y = o.Y + (held ? 1 : 0), rw = o.W, rh = o.H - (held ? 1 : 0);
             bool disabled = o.State == HudState.Disabled;
             bool active = o.State != HudState.Idle && !disabled;
             Color32 wood = Key(palette, disabled ? "steel_1" : "wood_2");
@@ -184,9 +187,9 @@ namespace HRZeroDay.Game.Desk
             {
                 // ARCHIVE JACKET. A staggered sheet block, folded manila body, and a real top-tab silhouette.
                 // The existing action word lives on that tab, where a file's contents are normally indexed.
-                n += FillRect(b, w, h, x + 8, y + 11, rw - 15, rh - 14, paperShade);
-                n += FillRect(b, w, h, x + 5, y + 9, rw - 11, rh - 12, paperLight);
-                n += FillRect(b, w, h, x + 3, y + 9, rw - 7, rh - 12, paper);
+                n += FillSlantedRect(b, w, h, x + 8, y + 11, rw - 15, rh - 14, paperShade, 2);
+                n += FillSlantedRect(b, w, h, x + 5, y + 9, rw - 11, rh - 12, paperLight, 1);
+                n += FillSlantedRect(b, w, h, x + 3, y + 9, rw - 7, rh - 12, paper, 1);
                 n += FillRect(b, w, h, x + 6, y + 2, 44, 10, woodDark); // tab's shadow / cut profile
                 n += FillRect(b, w, h, x + 6, y + 1, 43, 9, paperShade);
                 n += FillRect(b, w, h, x + 7, y + 2, 41, 7, paper);
@@ -194,6 +197,12 @@ namespace HRZeroDay.Game.Desk
                 n += FillRect(b, w, h, x + 11, y + 13, 1, rh - 18, paperShade); // folded spine crease
                 n += FillRect(b, w, h, x + 15, y + rh - 5, 22, 1, woodLight); // rubbed lower edge
                 n += FillRect(b, w, h, x + rw - 10, y + rh - 7, 2, 2, paperShade); // dog-eared corner
+                // A real sheet peeks from the jacket's open mouth; its short rule marks are paper, not extra copy.
+                n += FillRect(b, w, h, x + rw - 34, y + 12, 25, 15, paperShade);
+                n += FillRect(b, w, h, x + rw - 35, y + 11, 25, 15, paperLight);
+                n += FillRect(b, w, h, x + rw - 31, y + 14, 15, 1, paperShade);
+                n += FillRect(b, w, h, x + rw - 31, y + 17, 18, 1, paperShade);
+                n += FillRect(b, w, h, x + rw - 31, y + 20, 12, 1, paperShade);
                 n += DrawRegionLabel(b, w, h, o, glyphs, x + 8, y + 2, 39, 7, ink, held);
                 if (active) n += FrameRect(b, w, h, x + 2, y + 4, rw - 4, rh - 7, lit);
             }
@@ -204,6 +213,9 @@ namespace HRZeroDay.Game.Desk
                 n += FillRect(b, w, h, x + 7, y + 10, rw - 14, rh - 14, woodDark);
                 n += FillRect(b, w, h, x + 12, y + 13, rw - 24, 12, paperShade);
                 n += FillRect(b, w, h, x + 14, y + 11, rw - 28, 12, paper);
+                // Slightly fanned sheet edges make the tray look used, while all paper stays inside the wire rim.
+                n += FillRect(b, w, h, x + 17, y + 10, rw - 35, 1, paperLight);
+                n += FillRect(b, w, h, x + 19, y + 12, rw - 39, 1, paperShade);
                 n += FillRect(b, w, h, x + 17, y + 15, rw - 35, 1, paperShade); // sheet edge
                 n += FillRect(b, w, h, x + 7, y + 8, rw - 14, 2, metalLight); // rear wire rail
                 n += FillRect(b, w, h, x + 5, y + 6, 2, rh - 13, metal);
@@ -237,6 +249,10 @@ namespace HRZeroDay.Game.Desk
                     n += FillRect(b, w, h, lx + 2, y + 20, 5, 2, disabled ? metalLight : paperLight);
                     n += FillRect(b, w, h, lx + 2, y + 20, 3, 1, disabled ? metalLight : paper);
                 }
+                // A short speaker grille on the spare right side makes the housing read as equipment, not a tile.
+                for (int row = 0; row < 3; row++)
+                    n += FillRect(b, w, h, x + rw - 17, y + 18 + row * 3, 9, 1, woodDark);
+                n += FillRect(b, w, h, x + rw - 17, y + 17, 9, 1, metalLight);
                 // Small captive screws and a worn lower edge make this read as an instrument, not a tile.
                 n += FillRect(b, w, h, x + 5, y + 6, 1, 1, metalLight);
                 n += FillRect(b, w, h, x + rw - 6, y + 6, 1, 1, metalLight);
@@ -249,13 +265,19 @@ namespace HRZeroDay.Game.Desk
                 // softened corners distinguish it from loose paper; the original HELP label is stamped on-cover.
                 n += FillRect(b, w, h, x + 8, y + 4, rw - 14, rh - 8, paperShade); // page block shadow
                 n += FillRect(b, w, h, x + 9, y + 3, rw - 14, rh - 8, paper);
-                n += FillRect(b, w, h, x + 4, y + 3, rw - 10, rh - 6, woodDark); // board thickness
-                n += FillRect(b, w, h, x + 3, y + 2, rw - 12, rh - 6, Key(palette, disabled ? "steel_1" : "suit_1"));
+                n += FillSlantedRect(b, w, h, x + 4, y + 3, rw - 10, rh - 6, woodDark, -1); // board thickness
+                n += FillSlantedRect(b, w, h, x + 3, y + 2, rw - 12, rh - 6,
+                                     Key(palette, disabled ? "steel_1" : "suit_1"), -2);
                 n += FillRect(b, w, h, x + 5, y + 4, 5, rh - 10, Key(palette, disabled ? "steel_2" : "suit_2")); // cloth spine
                 n += FillRect(b, w, h, x + 6, y + 5, 1, rh - 12, paperShade); // hinge highlight
                 n += FillRect(b, w, h, x + 13, y + 6, rw - 29, 1, Key(palette, disabled ? "steel_3" : "suit_2"));
                 n += FillRect(b, w, h, x + 13, y + rh - 8, rw - 29, 1, Key(palette, disabled ? "steel_3" : "suit_2"));
                 n += FillRect(b, w, h, x + rw - 11, y + 4, 2, 2, woodLight); // handled corner
+                // Short sewn stitches and a tucked bookmark are physical affordance cues, not extra controls.
+                for (int stitch = 0; stitch < 3; stitch++)
+                    n += FillRect(b, w, h, x + 7, y + 9 + stitch * 7, 2, 1, paperShade);
+                n += FillRect(b, w, h, x + rw - 8, y + rh - 15, 3, 10, Key(palette, disabled ? "steel_2" : "suit_2"));
+                n += FillRect(b, w, h, x + rw - 8, y + rh - 5, 1, 1, woodLight); // bookmark's cloth tip
                 n += DrawRegionLabel(b, w, h, o, glyphs, x + 13, y + 13, rw - 29, 7, ink, held);
                 if (active) n += FrameRect(b, w, h, x + 2, y + 2, rw - 4, rh - 4, lit);
             }
@@ -271,6 +293,24 @@ namespace HRZeroDay.Game.Desk
                 State = source.State, LabelScale = source.LabelScale
             };
             return DrawLabel(b, w, h, label, ink, glyphs, true, 0, 0, held ? 1 : 0);
+        }
+
+        /// <summary>One-to-three-pixel skew keeps thin office objects from reading as a row of flat UI bars.</summary>
+        private static int FillSlantedRect(Color32[] b, int w, int h, int x, int y, int rw, int rh,
+                                           Color32 c, int slant)
+        {
+            if (rw <= 0 || rh <= 0) return 0;
+            int amount = System.Math.Abs(slant);
+            if (amount == 0 || rh == 1) return FillRect(b, w, h, x, y, rw, rh, c);
+            int n = 0;
+            for (int row = 0; row < rh; row++)
+            {
+                int inset = amount * row / (rh - 1);
+                int left = slant > 0 ? x + inset : x;
+                int width = rw - inset;
+                n += FillRect(b, w, h, left, y + row, width, 1, c);
+            }
+            return n;
         }
 
         private static int FillRect(Color32[] b, int w, int h, int x, int y, int rw, int rh, Color32 c)

@@ -6,6 +6,7 @@ Builds a tiny valid bundle and a disposable parent repository, runs the real App
 and matches the bundle manifest. All files are confined to a TemporaryDirectory.
 """
 import hashlib
+import glob
 import os
 import shutil
 import subprocess
@@ -128,9 +129,14 @@ def main():
         run(["git", "-C", existing, "add", "old.txt"])
         run(["git", "-C", existing, "-c", "user.name=BUG-262 test", "-c",
              "user.email=bug262@example.invalid", "commit", "-m", "existing checkout"])
+        # The same guard that would run on the player's original project must preserve BOTH a tracked edit
+        # and untracked Unity/user files before the installer resets/cleans or adopts another history.
+        tracked_edit = os.path.join(existing, "old.txt")
+        with open(tracked_edit, "w", encoding="utf-8") as fh:
+            fh.write("local tracked edit\n")
         junk = os.path.join(existing, "discard-me.txt")
         with open(junk, "w", encoding="utf-8") as fh:
-            fh.write("uncommitted\n")
+            fh.write("untracked local asset/meta\n")
         proc = run([ps, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", APPLY,
                     "-BundlePath", archive, "-WorkingCopy", existing, "-Reinstall"],
                    cwd=temp, check=False)
@@ -139,15 +145,24 @@ def main():
             print("FAIL: existing-repository Apply-Bundle returned %d\n%s" %
                   (proc.returncode, existing_output))
             return 1
-        expected_existing = ("working copy reset to HEAD (", "history adopted: main at",
-                             "file(s) match the bundle's manifest exactly")
+        expected_existing = ("verified pre-apply snapshot:", "working copy reset to HEAD (",
+                             "history adopted: main at", "file(s) match the bundle's manifest exactly")
         missing = [line for line in expected_existing if line not in existing_output]
-        if missing or os.path.exists(junk):
-            print("FAIL: existing repo did not take the safe reset path; missing=%r junk_remains=%s\n%s" %
-                  (missing, os.path.exists(junk), existing_output))
+        snapshots = glob.glob(existing + ".preapply-*")
+        saved_junk = os.path.join(snapshots[0], "snapshot", "discard-me.txt") if len(snapshots) == 1 else ""
+        saved_edit = os.path.join(snapshots[0], "snapshot", "old.txt") if len(snapshots) == 1 else ""
+        saved_git = os.path.join(snapshots[0], "snapshot", ".git") if len(snapshots) == 1 else ""
+        backup_ok = (len(snapshots) == 1 and os.path.isfile(saved_junk) and
+                     open(saved_junk, encoding="utf-8").read() == "untracked local asset/meta\n" and
+                     os.path.isfile(saved_edit) and
+                     open(saved_edit, encoding="utf-8").read() == "local tracked edit\n" and
+                     os.path.exists(saved_git))
+        if missing or os.path.exists(junk) or not backup_ok:
+            print("FAIL: existing repo did not reset only after preserving a verified snapshot; missing=%r backup_ok=%s junk_remains=%s\n%s" %
+                  (missing, backup_ok, os.path.exists(junk), existing_output))
             return 1
 
-    print("PASS: fresh -Reinstall under an ancestor Git repo preserves the target and parent HEAD; an existing repo still resets locally; both adopt bundle history and verify the manifest")
+    print("PASS: fresh -Reinstall under an ancestor Git repo preserves the target and parent HEAD; existing-repo apply creates a SHA-256-verified sibling snapshot of .git, tracked edits, and untracked files before reset, then adopts bundle history and verifies the manifest")
     return 0
 
 

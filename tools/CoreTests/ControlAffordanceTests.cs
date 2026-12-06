@@ -14,6 +14,7 @@ namespace HRZeroDay.Tests
         {
             yield return OpenablePropsAndRemainingCuesPaint();
             yield return FourOpenableShapesAreDistinctPhysicalObjects();
+            yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
             yield return PointerStatesHaveDifferentRasterShapes();
             yield return PassiveReadingsAreNotConvertedIntoPlates();
         }
@@ -134,6 +135,43 @@ namespace HRZeroDay.Tests
             foreach (int i in new[] { 0, 1, 2, 3 })
                 True(!Same(rasters[i], buttonPixels), objects[i].Id + " is still painted as a generic rectangular button");
             return "PASS  folder, mail tray, status console, and handbook each have their own raster, distinct from a button plate";
+        }
+
+        private static string OpenableStatesAreTactileAndStayInsideTheirHitRect()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var objects = new[]
+            {
+                new HudObject { Id = HudId.Letter, X = HudRules.LetterX, Y = HudRules.LetterY, W = HudRules.LetterW, H = HudRules.LetterH, Label = "LETTER" },
+                new HudObject { Id = HudId.Inbox, X = HudRules.InboxX, Y = HudRules.InboxY, W = HudRules.InboxW, H = HudRules.InboxH, Label = "INBOX 2/3" },
+                new HudObject { Id = HudId.Alerts, X = HudRules.AlertsX, Y = HudRules.AlertsY, W = HudRules.AlertsW, H = HudRules.AlertsH, Label = "ALERTS" },
+                new HudObject { Id = HudId.Help, X = HudRules.HelpX, Y = HudRules.HelpY, W = HudRules.HelpW, H = HudRules.HelpH, Label = "HELP" }
+            };
+            foreach (var o in objects)
+            {
+                var idle = new Color32[480 * 270];
+                o.State = HudState.Idle;
+                ObjectPlate.Draw(idle, 480, 270, o, palette, glyphs);
+
+                var hover = new Color32[480 * 270];
+                o.State = HudState.Hover;
+                ObjectPlate.Draw(hover, 480, 270, o, palette, glyphs);
+
+                var held = new Color32[480 * 270];
+                o.State = HudState.Armed;
+                ObjectPlate.Draw(held, 480, 270, o, palette, glyphs, held: true);
+                True(!Same(idle, hover), o.Id + " has no visible idle-to-hover affordance");
+                True(!Same(hover, held), o.Id + " has no distinct pressed/settled shape");
+                for (int y = 0; y < 270; y++)
+                    for (int x = 0; x < 480; x++)
+                    {
+                        if (x >= o.X && x < o.X + o.W && y >= o.Y && y < o.Y + o.H) continue;
+                        True(idle[y * 480 + x].Equals(default(Color32)) && hover[y * 480 + x].Equals(default(Color32)) &&
+                             held[y * 480 + x].Equals(default(Color32)), o.Id + " paints beyond its own hit rectangle");
+                    }
+            }
+            return "PASS  each openable visibly changes on hover/press, with every state clipped to its own tap bounds";
         }
 
         private static string PointerStatesHaveDifferentRasterShapes()

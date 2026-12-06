@@ -197,6 +197,29 @@ namespace HRZeroDay.Game.Desk
                                                               x == PageX + PageW - 1 || y == PageY + PageH - 1)
                                                              ? frame : paper)) painted++;
 
+            // The Help tab is a bound Field Manual, not a second loose letter. Paint a narrow cloth spine and
+            // restrained stitch points in the left page margin. The strip ends at x=19 while body copy begins
+            // at x=20, so no title/prose/control is covered and the content stays byte-for-byte unchanged.
+            Color32 binding = ObjectPlate.Key(palette, "suit_0");
+            Color32 hinge = ObjectPlate.Key(palette, "suit_2");
+            Color32 foldLine = ObjectPlate.Key(palette, "paper_2");
+            Color32 thread = ObjectPlate.Key(palette, "paper_2");
+            for (int y = PageY + 2; y < HudRules.ControlRow.Y; y++)
+            {
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 2, y, binding)) painted++;
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 3, y, binding)) painted++;
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 4, y, hinge)) painted++;
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 5, y, binding)) painted++;
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 6, y, binding)) painted++;
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 7, y, foldLine)) painted++;
+            }
+            for (int stitch = PageY + 22; stitch < HudRules.ControlRow.Y - 8; stitch += 34)
+            {
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 3, stitch, thread)) painted++;
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 4, stitch, thread)) painted++;
+                if (ObjectPlate.Plot(buffer, w, h, PageX + 5, stitch, thread)) painted++;
+            }
+
             int left = PageX + Pad;
             int top = PageY + Pad;
             int firstBodyLine = 0;

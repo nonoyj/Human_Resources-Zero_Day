@@ -13,7 +13,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEngine;
+using HRZeroDay.Game;
 using HRZeroDay.Game.Interaction;
+using HRZeroDay.Game.Desk;
 using HRZeroDay.Core.Rules;
 
 public static class RenderDump
@@ -222,7 +224,23 @@ public static class RenderDump
         {
             m.LetterOpen = true;
             m.Flagged = new[] { true, false, true, false, true };
-            m.Hovered = HudId.Approve;
+            var letterView = new LetterView();
+            letterView.SetSessionForTest(new LetterSession
+            {
+                pages = new List<LetterPage>
+                {
+                    new LetterPage { title = "COVER LETTER  MIRA VOSS", page = 1, pageCount = 2,
+                        body = new List<string> { "I HAVE READ THE ROLE.", "MY EXPERIENCE FITS.", "I WELCOME A DISCUSSION." },
+                        signature = "REGARDS, MIRA", flagPrompt = "> FLAG WHAT IS WRONG" }
+                }
+            });
+            m.LetterPage = letterView;
+        }
+        if (mode == "hudhelp")
+        {
+            m.HelpVisible = true;
+            m.HelpPageIndex = 0;
+            m.HelpPageCount = HelpCopy.PageCount;
         }
         var objs = HudRules.Objects(m);
         var buf = new Color32[480 * 270];
@@ -236,7 +254,9 @@ public static class RenderDump
         var room = typeof(MenuView).GetField("_room", flags).GetValue(view) as Color32[];
         if (room != null) Array.Copy(room, buf, Math.Min(room.Length, buf.Length));
 
-        int painted = HRZeroDay.Game.Desk.ObjectPlate.DrawHud(buf, 480, 270, m, objs, palette, glyphs);
+        int painted = mode == "hudletter" || mode == "hudhelp"
+            ? GameHudObjects.PaintPage(buf, 480, 270, m, objs, palette, glyphs)
+            : HRZeroDay.Game.Desk.ObjectPlate.DrawHud(buf, 480, 270, m, objs, palette, glyphs);
 
         Console.WriteLine("objects: " + objs.Count + ", painted px: " + painted);
         foreach (var o in objs)

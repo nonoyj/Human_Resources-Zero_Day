@@ -7,6 +7,12 @@ The user corrected this failure in the latest message: **"since you did not send
 
 ---
 
+## Newest (must-read recovery, Drive operation, response structure; 2026-11-25)
+
+The user asked whether the must-read files are known, properly organized in Drive, and accessible through Drive; then requested that work proceed and the instructed response structure be restored. This turn re-read the required order sequence (`orders/00-READ-FIRST.md`, `CHECKLIST.md`, `01` through `05`, plus `docs/95`, `docs/92`, and the relevant handover). The complete workspace archive is in Drive; a directly readable, 24-file must-read snapshot/index is in the archive's `MUST-READ - source snapshot 2026-11-25` folder. Drive search by filename is ambiguous because many historical files share common names. Keep using the folder index and verify parent/path, not filename alone. The user-visible report must use `What I did / What you did / What to expect / What's next` in that order. The next project gate is the authorized, clearly labeled A16 TEST-ONLY preflight for the original project; do not call it a release, claim Unity validation, or expand to other non-movement controls before the user reviews this four-object batch.
+
+---
+
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
 
 ## Newest (explicit test-only handoff authorization, 2026-11-25)

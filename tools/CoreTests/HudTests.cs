@@ -121,11 +121,14 @@ namespace HRZeroDay.Tests
         {
             var model = new HudModel { LetterAvailable = true, InboxAvailable = true,
                                        InboxPlateLabel = "INBOX 2/3" };
-            True(HudRules.LetterY == HudRules.CanvasH - 60 - HudRules.LetterH &&
-                 HudRules.InboxY == HudRules.CanvasH - 60 - HudRules.InboxH &&
-                 HudRules.AlertsY == HudRules.CanvasH - 60 - HudRules.AlertsH &&
-                 HudRules.HelpY == HudRules.CanvasH - 60 - HudRules.HelpH,
-                 "desk_layout y-up row 60 was not converted to top-left painter/hit-test coordinates");
+            // desk_layout's wood slab is anchor y=56, height 44 in y-up coordinates: canvas rows 170..213.
+            // Convert that actual authored surface, then allow only the user's four objects to stagger within it.
+            const int woodTop = 270 - (56 + 44), woodBottomExclusive = 270 - 56;
+            True(HudRules.LetterY >= woodTop && HudRules.LetterY + HudRules.LetterH <= woodBottomExclusive &&
+                 HudRules.InboxY >= woodTop && HudRules.InboxY + HudRules.InboxH <= woodBottomExclusive &&
+                 HudRules.AlertsY >= woodTop && HudRules.AlertsY + HudRules.AlertsH <= woodBottomExclusive &&
+                 HudRules.HelpY >= woodTop && HudRules.HelpY + HudRules.HelpH <= woodBottomExclusive,
+                 "a four-object tap target escaped the actual 44 px wood slab after y-up to y-down conversion");
             var objects = HudRules.Objects(model);
             var expected = new Dictionary<HudId, int[]> {
                 { HudId.Letter, new[] { HudRules.LetterX, HudRules.LetterY, HudRules.LetterW, HudRules.LetterH } },
@@ -146,7 +149,40 @@ namespace HRZeroDay.Tests
                 True(HudRules.Hit(objects, found.X + found.W / 2, found.Y + found.H / 2) == found,
                      item.Key + " center is not reachable by the pointer hit test");
             }
-            return "PASS  LETTER, INBOX, ALERTS, and HELP targets match their desk-prop bounds and hit-test at center";
+
+            var boxes = new[]
+            {
+                new[] { HudRules.LetterX, HudRules.LetterY, HudRules.LetterW, HudRules.LetterH },
+                new[] { HudRules.InboxX, HudRules.InboxY, HudRules.InboxW, HudRules.InboxH },
+                new[] { HudRules.AlertsX, HudRules.AlertsY, HudRules.AlertsW, HudRules.AlertsH },
+                new[] { HudRules.HelpX, HudRules.HelpY, HudRules.HelpW, HudRules.HelpH }
+            };
+            for (int i = 0; i < boxes.Length; i++)
+                for (int j = i + 1; j < boxes.Length; j++)
+                    True(!Overlaps(boxes[i], boxes[j]), "desk openable targets overlap: " + i + " and " + j);
+
+            // Read from desk_layout.json: the clipboard is anchored at (208,56) with a 38x46 sprite,
+            // and the lamp at (420,55) with a 56x132 sprite. Convert those y-up anchors to top-down bounds.
+            var clipboard = new[] { 208, HudRules.CanvasH - 56 - 46, 38, 46 };
+            var lamp = new[] { 420, HudRules.CanvasH - 55 - 132, 56, 132 };
+            foreach (var box in boxes)
+            {
+                True(!Overlaps(box, clipboard), "desk-openable overlaps clipboard: " + box[0] + "," + box[1]);
+                True(!Overlaps(box, lamp), "desk-openable overlaps lamp: " + box[0] + "," + box[1]);
+            }
+            True(HudRules.InboxX - (HudRules.LetterX + HudRules.LetterW) == 10 &&
+                 clipboard[0] - (HudRules.InboxX + HudRules.InboxW) == 10 &&
+                 HudRules.AlertsX - (clipboard[0] + clipboard[2]) == 8 &&
+                 HudRules.HelpX - (HudRules.AlertsX + HudRules.AlertsW) == 8 &&
+                 lamp[0] - (HudRules.HelpX + HudRules.HelpW) == 8,
+                 "the physical desk row lost its planned 10/10/8/8/8 px clearances");
+            return "PASS  four openable targets match their props, hit at center, and leave 10/10/8/8/8 px around adjacent objects, clipboard and lamp";
+        }
+
+        private static bool Overlaps(int[] a, int[] b)
+        {
+            return a[0] < b[0] + b[2] && a[0] + a[2] > b[0] &&
+                   a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
         }
 
         private static string InsideFrameAndOutOfBand()
