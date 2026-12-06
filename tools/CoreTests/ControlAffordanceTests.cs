@@ -18,6 +18,7 @@ namespace HRZeroDay.Tests
             yield return VerdictsAreHandledStampObjectsWithTimedPressStates();
             yield return StampImpactMotionIsBriefAndReturnsToRest();
             yield return StampAnimatorLandsOnTheSelectedVerdictTarget();
+            yield return StampCompletionSurvivesUnityOnDisableForBothVerdicts();
             yield return FourOpenableShapesAreDistinctPhysicalObjects();
             yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
             yield return VerdictImpressionPersistsInInkAtTheSelectedStampLocation();
@@ -310,6 +311,55 @@ namespace HRZeroDay.Tests
                  "the routed verdict did not complete through the existing callback exactly once");
             Time.unscaledDeltaTime = 0f;
             return "PASS  both verdicts place the right imprint over fixed targets; inactive stamp routing, completion, cancel and reduce-motion are covered";
+        }
+
+        private sealed class DisableLifecycleProbe : MonoBehaviour
+        {
+            public int DisableCount;
+            private void OnDisable() { DisableCount++; }
+        }
+
+        private static string StampCompletionSurvivesUnityOnDisableForBothVerdicts()
+        {
+            var update = typeof(StampAnimator).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
+            True(update != null, "StampAnimator.Update is missing");
+            foreach (var choice in new[]
+            {
+                new { Decision = HRZeroDay.Core.Data.Decision.Approve, Label = "APPROVE" },
+                new { Decision = HRZeroDay.Core.Data.Decision.Reject, Label = "REJECT" }
+            })
+            {
+                var stampObject = new GameObject("LifecycleStamp-" + choice.Label);
+                stampObject.activeSelf = true;
+                stampObject.activeInHierarchy = true;
+                var animator = stampObject.AddComponent<StampAnimator>();
+                animator.stampTransform = stampObject.transform;
+                animator.stampRenderer = new SpriteRenderer();
+                animator.approveSprite = new Sprite();
+                animator.rejectSprite = new Sprite();
+                animator.duration = 0.05f;
+                var probe = stampObject.AddComponent<DisableLifecycleProbe>();
+
+                var controller = new DecisionInputController { session = new DeskSession(149), stamps = animator };
+                int debriefCallbacks = 0;
+                controller.Committed += delegate { debriefCallbacks++; };
+                if (choice.Decision == HRZeroDay.Core.Data.Decision.Approve) controller.Approve();
+                else controller.Reject();
+                True(controller.Locked && animator.IsPlaying && debriefCallbacks == 0,
+                     choice.Label + " did not wait for its stamp animation before committing the debrief callback");
+
+                Time.unscaledDeltaTime = 0.06f;
+                update.Invoke(animator, null);
+                True(probe.DisableCount == 1,
+                     choice.Label + " regression did not execute Unity-equivalent OnDisable on deactivation");
+                True(!stampObject.activeSelf && !animator.IsPlaying && debriefCallbacks == 1,
+                     choice.Label + " lost or duplicated its committed/debrief callback during OnDisable");
+                update.Invoke(animator, null);
+                True(probe.DisableCount == 1 && debriefCallbacks == 1,
+                     choice.Label + " lifecycle or completion callback ran more than once");
+            }
+            Time.unscaledDeltaTime = 0f;
+            return "PASS  APPROVE and REJECT each preserve exactly one committed/debrief callback across SetActive(false) -> OnDisable";
         }
 
         private static string FourOpenableShapesAreDistinctPhysicalObjects()

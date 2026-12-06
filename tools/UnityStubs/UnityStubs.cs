@@ -59,7 +59,11 @@ namespace UnityEngine
         // Awake brought the whole desk down (BUG-031).
         public bool TryGetComponent<T>(out T component) where T : Component { component = null; return false; }
     }
-    public class Behaviour : Component { public bool enabled; }
+    public class Behaviour : Component
+    {
+        public bool enabled;
+        public Behaviour() { enabled = true; }
+    }
     public enum FindObjectsSortMode { None, InstanceID }
 
     public class MonoBehaviour : Behaviour
@@ -104,6 +108,8 @@ namespace UnityEngine
     }
     public class GameObject : Object
     {
+        private readonly List<Component> _components = new List<Component>();
+
         // UnityEngine.GameObject.Find(string) -- real API, and the only way to find a stale root when the
         // builder is handed no parent (the v130 "three applicants" bug).
         public static GameObject Find(string name) { return null; }
@@ -111,12 +117,48 @@ namespace UnityEngine
         public bool activeInHierarchy;
         public Transform transform = new Transform();
         public string tag;
-        public GameObject() { }
-        public GameObject(string n) { name = n; }
+        public GameObject() { transform.gameObject = this; }
+        public GameObject(string n) { name = n; transform.gameObject = this; }
         public bool activeSelf;
-        public void SetActive(bool v) { activeSelf = v; }
-        public T AddComponent<T>() where T : Component, new() { return new T(); }
-        public Component AddComponent(Type t) { return null; }
+        public void SetActive(bool v)
+        {
+            bool wasActiveInHierarchy = activeInHierarchy;
+            activeSelf = v;
+            activeInHierarchy = v;
+            if (wasActiveInHierarchy && !activeInHierarchy)
+            {
+                // Unity calls OnDisable synchronously when SetActive changes active-in-hierarchy.
+                // This deliberately models that lifecycle edge for headless regressions.
+                foreach (var component in _components)
+                {
+                    var behaviour = component as Behaviour;
+                    if (behaviour == null || !behaviour.enabled) continue;
+                    var callback = component.GetType().GetMethod("OnDisable",
+                        System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.Public |
+                        System.Reflection.BindingFlags.NonPublic);
+                    if (callback != null) callback.Invoke(component, null);
+                }
+            }
+        }
+        public T AddComponent<T>() where T : Component, new()
+        {
+            var component = new T();
+            component.gameObject = this;
+            component.transform = transform;
+            _components.Add(component);
+            return component;
+        }
+        public Component AddComponent(Type t)
+        {
+            if (t == null || !typeof(Component).IsAssignableFrom(t)) return null;
+            var component = Activator.CreateInstance(t) as Component;
+            if (component == null) return null;
+            component.gameObject = this;
+            component.transform = transform;
+            _components.Add(component);
+            return component;
+        }
     }
     public struct Vector2 { public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } public static Vector2 zero { get { return new Vector2(0f, 0f); } } public static Vector2 one { get { return new Vector2(1f, 1f); } } }
     public struct Quaternion

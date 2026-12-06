@@ -1,5 +1,13 @@
 # !!! STOP - READ THIS FIRST: REQUIRED DELIVERY RULE FOR EVERY TURN !!!
 
+## CURRENT TASK (2026-11-25): FIX THE v146 VERDICT STALL AND BATCH BOTH VERDICT PATHS
+
+The user said: **"now that you have identified the fault, I want you to fix it and also produce the next batch so that we can be efficient. Proceed. Check the must read files"**.
+
+The source diagnosis is that `StampAnimator.Finish()` deactivated its own GameObject before retrieving `_onComplete`; Unity synchronously calls `OnDisable()` on that transition, and `OnDisable()` clears the delegate. Fix callback ordering and add a Unity-equivalent lifecycle regression for both APPROVE and REJECT, routed through `DecisionInputController` to the existing committed/debrief callback. Keep runtime status unverified until tested in the user's original `C:\\Users\\User\\HR-ZeroDay\\unity` project. This paired verdict-path matrix is the next compatible batch; do not introduce a separate control-family redesign or unspecified mechanics.
+
+Before editing, review the must-read files and authoritative backlog. Follow the official bundle + Drive verification workflow; preserve `check_menu_copy` as **UNCHECKED** unless the user reports otherwise. No separate Unity project/copy and no Android behavior claims from desktop Play.
+
 # !!! NEWEST USER DIRECTION -- BATCH WORK, DO NOT PAUSE BETWEEN STEPS !!!
 
 The user said: **"Isn't this a batch response in which you take your long time doing your work in a batch to complete it before you respond in me? Why are you pausing everytime?"**

@@ -6907,6 +6907,15 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Regression evidence:** `ControlAffordanceTests.NextApplicantClearsPriorImpressionAndRearmsVerdicts` commits a verdict through `DecisionInputController`, advances a real `DeskSession`, verifies the old decision is cleared, and hit-tests both fresh verdict centers. The painter test also checks the mark remains visible during debrief. CoreTests passed during implementation; final full v145 gates/bundle and original-project Unity/device verification remain pending.
 - **Prevention rule:** *a visual verdict mark belongs to the applicant that was decided; clear it at the exact transition that unlocks the next person's controls, and test both visible feedback and post-transition hit routing.*
 
+## BUG-274 -- stamp deactivation erased the verdict completion callback
+
+- **Reported symptom:** after the v146 update, APPROVE/REJECT can leave the player stuck on applicant 1. The original-project Unity runtime state/log for the exact report has not yet been supplied, so this entry records the source fault and regression, not a verified runtime reproduction.
+- **Root cause found in source:** `StampAnimator.Finish()` called `stampTransform.gameObject.SetActive(false)` before copying `_onComplete` into a local variable. Unity invokes `OnDisable()` synchronously when that deactivation changes active-in-hierarchy; this component's `OnDisable()` sets `_onComplete = null`. The callback that raises `DecisionInputController.Committed` and opens `DeskBootstrap`'s debrief could therefore be lost.
+- **Fix (v147):** capture `_onComplete` and clear the field before deactivation; deactivate; then invoke the captured callback. `Cancel()` still clears the delegate before deactivation and does not commit.
+- **Regression:** the Unity stubs now model active-to-inactive `SetActive` by synchronously invoking enabled components' `OnDisable`. A lifecycle probe confirms the callback occurred; both APPROVE and REJECT are routed through `DecisionInputController`, and the test verifies one committed/debrief callback only, with no second callback on a later update.
+- **Evidence boundary:** headless regression is source evidence only. Original-project Unity Play verification is required to confirm the user's reported full flow. Keep `check_menu_copy` UNCHECKED unless the user's HANDOVER reports otherwise.
+- **Prevention rule:** *when deactivation can invoke cleanup that clears a completion delegate, capture the delegate before changing active state; test the engine lifecycle edge, not just the isolated animation callback.*
+
 ## BUG-273 -- the HUD changed applicant while the verdict debrief still owned the desk
 
 - **Found:** full v145-to-v146 trace against the player's supplied v145 apply transcript and two Unity images. The images show a stamp impression and subject 2/15 but do not show whether debrief is active, the next transition, a fresh-pad tap, or Console details; they are evidence of the displayed-mark state only, not proof of a new-pad click failure.

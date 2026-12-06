@@ -80,9 +80,11 @@ namespace HRZeroDay.Game.Interaction
         {
             _playing = false;
             ResetVisual();
-            if (stampTransform != null) stampTransform.gameObject.SetActive(false);
+            // Deactivating this object synchronously invokes OnDisable in Unity. Capture and clear first,
+            // otherwise OnDisable erases the only reference to the verdict/debrief completion callback.
             var done = _onComplete;
             _onComplete = null;
+            if (stampTransform != null) stampTransform.gameObject.SetActive(false);
             if (done != null) done();
         }
 
