@@ -35,6 +35,14 @@ namespace HRZeroDay.Game.Desk
         {
             if (buffer == null || o == null || palette == null) return 0;
 
+            // Verdict controls are actual handled rubber stamps on the rack, not rectangular pads with a stamp icon.
+            // The word and tick/cross remain redundant semantic cues; color is never the only difference.
+            if (o.Id == HudId.Approve || o.Id == HudId.Reject)
+            {
+                float amount = pressProgress < 0f ? (held ? 1f : 0f) : Mathf.Clamp01(pressProgress);
+                return DrawVerdictStamp(buffer, w, h, o, palette, glyphs, held, amount);
+            }
+
             // These four desk openables are their own physical targets, not icon-decorated button plates.
             // The visible object and hit rect share the same bounds in HudRules; this painter supplies material,
             // state, label, and quiet handling wear without changing the action or its routing.
@@ -143,6 +151,77 @@ namespace HRZeroDay.Game.Desk
                 for (int i = 0; i < 2; i++) Plot(buffer, w, h, tx - 1 - i, ty + 3 + i, ink);
             }
             return painted;
+        }
+
+        private static int DrawVerdictStamp(Color32[] b, int w, int h, HudObject o,
+                                            IDictionary<string, Color32> palette, IGlyphSource glyphs,
+                                            bool held, float pressProgress)
+        {
+            bool approve = o.Id == HudId.Approve;
+            bool disabled = o.State == HudState.Disabled;
+            bool hover = o.State == HudState.Hover;
+            int depth = Mathf.RoundToInt(Mathf.Clamp01(pressProgress) * 2f);
+            int lift = hover && depth == 0 ? -1 : 0;
+            int x = o.X + 1;
+            int y = o.Y + 1 + lift + depth;
+            int rw = o.W - 2;
+            int baseH = o.H - 12 - depth;
+            Color32 face = Key(palette, HudRules.FillKey(o.Id, o.State));
+            Color32 ink = Key(palette, HudRules.InkKey(o.Id, o.State));
+            Color32 edge = Key(palette, HudRules.EdgeKey(o.Id, o.State));
+            Color32 wood = Key(palette, disabled ? "steel_1" : "wood_2");
+            Color32 woodLight = Key(palette, disabled ? "steel_2" : "wood_4");
+            Color32 woodDark = Key(palette, disabled ? "steel_0" : "wood_0");
+            int n = 0;
+
+            // The die-cut shadow is its own narrow contact line, always inside the authored hit rectangle.
+            n += FillRect(b, w, h, x + 5, o.Y + o.H - 2, rw - 10, 1, woodDark);
+
+            // Rubber face / platen. A pressed stamp seats downward and loses its raised top bevel while the
+            // hit rectangle stays fixed; hover raises the handle by one raster pixel.
+            n += FillRect(b, w, h, x + 3, y + 10, rw - 6, baseH, woodDark);
+            n += FillRect(b, w, h, x + 3, y + 9, rw - 6, baseH, face);
+            if (!held && !disabled)
+                n += FillRect(b, w, h, x + 5, y + 9, rw - 10, 1, edge);
+            n += FillRect(b, w, h, x + 5, y + 10, rw - 10, 1, woodLight);
+
+            // Classic office-stamp silhouette: a broad die head, narrow neck, and turned wooden knob.
+            int cx = o.X + o.W / 2;
+            n += FillRect(b, w, h, cx - 7, y + 1, 14, 4, woodDark);
+            n += FillRect(b, w, h, cx - 6, y + 1, 12, 3, wood);
+            n += FillRect(b, w, h, cx - 5, y + 1, 8, 1, woodLight);
+            n += FillRect(b, w, h, cx - 3, y + 4, 6, 6, woodDark);
+            n += FillRect(b, w, h, cx - 2, y + 4, 4, 5, wood);
+            n += FillRect(b, w, h, cx - 1, y + 4, 2, 1, woodLight);
+
+            // The action word stays on the stamp's face. A compact check/cross repeats the meaning in shape,
+            // so a warm/cool color shift is never asked to explain APPROVE versus REJECT by itself.
+            var label = new HudObject
+            {
+                Id = o.Id, X = x + 2, Y = y + 12, W = rw - 4, H = 8,
+                Label = o.Label, State = o.State, LabelScale = o.LabelScale
+            };
+            n += DrawLabel(b, w, h, label, ink, glyphs, true);
+            int markX = x + 7, markY = y + 14;
+            if (approve)
+            {
+                Plot(b, w, h, markX, markY + 2, ink);
+                Plot(b, w, h, markX + 1, markY + 3, ink);
+                Plot(b, w, h, markX + 2, markY + 2, ink);
+                Plot(b, w, h, markX + 3, markY + 1, ink);
+                Plot(b, w, h, markX + 4, markY, ink);
+            }
+            else
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    Plot(b, w, h, markX + i, markY + i / 2, ink);
+                    Plot(b, w, h, markX + i, markY + 2 - i / 2, ink);
+                }
+            }
+            if (hover && !disabled)
+                n += FrameRect(b, w, h, o.X + 1, o.Y + 1, o.W - 2, o.H - 2, edge);
+            return n;
         }
 
         private static bool IsPageControl(HudObject o)
@@ -977,7 +1056,8 @@ namespace HRZeroDay.Game.Desk
                 }
                 bool held = HudRules.DrawnHeld(o.Id, o.State, m);
                 float pressProgress = -1f;
-                if (IsPageControl(o) && m.Pressed.HasValue && m.Pressed.Value == o.Id)
+                if ((IsPageControl(o) || o.Id == HudId.Approve || o.Id == HudId.Reject) &&
+                    m.Pressed.HasValue && m.Pressed.Value == o.Id)
                     pressProgress = Mathf.Clamp01(m.HeldSeconds / 0.12f);
                 painted += Draw(buffer, w, h, o, palette, glyphs, flagged, held, pressProgress);
             }

@@ -126,7 +126,15 @@ namespace UnityEngine
         public static Quaternion Euler(float x, float y, float z) { return new Quaternion(); }
     }
 
-    public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } public static Vector3 zero { get { return new Vector3(0f, 0f, 0f); } } public static Vector3 one { get { return new Vector3(1f, 1f, 1f); } } }
+    public struct Vector3
+    {
+        public float x, y, z;
+        public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+        public static Vector3 zero { get { return new Vector3(0f, 0f, 0f); } }
+        public static Vector3 one { get { return new Vector3(1f, 1f, 1f); } }
+        public static Vector3 operator +(Vector3 a, Vector3 b)
+        { return new Vector3(a.x + b.x, a.y + b.y, a.z + b.z); }
+    }
     public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } public static Vector4 zero; }
     public struct Rect
     {

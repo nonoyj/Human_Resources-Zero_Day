@@ -24,6 +24,7 @@ Tick each line. If one cannot be ticked, the reply is not ready.
       to EVERY response with deliverables, not just the last response of a round.
 
 ## B. While working
+- [ ] **Batch by default:** complete compatible, sufficiently specified work and its checks before replying; do not pause for confirmation after each intermediate step. Ask only when a real ambiguity, safety boundary, or required authorization blocks the next action.
 - [ ] Did I look for an existing generator before writing anything new? (`make_menu_room`, `make_desk_room`,
       `make_desk_props`.)
 - [ ] Is the new thing a **call** to the menu's function, or a second drawing of it? If a second drawing, stop.

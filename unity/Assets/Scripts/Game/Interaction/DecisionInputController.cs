@@ -92,7 +92,9 @@ namespace HRZeroDay.Game.Interaction
             {
                 if (Committed != null) Committed(result);
             };
-            if (stamps != null && stamps.gameObject.activeInHierarchy)
+            // The stamp object is deliberately inactive until the verdict starts. Testing activeInHierarchy
+            // here skipped the feedback every time; Play() owns the activation and its null-transform fallback.
+            if (stamps != null)
                 stamps.Play(decision, done);
             else done();
         }

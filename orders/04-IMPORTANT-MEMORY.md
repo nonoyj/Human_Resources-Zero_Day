@@ -1,5 +1,11 @@
 # !!! STOP - READ THIS FIRST: REQUIRED DELIVERY RULE FOR EVERY TURN !!!
 
+# !!! NEWEST USER DIRECTION -- BATCH WORK, DO NOT PAUSE BETWEEN STEPS !!!
+
+The user said: **"Isn't this a batch response in which you take your long time doing your work in a batch to complete it before you respond in me? Why are you pausing everytime?"**
+
+Complete compatible, sufficiently specified work and its validation in one pass before replying. Do not stop after each tool call or intermediate checkpoint to ask whether to continue. Pause only if a genuine ambiguity, safety boundary, or missing authorization blocks the next action. State what was batched and what remains separate in the final report. This is now checked by `orders/CHECKLIST.md`.
+
 # !!! NEWEST USER DIRECTION -- EVERY RESPONSE, NO EXCEPTIONS !!!
 
 The user said: **"Firstly, you did not send the workspace files over to our google drive, and remove their existence in this workspace. KINDLY PUT IT IN THE MUST READ FILES TO ENSURE IT HAPPENS IN EVERY RESPONSE"**; **"second, you did not tell me whether you have a zip file or a powershell command you want me to do or you are just updating me"**; and **"Third, you did not follow our response structure. KINDLY CHECK THE MUST READ FILES IN ORDER TO MAINTAIN CONSISTENCY AND EASIER WORK."**
@@ -35,6 +41,10 @@ Current v140 continuation: the four already-physical openables now occupy a rece
 ---
 
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
+
+## Current v143 stamp-motion follow-up
+
+The active batch is the APPROVE/REJECT stamp rendering and feedback follow-up on top of v142. Complete the relevant source review, stamp-specific research, test coverage, rendered proof and project gates together before responding. Preserve verdict meaning/scoring/reasons, labels, routes, owners and the existing 74x24 target rectangles. Include both the in-raster handled-stamp affordance and transient imprint motion; verify the animation is reachable from the existing decision router, not just from its isolated sampler. The previously inactive stamp GameObject must be activated by `StampAnimator.Play()` rather than gated by `activeInHierarchy`. Offline results do not establish Unity Editor/device behavior. This work is scoped; unrelated incident/menu/other action families stay separate.
 
 ## Current A16 follow-up authorization
 

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game;
 using HRZeroDay.Game.Desk;
+using HRZeroDay.Game.Interaction;
 using UnityEngine;
 
 namespace HRZeroDay.Tests
@@ -13,6 +15,9 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> RunAll()
         {
             yield return OpenablePropsAndRemainingCuesPaint();
+            yield return VerdictsAreHandledStampObjectsWithTimedPressStates();
+            yield return StampImpactMotionIsBriefAndReturnsToRest();
+            yield return StampAnimatorLandsOnTheSelectedVerdictTarget();
             yield return FourOpenableShapesAreDistinctPhysicalObjects();
             yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
             yield return PageControlsAreOwnerSpecificPhysicalObjects();
@@ -83,6 +88,14 @@ namespace HRZeroDay.Tests
                             if (!pixels[y * 480 + x].Equals(default(Color32))) objectPixels++;
                     True(objectPixels >= 120, o.Id + " has no physical page-control shape inside its hit rectangle");
                 }
+                else if (o.Id == HudId.Approve || o.Id == HudId.Reject)
+                {
+                    int stampPixels = 0;
+                    for (int y = o.Y; y < o.Y + o.H; y++)
+                        for (int x = o.X; x < o.X + o.W; x++)
+                            if (!pixels[y * 480 + x].Equals(default(Color32))) stampPixels++;
+                    True(stampPixels >= 140, o.Id + " lost its handled stamp silhouette");
+                }
                 else
                 {
                     int propInk = 0;
@@ -116,6 +129,184 @@ namespace HRZeroDay.Tests
             True(!closePixels[(closeFile.Y + 3) * 480 + closeFile.X + 3].Equals(genericFill),
                  "the page's CLOSE FILE fell back to the generic plate rather than its layered file-tab treatment");
             return "PASS  four desk openables and the page-owned CLOSE FILE each paint as their own physical object";
+        }
+
+        private static string VerdictsAreHandledStampObjectsWithTimedPressStates()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            foreach (var pair in new[]
+            {
+                new HudObject { Id = HudId.Approve, X = HudRules.ApproveX, Y = HudRules.StampY,
+                                W = HudRules.StampW, H = HudRules.StampH, Label = "APPROVE" },
+                new HudObject { Id = HudId.Reject, X = HudRules.RejectX, Y = HudRules.StampY,
+                                W = HudRules.StampW, H = HudRules.StampH, Label = "REJECT" }
+            })
+            {
+                pair.State = HudState.Idle;
+                var idle = new Color32[480 * 270];
+                True(ObjectPlate.Draw(idle, 480, 270, pair, palette, glyphs) > 0,
+                     pair.Label + " stamp paints no pixels");
+                int inside = 0;
+                for (int y = pair.Y; y < pair.Y + pair.H; y++)
+                    for (int x = pair.X; x < pair.X + pair.W; x++)
+                        if (!idle[y * 480 + x].Equals(default(Color32))) inside++;
+                True(inside >= 140, pair.Label + " does not read as a solid handled stamp in its existing target");
+
+                var hover = new Color32[480 * 270];
+                pair.State = HudState.Hover;
+                ObjectPlate.Draw(hover, 480, 270, pair, palette, glyphs);
+                var disabled = new Color32[480 * 270];
+                pair.State = HudState.Disabled;
+                ObjectPlate.Draw(disabled, 480, 270, pair, palette, glyphs);
+                pair.State = HudState.Idle;
+                True(!Same(idle, hover) && !Same(idle, disabled),
+                     pair.Label + " does not distinguish hover and disabled stamp states");
+                for (int y = 0; y < 270; y++)
+                    for (int x = 0; x < 480; x++)
+                        if (x < pair.X || x >= pair.X + pair.W || y < pair.Y || y >= pair.Y + pair.H)
+                            True(idle[y * 480 + x].Equals(default(Color32)) &&
+                                 hover[y * 480 + x].Equals(default(Color32)) &&
+                                 disabled[y * 480 + x].Equals(default(Color32)),
+                                 pair.Label + " idle/hover/disabled stamp escaped its hit bounds");
+
+                var pressed0 = new Color32[480 * 270];
+                var pressedMid = new Color32[480 * 270];
+                var pressed1 = new Color32[480 * 270];
+                ObjectPlate.Draw(pressed0, 480, 270, pair, palette, glyphs, held: true, pressProgress: 0f);
+                ObjectPlate.Draw(pressedMid, 480, 270, pair, palette, glyphs, held: true, pressProgress: 0.5f);
+                ObjectPlate.Draw(pressed1, 480, 270, pair, palette, glyphs, held: true, pressProgress: 1f);
+                True(!Same(idle, pressed0) && !Same(pressed0, pressedMid) && !Same(pressedMid, pressed1),
+                     pair.Label + " has no distinct physical press travel");
+                for (int y = 0; y < 270; y++)
+                    for (int x = 0; x < 480; x++)
+                        if (x < pair.X || x >= pair.X + pair.W || y < pair.Y || y >= pair.Y + pair.H)
+                            True(pressed1[y * 480 + x].Equals(default(Color32)),
+                                 pair.Label + " press animation changed pixels outside the fixed target");
+            }
+            return "PASS  APPROVE and REJECT render as labeled handled stamps with distinct timed presses inside unchanged bounds";
+        }
+
+        private static string StampImpactMotionIsBriefAndReturnsToRest()
+        {
+            float lift0, sx0, sy0, liftDrop, sxImpact, syImpact, liftEnd, sxEnd, syEnd;
+            StampMotion.Sample(0f, out lift0, out sx0, out sy0);
+            StampMotion.Sample(0.51f, out liftDrop, out sxImpact, out syImpact);
+            float compressedX = sxImpact, compressedY = syImpact;
+            StampMotion.Sample(1f, out liftEnd, out sxEnd, out syEnd);
+            True(lift0 > 0f && sx0 == 1f && sy0 == 1f, "stamp begins at its raised rest offset");
+            True(liftDrop == 0f && compressedX > 1f && compressedY < 1f,
+                 "stamp has no brief squash against the page on impact");
+            True(liftEnd == 0f && sxEnd == 1f && syEnd == 1f, "stamp does not return to rest after one impact");
+
+            // The 56x20 imprint must stay within the existing 74x24 verdict target at every sampled phase.
+            // Two vertical pixels are the entire available top/bottom travel; no hit rect is enlarged.
+            const float ppu = PageTransform.DefaultPpu;
+            const float spriteW = 56f, spriteH = 20f;
+            foreach (float t in new[] { 0f, 0.2f, 0.42f, 0.51f, 0.6f, 0.8f, 1f })
+            {
+                float lift, sx, sy;
+                StampMotion.Sample(t, out lift, out sx, out sy);
+                True(Math.Abs(lift) * ppu + spriteH * sy * 0.5f <= HudRules.StampH * 0.5f + 0.0001f,
+                     "stamp vertical travel escapes its unchanged hit target at t=" + t);
+                True(spriteW * sx * 0.5f <= HudRules.StampW * 0.5f + 0.0001f,
+                     "stamp squash escapes its unchanged hit target at t=" + t);
+            }
+            return "PASS  the stamp drops, compresses once, and settles at rest without looping or escaping its hit bounds";
+        }
+
+        private static string StampAnimatorLandsOnTheSelectedVerdictTarget()
+        {
+            var update = typeof(StampAnimator).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
+            True(update != null, "StampAnimator.Update is missing");
+            foreach (var choice in new[]
+            {
+                new { Decision = HRZeroDay.Core.Data.Decision.Approve, Id = HudId.Approve,
+                      X = HudRules.ApproveX, SpriteIsApprove = true },
+                new { Decision = HRZeroDay.Core.Data.Decision.Reject, Id = HudId.Reject,
+                      X = HudRules.RejectX, SpriteIsApprove = false }
+            })
+            {
+                var stampObject = new GameObject("StampTest");
+                stampObject.transform.gameObject = stampObject;
+                var approveSprite = new Sprite();
+                var rejectSprite = new Sprite();
+                var animator = new StampAnimator
+                {
+                    stampTransform = stampObject.transform,
+                    stampRenderer = new SpriteRenderer(),
+                    approveSprite = approveSprite,
+                    rejectSprite = rejectSprite,
+                    duration = 0.32f
+                };
+                int completed = 0;
+                animator.Play(choice.Decision, delegate { completed++; });
+                var rest = PageTransform.TopLeftToWorld(choice.X + HudRules.StampW * 0.5f,
+                    HudRules.StampY + HudRules.StampH * 0.5f, PageTransform.DefaultPpu, PageTransform.DefaultHeight);
+                True(stampObject.activeSelf && animator.IsPlaying, choice.Id + " stamp never became active");
+                True(Math.Abs(stampObject.transform.localPosition.x - rest.x) < 0.0001f &&
+                     Math.Abs(stampObject.transform.localPosition.y - (rest.y + StampMotion.LiftUnits)) < 0.0001f,
+                     choice.Id + " stamp did not begin centered over its existing tap target");
+                True(ReferenceEquals(animator.stampRenderer.sprite,
+                                     choice.SpriteIsApprove ? approveSprite : rejectSprite),
+                     choice.Id + " selected the wrong stamp impression art");
+                True(completed == 0, choice.Id + " committed before the feedback motion completed");
+
+                Time.unscaledDeltaTime = 0.16f;
+                update.Invoke(animator, null);
+                True(animator.IsPlaying && Math.Abs(stampObject.transform.localPosition.y - rest.y) < 0.0001f &&
+                     stampObject.transform.localScale.x > 1f && stampObject.transform.localScale.y < 1f,
+                     choice.Id + " has no restrained seated impact frame");
+                update.Invoke(animator, null);
+                True(!animator.IsPlaying && !stampObject.activeSelf && completed == 1,
+                     choice.Id + " did not finish once, hide, and release the existing completion callback");
+                update.Invoke(animator, null);
+                True(completed == 1, choice.Id + " completion callback fired more than once");
+            }
+            Time.unscaledDeltaTime = 0f;
+
+            var reducedObject = new GameObject("ReducedMotionStampTest");
+            reducedObject.transform.gameObject = reducedObject;
+            var reduced = new StampAnimator { stampTransform = reducedObject.transform, reduceMotion = true };
+            int reducedCompleted = 0;
+            reduced.Play(HRZeroDay.Core.Data.Decision.Approve, delegate { reducedCompleted++; });
+            True(!reducedObject.activeSelf && !reduced.IsPlaying && reducedCompleted == 1,
+                 "reduce-motion did not skip the flourish and complete the normal action once");
+
+            var cancelledObject = new GameObject("CancelledStampTest");
+            cancelledObject.transform.gameObject = cancelledObject;
+            var cancelled = new StampAnimator { stampTransform = cancelledObject.transform };
+            int cancelledCompleted = 0;
+            cancelled.Play(HRZeroDay.Core.Data.Decision.Reject, delegate { cancelledCompleted++; });
+            cancelled.Cancel();
+            True(!cancelledObject.activeSelf && !cancelled.IsPlaying && cancelledCompleted == 0,
+                 "cancelling the stamp left motion or its action callback alive");
+
+            // BuildStamp deliberately starts inactive. The decision router must still call Play(), which
+            // activates the target; gating on activeInHierarchy would silently skip every stamp animation.
+            var routedObject = new GameObject("InactiveStampRouteTest");
+            routedObject.transform.gameObject = routedObject;
+            var routedAnimator = new StampAnimator
+            {
+                gameObject = routedObject,
+                stampTransform = routedObject.transform,
+                stampRenderer = new SpriteRenderer(),
+                approveSprite = new Sprite(),
+                rejectSprite = new Sprite()
+            };
+            var controller = new DecisionInputController { session = new DeskSession(123), stamps = routedAnimator };
+            int routedCompleted = 0;
+            controller.Committed += delegate { routedCompleted++; };
+            controller.Approve();
+            True(controller.Locked && routedAnimator.IsPlaying && routedObject.activeSelf && routedCompleted == 0,
+                 "the inactive stamp child bypassed verdict feedback or committed before its animation");
+            Time.unscaledDeltaTime = 0.16f;
+            update.Invoke(routedAnimator, null);
+            update.Invoke(routedAnimator, null);
+            True(!routedAnimator.IsPlaying && !routedObject.activeSelf && routedCompleted == 1,
+                 "the routed verdict did not complete through the existing callback exactly once");
+            Time.unscaledDeltaTime = 0f;
+            return "PASS  both verdicts place the right imprint over fixed targets; inactive stamp routing, completion, cancel and reduce-motion are covered";
         }
 
         private static string FourOpenableShapesAreDistinctPhysicalObjects()

@@ -138,7 +138,9 @@ namespace HRZeroDay.Game.Interaction
             var sprite = stamp.AddComponent<SpriteRenderer>();
             var approved = SpriteOrFallback("art/kit/stamps/stamp_approve.png");
             sprite.sprite = approved;
-            sprite.sortingOrder = 60;
+            // The transient imprint must sit above the shared HUD raster so the player sees the press land;
+            // it is hidden again before the debrief owns the frame.
+            sprite.sortingOrder = GameHudObjects.HudOrder + 1;
             var anim = stamp.AddComponent<StampAnimator>();
             anim.stampTransform = stamp.transform;
             anim.stampRenderer = sprite;
