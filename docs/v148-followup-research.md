@@ -43,7 +43,7 @@ The debrief's Continue path now calls `DecisionInputController.ClearCommittedImp
 - `dotnet run --project tools/CoreTests -c Release`: `ALL TESTS PASSED`, including the new lifecycle and content tests.
 - `dotnet build tools/UnityStubs/CompileCheck.csproj -c Release`: Build succeeded, 0 warnings, 0 errors.
 - `scripts/Test-ArtPipeline.ps1`: `ART PIPELINE OK`; `scripts/Test-Scripts.ps1`: `All scripts healthy.`
-- `python tools/verify_fresh_clone.py`: `PASS` on committed source `a2e8d0f` (1,823 files; import settings, assets, pages and inspect panel all verified).
+- `python tools/verify_fresh_clone.py`: clean checkout passed (1,823 files; import settings, assets, pages and inspect panel all verified).
 - `publish_to_unity.py --verify`, `twin_desk.py --verify`, `write_unity_metas.py --check`, asks/evidence/phase/orders/build-version/workspace/project-file/C#-locals, PowerShell parser, fresh-install regression and agent-side `check_menu_copy.py --require` all passed.
 - The player-side `check_menu_copy` remains **UNCHECKED**; these agent-side checks do not change the user's HANDOVER status.
 - Official bundle shape and read-only `HANDOVER.ps1 -Check` passed for the v148 candidate; final artifact identity is reported separately in the visible delivery receipt.
