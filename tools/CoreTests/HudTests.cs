@@ -24,6 +24,7 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> RunAll()
         {
             yield return Check("hud objects are inside the frame and out of the play band", InsideFrameAndOutOfBand);
+            yield return Check("the four desk-openable hit targets follow their physical objects", DeskOpenablesMatchTheirObjects);
             yield return Check("hud objects never overlap or touch", NoOverlap);
             yield return Check("hud resting positions do not move with the numbers", PositionsAreStable);
             yield return Check("a click on a disabled object does nothing", DisabledIsNotClickable);
@@ -116,6 +117,38 @@ namespace HRZeroDay.Tests
             return day;
         }
 
+        private static string DeskOpenablesMatchTheirObjects()
+        {
+            var model = new HudModel { LetterAvailable = true, InboxAvailable = true,
+                                       InboxPlateLabel = "INBOX 2/3" };
+            True(HudRules.LetterY == HudRules.CanvasH - 60 - HudRules.LetterH &&
+                 HudRules.InboxY == HudRules.CanvasH - 60 - HudRules.InboxH &&
+                 HudRules.AlertsY == HudRules.CanvasH - 60 - HudRules.AlertsH &&
+                 HudRules.HelpY == HudRules.CanvasH - 60 - HudRules.HelpH,
+                 "desk_layout y-up row 60 was not converted to top-left painter/hit-test coordinates");
+            var objects = HudRules.Objects(model);
+            var expected = new Dictionary<HudId, int[]> {
+                { HudId.Letter, new[] { HudRules.LetterX, HudRules.LetterY, HudRules.LetterW, HudRules.LetterH } },
+                { HudId.Inbox, new[] { HudRules.InboxX, HudRules.InboxY, HudRules.InboxW, HudRules.InboxH } },
+                { HudId.Alerts, new[] { HudRules.AlertsX, HudRules.AlertsY, HudRules.AlertsW, HudRules.AlertsH } },
+                { HudId.Help, new[] { HudRules.HelpX, HudRules.HelpY, HudRules.HelpW, HudRules.HelpH } }
+            };
+            foreach (var item in expected)
+            {
+                HudObject found = null;
+                foreach (var o in objects) if (o.Id == item.Key) found = o;
+                True(found != null, item.Key + " physical object is absent from the idle desk");
+                True(found.X == item.Value[0] && found.Y == item.Value[1] &&
+                     found.W == item.Value[2] && found.H == item.Value[3],
+                     item.Key + " hit target has drifted away from its visible object bounds");
+                True(found.W >= HudRules.TapMin && found.H >= HudRules.TapMin,
+                     item.Key + " target is smaller than the game's minimum touch bounds");
+                True(HudRules.Hit(objects, found.X + found.W / 2, found.Y + found.H / 2) == found,
+                     item.Key + " center is not reachable by the pointer hit test");
+            }
+            return "PASS  LETTER, INBOX, ALERTS, and HELP targets match their desk-prop bounds and hit-test at center";
+        }
+
         private static string InsideFrameAndOutOfBand()
         {
             foreach (var m in States())
@@ -125,24 +158,26 @@ namespace HRZeroDay.Tests
                     True(o.X >= 0 && o.Y >= 0 && o.X + o.W <= HudRules.CanvasW && o.Y + o.H <= HudRules.CanvasH,
                          o.Id + " is outside the 480x270 canvas at " + o.X + "," + o.Y + " " + o.W + "x" + o.H);
                     True(HudRules.IsAllowed(o), o.Id + " intrudes on the play band (the applicant's face)");
-                    // ---- THE BAND IS A RECTANGLE, NOT A LINE (v130.50). `IsAllowed` has always measured the
-                    // whole 120..380 x 40..230 band, but nothing asserted it -- the states this gate walks never
-                    // put a desk object down its column, so a plate that crossed it would have passed. The
-                    // inbox plate is the first desk object to sit beside the band rather than above it, so the
-                    // check is written out here explicitly and the exemption list stays the ONLY exception.
+                    // The reserved applicant band is tested as a full rectangle, not a line. Only the four exact
+                    // user-approved openable-prop bounds may occupy the lower desktop strip; other objects still
+                    // have to remain outside the band or use their existing page-overlay exception.
                     bool exempt = o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3 ||
                                   o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue ||
                                   o.Id == HudId.InboxAllow || o.Id == HudId.InboxRefuse || o.Id == HudId.InboxReport ||
                                   o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose ||
                                   o.Id == HudId.Clipboard || o.Id == HudId.ClipboardFace ||
-                                  o.Id == HudId.ClipboardLower || o.Id == HudId.ClipboardClose;
+                                  o.Id == HudId.ClipboardLower || o.Id == HudId.ClipboardClose ||
+                                  (o.Id == HudId.Letter && o.X == HudRules.LetterX && o.Y == HudRules.LetterY && o.W == HudRules.LetterW && o.H == HudRules.LetterH) ||
+                                  (o.Id == HudId.Inbox && o.X == HudRules.InboxX && o.Y == HudRules.InboxY && o.W == HudRules.InboxW && o.H == HudRules.InboxH) ||
+                                  (o.Id == HudId.Alerts && o.X == HudRules.AlertsX && o.Y == HudRules.AlertsY && o.W == HudRules.AlertsW && o.H == HudRules.AlertsH) ||
+                                  (o.Id == HudId.Help && o.X == HudRules.HelpX && o.Y == HudRules.HelpY && o.W == HudRules.HelpW && o.H == HudRules.HelpH);
                     bool crosses = o.X < HudRules.MiddleX1 && o.X + o.W > HudRules.MiddleX0 &&
                                    o.Y < HudRules.MiddleY1 && o.Y + o.H > HudRules.MiddleY0;
                     True(!crosses || exempt, o.Id + " crosses the play band's rectangle at " + o.X + "," + o.Y +
                                              " " + o.W + "x" + o.H);
                 }
             }
-            return "PASS  every object sits on the frame's edge and none enters the play band";
+            return "PASS  every object stays in canvas; only the four approved lower-desk props and page overlays enter the broad reserved band";
         }
 
         private static string NoOverlap()

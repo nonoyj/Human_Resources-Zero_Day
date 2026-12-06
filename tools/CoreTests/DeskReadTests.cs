@@ -43,27 +43,27 @@ namespace HRZeroDay.Tests
         /// <summary>
         /// THE PLAYER'S SCREENSHOT, AS ARITHMETIC (BUG-104). Three lines were printed into a two-row budget and
         /// the third landed inside the LETTER plate's top edge. The band is the thing that proves it: its last
-        /// painted row must be ABOVE `PlateY`, and its right edge must not run under the board.
+        /// painted row must be ABOVE the physical Letter folder, and its right edge must not run under the board.
         /// </summary>
         private static string ReadingsClearThePlate()
         {
             True(HudRules.ReadRows == 2, "the column is not two rows");
             int cellH = 7;                                  // the atlas cell, as the painter sees it
             int lastRowBottom = HudRules.ReadY2 + cellH;
-            True(lastRowBottom <= HudRules.PlateY - 1,
-                 "the second reading ends at y " + lastRowBottom + ", which is on or under the plate at y " +
-                 HudRules.PlateY + " -- this is the player's cut-through-HIRED screenshot");
+            True(lastRowBottom <= HudRules.LetterY - 1,
+                 "the second reading ends at y " + lastRowBottom + ", which is on or under the Letter folder at y " +
+                 HudRules.LetterY + " -- this is the player's cut-through-HIRED screenshot");
             True(HudRules.ReadY1 >= 1 && HudRules.ReadY1 < HudRules.ReadY2,
                  "the two rows are not stacked top-down: " + HudRules.ReadY1 + ", " + HudRules.ReadY2);
             int bandBottom = HudRules.ReadBottom - 2;
-            True(bandBottom < HudRules.PlateY, "the reading band runs to y " + bandBottom + ", into the plate");
+            True(bandBottom < HudRules.LetterY, "the reading band runs to y " + bandBottom + ", into the Letter folder");
             int bandLeft = HudRules.ReadX - 2, bandRight = bandLeft + HudRules.ReadBandW;
             True(bandRight < HudRules.BoardX,
                  "the reading band reaches x " + bandRight + ", over the security board at " + HudRules.BoardX);
             True(HudRules.LimitX > bandRight && HudRules.LimitX + HudRules.LimitLine.Length * 5 < HudRules.BoardX,
                  "the limit warning is not in the clear strip above the monitor");
             return "PASS  two rows at y " + HudRules.ReadY1 + " and " + HudRules.ReadY2 + " end above the plate at y " +
-                   HudRules.PlateY + "; the band stops at x " + bandRight + ", short of the board at " + HudRules.BoardX;
+                   HudRules.LetterY + "; the band stops at x " + bandRight + ", short of the board at " + HudRules.BoardX;
         }
 
         /// <summary>

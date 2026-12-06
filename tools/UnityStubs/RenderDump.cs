@@ -89,7 +89,7 @@ public static class RenderDump
             Day = 2, DayCount = 5, Subject = 2, SubjectCount = 4,
             Name = "MIRA VOSS", Role = "OPEN ROLE",
             Trust = 62, Security = 62, Hired = 1, HireLimit = 3,
-            LetterAvailable = true
+            LetterAvailable = true, InboxAvailable = true, InboxPlateLabel = "INBOX 1/3"
         };
         if (mode == "hudnightreceipt")
         {

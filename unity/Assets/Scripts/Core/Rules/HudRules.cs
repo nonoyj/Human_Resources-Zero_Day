@@ -271,29 +271,21 @@ namespace HRZeroDay.Core.Rules
 
         // ---- WHERE THE OBJECTS ARE.
         //
-        // The composition, left to right and top to bottom:
+        // The composition keeps read-only metrics and the security board above the play field. The front desktop
+        // carries four distinct openables in their own resting spots: file folder, mail tray, status console, and
+        // handbook. Existing stamp/decision and movement/interaction affordances keep their own treatment.
         //
-        //   top-left      the SHIFT PLATE: day, subject, name. Read-only, so it is a painted plate with
-        //                 ink on it, not a button. (The name is text on purpose -- see the header.)
-        //   top-right     the SECURITY BOARD: five pips, a band word, then the number.
-        //   left edge     the FLAG TABS (1..5), stacked, hanging off the letter's spine.
-        //   bottom-left   the STAMP PADS: APPROVE and REJECT, side by side, like a real stamp rack.
-        //   bottom-right  the FORWARD ARROW, one object that means "the next thing".
-        //   top-right     (below the board) ALERTS and HELP as two small plaques.
-        //
-        // Nothing is placed in the middle band x 120..380, y 40..230. That is the applicant's face and the
-        // monitor's glass; the tests assert the band is empty of objects in every state.
+        // The broad central band x 120..380, y 40..230 protects the applicant/monitor interaction area. The
+        // four explicitly approved openable desk props sit lower on the desktop; page overlays own their own band.
         public const int MiddleX0 = 120, MiddleX1 = 380, MiddleY0 = 40, MiddleY1 = 230;
 
-        // The two READINGS above the letter tray -- day/subject, then the person. They are painted text, so
-        // they get their own band and no plate; an object drawn on top of them would be two things in one
-        // place (the first draft did exactly that and the render showed LETTER inside SUBJECT 2/4).
+        // Two bare desk readings -- day/subject, then the person. They stay above the physical object row and
+        // are painted as text, not interactive surfaces.
         public const int ReadX = 8, ReadY1 = 6, ReadY2 = 16;
         /// <summary>
-        /// THE THIRD READING -- the one v130.24 added (v130.25, BUG-104). `ReadY2 = 16` is the LAST line that
-        /// fits above the LETTER plate at `PlateY = 26`, and the render proves it: the day line at y 6..12, the
-        /// hire line at 16..22, and the plate's own top edge at 26. There is NO room for a third line in that
-        /// column, so `ReadRows` below is the whole budget and a gate refuses any state that prints four.
+        /// THE THIRD READING -- the one v130.24 added (v130.25, BUG-104). The 6..22 reading band remains a
+        /// deliberate two-row budget above the desk props; there is no room for a third line in that column,
+        /// so `ReadRows` below is the whole budget and a gate refuses any state that prints four.
         /// </summary>
         public const int ReadRows = 2;
         /// <summary>
@@ -342,17 +334,14 @@ namespace HRZeroDay.Core.Rules
             lines.AddRange(what);
             return lines;
         }
-        public const int PlateX = 6, PlateY = 26, PlateW = 74, PlateH = 16;
+        // The four desk openables are physical, labeled objects; each tap target follows the full visible prop.
+        // HudRules uses top-left/y-down canvas pixels. desk_layout.json stores desk objects bottom-left/y-up,
+        // so the approved desktop row at y-up 60..94 maps to painter/hit-test rows 176..210 on this 270 px canvas.
+        public const int LetterX = 8, LetterY = 176, LetterW = 92, LetterH = 34;
+        public const int InboxX = 108, InboxY = 176, InboxW = 92, InboxH = 34;
+        public const int AlertsX = 250, AlertsY = 176, AlertsW = 78, AlertsH = 34;
+        public const int HelpX = 338, HelpY = 176, HelpW = 72, HelpH = 34;
         public const int BoardX = 372, BoardY = 6, BoardW = 102, BoardH = 30;
-        // The plaques sit to the RIGHT of the play band's edge (x 380), under the board. They were at x 372
-        // for one draft, which the band test caught: 8 px of ALERTS were in the applicant's face.
-        // v130.31: ALERTS starts where the wider plaque needs it to, and HELP keeps its right edge on the frame's
-        // 4 px margin -- 38 + 4 + 38 = 80, from x 396 to x 476, which clears the play band at x 380 and the
-        // board above at x 372..474 by a row.
-        // ALERTS is the wider label (6 cells): 46 px at ControlRow.LabelPitch. HELP keeps its right edge on the
-        // frame's 4 px margin at 476, so it starts at 430; ALERTS sits a 2 px gutter to its left at 382. Both clear
-        // the play band at 380 and sit one row under the board at 372..474.
-        public const int AlertsX = 382, AlertsY = 40;
 
         // ---- THE ALERTS PANEL (v130.25). The panel's rect lives HERE, in the rules, for one reason: the CLOSE
         // plaque that shuts it is an OBJECT, and an object's rect is Core's business. The painter reads these
@@ -363,36 +352,8 @@ namespace HRZeroDay.Core.Rules
         /// <summary>Where CLOSE sits while the panel is open: its own bottom-right corner, inside the frame.</summary>
         public const int PanelCloseX = PanelX + PanelW - PlaqueW - 6,
                          PanelCloseY = PanelY + PanelH - PlaqueH - 6;
-        public const int HelpX = 430, HelpY = 40;
-        /// <summary>
-        /// THE INBOX PLATE (v130.50, docs/95 row A07) -- AND WHY IT MOVED IN v130.52.
-        ///
-        /// v130.50 put it at x 120, y 54, reasoning "a desk object may not cross x 120". The rule is right and the
-        /// placement inverted it: the play band is x 120..380 by y 40..230, so a 64 px plate STARTING at 120 is
-        /// not beside the band, it is 64 px inside it -- across the applicant's face, on the one part of the desk
-        /// the player is reading. The frame gate named it, and the player had already said it in five words:
-        /// "inbox button is in the middle".
-        ///
-        /// It follows ALERTS/HELP down their own right-hand column instead, as a third plaque in the stack the
-        /// player already reads for "what needs me": help's right edge is the frame's 4 px margin at 476, the
-        /// plate is 64 px, so it starts at 412 -- under HELP, two px below the pair's 40..52, clear of the board
-        /// above (6..36), and nowhere near the band.
-        ///
-        /// MEASURED against every other object, not chosen:
-        ///
-        ///   greeting chip  x   6..118  y   4..24
-        ///   letter tray    x   6.. 80  y  26..42
-        ///   flag tabs      x  14.. 38  y  46..162   (letter only)
-        ///   security board x 372..474  y   6..36
-        ///   ALERTS / HELP  x 382..476  y  40..52
-        ///   CONTAIN        x   6.. 80  y 212..232
-        ///   stamps         x   6..160  y 240..264
-        ///
-        /// The left spine was tried first and refused by CONTAIN at x 6..80 y 212..232 -- the plate would have
-        /// been drawn on the button. 64 px is the widest label it can ever print ("INBOX 3/3" at
-        /// ControlRow.LabelPitch), so the plate does not change size as the day is answered.
-        /// </summary>
-        public const int InboxX = 412, InboxY = 54, InboxW = 64;
+        // The inbox is now painted as a real wire tray on the desktop. Its bounds live with the other three
+        // desk props above; InboxW is wide enough for the longest existing label ("INBOX 3/3").
         // (`InboxAnswerW = 70` stood here in v130.50 for a single answer pad. There is no single answer pad any
         // more -- the mail asks three questions and the player chooses -- and a constant nothing reads is the
         // spare-part defect the monitor layer's field was deleted for in v130.30. It is gone, not commented out.)
@@ -402,16 +363,7 @@ namespace HRZeroDay.Core.Rules
         /// the mail on the glass is printed from the same place, so the pads sit under the words they belong to.
         /// </summary>
         public const int InboxPageX = 12, InboxPagePad = 8;
-        /// <summary>
-        /// THE PLAQUES ARE SIZED BY THEIR OWN WORDS (v130.31, BUG-121). At 32 px, "ALERTS" printed 30 px of type
-        /// with a 1 px frame either side -- the label touching its own border, which is the same fault the letter's
-        /// pads had at 56 px. 38 px gives the six-cell label a 2 px margin either side, which is the standard the
-        /// control row uses (`ControlRow.BandFor`). The plaques keep their y and their height; only the width moves,
-        /// and ALERTS/HELP stay right-aligned against HelpX + 38 so the pair still lines up with the frame.
-        /// </summary>
-        // v130.33 (BUG-135): 38 was enough only because the label gate measured a 5 px cell. The plaque prints at
-        // ControlRow.LabelPitch, so its width is DERIVED from the same function the control row uses -- ALERTS (6
-        // cells) = 46 px, which leaves the pair at x 388..476, still clear of the play band at 380.
+        /// <summary>Legacy page-close plaque dimensions. The four desk openables use their physical-object bounds above.</summary>
         public const int PlaqueW = 46, PlaqueH = 12;
 
         // ---- THE FLAG SPINE (v130.31, BUG-123). The player's own question, sent with the letter's screenshot:
@@ -993,10 +945,10 @@ namespace HRZeroDay.Core.Rules
             // The letter tray is DISABLED (not hidden) once the stamp has landed: the letter is read once
             // and committed, and Rule 4 says a target that has become unavailable says so by going grey.
             // Vanishing would leave the player hunting for the thing they used a moment ago.
-            list.Add(Make(HudId.Letter, PlateX, PlateY, PlateW, PlateH,
+            list.Add(Make(HudId.Letter, LetterX, LetterY, LetterW, LetterH,
                           m.StampedToday ? "CLOSED" : (m.LetterAvailable ? "LETTER" : "CLOSED"), m));
-            list.Add(Make(HudId.Alerts, AlertsX, AlertsY, PlaqueW, PlaqueH, "ALERTS", m));
-            list.Add(Make(HudId.Help, HelpX, AlertsY, PlaqueW, PlaqueH, "HELP", m));
+            list.Add(Make(HudId.Alerts, AlertsX, AlertsY, AlertsW, AlertsH, "ALERTS", m));
+            list.Add(Make(HudId.Help, HelpX, HelpY, HelpW, HelpH, "HELP", m));
             // v130.50: the day's mail, under the two plaques. Its label is the model's, so the plate can say
             // "INBOX 2/3" without a second string being kept in step, and it is as wide as the widest label the
             // plate can ever print, so the plate does not change size as the day is answered.
@@ -1005,7 +957,7 @@ namespace HRZeroDay.Core.Rules
             // it returns its own single CLOSE from above -- a plate drawn under it would be an object the player
             // can press without seeing, which is the pile-up the panel's CLOSE was moved to fix in v130.25.
             if (!m.AlertsOpen)
-                list.Add(Make(HudId.Inbox, InboxX, InboxY, InboxW, PlaqueH,
+                list.Add(Make(HudId.Inbox, InboxX, InboxY, InboxW, InboxH,
                               string.IsNullOrEmpty(m.InboxPlateLabel) ? "INBOX" : m.InboxPlateLabel, m));
             list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
@@ -1341,6 +1293,13 @@ namespace HRZeroDay.Core.Rules
             // while the alarm is up; every desk object still has to stay out of the band.
             // v130.19: the night is a full-screen moment, so its four controls AND the alarm plaque may sit in
             // the middle band -- the applicant is behind the door at 02:14 and the band is the card's own page.
+            // v138: only the four exact visible desk-prop bounds may occupy the lower desktop strip. This does
+            // not exempt close controls with the same HudId on their open pages.
+            if ((o.Id == HudId.Letter && o.X == LetterX && o.Y == LetterY && o.W == LetterW && o.H == LetterH) ||
+                (o.Id == HudId.Inbox && o.X == InboxX && o.Y == InboxY && o.W == InboxW && o.H == InboxH) ||
+                (o.Id == HudId.Alerts && o.X == AlertsX && o.Y == AlertsY && o.W == AlertsW && o.H == AlertsH) ||
+                (o.Id == HudId.Help && o.X == HelpX && o.Y == HelpY && o.W == HelpW && o.H == HelpH))
+                return true;
             // v130.50: the inbox page's controls are the fifth full-screen moment. Its three verdict pads sit on
             // the sheet's own left margin, inside the play band -- and the band is clear on the desk, not on a
             // page: there is no applicant in the chair while the player is reading his mail, the same reading

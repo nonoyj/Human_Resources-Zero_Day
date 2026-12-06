@@ -12,7 +12,8 @@ namespace HRZeroDay.Tests
     {
         public static IEnumerable<string> RunAll()
         {
-            yield return SemanticMarksFitAndRemainRedundant();
+            yield return OpenablePropsAndRemainingCuesPaint();
+            yield return FourOpenableShapesAreDistinctPhysicalObjects();
             yield return PointerStatesHaveDifferentRasterShapes();
             yield return PassiveReadingsAreNotConvertedIntoPlates();
         }
@@ -22,7 +23,7 @@ namespace HRZeroDay.Tests
             if (!value) throw new Exception(message);
         }
 
-        private static string SemanticMarksFitAndRemainRedundant()
+        private static string OpenablePropsAndRemainingCuesPaint()
         {
             var cases = new[]
             {
@@ -31,10 +32,10 @@ namespace HRZeroDay.Tests
                 new HudObject { Id = HudId.Contain, X = 6, Y = 212, W = 74, H = 20, Label = "CONTAIN" },
                 new HudObject { Id = HudId.HelpPrev, X = 100, Y = 232, W = 74, H = 26, Label = "PREV" },
                 new HudObject { Id = HudId.HelpNext, X = 178, Y = 232, W = 74, H = 26, Label = "NEXT" },
-                new HudObject { Id = HudId.Letter, X = 6, Y = 26, W = 74, H = 16, Label = "LETTER" },
-                new HudObject { Id = HudId.Alerts, X = 400, Y = 40, W = 46, H = 12, Label = "ALERTS" },
-                new HudObject { Id = HudId.Help, X = 442, Y = 40, W = 32, H = 12, Label = "HELP" },
-                new HudObject { Id = HudId.Inbox, X = 412, Y = 54, W = 64, H = 12, Label = "INBOX" },
+                new HudObject { Id = HudId.Letter, X = HudRules.LetterX, Y = HudRules.LetterY, W = HudRules.LetterW, H = HudRules.LetterH, Label = "LETTER" },
+                new HudObject { Id = HudId.Alerts, X = HudRules.AlertsX, Y = HudRules.AlertsY, W = HudRules.AlertsW, H = HudRules.AlertsH, Label = "ALERTS" },
+                new HudObject { Id = HudId.Help, X = HudRules.HelpX, Y = HudRules.HelpY, W = HudRules.HelpW, H = HudRules.HelpH, Label = "HELP" },
+                new HudObject { Id = HudId.Inbox, X = HudRules.InboxX, Y = HudRules.InboxY, W = HudRules.InboxW, H = HudRules.InboxH, Label = "INBOX" },
                 new HudObject { Id = HudId.Letter, X = 12, Y = 232, W = 70, H = 26, Label = "CLOSE FILE" },
                 new HudObject { Id = HudId.HelpPage, X = 100, Y = 232, W = 40, H = 26, Label = "CLOSE" },
                 new HudObject { Id = HudId.Continue, X = 380, Y = 232, W = 88, H = 24, Label = "CONTINUE" },
@@ -48,7 +49,6 @@ namespace HRZeroDay.Tests
             };
             var palette = HelpPageTests.RealPalette();
             var glyphs = HelpPageTests.RealAtlas();
-            int marked = 0;
             foreach (var o in cases)
             {
                 string kind = ObjectPlate.SemanticCueFor(o.Id, o.Label);
@@ -58,15 +58,28 @@ namespace HRZeroDay.Tests
                 var pixels = new Color32[480 * 270];
                 int drawn = ObjectPlate.Draw(pixels, 480, 270, o, palette, glyphs);
                 True(drawn > 0, o.Id + " draws no control pixels");
-                int propInk = 0;
-                Color32 ink = ObjectPlate.Key(palette, HudRules.InkKey(o.Id, o.State));
-                for (int y = o.Y; y < o.Y + o.H; y++)
-                    for (int x = o.X; x < Math.Min(o.X + 9, o.X + o.W); x++)
-                        if (pixels[y * 480 + x].Equals(ink)) propInk++;
-                True(propInk >= 6, o.Id + " has no visible object silhouette in its existing hit rectangle");
+                if ((o.Id == HudId.Letter && o.X == HudRules.LetterX && o.Y == HudRules.LetterY && o.W == HudRules.LetterW && o.H == HudRules.LetterH) ||
+                    (o.Id == HudId.Inbox && o.X == HudRules.InboxX && o.Y == HudRules.InboxY && o.W == HudRules.InboxW && o.H == HudRules.InboxH) ||
+                    (o.Id == HudId.Alerts && o.X == HudRules.AlertsX && o.Y == HudRules.AlertsY && o.W == HudRules.AlertsW && o.H == HudRules.AlertsH) ||
+                    (o.Id == HudId.Help && o.X == HudRules.HelpX && o.Y == HudRules.HelpY && o.W == HudRules.HelpW && o.H == HudRules.HelpH))
+                {
+                    int objectPixels = 0;
+                    for (int y = o.Y; y < o.Y + o.H; y++)
+                        for (int x = o.X; x < o.X + o.W; x++)
+                            if (!pixels[y * 480 + x].Equals(default(Color32))) objectPixels++;
+                    True(objectPixels >= 120, o.Id + " physical silhouette did not paint into its matching hit bounds");
+                }
+                else
+                {
+                    int propInk = 0;
+                    Color32 ink = ObjectPlate.Key(palette, HudRules.InkKey(o.Id, o.State));
+                    for (int y = o.Y; y < o.Y + o.H; y++)
+                        for (int x = o.X; x < Math.Min(o.X + 9, o.X + o.W); x++)
+                            if (pixels[y * 480 + x].Equals(ink)) propInk++;
+                    True(propInk >= 6, o.Id + " has no visible object silhouette in its existing hit rectangle");
+                }
                 True(o.Label.Length * HudRules.ControlRow.LabelPitch - 1 > 0,
                      o.Id + " lost its readable action word");
-                marked++;
             }
 
             // Narrow flag tabs keep their full three-letter names and no cramped icon. The live help plaque,
@@ -79,7 +92,48 @@ namespace HRZeroDay.Tests
                  "a prop overlaps the HELP label on a too-small plate");
             True(ObjectPlate.SemanticCueFor(HudId.Letter, "CLOSE FILE") == "LATCH",
                  "the live close action kept the letter/paper icon instead of a latch");
-            return "PASS  " + marked + " diegetic prop silhouettes fit beside unchanged action words; tight tabs/labels keep their authored bounds";
+            // HudId.Letter is reused for CLOSE FILE on the letter page. That page-owned action must retain its
+            // ordinary control plate rather than being mistaken for the desk folder by id alone.
+            var closeFile = new HudObject { Id = HudId.Letter, X = 12, Y = 232, W = 70, H = 26,
+                                            Label = "CLOSE FILE", State = HudState.Idle };
+            var closePixels = new Color32[480 * 270];
+            ObjectPlate.Draw(closePixels, 480, 270, closeFile, palette, glyphs);
+            Color32 closeFill = ObjectPlate.Key(palette, HudRules.FillKey(closeFile.Id, closeFile.State));
+            True(closePixels[(closeFile.Y + 3) * 480 + closeFile.X + 3].Equals(closeFill),
+                 "the page's CLOSE FILE action was painted as the desk folder instead of its existing control plate");
+            return "PASS  four openables paint as full physical objects; page-owned CLOSE FILE remains its existing control";
+        }
+
+        private static string FourOpenableShapesAreDistinctPhysicalObjects()
+        {
+            var objects = new[]
+            {
+                new HudObject { Id = HudId.Letter, X = HudRules.LetterX, Y = HudRules.LetterY, W = HudRules.LetterW, H = HudRules.LetterH, Label = "LETTER", State = HudState.Idle },
+                new HudObject { Id = HudId.Inbox, X = HudRules.InboxX, Y = HudRules.InboxY, W = HudRules.InboxW, H = HudRules.InboxH, Label = "INBOX", State = HudState.Idle },
+                new HudObject { Id = HudId.Alerts, X = HudRules.AlertsX, Y = HudRules.AlertsY, W = HudRules.AlertsW, H = HudRules.AlertsH, Label = "ALERTS", State = HudState.Idle },
+                new HudObject { Id = HudId.Help, X = HudRules.HelpX, Y = HudRules.HelpY, W = HudRules.HelpW, H = HudRules.HelpH, Label = "HELP", State = HudState.Idle }
+            };
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var rasters = new List<Color32[]>();
+            foreach (var o in objects)
+            {
+                var pixels = new Color32[480 * 270];
+                int painted = ObjectPlate.Draw(pixels, 480, 270, o, palette, glyphs);
+                True(painted > 120, o.Id + " did not render a substantial physical-object silhouette");
+                rasters.Add(pixels);
+            }
+            for (int i = 0; i < rasters.Count; i++)
+                for (int j = i + 1; j < rasters.Count; j++)
+                    True(!Same(rasters[i], rasters[j]), objects[i].Id + " and " + objects[j].Id + " render as the same generic object");
+
+            var generic = new HudObject { Id = HudId.Approve, X = 20, Y = 20, W = 92, H = 34,
+                                          Label = "ITEM", State = HudState.Idle };
+            var buttonPixels = new Color32[480 * 270];
+            ObjectPlate.Draw(buttonPixels, 480, 270, generic, palette, glyphs);
+            foreach (int i in new[] { 0, 1, 2, 3 })
+                True(!Same(rasters[i], buttonPixels), objects[i].Id + " is still painted as a generic rectangular button");
+            return "PASS  folder, mail tray, status console, and handbook each have their own raster, distinct from a button plate";
         }
 
         private static string PointerStatesHaveDifferentRasterShapes()

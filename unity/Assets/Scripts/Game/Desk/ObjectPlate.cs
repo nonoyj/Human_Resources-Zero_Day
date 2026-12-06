@@ -35,6 +35,11 @@ namespace HRZeroDay.Game.Desk
         {
             if (buffer == null || o == null || palette == null) return 0;
 
+            // These four desk openables are their own physical targets, not icon-decorated button plates.
+            // The visible object and hit rect share the same bounds in HudRules; this painter supplies material,
+            // state, label, and quiet handling wear without changing the action or its routing.
+            if (IsDeskOpenable(o)) return DrawDeskOpenable(buffer, w, h, o, palette, glyphs, held);
+
             // The physical clipboard already supplies its own shape and label. Never turn its hit region into a
             // generic HUD button: on hover/press, lift only a small set of bright corner marks around that prop.
             if (o.Id == HudId.Clipboard) return DrawClipboardCue(buffer, w, h, o, palette);
@@ -129,6 +134,163 @@ namespace HRZeroDay.Game.Desk
                 for (int i = 0; i < 2; i++) Plot(buffer, w, h, tx - 1 - i, ty + 3 + i, ink);
             }
             return painted;
+        }
+
+        private static bool IsDeskOpenable(HudObject o)
+        {
+            if (o == null) return false;
+            // HudId.Letter is also reused by the letter page's CLOSE FILE action. Select the physical-object
+            // treatment by the four approved desk bounds, not by id alone, so a page control keeps its original
+            // plate painter and ownership while the desk folder remains one coherent tappable object.
+            return (o.Id == HudId.Letter && o.X == HudRules.LetterX && o.Y == HudRules.LetterY &&
+                    o.W == HudRules.LetterW && o.H == HudRules.LetterH) ||
+                   (o.Id == HudId.Inbox && o.X == HudRules.InboxX && o.Y == HudRules.InboxY &&
+                    o.W == HudRules.InboxW && o.H == HudRules.InboxH) ||
+                   (o.Id == HudId.Alerts && o.X == HudRules.AlertsX && o.Y == HudRules.AlertsY &&
+                    o.W == HudRules.AlertsW && o.H == HudRules.AlertsH) ||
+                   (o.Id == HudId.Help && o.X == HudRules.HelpX && o.Y == HudRules.HelpY &&
+                    o.W == HudRules.HelpW && o.H == HudRules.HelpH);
+        }
+
+        /// <summary>
+        /// Paint the four openable controls as recognizable desk objects. Each silhouette is the target itself:
+        /// paper folder, wire inbox, status console, and bound field manual. Localized scuffs and softened edges
+        /// suggest handling; they are restrained, material-specific, and never reduce label contrast.
+        /// </summary>
+        private static int DrawDeskOpenable(Color32[] b, int w, int h, HudObject o,
+                                            IDictionary<string, Color32> palette, IGlyphSource glyphs, bool held)
+        {
+            int x = o.X, y = o.Y, rw = o.W, rh = o.H;
+            bool disabled = o.State == HudState.Disabled;
+            bool active = o.State != HudState.Idle && !disabled;
+            Color32 wood = Key(palette, disabled ? "steel_1" : "wood_2");
+            Color32 woodLight = Key(palette, disabled ? "steel_2" : "wood_3");
+            Color32 woodDark = Key(palette, "wood_0");
+            Color32 paper = Key(palette, disabled ? "steel_0" : "paper");
+            Color32 paperLight = Key(palette, disabled ? "steel_1" : "paper_3");
+            Color32 paperShade = Key(palette, disabled ? "steel_2" : "paper_2");
+            Color32 metal = Key(palette, disabled ? "steel_1" : "steel_2");
+            Color32 metalLight = Key(palette, disabled ? "steel_2" : "steel_3");
+            Color32 ink = Key(palette, disabled ? "steel_3" :
+                (o.Id == HudId.Inbox || o.Id == HudId.Alerts ? "white" :
+                 (o.Id == HudId.Help ? "paper" : "void")));
+            Color32 lit = Key(palette, held ? "signal" : (active ? "cyan_2" : "steel_3"));
+            int n = 0;
+
+            // The contact shadow hugs the near (bottom) edge in this top-left-origin canvas. It is deliberately
+            // inside the approved prop bounds; the painter never borrows a neighboring object's pixels.
+            n += FillRect(b, w, h, x + 3, y + rh - 2, rw - 6, 1, woodDark);
+            if (o.Id == HudId.Letter)
+            {
+                // ARCHIVE JACKET. A staggered sheet block, folded manila body, and a real top-tab silhouette.
+                // The existing action word lives on that tab, where a file's contents are normally indexed.
+                n += FillRect(b, w, h, x + 8, y + 11, rw - 15, rh - 14, paperShade);
+                n += FillRect(b, w, h, x + 5, y + 9, rw - 11, rh - 12, paperLight);
+                n += FillRect(b, w, h, x + 3, y + 9, rw - 7, rh - 12, paper);
+                n += FillRect(b, w, h, x + 6, y + 2, 44, 10, woodDark); // tab's shadow / cut profile
+                n += FillRect(b, w, h, x + 6, y + 1, 43, 9, paperShade);
+                n += FillRect(b, w, h, x + 7, y + 2, 41, 7, paper);
+                n += FillRect(b, w, h, x + 6, y + 10, rw - 12, 1, woodLight); // scored fold
+                n += FillRect(b, w, h, x + 11, y + 13, 1, rh - 18, paperShade); // folded spine crease
+                n += FillRect(b, w, h, x + 15, y + rh - 5, 22, 1, woodLight); // rubbed lower edge
+                n += FillRect(b, w, h, x + rw - 10, y + rh - 7, 2, 2, paperShade); // dog-eared corner
+                n += DrawRegionLabel(b, w, h, o, glyphs, x + 8, y + 2, 39, 7, ink, held);
+                if (active) n += FrameRect(b, w, h, x + 2, y + 4, rw - 4, rh - 7, lit);
+            }
+            else if (o.Id == HudId.Inbox)
+            {
+                // WIRE LETTER TRAY. The lifted rear rail, open side mesh, paper stack, and front nameplate
+                // reproduce the shallow wire-basket construction seen in mid-century desk trays.
+                n += FillRect(b, w, h, x + 7, y + 10, rw - 14, rh - 14, woodDark);
+                n += FillRect(b, w, h, x + 12, y + 13, rw - 24, 12, paperShade);
+                n += FillRect(b, w, h, x + 14, y + 11, rw - 28, 12, paper);
+                n += FillRect(b, w, h, x + 17, y + 15, rw - 35, 1, paperShade); // sheet edge
+                n += FillRect(b, w, h, x + 7, y + 8, rw - 14, 2, metalLight); // rear wire rail
+                n += FillRect(b, w, h, x + 5, y + 6, 2, rh - 13, metal);
+                n += FillRect(b, w, h, x + rw - 7, y + 6, 2, rh - 13, metal);
+                n += FillRect(b, w, h, x + 6, y + 6, 1, rh - 14, metalLight);
+                n += FillRect(b, w, h, x + rw - 7, y + 6, 1, rh - 14, metalLight);
+                for (int xx = x + 10; xx < x + rw - 8; xx += 8)
+                    n += FillRect(b, w, h, xx, y + 8, 1, 4, woodDark); // open mesh above the paper
+                n += FillRect(b, w, h, x + 5, y + 2, rw - 10, 6, metal);
+                n += FillRect(b, w, h, x + 8, y + 2, rw - 16, 1, metalLight); // folded front lip
+                n += FillRect(b, w, h, x + 9, y + 1, rw - 18, 7, metal);
+                n += DrawRegionLabel(b, w, h, o, glyphs, x + 10, y + 1, rw - 20, 7, ink, held);
+                if (active) n += FrameRect(b, w, h, x + 4, y + 3, rw - 8, rh - 5, lit);
+            }
+            else if (o.Id == HudId.Alerts)
+            {
+                // ENAMEL STATUS CONSOLE. One framed face, a screwed-on legend, and three matching neutral
+                // indicator lenses. No lamp is color-coded: this prop adds no alert meaning or state.
+                n += FillRect(b, w, h, x + 3, y + 4, rw - 6, rh - 7, woodDark);
+                n += FillRect(b, w, h, x + 4, y + 5, rw - 8, rh - 9, metal);
+                n += FillRect(b, w, h, x + 6, y + 7, rw - 12, rh - 13, metalLight);
+                n += FillRect(b, w, h, x + 7, y + 2, rw - 14, 9, woodDark); // inset legend plate
+                n += FillRect(b, w, h, x + 8, y + 2, rw - 16, 7, metal);
+                n += FillRect(b, w, h, x + 9, y + 3, rw - 18, 1, metalLight);
+                n += DrawRegionLabel(b, w, h, o, glyphs, x + 8, y + 3, rw - 16, 7, ink, held);
+                for (int lamp = 0; lamp < 3; lamp++)
+                {
+                    int lx = x + 11 + lamp * 18;
+                    n += FillRect(b, w, h, lx, y + 18, 9, 7, woodDark); // recessed bezel
+                    n += FillRect(b, w, h, lx + 1, y + 19, 7, 5, metal);
+                    n += FillRect(b, w, h, lx + 2, y + 20, 5, 2, disabled ? metalLight : paperLight);
+                    n += FillRect(b, w, h, lx + 2, y + 20, 3, 1, disabled ? metalLight : paper);
+                }
+                // Small captive screws and a worn lower edge make this read as an instrument, not a tile.
+                n += FillRect(b, w, h, x + 5, y + 6, 1, 1, metalLight);
+                n += FillRect(b, w, h, x + rw - 6, y + 6, 1, 1, metalLight);
+                n += FillRect(b, w, h, x + 5, y + rh - 5, 2, 1, woodLight);
+                if (active) n += FrameRect(b, w, h, x + 2, y + 3, rw - 4, rh - 5, lit);
+            }
+            else // Help
+            {
+                // POCKET FIELD MANUAL. A navy cloth board, pale text block, bound spine, double rule and
+                // softened corners distinguish it from loose paper; the original HELP label is stamped on-cover.
+                n += FillRect(b, w, h, x + 8, y + 4, rw - 14, rh - 8, paperShade); // page block shadow
+                n += FillRect(b, w, h, x + 9, y + 3, rw - 14, rh - 8, paper);
+                n += FillRect(b, w, h, x + 4, y + 3, rw - 10, rh - 6, woodDark); // board thickness
+                n += FillRect(b, w, h, x + 3, y + 2, rw - 12, rh - 6, Key(palette, disabled ? "steel_1" : "suit_1"));
+                n += FillRect(b, w, h, x + 5, y + 4, 5, rh - 10, Key(palette, disabled ? "steel_2" : "suit_2")); // cloth spine
+                n += FillRect(b, w, h, x + 6, y + 5, 1, rh - 12, paperShade); // hinge highlight
+                n += FillRect(b, w, h, x + 13, y + 6, rw - 29, 1, Key(palette, disabled ? "steel_3" : "suit_2"));
+                n += FillRect(b, w, h, x + 13, y + rh - 8, rw - 29, 1, Key(palette, disabled ? "steel_3" : "suit_2"));
+                n += FillRect(b, w, h, x + rw - 11, y + 4, 2, 2, woodLight); // handled corner
+                n += DrawRegionLabel(b, w, h, o, glyphs, x + 13, y + 13, rw - 29, 7, ink, held);
+                if (active) n += FrameRect(b, w, h, x + 2, y + 2, rw - 4, rh - 4, lit);
+            }
+            return n;
+        }
+
+        private static int DrawRegionLabel(Color32[] b, int w, int h, HudObject source, IGlyphSource glyphs,
+                                           int x, int y, int rw, int rh, Color32 ink, bool held)
+        {
+            var label = new HudObject
+            {
+                Id = source.Id, X = x, Y = y, W = rw, H = rh, Label = source.Label,
+                State = source.State, LabelScale = source.LabelScale
+            };
+            return DrawLabel(b, w, h, label, ink, glyphs, true, 0, 0, held ? 1 : 0);
+        }
+
+        private static int FillRect(Color32[] b, int w, int h, int x, int y, int rw, int rh, Color32 c)
+        {
+            if (rw <= 0 || rh <= 0) return 0;
+            int n = 0;
+            for (int yy = y; yy < y + rh; yy++)
+                for (int xx = x; xx < x + rw; xx++) if (Plot(b, w, h, xx, yy, c)) n++;
+            return n;
+        }
+
+        private static int FrameRect(Color32[] b, int w, int h, int x, int y, int rw, int rh, Color32 c)
+        {
+            if (rw <= 0 || rh <= 0) return 0;
+            int n = 0;
+            n += FillRect(b, w, h, x, y, rw, 1, c);
+            n += FillRect(b, w, h, x, y + rh - 1, rw, 1, c);
+            n += FillRect(b, w, h, x, y, 1, rh, c);
+            n += FillRect(b, w, h, x + rw - 1, y, 1, rh, c);
+            return n;
         }
 
         private static int DrawClipboardCue(Color32[] b, int w, int h, HudObject o,

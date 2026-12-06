@@ -164,13 +164,13 @@ namespace HRZeroDay.Tests
             // would fit (kept so nothing re-invents it), but the thing on screen is the second reading, and the
             // gate now measures THAT: the column's band must clear the LETTER plate below it, stop short of the
             // security board beside it, and every line it prints must fit the column in cells.
-            True(HudRules.ReadBottom <= HudRules.PlateY,
-                 "the readings' band reaches the letter tray at y " + HudRules.PlateY);
+            True(HudRules.ReadBottom <= HudRules.LetterY,
+                 "the readings' band reaches the Letter folder at y " + HudRules.LetterY);
             True(HudRules.ReadX - 2 + HudRules.ReadBandW <= HudRules.BoardX,
                  "the readings' band reaches the security board");
             True(HudRules.ReadX + HudRules.ReadCols * 5 <= HudRules.MiddleX0,
                  "the widest reading reaches into the play band");
-            True(HudRules.GreetY + HudRules.GreetH <= HudRules.PlateY,
+            True(HudRules.GreetY + HudRules.GreetH <= HudRules.LetterY,
                  "the retired greeting chip would overlap the letter tray if anyone drew it again");
         }
 
