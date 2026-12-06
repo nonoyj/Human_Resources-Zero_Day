@@ -38,9 +38,13 @@ The debrief's Continue path now calls `DecisionInputController.ClearCommittedImp
 - Unity 6 Resources system manual: https://docs.unity.com/en-us/engine/6000.0/manual/assets-and-media/assets-managing-runtime/assets-resources-system/loading-resourcesat-runtime — Resources are bundled into the player; appropriate for a small static built-in content set, but not intended as a remote patching system and missing string paths need explicit tracking. These ending documents are five small built-in files and the content pipeline already publishes them to Resources, so this round uses the existing arrangement rather than adding another delivery system; the runtime cache and content mirror gate keep lookup bounded and observable.
 - Project-specific evidence: `docs/90-bug-log.md` BUG-274/v147 trace; `DecisionInputController`, `DeskBootstrap.Continue`, `GameHudObjects.BuildModel`, `GameHud.OutcomeCopy`, `ShiftController.CheckDefeat`; current five ending JSONs and `docs/95-THE-ASKED-FOR-LIST.md` A19. These establish the lifecycle and existing mappings; external research does not determine game semantics.
 
-## Verification status
+## Verification status (agent-side source gates)
 
-- `dotnet run --project tools/CoreTests -c Release`: `ALL TESTS PASSED` after adding the new regression/content tests.
-- `dotnet build tools/UnityStubs/CompileCheck.csproj -c Release`: 0 warnings, 0 errors.
-- `check_menu_copy` remains **UNCHECKED on the player's machine**; no change to that status.
-- Unity Editor Play, on-device scale/touch, actual Resources import and ending narrative layout remain unverified pending the player's original project.
+- `dotnet run --project tools/CoreTests -c Release`: `ALL TESTS PASSED`, including the new lifecycle and content tests.
+- `dotnet build tools/UnityStubs/CompileCheck.csproj -c Release`: Build succeeded, 0 warnings, 0 errors.
+- `scripts/Test-ArtPipeline.ps1`: `ART PIPELINE OK`; `scripts/Test-Scripts.ps1`: `All scripts healthy.`
+- `python tools/verify_fresh_clone.py`: `PASS` on committed source `a2e8d0f` (1,823 files; import settings, assets, pages and inspect panel all verified).
+- `publish_to_unity.py --verify`, `twin_desk.py --verify`, `write_unity_metas.py --check`, asks/evidence/phase/orders/build-version/workspace/project-file/C#-locals, PowerShell parser, fresh-install regression and agent-side `check_menu_copy.py --require` all passed.
+- The player-side `check_menu_copy` remains **UNCHECKED**; these agent-side checks do not change the user's HANDOVER status.
+- Official bundle shape and read-only `HANDOVER.ps1 -Check` passed for the v148 candidate; final artifact identity is reported separately in the visible delivery receipt.
+- Unity Editor Play, original-project build/HANDOVER, on-device scale/touch, actual Resources import and ending narrative layout remain unverified pending the player's original project. Source/headless evidence is not runtime evidence.
