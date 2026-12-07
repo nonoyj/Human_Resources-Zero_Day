@@ -90,6 +90,17 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
+        /// A room/world tap is not a HUD-object tap: it starts and ends outside the HUD layer, so there is no
+        /// object id to compare. The desk router uses this for applicant hotspots and other world interactions.
+        /// Require the release to remain outside HUD and within press slop, or dragging off a plate could also
+        /// trigger an interaction behind it.
+        /// </summary>
+        public static bool IsWorldTap(bool endedOverHud, float dx, float dy, float heldSeconds)
+        {
+            return !endedOverHud && StayedOnTarget(true, true, dx, dy) && heldSeconds < TapSeconds;
+        }
+
+        /// <summary>
         /// Did the press stay on the thing it started on? (v130.47, BUG-173.)
         ///
         /// `IsTap` asks whether it started and ended on the same OBJECT. This asks the same question with a

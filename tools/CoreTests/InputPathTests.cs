@@ -37,6 +37,7 @@ namespace HRZeroDay.Tests
             yield return Check("pointer_conversion_agrees_with_the_hit_test", PointerConversionAgreesWithHitTest);
             yield return Check("a_centre_press_lands_in_the_middle_of_the_page", ACentrePressLandsInTheMiddle);
             yield return Check("rapid_next_action_is_not_globally_debounced", RapidNextActionIsNotGloballyDebounced);
+            yield return Check("world_taps_reach_applicant_hotspots_without_hud_ids", WorldTapsReachApplicantHotspots);
         }
 
         private static string Check(string name, Action test)
@@ -163,6 +164,25 @@ namespace HRZeroDay.Tests
             True(Near(p.X, 240f) && Near(p.Y, 135f),
                  "the centre of the window must be the centre of the 480x270 page; got (" + p.X + ", " +
                  p.Y + ")");
+        }
+
+        /// <summary>
+        /// Applicant hits are in the world layer, not the HUD's HudId table. A short press that starts and ends
+        /// in the room must therefore reach DispatchPointer, while holds, drags, and transitions onto a HUD pad
+        /// remain rejected.
+        /// </summary>
+        private static void WorldTapsReachApplicantHotspots()
+        {
+            True(PointerRules.IsWorldTap(false, 0f, 0f, 0.12f),
+                 "a short bare-room press/release should reach the applicant hotspot hit test");
+            True(PointerRules.IsWorldTap(false, PointerRules.PressSlopCanvasPx, 0f, 0.12f),
+                 "a small hand wobble should still reach the world interaction");
+            True(!PointerRules.IsWorldTap(true, 0f, 0f, 0.12f),
+                 "a press that ends on a HUD object must not leak into the world");
+            True(!PointerRules.IsWorldTap(false, PointerRules.PressSlopCanvasPx * 2f, 0f, 0.12f),
+                 "a drag across the room must not activate an unrelated hotspot");
+            True(!PointerRules.IsWorldTap(false, 0f, 0f, PointerRules.TapSeconds),
+                 "a hold must not activate a world interaction");
         }
 
         /// <summary>

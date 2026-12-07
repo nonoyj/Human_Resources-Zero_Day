@@ -8,6 +8,10 @@
 > `docs/80-COMMAND-BOOK.md` -- **every command, verbatim** (bundle, push, Unity, gates, art pipeline).
 > `docs/90-bug-log.md` -- every failure and its *class*. If your bug is not in there, add it.
 
+## Current v156 handoff note (2026-11-25)
+
+The current source extends v155 with the world-tap dispatch fix. User CoreTests reports `ALL TESTS PASSED` and the Unity Play screenshot confirms an applicant body hotspot callout. The v156 report names the source trace, test and evidence limits. BuildVersion is 156; the v156 official bundle is being prepared from this source. This does not verify the Step 5 skin-band claim, Android-device scale/touch, or the user-side `check_menu_copy` gate.
+
 ---
 
 ## What this is

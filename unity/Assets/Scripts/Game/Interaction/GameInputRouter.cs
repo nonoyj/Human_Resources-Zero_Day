@@ -515,23 +515,28 @@ namespace HRZeroDay.Game.Interaction
                 var releasedOn = ObjectAt(point);
                 // ---- A PRESS MAY SLIDE A LITTLE AND STILL BE THE SAME PRESS (v130.47, BUG-173).
                 //
-                // This used to demand `_pressStartedOn == releasedOn` exactly: down on the object, up on the
-                // SAME object, or the press was discarded as a drag. Hunks of 12 and 16 px (HELP, LETTER) are
-                // where hands settle, so the discards landed on precisely the plates the player kept reporting
-                // dead, while the 24 px stamp pads survived the same wobble. The question is now asked with the
-                // same tolerance the hotspots use, and the two canvas points are compared -- not the screen
-                // points, so a phone and his editor window disagree about nothing.
+                // HUD targets still require down and up on the SAME object; bare-room interactions have no
+                // HudId, so they instead require both ends outside the HUD and within the same canvas slop.
+                // This used to demand a non-null HUD object for every press, which silently dropped all world
+                // taps before applicant hotspots could be resolved (reported 2026-11-25). The question is now
+                // asked with the same tolerance the hotspots use, and the two canvas points are compared --
+                // not the screen points, so a phone and his editor window disagree about nothing.
                 var releaseCanvas = ScreenToCanvasTopDown(point, Screen.width, Screen.height);
-                bool sameObject = _pressStartedOn.HasValue && releasedOn.HasValue &&
-                                  _pressStartedOn.Value == releasedOn.Value &&
-                                  PointerRules.StayedOnTarget(true, true,
-                                      releaseCanvas.X - _pressStartCanvas.X,
-                                      releaseCanvas.Y - _pressStartCanvas.Y);
+                float dx = releaseCanvas.X - _pressStartCanvas.X;
+                float dy = releaseCanvas.Y - _pressStartCanvas.Y;
+                bool hudTap = _pressStartedOn.HasValue && releasedOn.HasValue &&
+                              _pressStartedOn.Value == releasedOn.Value &&
+                              PointerRules.StayedOnTarget(true, true, dx, dy) && held < PointerRules.TapSeconds;
+                // Bare-room presses have no HudId at either edge. They still need a press/release gesture,
+                // but the HUD-object-only test above used to reject every such press before DispatchPointer
+                // could reach FindAt -- making applicant hotspots (and other world taps) impossible to use.
+                bool worldTap = !_pressStartedOn.HasValue && PointerRules.IsWorldTap(
+                    releasedOn.HasValue, dx, dy, held);
                 // THE PAD UN-ARMS ON EVERY RELEASE, tap or not (v130.25). The first draft only released on a
                 // hold, so a tapped pad stayed ARMED until the next press -- a control that looks held after you
                 // let go is as wrong as one that fires while you hold it.
                 if (bootstrap != null && bootstrap.HudObjects != null) bootstrap.HudObjects.Release();
-                if (PointerRules.IsTap(sameObject, held))
+                if (hudTap || worldTap)
                 {
                     DispatchPointer(point);
                 }

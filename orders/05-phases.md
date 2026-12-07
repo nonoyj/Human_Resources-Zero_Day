@@ -61,7 +61,7 @@ lost again:
 ## P1 -- steps left
 
 1. [x] desk boots and plays
-2. [x] 9 hotspots that look clickable and respond where drawn
+2. [x] 9 hotspots that look clickable and respond where drawn (v156 also repairs the world-tap release gate; user CoreTests and Unity Play confirm a body inspection callout)
 3. [x] read-out, letter, stamp, day summary
 4. [x] after-hours walk on its own band
 5. [x] walk page placement (v97)
