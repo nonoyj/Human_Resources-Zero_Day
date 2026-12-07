@@ -4,7 +4,7 @@
 
 ## User-approved scope
 
-A synthetic applicant's cover letter may contain one short identification claim contradicted by one existing inspectable face artifact. Honest-human applicants, including the human-bait archetypes, receive no synthetic contradiction claim. The existing applicant hotspot/reveal route is reused. This batch does not change scoring, verdicts, timers, day sizes, or the wider pacing plan.
+A synthetic applicant's cover letter may contain one short identification claim contradicted by one existing inspectable face artifact. Honest-human applicants are checked against their recorded facts; both honest humans and human-bait applicants receive no synthetic face-claim line. The existing applicant hotspot/reveal route is reused. This batch does not change scoring, verdicts, timers, day sizes, or the wider pacing plan.
 
 ## Implementation
 
@@ -27,7 +27,7 @@ Executed: `dotnet run --project tools/CoreTests -c Release` - `ALL TESTS PASSED`
 
 ## Research and design rationale
 
-The design follows the principle that investigation uncertainty should come from interpreting evidence, not from uncertainty about how to inspect it. The *Inkblood* design interview describes the sequence "observe, capture, organize, interpret, commit," warns against single points of failure and pixel-hunting, and notes that a visual clue can become unreadable after final art and must be playtested again ([80.lv interview](https://80.lv/articles/redefining-detective-games-inkblood-moody-deduction-led-occult-puzzle)). This informed the decision to use the existing inspectable hotspot and reveal-not a new hidden click target or string-only puzzle-and to test the mapping against the production evidence path. Games user-research guidance recommends observing actual play to see whether intended interactions and understanding match behavior, rather than treating a source-level test as a usability result ([PlaytestCloud, 2026](https://start.playtestcloud.com/blog/the-4-ingredients-of-effective-games-user-research)). Consequently, this report does not claim the clue is player-clear; original-project Editor review is still needed.
+The design follows the principle that investigation uncertainty should come from interpreting evidence, not from uncertainty about how to inspect it. The *Inkblood* design interview describes the sequence "observe, capture, organize, interpret, commit," warns against single points of failure and pixel-hunting, and notes that a visual clue can become unreadable after final art and must be playtested again ([80.lv interview](https://80.lv/articles/redefining-detective-games-inkblood-moody-deduction-led-occult-puzzle)). This informed using the existing inspectable hotspot and reveal instead of a hidden click target or string-only puzzle, and testing the mapping through the production evidence path. Games user-research guidance recommends observing actual play to see whether intended interactions and understanding match behavior, rather than treating a source-level test as a usability result ([PlaytestCloud, 2026](https://start.playtestcloud.com/blog/the-4-ingredients-of-effective-games-user-research)). Consequently, this report does not claim the clue is player-clear; original-project Editor review is still needed.
 
 ## Still open
 
