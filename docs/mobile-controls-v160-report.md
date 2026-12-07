@@ -16,15 +16,15 @@ No action methods/routes, movement speed, reach, timing, rules, scoring, hit geo
 
 ## Agent-side verification
 
-- `dotnet run --project tools/CoreTests -c Release` — **ALL TESTS PASSED**.
-- Unity stub Editor/Game compile — **0 warnings, 0 errors**.
-- Unity stub Player compile (`LangVersion=9`) — **0 warnings, 0 errors**.
-- `scripts/Test-ArtPipeline.ps1` — **ART PIPELINE OK**; includes its own core suite and compile checks.
-- `scripts/Test-Scripts.ps1` — **All scripts healthy**.
-- `python tools/check_menu_copy.py --require` — exit code 0 for the local source gate. This does **not** change the player-side `check_menu_copy` status, which remains **UNCHECKED** absent the user's own HANDOVER.
-- Project files, BuildVersion, asks/evidence, phase board, orders, handover, assembly definitions, scene bindings, script copies, ASCII, preview, artifact mirrors, and workspace checks — passed.
-- `git diff --check` — passed.
-- Offline preview generator check — passed.
+- `dotnet run --project tools/CoreTests -c Release` -- **ALL TESTS PASSED**.
+- Unity stub Editor/Game compile -- **0 warnings, 0 errors**.
+- Unity stub Player compile (`LangVersion=9`) -- **0 warnings, 0 errors**.
+- `scripts/Test-ArtPipeline.ps1` -- **ART PIPELINE OK**; includes its own core suite and compile checks.
+- `scripts/Test-Scripts.ps1` -- **All scripts healthy**.
+- `python tools/check_menu_copy.py --require` -- exit code 0 for the local source gate. This does **not** change the player-side `check_menu_copy` status, which remains **UNCHECKED** absent the user's own HANDOVER.
+- Project files, BuildVersion, asks/evidence, phase board, orders, handover, assembly definitions, scene bindings, script copies, ASCII, preview, artifact mirrors, and workspace checks -- passed.
+- `git diff --check` -- passed.
+- Offline preview generator check -- passed.
 
 ## Delivery and validation boundary
 

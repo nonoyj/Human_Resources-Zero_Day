@@ -30,7 +30,7 @@ No change to `SweepClockOut`, `SweepReadBoard`, `SweepAct`, `WalkState`, movemen
 
 ## Sources
 
-- Apple Developer, *Human Interface Guidelines — Buttons*: https://developer.apple.com/design/human-interface-guidelines/buttons
+- Apple Developer, *Human Interface Guidelines -- Buttons*: https://developer.apple.com/design/human-interface-guidelines/buttons
 - Android Developers, *Accessibility*: https://developer.android.com/design/ui/mobile/guides/foundations/accessibility
 - Project-specific control, contrast, and label-fit rules: `orders/10-interface-standard.md`
 - Existing v159 routing and evidence record: `docs/mobile-controls-v159-report.md`
