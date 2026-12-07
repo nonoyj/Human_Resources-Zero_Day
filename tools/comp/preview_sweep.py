@@ -196,7 +196,7 @@ def draw_interact_control(img, rects, atlas, pal, cx, cy, radius):
     # Small attached nameplate leaves the circular hit control visually compact while keeping the verb explicit.
     label_x, label_y = cx-27, cy+14
     d.rectangle([label_x, label_y, label_x+53, label_y+8], fill=with_alpha(pal, 'panel', 210), outline=pal['paperdim'], width=1)
-    draw_text(img, rects, atlas, pal, cx-24, label_y+1, 'INTERACT', 'paper')
+    draw_text(img, rects, atlas, pal, cx-24, label_y+1, 'INTERACT', 'textdim')
 
 
 def render_page(page, index, count, pal, atlas, rects):
@@ -253,9 +253,10 @@ def render_page(page, index, count, pal, atlas, rects):
 
     # The strip now carries location/status, not a second row of keyboard controls.
     d.rectangle([0, STRIP_TOP, PAGE_W - 1, PAGE_H - 1], fill=pal['void'], outline=pal['line'])
-    draw_text(img, rects, atlas, pal, STRIP_PAD_X, STRIP_TOP + 9, 'WALK %d/%d' % (index + 1, count), 'signal')
-    hint = 'CHECK BOARD OR CLOCK OUT' if page.get('last') else 'MOVE WITH LEFT STICK'
-    draw_text(img, rects, atlas, pal, STRIP_PAD_X, STRIP_TOP + 27, hint, 'textdim')
+    draw_text(img, rects, atlas, pal, STRIP_PAD_X, STRIP_TOP + 6, 'NO ACTION IN REACH', 'textdim')
+    draw_text(img, rects, atlas, pal, STRIP_PAD_X, STRIP_TOP + 18, 'MOVE CLOSER TO A TARGET', 'textdim')
+    draw_text(img, rects, atlas, pal, STRIP_PAD_X, STRIP_TOP + 30,
+              'CLOCK OUT: END WALK CHECK BOARD: READ STATUS', 'textdim')
     return img
 
 

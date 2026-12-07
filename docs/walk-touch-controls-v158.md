@@ -1,4 +1,4 @@
-# v158 fixed touch controls for the after-hours walk — historical implementation note
+# v158 fixed touch controls for the after-hours walk -- historical implementation note
 
 ## Decision and scope
 

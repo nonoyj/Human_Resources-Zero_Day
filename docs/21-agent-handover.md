@@ -16,6 +16,10 @@ in this project have all been *confident wrong answers*, never silence.
 
 ---
 
+## Current continuation state -- v160 walk-control clarity
+
+The player applied v159 to the original Windows project and reported all listed handover tests passed; `check_menu_copy` remains explicitly UNCHECKED. Their supplied walk screenshot shows right-side CHECK BOARD / CLOCK OUT / INTERACT controls, but the user says their purpose is unclear. v160 source now adds a status-strip effect key mapping CLOCK OUT to END WALK and CHECK BOARD to READ STATUS, clearer contextual status when there is or is not an in-reach action, and a readable disabled INTERACT label. No action method, movement speed, reach, timing, rule, scoring, target geometry, or page ownership changes. See `docs/v160-walk-control-clarity-research.md`. The user must apply v160 to the original project and inspect in desktop Unity Play; no Unity/device or first-time-player acceptance is established here.
+
 ## 1. WHAT THE GAME IS, IN ONE PARAGRAPH
 
 A first-person desk job. You are a compliance officer at **NORTHSTAR LOGISTICS**. Applicants sit in front of you.

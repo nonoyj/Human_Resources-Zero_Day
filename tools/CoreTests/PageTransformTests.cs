@@ -160,10 +160,11 @@ namespace HRZeroDay.Tests
             True(SweepScript.HintLine().Length <= promptCols,
                  "the hint line is " + SweepScript.HintLine().Length + " cols, the strip holds " + promptCols);
             True(SweepScript.HintLine().IndexOf("STICK MOVE", System.StringComparison.Ordinal) >= 0 &&
-                 SweepScript.HintLine().IndexOf("TAP TO ACT", System.StringComparison.Ordinal) >= 0 &&
-                 SweepScript.HintLine().IndexOf("CHECK BOARD", System.StringComparison.Ordinal) >= 0 &&
+                 SweepScript.HintLine().IndexOf("INTERACT", System.StringComparison.Ordinal) >= 0 &&
+                 SweepScript.HintLine().IndexOf("READ STATUS", System.StringComparison.Ordinal) >= 0 &&
+                 SweepScript.HintLine().IndexOf("END WALK", System.StringComparison.Ordinal) >= 0 &&
                  SweepScript.HintLine().Length <= 46,
-                 "the legend must fit and name the visible touch controls: " + SweepScript.HintLine());
+                 "the legend must fit and name the visible touch controls and effects: " + SweepScript.HintLine());
             True(SweepScript.HintLine().IndexOf("[J]", System.StringComparison.Ordinal) < 0 &&
                  SweepScript.HintLine().IndexOf("[UP]", System.StringComparison.Ordinal) < 0,
                  "the live walk legend still advertises keyboard/jump controls: " + SweepScript.HintLine());

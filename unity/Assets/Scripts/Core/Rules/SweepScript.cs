@@ -299,8 +299,23 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static string HintLine()
         {
-            return "STICK MOVE  TAP TO ACT  CHECK BOARD";
+            return "STICK MOVE  INTERACT  READ STATUS  END WALK";
         }
+
+        /// <summary>
+        /// Short live touch guidance for the fixed walk controls. These words name the existing action/effect;
+        /// they do not change when or where WalkState permits an action.
+        /// </summary>
+        public static string[] TouchStatus(string contextualVerb)
+        {
+            string verb = string.IsNullOrWhiteSpace(contextualVerb) ? string.Empty : contextualVerb.Trim().ToUpperInvariant();
+            if (verb.Length == 0)
+                return new[] { "NO ACTION IN REACH", "MOVE CLOSER TO A TARGET" };
+            return new[] { "IN REACH: " + verb, "TAP INTERACT TO " + verb };
+        }
+
+        public const string TouchEffectsLine = "CLOCK OUT: END WALK CHECK BOARD: READ STATUS";
+        public const int TouchStatusMaxChars = 36;
 
         /// <summary>
         /// Legacy two-row text box in STRIP-LOCAL px, y DOWN from the strip's top edge. The live fixed-control

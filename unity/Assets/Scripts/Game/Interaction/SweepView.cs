@@ -562,13 +562,21 @@ namespace HRZeroDay.Game.Interaction
                      WithAlpha(Colour("void", new Color32(4, 5, 7, 255)), 238));
             DrawRect(pixels, width, height, 0, WalkTouchLayout.StripTop, width, 1,
                      Colour("linehi", new Color32(63, 85, 112, 255)));
-            string[] status = !string.IsNullOrEmpty(_said)
-                ? WrapControlStatus(_said, 36)
-                : new[] { _place != null && _place.InReach != null ? _place.InReach.Verb.ToUpperInvariant() : "NO TARGET",
-                          "MOVE WITH LEFT STICK" };
-            DrawText(pixels, width, height, 6, WalkTouchLayout.StripTop + 8, status[0],
-                     !string.IsNullOrEmpty(_said) ? Colour("warn", new Color32(255, 209, 102, 255)) : Colour("ok", new Color32(110, 231, 200, 255)));
-            DrawText(pixels, width, height, 6, WalkTouchLayout.StripTop + 27, status[1],
+            string verb = _place != null && _place.InReach != null ? _place.InReach.Verb : string.Empty;
+            bool hasMessage = !string.IsNullOrEmpty(_said);
+            string[] status = hasMessage
+                ? WrapControlStatus(_said, Core.Rules.SweepScript.TouchStatusMaxChars)
+                : Core.Rules.SweepScript.TouchStatus(verb);
+            Color32 headlineInk = hasMessage
+                ? Colour("warn", new Color32(255, 209, 102, 255))
+                : (!string.IsNullOrEmpty(verb)
+                    ? Colour("ok", new Color32(110, 231, 200, 255))
+                    : Colour("textdim", new Color32(169, 199, 228, 255)));
+            DrawText(pixels, width, height, 6, WalkTouchLayout.StripTop + 6, status[0], headlineInk);
+            DrawText(pixels, width, height, 6, WalkTouchLayout.StripTop + 18, status[1],
+                     Colour("textdim", new Color32(169, 199, 228, 255)));
+            DrawText(pixels, width, height, 6, WalkTouchLayout.StripTop + 30,
+                     Core.Rules.SweepScript.TouchEffectsLine,
                      Colour("textdim", new Color32(169, 199, 228, 255)));
 
             PaintRoundControl(pixels, width, height, WalkTouchLayout.ClockOutCenterX,
@@ -626,7 +634,7 @@ namespace HRZeroDay.Game.Interaction
             DrawRect(pixels, width, height, labelX + 1, labelY, 52, 1,
                      disabled ? Colour("steel_2", new Color32(45, 55, 54, 255)) : Colour("brass", new Color32(106, 84, 44, 255)));
             DrawText(pixels, width, height, cx - 24, labelY + 1, "INTERACT",
-                     disabled ? Colour("steel_3", new Color32(64, 75, 76, 255)) : Colour("paper", new Color32(242, 232, 213, 255)));
+                     disabled ? Colour("textdim", new Color32(169, 199, 228, 255)) : Colour("paper", new Color32(242, 232, 213, 255)));
         }
 
         private static string[] WrapControlStatus(string text, int maxChars)

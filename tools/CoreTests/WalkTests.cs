@@ -45,6 +45,7 @@ namespace HRZeroDay.Tests
             r.Add(TheCameraIsTheThingThatMoves());
             r.Add(TheWalkHasNoKeyboardOnlyLiveControls());
             r.Add(FixedTouchControlsAreVisibleAndDistinct());
+            r.Add(WalkTouchLabelsExplainTheirEffects());
             r.Add(PointerInputRemainsLiveWithAKeyboardDevice());
             r.Add(BackwardStepsCueOnlyWhenTheWalkerMoves());
             r.Add(SomebodyIsStandingOnTheFloor());
@@ -1495,6 +1496,35 @@ namespace HRZeroDay.Tests
                 HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs"));
             True(router.Contains("game.SweepReadBoard();"), "the CHECK HUD control has no existing board-read action route");
             return "PASS  circular CLOCK OUT / INTERACT pair, CHECK HUD control, and distinct centered one-axis stick";
+        }
+
+        private static string WalkTouchLabelsExplainTheirEffects()
+        {
+            var idle = SweepScript.TouchStatus(null);
+            var talk = SweepScript.TouchStatus("talk");
+            True(idle.Length == 2 && idle[0] == "NO ACTION IN REACH" &&
+                 idle[1] == "MOVE CLOSER TO A TARGET",
+                 "the idle status does not explain why INTERACT is unavailable and how to enable it");
+            True(talk.Length == 2 && talk[0] == "IN REACH: TALK" &&
+                 talk[1] == "TAP INTERACT TO TALK",
+                 "the available contextual action does not name the effect of tapping INTERACT");
+            string[] verbs = { "TALK", "WATCH", "INSPECT DESK", "TAKE THE LIFT", "GO DOWN", "ENTER THE HALLWAY" };
+            for (int i = 0; i < verbs.Length; i++)
+            {
+                var ready = SweepScript.TouchStatus(verbs[i]);
+                True(ready[0].Length <= SweepScript.TouchStatusMaxChars &&
+                     ready[1].Length <= SweepScript.TouchStatusMaxChars,
+                     "walk action instruction overflows the 36-column status row for " + verbs[i]);
+            }
+            True(SweepScript.TouchEffectsLine == "CLOCK OUT: END WALK CHECK BOARD: READ STATUS" &&
+                 SweepScript.TouchEffectsLine.Length * 6 - 1 <= WalkTouchLayout.LegendWidth,
+                 "CLOCK OUT and CHECK BOARD do not name their visible effects within the status-strip width");
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
+            True(view.Contains("SweepScript.TouchEffectsLine") &&
+                 view.Contains("Colour(\"textdim\", new Color32(169, 199, 228, 255))"),
+                 "the runtime view does not paint readable action-effect captions / the disabled INTERACT label");
+            return "PASS  interaction readiness, clock-out and board effects are explicit and their captions fit";
         }
 
         private static string PointerInputRemainsLiveWithAKeyboardDevice()

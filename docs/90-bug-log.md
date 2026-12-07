@@ -6935,6 +6935,17 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Prevention rule:** *when a helper names an input `remaining`, never pass an `elapsed` accumulator directly; test the actual production conversion at start, mid-queue, and end, not just the pure stage thresholds.*
 
 
+## BUG-277 -- walk controls named the button but not its result or availability
+
+- **Found:** the user's post-v159 walk screenshot and report that the right-side buttons were unclear.
+- **Symptom:** CHECK / BOARD and CLOCK / OUT were named but their effects were unstated; INTERACT was generic and faint when unavailable; the status band said `NO TARGET` / `MOVE WITH LEFT STICK` without telling the player to approach a reachable action anchor.
+- **Root cause:** labels described control identity, not the result or the existing in-reach condition. Disabled INTERACT used a low-value ink on the small plate, reducing discoverability. This is a clarity finding from the supplied screenshot, not evidence the routes failed.
+- **Fix (v160):** add the persistent effect key `CLOCK OUT: END WALK CHECK BOARD: READ STATUS`; replace generic idle status with `NO ACTION IN REACH` / `MOVE CLOSER TO A TARGET`; when an existing anchor is in range, name its unchanged verb and show `TAP INTERACT TO <VERB>`. Render disabled INTERACT with readable secondary text ink. No action route, reach, movement speed, timing, scoring, geometry or ownership changes.
+- **Research:** Apple HIG button guidance supports clear action labels and useful consequence detail; Android guidance emphasizes discernible controls and contrast but does not permit a dp claim from a scaled canvas. Details and citations: `docs/v160-walk-control-clarity-research.md`.
+- **Regression evidence:** `WalkTests.WalkTouchLabelsExplainTheirEffects` checks idle/ready wording, current walk verbs within 36 columns, and the full effect key fitting the status band; `PageTransformTests` retains the complete touch-control names. The updated offline composition is `proof/v160-walk-control-clarity-offline.png` and is not Unity evidence. Agent-side CoreTests, both stub compiles, Test-ArtPipeline, Test-Scripts, menu-copy source gate, workspace validation, and source checks passed; details and delivery status are in `docs/mobile-controls-v160-report.md`. No official ZIP or Drive upload exists yet. Original-project Unity Play and first-time-player comprehension remain open; user-side `check_menu_copy` remains UNCHECKED.
+- **Prevention rule:** *a visible control should state what it does; a context action should say when it is available and what tapping it will do; disabled labels must remain readable without implying availability.*
+
+
 ## BUG-276 -- bare-room taps were rejected before applicant hotspot dispatch
 
 - **Found:** 2026-11-25, after the user reported that tapping the jaw/neck or the claimed body part produced no inspection. The user later confirmed the patched body hotspot responds in Unity Play.
