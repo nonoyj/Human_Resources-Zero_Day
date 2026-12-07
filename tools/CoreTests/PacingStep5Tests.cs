@@ -79,7 +79,7 @@ namespace HRZeroDay.Tests
 
         private static string HonestApplicantsHaveNoContradictionClaim()
         {
-            int honestCount = 0;
+            int honestCount = 0, baitCount = 0;
             for (int seed = 1; seed <= 100; seed++)
             {
                 var generator = new RunGenerator(seed);
@@ -87,19 +87,43 @@ namespace HRZeroDay.Tests
                 {
                     foreach (var applicant in generator.GenerateDay(day))
                     {
-                        if (applicant.Truth != GroundTruth.Human) continue;
+                        if (applicant.Truth != GroundTruth.Human && applicant.Truth != GroundTruth.HumanBait)
+                            continue;
                         var profile = Paperwork.ContradictionFor(applicant);
                         if (profile != null)
-                            return "FAIL  pacing_step5  human " + applicant.id + " received a synthetic contradiction profile";
+                            return "FAIL  pacing_step5  non-synthetic " + applicant.id + " received a synthetic contradiction profile";
                         var letter = Paperwork.For(applicant, seed);
                         if (letter.body.IndexOf("IDENTIFICATION NOTE:", StringComparison.Ordinal) >= 0)
-                            return "FAIL  pacing_step5  human " + applicant.id + " received a false identification note";
+                            return "FAIL  pacing_step5  non-synthetic " + applicant.id + " received a false identification note";
+                        if (applicant.Truth == GroundTruth.HumanBait)
+                        {
+                            baitCount++;
+                            continue;
+                        }
+
+                        string expectedRole = "applying for the " + (applicant.role ?? "open").ToLowerInvariant() +
+                                              " position at " + Paperwork.Company;
+                        if (letter.body.IndexOf(expectedRole, StringComparison.OrdinalIgnoreCase) < 0)
+                            return "FAIL  pacing_step5  honest letter " + applicant.id + " lost its role/company facts";
+                        if (!string.IsNullOrEmpty(applicant.employer))
+                        {
+                            string employment = "I have spent " + applicant.yearsExperience + " years at " + applicant.employer;
+                            if (letter.body.IndexOf(employment, StringComparison.Ordinal) < 0)
+                                return "FAIL  pacing_step5  honest letter " + applicant.id + " contradicts its employer/tenure record";
+                        }
+                        if (!string.IsNullOrEmpty(applicant.university))
+                        {
+                            string education = "I finished my studies at " + applicant.university + " in " + applicant.graduationYear;
+                            if (letter.body.IndexOf(education, StringComparison.Ordinal) < 0)
+                                return "FAIL  pacing_step5  honest letter " + applicant.id + " contradicts its education record";
+                        }
                         honestCount++;
                     }
                 }
             }
             return "PASS  pacing step 5 negative control: " + honestCount +
-                   " generated human applicants, including bait, get no synthetic contradiction claim";
+                   " honest-human letters agree with their role/employment/education records and contain no false note; " +
+                   baitCount + " human-bait letters also receive no synthetic face claim";
         }
 
         private static string LetterAndProfileStayDeterministic()

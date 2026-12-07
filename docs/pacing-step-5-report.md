@@ -20,10 +20,10 @@ Added `tools/CoreTests/PacingStep5Tests.cs` to the CoreTests project and runner.
 - each claim resolves as evidence through the named live body hotspot, and not through another applicant hotspot as the same tell;
 - each generated synthetic has its paired tell in the generated tell set;
 - all seven shipped synthetic sprite profiles occur in generated applicants;
-- 5,740 generated humans, including bait, receive no false identification note;
+- 5,740 generated honest humans retain role/employment/education consistency and receive no false identification note; 760 human-bait applicants also receive no synthetic face claim;
 - same-seed generation keeps the claim text stable.
 
-Executed: `dotnet run --project tools/CoreTests -c Release` - `ALL TESTS PASSED`. Step 5 output: 2,000 generated synthetics checked, all seven profiles exercised; 5,740 human applicants checked; deterministic letter text passed. Earlier in this batch the first suite run exposed two compatibility failures (existing callout length budget and a no-blink manual-concept check); both were corrected, and the final full suite passes. This is generated-data / headless evidence, not Unity Editor evidence or player comprehension research.
+Executed: `dotnet run --project tools/CoreTests -c Release` - `ALL TESTS PASSED`. Step 5 output: 2,000 generated synthetics checked, all seven profiles exercised; 5,740 honest-human letters checked against record facts, 760 human-bait applicants checked for no synthetic face-claim line; deterministic letter text passed. Earlier in this batch the first suite run exposed two compatibility failures (existing callout length budget and a no-blink manual-concept check); both were corrected, and the final full suite passes. This is generated-data / headless evidence, not Unity Editor evidence or player comprehension research.
 
 ## Research and design rationale
 
