@@ -65,6 +65,7 @@ internal static class Program
         Run(lines, ref failed, () => PagePadTests.RunAll());
         Run(lines, ref failed, () => SaveResumeTests.RunAll());
         Run(lines, ref failed, () => ArcTests.RunAll());
+        Run(lines, ref failed, () => PacingTests.RunAll());
         Run(lines, ref failed, () => ContainTests.RunAll());
         Run(lines, ref failed, () => IncidentTests.RunAll());
         Run(lines, ref failed, () => NightCardTests.RunAll());

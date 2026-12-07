@@ -7,7 +7,7 @@ Yes -- and they only work as **one system**. Twelve separate tweaks would be twe
 creative move is that all twelve are the *same* mechanic seen from different sides, and it already has a name
 in your own fiction: **the shift**. A shift has hours, a badge, a paper trail, and a chair somebody sits in.
 
-Nothing in this file is built. It is the design pass, so that when it is built it is built once.
+No player-facing mechanic from this plan is built. Step 4 is now implemented as a test-only gate in `tools/CoreTests/PacingTests.cs` and passes agent-side over 1,000 fixed seeds: the evidence policy scores 75,000/75,000 correct; random stamping scores 16,198 correct before run end, with 1,000 defeats and 0 survivals. This treats generated tells as fully observable and is not Unity/player-fairness evidence. See `docs/pacing-step-4-report.md`. The rule, timer, scoring and day lengths remain unchanged.
 
 ---
 
@@ -159,7 +159,7 @@ Each step is shippable alone, and each has a test that can fail:
 | 1 | APPROVE / REJECT / CONTAIN dead until one surface is opened | `Available(Approve)` is false on a fresh applicant, and the pad is drawn grey |
 | 2 | The clock does not start until the first inspection | one test that runs a day with zero inspections and asserts the clock never moved, and one that opens a surface and asserts it did |
 | 3 | A cold guess costs more trust than a reasoned mistake | two identical wrong verdicts, two different deltas, from `ScoringService` |
-| 4 | **The anti-speed-run bot**: a bot that stamps randomly must end worse than a bot that reads everything, on every seed | this is the gate that makes the whole file true. Until it exists, "the game rewards looking" is a claim, not a fact |
+| 4 | **The anti-speed-run bot**: a deterministic random-stamp policy must score worse than an evidence-reading policy on every matched seed | Gate `PacingTests` passes in agent-side CoreTests for 1,000 fixed seeds: reader 75,000/75,000 correct; random stamper 16,198 correct before run end; 1,000 defeats, 0 survivals. It uses the real `ShiftController`/`ScoringService`, but treats generated tells as fully observable. This is an upper-bound simulation, not Unity/player-fairness proof; see `docs/pacing-step-4-report.md`. No gameplay rule changed; BuildVersion 153 identifies the test candidate. User-side HANDOVER remains pending. |
 | 5 | One contradiction per applicant | for every generated applicant, at most one letter claim is contradicted, and it is reachable on a body part |
 | 6 | The chair transition | the swap is an event; the clock resets on it |
 | 7 | Four longer days | the per-day hire limit can actually fire (the ledger's section 9 flips) |
