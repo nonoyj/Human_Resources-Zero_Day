@@ -101,9 +101,6 @@ namespace HRZeroDay.Game.Interaction
         private const int PaddingX = IncidentCard.DebriefPadX;
         private const int PaddingY = IncidentCard.DebriefPadY;
         private const int MaxWidthPx = IncidentCard.DebriefMaxW;
-        private const int MinWidthPx = 72;
-        private const int MaxLines = IncidentCard.DebriefMaxLines;
-        private const int MinBodyLines = 1;
 
         public bool IsShowing { get { return callout != null && callout.gameObject.activeSelf; } }
 
@@ -217,17 +214,11 @@ namespace HRZeroDay.Game.Interaction
             EnsureReady();
             if (!_ready || _panel == null) return;
 
-            int cols = IncidentCard.DebriefCols;
-            var lines = new List<string>();
+            var lines = IncidentCard.DebriefLines(_label, _body);
             var colours = new List<string>();
-            lines.Add(Fit(_label, cols));
-            colours.Add("warn");
-            foreach (var line in IncidentCard.Wrap(_body, cols))
-            {
-                lines.Add(line);
-                colours.Add("text");
-            }
-            while (lines.Count > MaxLines) { lines.RemoveAt(lines.Count - 1); colours.RemoveAt(colours.Count - 1); }
+            int headingLines = IncidentCard.Wrap(_label, IncidentCard.DebriefCols).Count;
+            for (int i = 0; i < lines.Count; i++)
+                colours.Add(i < headingLines ? "warn" : "text");
 
             int step = MonitorScreen.GlyphH + MonitorScreen.LineGap;
             // width to the longest line, so a short label does not carry a card-sized box
@@ -268,22 +259,6 @@ namespace HRZeroDay.Game.Interaction
                                                     referenceHeight - (rect.yMin + rect.height * 0.5f),
                                                     pixelsPerUnit);
             callout.localPosition = centre;
-        }
-
-        private static string Fit(string text, int cols)
-        {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-            return text.Length <= cols ? text : text.Substring(0, cols - 1) + "~";
-        }
-
-        /// <summary>
-        /// A FIFTH WRAP, deleted (v130.18, orders/09 H32). This one put a word longer than the line on a line of
-        /// its own and let the glyph painter cut it, which is a third way to split a word. Every surface now
-        /// calls Core/Rules/TextWrap.cs, whose three cases are asserted by a gate.
-        /// </summary>
-        private static List<string> Wrap(string text, int cols)
-        {
-            return IncidentCard.Wrap(text, cols);
         }
 
         private Vector3 World(Vector2 canvasPoint)

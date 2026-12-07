@@ -580,15 +580,25 @@ namespace HRZeroDay.Game.Desk
         // ---- the debrief panel's own sizing, because the overlay must not keep a second copy of it
         public const int DebriefPadX = 6, DebriefPadY = 6, DebriefMaxLines = 6;
         /// <summary>The cells a debrief line gets: the band's width minus its padding, at the monitor's cell.</summary>
-        public static int DebriefCols { get { return (DebriefMaxW - 2 * DebriefPadX + 2) / (CellW + 2); } }   // 17
+        public static int DebriefCols { get { return (DebriefMaxW - 2 * DebriefPadX + 2) / (CellW + 2); } }   // 13
+
+        /// <summary>
+        /// The exact lines the overlay paints, shared with sizing so a heading is never measured as one row
+        /// and then rendered differently. Labels and body copy both wrap at word boundaries; no important
+        /// heading is silently shortened to a tilde in the narrow callout column.
+        /// </summary>
+        public static List<string> DebriefLines(string label, string body)
+        {
+            var lines = TextWrap.Wrap(label ?? "", DebriefCols);
+            lines.AddRange(TextWrap.Wrap(body ?? "", DebriefCols));
+            while (lines.Count > DebriefMaxLines) lines.RemoveAt(lines.Count - 1);
+            return lines;
+        }
 
         /// <summary>The debrief panel's size for this copy, by the same arithmetic the overlay paints with.</summary>
         public static void DebriefPanelSize(string label, string body, out int w, out int h)
         {
-            var lines = new List<string>();
-            lines.Add(Fit(label ?? "", DebriefCols));
-            foreach (var l in TextWrap.Wrap(body ?? "", DebriefCols)) lines.Add(l);
-            while (lines.Count > DebriefMaxLines) lines.RemoveAt(lines.Count - 1);
+            var lines = DebriefLines(label, body);
             int widest = 0;
             foreach (var l in lines) if (l.Length > widest) widest = l.Length;
             w = 2 * DebriefPadX + widest * (CellW + 2) - 2;

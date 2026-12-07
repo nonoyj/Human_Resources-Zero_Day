@@ -40,6 +40,7 @@ namespace HRZeroDay.Tests
             yield return Check("the_clock_only_reads_zero_when_it_is_out", TheClockReadsZeroOnlyWhenOut);
             yield return Check("the_manual_costs_time_to_open_and_nothing_to_close", TheManualCostsTime);
             yield return Check("wrapping_never_splits_a_word", WrappingNeverSplitsAWord);
+            yield return Check("the_debrief_heading_wraps_instead_of_clipping", DebriefHeadingWraps);
             yield return Check("the_debrief_card_no_longer_reaches_the_glass", TheDebriefCardMissesTheGlass);
             yield return Check("save_round_trip_keeps_contained_people", SaveRoundTripKeepsContainedPeople);
             yield return Check("a_contained_person_dulls_the_reference_line", AContainedPersonDullsTheReference);
@@ -900,6 +901,28 @@ namespace HRZeroDay.Tests
         /// can produce (96 characters, the one in the player's screenshot) and asserts the result misses the
         /// glass, the person and the security board.
         /// </summary>
+        private static void DebriefHeadingWraps()
+        {
+            const string heading = "DECISION RECORDED";
+            const string receipt = "STAMP LOGGED. THE NEXT FILE AWAITS.";
+            var lines = IncidentCard.DebriefLines(heading, receipt);
+            True(lines.Count >= 3, "the heading was not given its own wrapped rows: " + string.Join(" / ", lines));
+            True(lines[0] == "DECISION" && lines[1] == "RECORDED",
+                 "the full decision heading is not visible on its own rows: " + string.Join(" / ", lines));
+            True(string.Join(" ", lines).Contains(receipt),
+                 "wrapping the heading displaced the action receipt: " + string.Join(" / ", lines));
+            foreach (var line in lines)
+                True(line.Length <= IncidentCard.DebriefCols && !line.Contains("~"),
+                     "callout line was still clipped: " + line);
+
+            int w, h;
+            IncidentCard.DebriefPanelSize(heading, receipt, out w, out h);
+            True(h == 2 * IncidentCard.DebriefPadY + lines.Count * (IncidentCard.CellH + 3) - 3,
+                 "panel sizing did not include all painted label/body rows");
+            True(w <= IncidentCard.DebriefMaxW && h <= IncidentCard.DebriefMaxH,
+                 "wrapped decision receipt exceeds the measured callout band: " + w + "x" + h);
+        }
+
         private static void TheDebriefCardMissesTheGlass()
         {
             // the longest debrief line IncidentRules can emit, for real

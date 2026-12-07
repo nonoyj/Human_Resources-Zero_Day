@@ -93,6 +93,32 @@ public static class RenderDump
             Trust = 62, Security = 62, Hired = 1, HireLimit = 3,
             LetterAvailable = true, InboxAvailable = true, InboxPlateLabel = "INBOX 1/3"
         };
+        if (mode == "huddecisionreceipt")
+        {
+            const string heading = "DECISION RECORDED";
+            const string receipt = "STAMP LOGGED. THE NEXT FILE AWAITS.";
+            var lines = IncidentCard.DebriefLines(heading, receipt);
+            var colours = new System.Collections.Generic.List<string>();
+            int headingLines = TextWrap.Wrap(heading, IncidentCard.DebriefCols).Count;
+            for (int i = 0; i < lines.Count; i++) colours.Add(i < headingLines ? "warn" : "text");
+            int w, h;
+            IncidentCard.DebriefPanelSize(heading, receipt, out w, out h);
+            var panel = TextPanel.Paint(w, h, lines, colours, glyphs,
+                TextPanel.Ink(palette, "panel", new Color32(19, 25, 38, 255)),
+                TextPanel.Ink(palette, "line", new Color32(43, 58, 77, 255)));
+            var rect = IncidentCard.DebriefPanelRect(heading, receipt);
+            var decisionBuffer = new Color32[480 * 270];
+            var backdrop = TextPanel.Ink(palette, "void", new Color32(11, 14, 19, 255));
+            for (int i = 0; i < decisionBuffer.Length; i++) decisionBuffer[i] = backdrop;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    decisionBuffer[((int)rect.yMin + y) * 480 + (int)rect.xMin + x] = panel[y * w + x];
+            Console.WriteLine("decision receipt panel " + w + "x" + h + " at " + rect +
+                              "; lines: " + string.Join(" / ", lines));
+            Write(decisionBuffer, 480, 270, outPath);
+            Console.WriteLine("wrote " + outPath);
+            return 0;
+        }
         if (mode == "hudnightreceipt")
         {
             var rPlan = IncidentRules.Plan(IncidentKind.Ransomware);
