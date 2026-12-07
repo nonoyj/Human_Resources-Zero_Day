@@ -255,7 +255,10 @@ namespace HRZeroDay.Tests
             {
                 { "seam", TellCatalog.PortraitBlendSeam },
                 { "mirror", TellCatalog.PortraitAsymmetry },
-                { "no_blink", TellCatalog.PortraitAsymmetry },
+                { "ear", TellCatalog.PortraitEarRectangle },
+                { "glasses_merge", TellCatalog.PortraitGlassesMerge },
+                { "skin_band", TellCatalog.PortraitSkinBand },
+                { "shadow", TellCatalog.PortraitNeckShadow },
             };
 
             foreach (var h in doc.RootElement.GetProperty("hotspots").EnumerateArray())
@@ -307,6 +310,7 @@ namespace HRZeroDay.Tests
                 case "hands":
                 case "straight_badge":
                 case "shadow":
+                case "no_blink":
                     return true;
                 default:
                     return false;

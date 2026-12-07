@@ -42,6 +42,7 @@
     <Compile Include="SaveResumeTests.cs" />
     <Compile Include="ArcTests.cs" />
     <Compile Include="PacingTests.cs" />
+    <Compile Include="PacingStep5Tests.cs" />
     <Compile Include="ContainTests.cs" />
     <Compile Include="IncidentTests.cs" />
     <Compile Include="NightCardTests.cs" />

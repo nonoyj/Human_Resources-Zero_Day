@@ -17,6 +17,52 @@ using HRZeroDay.Core.Data;
 
 namespace HRZeroDay.Core.Data
 {
+    /// <summary>
+    /// The one applicant-specific false identification claim paired with a shipped, inspectable face artifact.
+    /// This is authored data, not a truth classifier: the sprite variant selects the clue and the corresponding
+    /// generated letter line. Human applicants never receive a profile.
+    /// </summary>
+    public sealed class ApplicantContradiction
+    {
+        public readonly string SpriteKey;
+        public readonly string Artifact;
+        public readonly string TellId;
+        public readonly string Claim;
+
+        private ApplicantContradiction(string spriteKey, string artifact, string tellId, string claim)
+        {
+            SpriteKey = spriteKey;
+            Artifact = artifact;
+            TellId = tellId;
+            Claim = claim;
+        }
+
+        private static readonly Dictionary<string, ApplicantContradiction> Profiles =
+            new Dictionary<string, ApplicantContradiction>(StringComparer.Ordinal)
+        {
+            { "synthetic_polished_a", new ApplicantContradiction("synthetic_polished_a", "seam",
+                TellCatalog.PortraitBlendSeam, "The edge of my hair in the submitted photo is soft and uneven, not a straight cut.") },
+            { "synthetic_polished_b", new ApplicantContradiction("synthetic_polished_b", "skin_band",
+                TellCatalog.PortraitSkinBand, "The shading from my jaw into my neck changes gradually.") },
+            { "synthetic_polished_c", new ApplicantContradiction("synthetic_polished_c", "mirror",
+                TellCatalog.PortraitAsymmetry, "My submitted photo shows one small beauty mark on my right cheek only.") },
+            { "synthetic_cloned_a", new ApplicantContradiction("synthetic_cloned_a", "ear",
+                TellCatalog.PortraitEarRectangle, "The visible ear in my submitted photo has a rounded outer edge.") },
+            { "synthetic_cloned_b", new ApplicantContradiction("synthetic_cloned_b", "seam",
+                TellCatalog.PortraitBlendSeam, "The edge of my hair in the submitted photo is soft and uneven, not a straight cut.") },
+            { "synthetic_collusion_a", new ApplicantContradiction("synthetic_collusion_a", "mirror",
+                TellCatalog.PortraitAsymmetry, "My submitted photo shows one small beauty mark on my right cheek only.") },
+            { "synthetic_collusion_b", new ApplicantContradiction("synthetic_collusion_b", "shadow",
+                TellCatalog.PortraitNeckShadow, "The photograph shows a clear shadow beneath my jaw.") }
+        };
+
+        public static ApplicantContradiction ForSprite(string spriteKey)
+        {
+            ApplicantContradiction profile;
+            return !string.IsNullOrEmpty(spriteKey) && Profiles.TryGetValue(spriteKey, out profile) ? profile : null;
+        }
+    }
+
     public sealed class Paperwork
     {
         /// <summary>Name of the company the player works for. Fixed, because it is on every wall.</summary>
@@ -35,6 +81,18 @@ namespace HRZeroDay.Core.Data
 
         public bool CanOpen => !readClosed;
         public bool HasOpenFlags => flagged.Count > 0;
+
+        /// <summary>Returns the authored body-clue profile for a generated synthetic, never for a human.</summary>
+        public static ApplicantContradiction ContradictionFor(ApplicantRecord a)
+        {
+            if (a == null || !a.IsSynthetic) return null;
+            return ContradictionForSprite(Appearances.KeyFor(a));
+        }
+
+        public static ApplicantContradiction ContradictionForSprite(string spriteKey)
+        {
+            return ApplicantContradiction.ForSprite(spriteKey);
+        }
 
         /// <summary>
         /// +1 for every flag that was true, -1 for every flag that was not. Named flags reach the
@@ -89,6 +147,9 @@ namespace HRZeroDay.Core.Data
 
             p.title = "COVER LETTER  " + (a.fullName ?? "APPLICANT").ToUpperInvariant();
             p.body = fake ? FakeBody(a, rng) : RealBody(a, rng);
+            var contradiction = ContradictionFor(a);
+            if (contradiction != null)
+                p.body += "\n\nIDENTIFICATION NOTE: " + contradiction.Claim;
             p.signature = Signature(a, fake, rng);
             // The signature is part of the letter the player reads, so it is part of the text the flags
             // are derived from. Passing the body alone made "NO SIGNATURE" true on EVERY letter --

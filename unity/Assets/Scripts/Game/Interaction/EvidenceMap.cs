@@ -4,7 +4,7 @@
 // the artifact ids come from unity/Assets/Content/desk_layout.json.
 //
 // Locked presentation decision (2026-11-26):
-//   body tells (hands, badge, shadow, ear, seam) -> magnifier ring (2x region zoom)
+//   body tells (hands, badge, jaw/neck shadow, ear, seam) -> magnifier ring (2x region zoom)
 //   face tells (glasses_merge, skin_band, no_blink, mirror) -> callout text
 // Behaviour is never sufficient on its own: art-only artifacts without a catalog tell id
 // produce an observation, never a proven piece of evidence.
@@ -59,16 +59,20 @@ namespace HRZeroDay.Game.Interaction
                 // Magnifier: shoulders, hands, badge, cast shadow, hair silhouette.
                 case "seam":          return new RevealTarget(artifact, TellCatalog.PortraitBlendSeam,
                                           RevealStyle.MagnifierRing, RevealSurface.ApplicantStage);
-                case "ear":           return Magnifier(artifact);
+                case "ear":           return new RevealTarget(artifact, TellCatalog.PortraitEarRectangle,
+                                          RevealStyle.MagnifierRing, RevealSurface.ApplicantStage);
                 case "hands":         return Magnifier(artifact);
                 case "straight_badge": return Magnifier(artifact);
-                case "shadow":        return Magnifier(artifact);
+                case "shadow":        return new RevealTarget(artifact, TellCatalog.PortraitNeckShadow,
+                                          RevealStyle.MagnifierRing, RevealSurface.ApplicantStage);
 
                 // Callout: the face band is text-anchored so it never relies on colour alone (I8).
                 case "mirror":        return new RevealTarget(artifact, TellCatalog.PortraitAsymmetry,
                                           RevealStyle.Callout, RevealSurface.ApplicantStage);
-                case "glasses_merge": return Callout(artifact);
-                case "skin_band":     return Callout(artifact);
+                case "glasses_merge": return new RevealTarget(artifact, TellCatalog.PortraitGlassesMerge,
+                                          RevealStyle.Callout, RevealSurface.ApplicantStage);
+                case "skin_band":     return new RevealTarget(artifact, TellCatalog.PortraitSkinBand,
+                                          RevealStyle.Callout, RevealSurface.ApplicantStage);
                 case NoBlinkArtifact: return Callout(artifact);
 
                 default:              return null;   // unknown hotspot: never invent evidence
@@ -85,6 +89,14 @@ namespace HRZeroDay.Game.Interaction
                 case TellCatalog.PortraitAsymmetry: return new RevealTarget("mirror", tellId,
                                                         RevealStyle.Callout, surface);
                 case TellCatalog.PortraitBlendSeam: return new RevealTarget("seam", tellId,
+                                                        RevealStyle.MagnifierRing, surface);
+                case TellCatalog.PortraitEarRectangle: return new RevealTarget("ear", tellId,
+                                                        RevealStyle.MagnifierRing, surface);
+                case TellCatalog.PortraitGlassesMerge: return new RevealTarget("glasses_merge", tellId,
+                                                        RevealStyle.Callout, surface);
+                case TellCatalog.PortraitSkinBand: return new RevealTarget("skin_band", tellId,
+                                                        RevealStyle.Callout, surface);
+                case TellCatalog.PortraitNeckShadow: return new RevealTarget("shadow", tellId,
                                                         RevealStyle.MagnifierRing, surface);
                 case TellCatalog.VoiceFlatMetrics:
                 case TellCatalog.BaitScript:

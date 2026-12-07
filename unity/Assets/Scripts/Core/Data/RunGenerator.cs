@@ -272,7 +272,20 @@ namespace HRZeroDay.Core.Data
             candidates.RemoveAll(t => !TellCatalog.IsUnlocked(day, TellCatalog.Get(t).Surface));
 
             int want = min == max ? min : min + rng.Next(0, max - min + 1);
-            for (int i = 0; i < want && candidates.Count > 0; i++)
+            var contradiction = Paperwork.ContradictionFor(a);
+            if (contradiction != null)
+            {
+                // One authored visual claim is guaranteed, but it occupies one existing tell slot rather than
+                // inflating the planned 1..3 tell count. SpriteKey and the claim/tell map are the same profile.
+                if (!TellCatalog.IsUnlocked(day, TellCatalog.Get(contradiction.TellId).Surface))
+                    throw new InvalidOperationException("pacing contradiction is locked on day " + day +
+                                                        ": " + contradiction.TellId);
+                candidates.Remove(contradiction.TellId);
+                if (ApplyTell(a, contradiction.TellId, rng)) a.tellsPresent.Add(contradiction.TellId);
+            }
+
+            int remaining = Math.Max(0, want - (contradiction == null ? 0 : 1));
+            for (int i = 0; i < remaining && candidates.Count > 0; i++)
             {
                 int idx = rng.Next(candidates.Count);
                 string tellId = candidates[idx];

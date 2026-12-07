@@ -30,6 +30,10 @@ namespace HRZeroDay.Core.Data
     {
         public const string PortraitAsymmetry = "portrait_asymmetry";
         public const string PortraitBlendSeam = "portrait_blend_seam";
+        public const string PortraitEarRectangle = "portrait_ear_rectangle";
+        public const string PortraitGlassesMerge = "portrait_glasses_merge";
+        public const string PortraitSkinBand = "portrait_skin_band";
+        public const string PortraitNeckShadow = "portrait_neck_shadow";
         public const string VoiceFlatMetrics = "voice_flat_metrics";
         public const string ExpVsGrad        = "exp_vs_grad";
         public const string EmployerFounded  = "employer_founded";
@@ -44,11 +48,23 @@ namespace HRZeroDay.Core.Data
         private static readonly Dictionary<string, Tell> Map = new Dictionary<string, Tell>
         {
             { PortraitAsymmetry, new Tell(PortraitAsymmetry, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
-                "A mole sits on the left cheek in the photo and the right cheek in real life.",
-                "photo mole changes sides", 2, false) },
+                "The beauty mark appears on both cheeks, not just one.",
+                "beauty marks on both cheeks", 2, false) },
             { PortraitBlendSeam, new Tell(PortraitBlendSeam, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
                 "The hair edge cuts a dead-straight line into the background.",
                 "hair edge has a straight cut", 2, false) },
+            { PortraitEarRectangle, new Tell(PortraitEarRectangle, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
+                "One ear has a square, featureless outer edge.",
+                "ear is a rectangle", 2, false) },
+            { PortraitGlassesMerge, new Tell(PortraitGlassesMerge, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
+                "The glasses temple runs into the face with no hinge or gap.",
+                "glasses arm merges into temple", 2, false) },
+            { PortraitSkinBand, new Tell(PortraitSkinBand, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
+                "A hard color band interrupts the jaw-to-neck skin shading.",
+                "skin shading has a hard band", 2, false) },
+            { PortraitNeckShadow, new Tell(PortraitNeckShadow, EvidenceCategory.SyntheticMedia, RevealSurface.ApplicantStage,
+                "There is no contact shadow beneath the jaw; the face meets the neck without depth.",
+                "no jaw-to-neck contact shadow", 2, false) },
             { VoiceFlatMetrics, new Tell(VoiceFlatMetrics, EvidenceCategory.SyntheticMedia, RevealSurface.CoverLetter,
                 "Every sentence is the same length and there are no contractions.",
                 "equal-length sentences", 1, false) },

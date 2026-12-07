@@ -42,6 +42,10 @@ namespace HRZeroDay.Core.Data
                         if (a.tellsPresent.Count == 0)                    // I1
                             violations.Add(new Violation("I1", "synthetic with no tell", a.id));
 
+                        var contradiction = Paperwork.ContradictionFor(a);
+                        if (contradiction == null || !a.tellsPresent.Contains(contradiction.TellId))
+                            violations.Add(new Violation("P5", "synthetic is missing its paired letter/body clue", a.id));
+
                         foreach (var t in a.tellsPresent)
                         {
                             if (!TellCatalog.Has(t))

@@ -58,6 +58,8 @@ Verify any time: `python tools/art/make_applicants.py --check` -> `PASS: palette
 | humans (7) | `human_solid_a/b/c`, `human_nervous_a/b`, `human_bait_a/b` | honest applicants; differ in skin, hair, outfit, accent, headwear, glasses, facial hair, build |
 | synthetics (7) | `synthetic_polished_a/b/c`, `synthetic_cloned_a/b`, `synthetic_collusion_a/b` | infiltrators; each carries a specific, inspectable artifact |
 
+Pacing Step 5 pairs one generated identification-note claim with exactly one authored face artifact for each synthetic sprite variant; truthful human applicants receive no such false claim. The exact letter/tell mapping is gated in `tools/CoreTests/PacingStep5Tests.cs` and `Paperwork.cs`.
+
 `human_bait_*` are passable-looking humans with one *unrelated* oddity -- the bait for over-reporting.
 `synthetic_cloned_a` uses seed+500 for its portrait: the photo shows a **different person** than the one at the desk.
 
@@ -75,7 +77,7 @@ This is the contract between art, detection hotspots, and the Field Manual wordi
 | `skin_band` | hard 4 px posterised step where a jaw gradient belongs | jaw / neck |
 | `hands` | one solid mitt -- fingers never separate | hands on the desk |
 | `straight_badge` | lanyard dead vertical, card perfectly square to the shirt | chest / badge |
-| `shadow` | cast shadow thrown TOWARD the monitor light, hard-edged, stops dead | desk under the applicant |
+| `shadow` | no contact shadow beneath the jaw; the face meets the neck without depth | jaw / neck |
 | `no_blink` | the sheet's frame 3 is a blink for everyone else; this one never closes | whole face (time-based) |
 
 Humans always have the human version of every one of those: stray hairs breaking the silhouette,

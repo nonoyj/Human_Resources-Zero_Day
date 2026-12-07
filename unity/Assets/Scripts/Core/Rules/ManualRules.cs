@@ -31,7 +31,7 @@ namespace HRZeroDay.Core.Rules
             new ManualEntry("ear", "EAR: TRACE OUTER EDGE"),
             new ManualEntry("hands", "HANDS: CHECK JOINTS"),
             new ManualEntry("straight_badge", "BADGE: CHECK ITS LINE"),
-            new ManualEntry("shadow", "SHADOW: TRACE SOURCE"),
+            new ManualEntry("shadow", "SHADOW: CHECK JAW JOIN"),
             new ManualEntry("glasses_merge", "GLASSES: CHECK JOIN"),
             new ManualEntry("skin_band", "SKIN BAND: CHECK EDGE"),
             new ManualEntry("no_blink", "NO BLINK: WATCH 6 SEC")
