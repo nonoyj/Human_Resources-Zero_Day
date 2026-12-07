@@ -67,14 +67,15 @@ namespace HRZeroDay.Tests
                 "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs");
             string view = System.IO.File.ReadAllText(
                 "unity/Assets/Scripts/Game/Interaction/SweepView.cs");
-            True(router.Contains("kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame"),
-                 "the walk router no longer sends Space/Enter to ACTION");
-            True(view.Contains("bool jump = kb != null && kb.jKey.wasPressedThisFrame;"),
-                 "the walk jump is not bound to J only");
-            True(!view.Contains("bool jump = kb != null && (kb.spaceKey.wasPressedThisFrame") &&
-                 !view.Contains("bool jump = kb != null && (kb.spaceKey.wasPressedThisFrame || kb.upArrowKey"),
-                 "Space still overlaps ACTION and JUMP");
-            return "PASS  walk ACTION (Space/Enter/Up) and JUMP (J) have separate runtime bindings";
+            int walkBranch = router.IndexOf("if (game.ShowingSweep)", System.StringComparison.Ordinal);
+            int touchRoute = router.IndexOf("UpdateWalkPointer(game);", System.StringComparison.Ordinal);
+            True(walkBranch >= 0 && touchRoute > walkBranch,
+                 "the walk no longer reaches its fixed touch-control router");
+            True(!router.Contains("Keyboard.current") && !router.Contains("kb."),
+                 "a gameplay keyboard shortcut remains in the central input router");
+            True(!view.Contains("bool jump ="),
+                 "the walk still computes a jump action");
+            return "PASS  the live walk routes through touch controls only; keyboard and jump routes are absent";
         }
 
         private static string CheckKeyBandLandsOnItsBand()
@@ -158,10 +159,14 @@ namespace HRZeroDay.Tests
             int promptCols = SweepScript.PageW / (MonitorScreen.GlyphW + MonitorScreen.LetterGap);
             True(SweepScript.HintLine().Length <= promptCols,
                  "the hint line is " + SweepScript.HintLine().Length + " cols, the strip holds " + promptCols);
-            True(SweepScript.HintLine().IndexOf("[J]JUMP", System.StringComparison.Ordinal) >= 0 &&
-                 SweepScript.HintLine().IndexOf("[UP] ACT", System.StringComparison.Ordinal) >= 0 &&
+            True(SweepScript.HintLine().IndexOf("STICK MOVE", System.StringComparison.Ordinal) >= 0 &&
+                 SweepScript.HintLine().IndexOf("TAP TO ACT", System.StringComparison.Ordinal) >= 0 &&
+                 SweepScript.HintLine().IndexOf("CHECK BOARD", System.StringComparison.Ordinal) >= 0 &&
                  SweepScript.HintLine().Length <= 46,
-                 "the legend must fit and keep jump (J) distinct from action (UP/SPACE): " + SweepScript.HintLine());
+                 "the legend must fit and name the visible touch controls: " + SweepScript.HintLine());
+            True(SweepScript.HintLine().IndexOf("[J]", System.StringComparison.Ordinal) < 0 &&
+                 SweepScript.HintLine().IndexOf("[UP]", System.StringComparison.Ordinal) < 0,
+                 "the live walk legend still advertises keyboard/jump controls: " + SweepScript.HintLine());
             True(!string.IsNullOrEmpty(SweepScript.HintLine()), "the walk has no hint line");
             var pages = SweepScript.Build(new List<SweepTrace>
             {

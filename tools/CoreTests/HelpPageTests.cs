@@ -783,20 +783,20 @@ namespace HRZeroDay.Tests
         {
             var pages = HelpCopy.Pages();
             if (pages.Count != 3) return "FAIL  help_page_count  expected three pages, got " + pages.Count;
-            var key = string.Join(" ", pages[2].ToArray());
-            string[] labels = { "SYNTHETIC MEDIA", "DOCS", "IMPERSONATION", "COERCION", "SOCIAL", "INSUFFICIENT" };
+            string page = string.Join(" ", pages[2].ToArray());
+            if (!page.Contains("TAP REASON") || !page.Contains("THEN REJECT OR") || !page.Contains("CONTAIN"))
+                return "FAIL  reason_choice_not_visible  page 3 does not explain tapping a reason before Reject or Contain";
             if (Enum.GetValues(typeof(HRZeroDay.Core.Data.EvidenceCategory)).Length != 6)
                 return "FAIL  reason_category_count  the existing six categories changed";
-            for (int i = 0; i < labels.Length; i++)
+            for (int i = 0; i < 6; i++)
             {
-                string numbered = (i + 1).ToString() + " " + labels[i];
-                if (!key.Contains(numbered))
-                    return "FAIL  reason_choice_not_visible  help page 3 omits '" + numbered + "'";
                 var category = (HRZeroDay.Core.Data.EvidenceCategory)i;
                 if (HRZeroDay.Core.Data.EvidenceReasonCopy.Label(category) == "UNKNOWN REASON")
                     return "FAIL  reason_choice_has_no_player_label  " + category;
+                if (string.IsNullOrEmpty(HudRules.ReasonLabel(i)))
+                    return "FAIL  reason_chip_has_no_touch_label  " + category;
             }
-            return "PASS  help page 3 visibly explains all six existing numbered reasons without adding categories";
+            return "PASS  help page 3 explains the touch-first reason flow and all six existing reason chips remain named";
         }
 
 }

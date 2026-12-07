@@ -43,7 +43,9 @@ namespace HRZeroDay.Tests
             r.Add(TheLiveFloorSelectsItsSideViewBackground());
             r.Add(TheRuntimeSideViewFloorsAreSpriteAssets());
             r.Add(TheCameraIsTheThingThatMoves());
-            r.Add(TheLegendNamesKeysThatExist());
+            r.Add(TheWalkHasNoKeyboardOnlyLiveControls());
+            r.Add(FixedTouchControlsAreVisibleAndDistinct());
+            r.Add(PointerInputRemainsLiveWithAKeyboardDevice());
             r.Add(BackwardStepsCueOnlyWhenTheWalkerMoves());
             r.Add(SomebodyIsStandingOnTheFloor());
             r.Add(TheWalkDoesNotSpamPeopleCountOnRepaint());
@@ -1454,31 +1456,96 @@ namespace HRZeroDay.Tests
             return "PASS  backward walking cues one footstep only when Walk.StepWalker(-1) moves the walker";
         }
 
-        private static string TheLegendNamesKeysThatExist()
+        private static string FixedTouchControlsAreVisibleAndDistinct()
         {
-            string legend = SweepScript.HintLine();
-            True(legend.Length > 0, "the walk prints no key legend at all");
-            // Every bracketed token must have a live owner: movement/actions in GameInputRouter, J jump in
-            // SweepView.Update, and TAB's board read in GameInputRouter. A legend is a promise, not decoration.
-            var allowed = new List<string> { "A", "D", "LEFT", "RIGHT", "W", "UP", "S", "DOWN", "SPACE", "ENTER", "J", "X", "ESC", "TAB" };
-            int at = 0;
-            int keys = 0;
-            while ((at = legend.IndexOf('[', at)) >= 0)
-            {
-                int close = legend.IndexOf(']', at);
-                True(close > at, "the legend has an unclosed bracket: " + legend);
-                string key = legend.Substring(at + 1, close - at - 1);
-                True(allowed.Contains(key), "the legend prints [" + key + "], which the walk's router does not answer");
-                keys++;
-                at = close + 1;
-            }
-            True(keys >= 3, "the legend names only " + keys + " key(s): " + legend);
-            True(legend.Contains("[X]") || legend.Contains("[ESC]"),
-                 "the legend names no way to leave the walk, so a player is trapped in it: " + legend);
-            True(legend.Length <= 46, "the legend is " + legend.Length + " cells and its strip row holds 46");
-            // and the words that used to lie are gone
-            True(!legend.Contains("SHIFT"), "the legend still promises SHIFT, which does nothing: " + legend);
-            return "PASS  the legend '" + legend + "' names " + keys + " keys, every one answered, including the exit";
+            var exit = WalkTouchLayout.ClockOutButton;
+            var act = WalkTouchLayout.ContextActionButton;
+            var board = WalkTouchLayout.CheckButton;
+            var stick = WalkTouchLayout.StickBounds;
+            True(SweepScript.StripH == 48 && SweepScript.StripTop == 222,
+                 "touch status band is " + SweepScript.StripH + " px at " + SweepScript.StripTop + "; expected 48 px at row 222");
+            True(exit.X < act.X && exit.X + exit.Width < act.X + act.Width,
+                 "CLOCK OUT is not immediately left of INTERACT");
+            True(WalkTouchLayout.ControlAt(WalkTouchLayout.ClockOutCenterX, WalkTouchLayout.ClockOutCenterY) == WalkTouchLayout.ClockOut &&
+                 WalkTouchLayout.ControlAt(WalkTouchLayout.InteractCenterX, WalkTouchLayout.InteractCenterY) == WalkTouchLayout.ContextAction &&
+                 WalkTouchLayout.ControlAt(WalkTouchLayout.CheckCenterX, WalkTouchLayout.CheckCenterY) == WalkTouchLayout.CheckBoard &&
+                 WalkTouchLayout.ControlAt(WalkTouchLayout.StickCenterX, WalkTouchLayout.StickCenterY) == WalkTouchLayout.Stick,
+                 "visible fixed controls do not route to their own hit regions");
+            True(WalkTouchLayout.ControlAt(100, 120) == WalkTouchLayout.LegacyLeftStep &&
+                 WalkTouchLayout.ControlAt(400, 120) == WalkTouchLayout.LegacyRightStep &&
+                 WalkTouchLayout.ControlAt(240, 120) == WalkTouchLayout.LegacyCenterAction,
+                 "the previous room-tap shortcuts are not preserved");
+            True(exit.Width == 48 && exit.Height == 48 && act.Width == 48 && act.Height == 48 &&
+                 board.Width == 48 && board.Height == 48,
+                 "the action targets no longer retain a padded 48 page-pixel touch region");
+            True(WalkTouchLayout.ClockOutRadius * 2f == 40f && WalkTouchLayout.InteractRadius * 2f == 44f &&
+                 WalkTouchLayout.CheckRadius * 2f == 36f && WalkTouchLayout.StickRadius * 2f == 44f,
+                 "the compact RPG-style visible medallions have drifted from their art-safe dimensions");
+            True(board.Y + board.Height < act.Y && act.Y + act.Height < WalkTouchLayout.StripTop,
+                 "right-side controls are not vertically separated from one another and the status band");
+            True(stick.Contains(WalkTouchLayout.StickCenterX, WalkTouchLayout.StickCenterY) &&
+                 !stick.Contains(exit.X + 1, exit.Y + 1),
+                 "joystick bounds overlap the action row or miss the center");
+            True(WalkTouchLayout.HorizontalAxis(WalkTouchLayout.StickCenterX) == 0f &&
+                 WalkTouchLayout.HorizontalAxis(WalkTouchLayout.StickCenterX - WalkTouchLayout.StickTravel) == -1f &&
+                 WalkTouchLayout.HorizontalAxis(WalkTouchLayout.StickCenterX + WalkTouchLayout.StickTravel) == 1f &&
+                 WalkTouchLayout.HorizontalAxis(WalkTouchLayout.StickCenterX + 100f) == 1f,
+                 "joystick axis does not center, clamp, or span both directions");
+            string router = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs"));
+            True(router.Contains("game.SweepReadBoard();"), "the CHECK HUD control has no existing board-read action route");
+            return "PASS  circular CLOCK OUT / INTERACT pair, CHECK HUD control, and distinct centered one-axis stick";
+        }
+
+        private static string PointerInputRemainsLiveWithAKeyboardDevice()
+        {
+            string router = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs"));
+            True(router.Contains("if (game.ShowingSweep)"),
+                 "walk input is still gated on Keyboard.current being non-null");
+            True(!router.Contains("if (game.ShowingSweep && kb != null)"),
+                 "idle keyboard device can still short-circuit walk pointer routing");
+            int walk = router.IndexOf("if (game.ShowingSweep)", StringComparison.Ordinal);
+            int pointer = walk < 0 ? -1 : router.IndexOf("UpdateWalkPointer(game);", walk, StringComparison.Ordinal);
+            int deskPointer = pointer < 0 ? -1 : router.IndexOf("THE POINTER IS READ BEFORE STATE FALL-THROUGH", pointer, StringComparison.Ordinal);
+            True(walk >= 0 && pointer > walk && deskPointer > pointer,
+                 "walk-owned pointer processing no longer runs before the desk's pointer route");
+            True(router.Contains("wasReleasedThisFrame") && router.Contains("OnApplicationFocus(bool hasFocus)") &&
+                 router.Contains("OnApplicationPause(bool paused)") &&
+                 router.Contains("WalkTouchLayout.HorizontalAxis(p.X)"),
+                 "walk pointer capture lacks release, focus-loss, or horizontal-stick handling");
+            True(router.Contains("EnhancedTouch.Touch.activeTouches") &&
+                 router.Contains("EnhancedTouch.EnhancedTouchSupport.Enable()") &&
+                 router.Contains("EnhancedTouch.EnhancedTouchSupport.Disable()") &&
+                 router.Contains("UnityEngine.InputSystem.TouchPhase.Canceled") &&
+                 router.Contains("_walkTouchA") && router.Contains("_walkTouchB") &&
+                 router.Contains("_walkTouchA.Control == control") &&
+                 router.Contains("_walkTouchB.Control == control") &&
+                 router.Contains("!game.ShowingSweep && (_walkPointerControl"),
+                 "walk touch routing lacks buffered two-finger capture, cancellation, or page-transition cleanup");
+            return "PASS  walk pointer works with a keyboard present and keeps two independent touch captures";
+        }
+
+        private static string TheWalkHasNoKeyboardOnlyLiveControls()
+        {
+            string router = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs"));
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/SweepView.cs"));
+            int walk = router.IndexOf("if (game.ShowingSweep)", StringComparison.Ordinal);
+            int pointer = walk < 0 ? -1 : router.IndexOf("UpdateWalkPointer(game);", walk, StringComparison.Ordinal);
+            int desk = pointer < 0 ? -1 : router.IndexOf("THE POINTER IS READ BEFORE STATE FALL-THROUGH", pointer, StringComparison.Ordinal);
+            True(walk >= 0 && pointer > walk && desk > pointer, "walk touch routing no longer owns input before the desk route");
+            True(!view.Contains("A/D MOVE") && !view.Contains("J JUMP") && !view.Contains("UP/SPACE ACT") &&
+                 !view.Contains("TAB BOARD") && !view.Contains("jKey"),
+                 "walk view still paints or routes a keyboard-only live control / jump");
+            True(router.Contains("game.SweepClockOut();") && router.Contains("game.SweepAct();") &&
+                 router.Contains("game.SweepReadBoard();"),
+                 "a mobile walk control is missing its existing action route");
+            True(router.Contains("PointerRules.IsTap(true, heldFor)") &&
+                 router.Contains("PointerRules.StayedOnTarget(true, true, dx, dy)"),
+                 "walk touch buttons do not use the project's existing tap-duration and press-slop rules");
+            return "PASS  the live walk has no keyboard-only guidance or jump and touch owns its existing action routes and timing";
         }
 
         /// <summary>The width and height of a PNG, read from its IHDR -- no image library in the rules' own suite.</summary>

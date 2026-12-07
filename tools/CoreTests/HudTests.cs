@@ -36,6 +36,8 @@ namespace HRZeroDay.Tests
             yield return Check("the walk and the menu own their own screens", OverlaysSuppressTheDesk);
             yield return Check("every model field that changes the screen is in the repaint signature",
                                EveryModelFieldThatChangesTheScreenRepaints);
+            yield return Check("six decision reasons have named touch targets and preserve the number-key action",
+                               ReasonChoicesHaveTouchParity);
         }
 
         private static string Check(string name, Func<string> body)
@@ -375,6 +377,12 @@ namespace HRZeroDay.Tests
                 case HudId.ClipboardLower: return "SPACE (HOLD)";
                 case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4: case HudId.Flag5:
                     return "1-5";
+                case HudId.Reason1: return "1";
+                case HudId.Reason2: return "2";
+                case HudId.Reason3: return "3";
+                case HudId.Reason4: return "4";
+                case HudId.Reason5: return "5";
+                case HudId.Reason6: return "6";
                 case HudId.Approve: return "A";
                 case HudId.Reject: return "S";
                 // v130.16: CONTAIN is on the keyboard too. C for contain, next to A and S, because a verdict a
@@ -420,6 +428,12 @@ namespace HRZeroDay.Tests
                         case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4: case HudId.Flag5:
                             True(m.LetterOpen, o.Id + " is drawn outside the letter -- nothing it could do");
                             break;
+                        case HudId.Reason1: case HudId.Reason2: case HudId.Reason3:
+                        case HudId.Reason4: case HudId.Reason5: case HudId.Reason6:
+                            True(!m.IncidentOpen && !m.LetterOpen && !m.HelpVisible && !m.ClipboardOpen &&
+                                 !m.InboxOpen && !m.AlertsOpen && !m.ShowingWalk,
+                                 o.Id + " is drawn on a page/state that owns its own numbered actions");
+                            break;
                         case HudId.Incident:
                             True(m.IncidentOpen, o.Id + " is drawn with no night happening");
                             break;
@@ -451,6 +465,43 @@ namespace HRZeroDay.Tests
                 }
             }
             return "PASS  every drawn object's action exists in that state, and none is drawn where it could not act";
+        }
+
+        private static string ReasonChoicesHaveTouchParity()
+        {
+            var model = new HudModel { SelectedReason = 2 };
+            var objects = HudRules.Objects(model);
+            var found = new List<HudObject>();
+            foreach (var o in objects)
+            {
+                if (HudRules.ReasonIndex(o.Id) < 0) continue;
+                found.Add(o);
+                int index = HudRules.ReasonIndex(o.Id);
+                True(HudRules.HasAction(o.Id), o.Id + " has no action");
+                True(HudRules.Available(o.Id, model), o.Id + " is unavailable on a live desk");
+                True(ActionFor(o.Id) == (index + 1).ToString(), o.Id + " no longer shares NumberKey's action");
+                True(o.W >= HudRules.TapMin && o.H >= HudRules.TapMin,
+                     o.Id + " is below the touch target floor: " + o.W + "x" + o.H);
+                True(o.X + o.W <= HudRules.MiddleX0,
+                     o.Id + " intrudes into the reserved applicant band");
+                True(o.Label == HudRules.ReasonLabel(index), o.Id + " label and reason index disagree");
+                True(o.Label.Length <= 10, o.Id + " label is wider than its compact rail target");
+                True((index == 2) == (o.State == HudState.Armed),
+                     o.Id + " does not show the persisted selected reason");
+            }
+            True(found.Count == 6, "desk exposes " + found.Count + " reason choices, not six");
+
+            var stamped = HudRules.Objects(new HudModel { StampedToday = true });
+            foreach (var o in stamped)
+                if (HudRules.ReasonIndex(o.Id) >= 0)
+                    True(o.State == HudState.Disabled, o.Id + " remains live after the verdict is stamped");
+
+            var letter = HudRules.Objects(new HudModel { LetterOpen = true });
+            foreach (var o in letter)
+                True(HudRules.ReasonIndex(o.Id) < 0,
+                     "reason selector steals a numbered key/touch choice from the open letter");
+
+            return "PASS  six 56x20 reason targets stay left of the play band, mark selection, and map to the same 1..6 actions";
         }
 
         private static string BoardIsAShape()
@@ -497,7 +548,9 @@ namespace HRZeroDay.Tests
                     // and the player cannot answer a night he cannot read (v130.23, BUG-102). Every other
                     // object is still capped at a plaque's worth of characters.
                     int cap = (o.Id == HudId.Answer1 || o.Id == HudId.Answer2 || o.Id == HudId.Answer3) ? 24
-                            : (o.Id == HudId.Hint ? 44 : 10);   // the night's key line names both keys
+                            : (o.Id == HudId.Hint ? 44 : (o.Id == HudId.ClipboardLower ? 13 : 10));
+                    // HOLD TO LOWER is a touch gesture instruction, not a keyboard legend; the hold itself is
+                    // the existing clipboard action and remains a deliberate exception to short plate labels.
                     True(o.Label == null || o.Label.Length <= cap,
                          o.Id + " carries a sentence instead of a label: " + o.Label);
                 }

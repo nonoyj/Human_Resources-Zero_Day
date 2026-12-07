@@ -1534,14 +1534,12 @@ namespace HRZeroDay.Game.Interaction
                 // is a PREVIEW of the selection, so it gets the selection's colour and none of its weight.
                 if (hovered && !armed) HoverEdge(buf, pill);
                 CentreIn(buf, rows[i].Label, pill, ink);
+                if (Screen == MenuScreen.Settings && i < 2) DrawVolumeAdjusters(buf, pill, ink);
                 // THE SELECTION GLOWS (v120): the selected row's own label steps UP its ink ramp and is
                 // dithered at the glyph edges, so the words read as lit from inside the bar rather than cut
                 // out of it. The bar steps DOWN at the same time (void), which is what gives the glow somewhere
                 // to go -- two light things next to each other is not contrast.
                 if (rows[i].Selected && !armed) GlowLabel(buf, rows[i].Label, pill);
-                // the keyboard hint, on the selected row, while the player is using the keyboard
-                if (rows[i].Selected && _keyboardHint > 0.05f)
-                    Centre(buf, "[UP/DOWN] MOVE   [ENTER] CHOOSE", MenuLayout.FooterTop, "amber_3", 1);
             }
 
             if (_lampFlare > 0f) LampFlare(buf);
@@ -2016,6 +2014,14 @@ namespace HRZeroDay.Game.Interaction
             DrawScaled(buf, text, left, top, ink, 1, MenuLayout.LetterGap, 0);
         }
 
+        /// <summary>Paints the two visibly tappable volume-step zones at the ends of each settings slider.</summary>
+        private void DrawVolumeAdjusters(Color32[] buf, MenuLayout.Pill pill, string ink)
+        {
+            int top = pill.Y + (pill.H - MenuLayout.GlyphH) / 2;
+            DrawScaled(buf, "-", pill.X + 5, top, ink, 1, MenuLayout.LetterGap, 0);
+            DrawScaled(buf, "+", pill.X + pill.W - 10, top, ink, 1, MenuLayout.LetterGap, 0);
+        }
+
         /// <summary>
         /// One string, one scale, one pen step. `gap` and `bleed` are the tracking controls: the title uses
         /// (1, 1) so it is tighter and heavier than every other line (v118's type change), the rows use the
@@ -2133,11 +2139,11 @@ namespace HRZeroDay.Game.Interaction
         private string Footer_()
         {
             if (_screen == MenuScreen.Manual)
-                return "PAGE " + (_manualPage + 1).ToString() + "/" + ManualRules.PageCount.ToString() + "  PREV / NEXT";
-            if (_screen == MenuScreen.Settings) return "[LEFT/RIGHT] CHANGE   [ESC] BACK";
+                return "PAGE " + (_manualPage + 1).ToString() + "/" + ManualRules.PageCount.ToString() + "  TAP PREV / NEXT TWICE";
+            if (_screen == MenuScreen.Settings) return "TAP -/+ ONCE; OTHER ROWS TWICE";
             if (_screen == MenuScreen.Consent)
-                return MenuRules.ConsentState(_consentGranted, _consentDecided);
-            return _muted ? "[SPACE] CHOOSE   SOUND OFF" : "[SPACE] CHOOSE   [S] SOUND";
+                return "TAP SHARE DATA TWICE / " + MenuRules.ConsentState(_consentGranted, _consentDecided);
+            return _muted ? "TAP ROW TWICE / SOUND OFF" : "TAP ROW TWICE / SOUND ON";
         }
 
         private List<MenuRow> BuildRows()

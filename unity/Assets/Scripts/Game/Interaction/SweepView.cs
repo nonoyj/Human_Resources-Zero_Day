@@ -4,12 +4,12 @@
 // WHAT THIS IS
 //   After a day where a synthetic got through, the player walks the office once. This view owns that
 //   walk: one 480x270 page per floor (desk -> corridor -> lift), the traces rendered with the SAME 5x7
-//   atlas the paperwork uses, and a neon key strip along the bottom -- the one piece of non-diegetic UI
+//   atlas the paperwork uses, and a tactile instrument-control cluster along the bottom -- the one piece of non-diegetic UI
 //   in the game, and the reason the walk reads as "not the interview".
 //
 // WHAT THIS IS NOT
-//   Not a timer or fail state. The walk has discrete movement, gravity and an optional J jump; SPACE/ENTER/UP
-//   are action controls only. The rule (which traces exist) lives in Core/Rules/Sweep.cs and the page layout in
+//   Not a timer or fail state. The touch-first walk is horizontal with no jump action. The rule (which traces exist)
+//   lives in Core/Rules/Sweep.cs and the page layout in
 //   Core/Rules/SweepScript.cs; both are tested headlessly. This file only draws and listens.
 //
 // WHY THE TEXT GETS ITS OWN BAND
@@ -181,6 +181,7 @@ namespace HRZeroDay.Game.Interaction
 
         public void Close()
         {
+            _touchWalkAxis = 0f;
             if (_root != null) _root.SetActive(false);
         }
 
@@ -240,20 +241,17 @@ namespace HRZeroDay.Game.Interaction
                 _interactionT += Time.unscaledDeltaTime;
                 if (_interactionT >= 0.28f) _interactionT = -1f;
             }
-            // ---- THE WALK MOVES BY ITSELF NOW (v130.73). Terraria movement means gravity and a jump, and gravity
-            // is the one thing in this game that happens without a keypress -- so the view owns the clock and the
-            // RULES own the integration. A repaint is issued only when the position actually changed, so a walker
+            // ---- THE WALK MOVES BY ITSELF NOW (v130.73). The view owns the clock and the RULES own integration.
+            // This touch-first walk has no jump action. A repaint is issued only when position actually changed, so a walker
             // standing still costs nothing and never flickers.
             if (IsOpen && _place != null)
             {
-                var kb = UnityEngine.InputSystem.Keyboard.current;
-                bool left = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed);
-                bool right = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
-                // SPACE/ENTER/UP belong to ACTION in GameInputRouter. Jump is deliberately J-only: one press
-                // cannot trigger both a desk/person interaction and the physics impulse.
-                bool jump = kb != null && kb.jKey.wasPressedThisFrame;
+                bool left = _touchWalkAxis < -0.18f;
+                bool right = _touchWalkAxis > 0.18f;
+                // Mobile walk controls have no jump action. Movement remains horizontal and follows the existing
+                // WalkState integration; the CLOCK OUT / INTERACT / CHECK buttons are routed by GameInputRouter.
                 float dt = Time.unscaledDeltaTime;
-                bool moved = _place.Tick(dt, left, right, jump);
+                bool moved = _place.Tick(dt, left, right, false);
                 bool machineMoved = _place.TickRoaming(dt);
                 if (moved || machineMoved) RepaintHere();
                 _walkerMoving = AdvanceWalkerMotion(_place, ref _lastX);
@@ -459,6 +457,17 @@ namespace HRZeroDay.Game.Interaction
 
         private float _walkT;
         private bool _walkerMoving;
+        // Set by GameInputRouter while the fixed touch stick is held. Converted to the existing walk booleans;
+        // WalkState speed, acceleration/gravity and all reach rules remain unchanged.
+        private float _touchWalkAxis;
+
+        public void SetTouchWalkAxis(float axis)
+        {
+            float next = axis < -1f ? -1f : (axis > 1f ? 1f : axis);
+            if (Mathf.Abs(next - _touchWalkAxis) < 0.08f) return;
+            _touchWalkAxis = next;
+            if (IsOpen) RepaintHere(); // thumb follows the finger even when the walker is at a wall
+        }
 
         // A gentle 2.8-second idle breath; vertical scale is applied around a feet-anchored centre above.
         internal static float IdleBreathScale(float unscaledTime)
@@ -521,6 +530,160 @@ namespace HRZeroDay.Game.Interaction
             // The art sprite is what Repaint reads PIXELS from; it is not what gets drawn.
             Repaint(page, sprite);
             _fadeT = 0f;                 // black card in, then out: the page change reads as a change
+        }
+
+        /// <summary>
+        /// Fixed horizontal joystick affordance, composited into the room raster (not a Collider or world anchor).
+        /// It is deliberately labelled and a separate persistent visual from the rendered character.
+        /// </summary>
+        private void PaintTouchControls(Color32[] pixels, int width, int height, float axis)
+        {
+            if (pixels == null || width <= 0 || height <= 0) return;
+            int cx = Mathf.RoundToInt(WalkTouchLayout.StickCenterX);
+            int cy = Mathf.RoundToInt(WalkTouchLayout.StickCenterY);
+            int radius = Mathf.RoundToInt(WalkTouchLayout.StickRadius);
+            DrawCircle(pixels, width, height, cx, cy, radius, 0, WithAlpha(Colour("teal_1", new Color32(9, 20, 26, 255)), 226));
+            DrawCircle(pixels, width, height, cx, cy, radius, radius - 2, Colour("linehi", new Color32(63, 85, 112, 255)));
+            DrawCircle(pixels, width, height, cx, cy, radius - 3, radius - 5, Colour("steel_2", new Color32(45, 55, 54, 255)));
+            int railY = cy;
+            for (int x = cx - Mathf.RoundToInt(WalkTouchLayout.StickTravel); x <= cx + Mathf.RoundToInt(WalkTouchLayout.StickTravel); x++)
+                DrawRect(pixels, width, height, x, railY - 1, 1, 3, WithAlpha(Colour("linehi", new Color32(63, 85, 112, 255)), 220));
+            int thumbX = cx + Mathf.RoundToInt(axis * WalkTouchLayout.StickTravel);
+            DrawCircle(pixels, width, height, thumbX, cy, 8, 0, WithAlpha(Colour("cyan_1", new Color32(42, 113, 122, 255)), 240));
+            DrawCircle(pixels, width, height, thumbX, cy, 8, 6, Colour("cyan_3", new Color32(143, 231, 221, 255)));
+            DrawText(pixels, width, height, cx - 14, cy - radius - 10, "MOVE", Colour("text", new Color32(230, 241, 255, 255)));
+        }
+
+        /// <summary>Paints the fixed mobile status band (no keyboard-only coaching).</summary>
+        private void PaintControlStrip(Color32[] pixels, int width, int height, string contextualVerb)
+        {
+            if (pixels == null || _glyphs == null) return;
+            DrawRect(pixels, width, height, 0, WalkTouchLayout.StripTop, width, WalkTouchLayout.StripHeight,
+                     WithAlpha(Colour("void", new Color32(4, 5, 7, 255)), 238));
+            DrawRect(pixels, width, height, 0, WalkTouchLayout.StripTop, width, 1,
+                     Colour("linehi", new Color32(63, 85, 112, 255)));
+            string[] status = !string.IsNullOrEmpty(_said)
+                ? WrapControlStatus(_said, 36)
+                : new[] { _place != null && _place.InReach != null ? _place.InReach.Verb.ToUpperInvariant() : "NO TARGET",
+                          "MOVE WITH LEFT STICK" };
+            DrawText(pixels, width, height, 6, WalkTouchLayout.StripTop + 8, status[0],
+                     !string.IsNullOrEmpty(_said) ? Colour("warn", new Color32(255, 209, 102, 255)) : Colour("ok", new Color32(110, 231, 200, 255)));
+            DrawText(pixels, width, height, 6, WalkTouchLayout.StripTop + 27, status[1],
+                     Colour("textdim", new Color32(169, 199, 228, 255)));
+
+            PaintRoundControl(pixels, width, height, WalkTouchLayout.ClockOutCenterX,
+                WalkTouchLayout.ClockOutCenterY, WalkTouchLayout.ClockOutRadius, "CLOCK", "OUT",
+                Colour("linehi", new Color32(63, 85, 112, 255)), false);
+            PaintInteractControl(pixels, width, height, string.IsNullOrEmpty(contextualVerb));
+            PaintRoundControl(pixels, width, height, WalkTouchLayout.CheckCenterX,
+                WalkTouchLayout.CheckCenterY, WalkTouchLayout.CheckRadius, "CHECK", "BOARD",
+                Colour("cyan_2", new Color32(101, 194, 194, 255)), false);
+        }
+
+        private void PaintRoundControl(Color32[] pixels, int width, int height, float centerX, float centerY,
+                                       float radius, string line1, string line2, Color32 accent, bool disabled)
+        {
+            int cx = Mathf.RoundToInt(centerX), cy = Mathf.RoundToInt(centerY), r = Mathf.RoundToInt(radius);
+            DrawCircle(pixels, width, height, cx, cy, r, 0, WithAlpha(Colour("teal_1", new Color32(9, 20, 26, 255)), 198));
+            DrawCircle(pixels, width, height, cx, cy, r, r - 2, WithAlpha(Colour("void", new Color32(4, 5, 7, 255)), 220));
+            DrawCircle(pixels, width, height, cx, cy, r - 2, r - 4,
+                       disabled ? Colour("steel_2", new Color32(45, 55, 54, 255)) : Colour("linehi", new Color32(63, 85, 112, 255)));
+            DrawCircle(pixels, width, height, cx, cy, r - 5, r - 6,
+                       disabled ? Colour("steel_2", new Color32(45, 55, 54, 255)) : accent);
+            // Four tiny bezel studs echo the game's stamped hardware and stay inside the medallion silhouette.
+            var stud = disabled ? Colour("steel_2", new Color32(45, 55, 54, 255)) : accent;
+            DrawRect(pixels, width, height, cx - 1, cy - r + 5, 2, 2, stud);
+            DrawRect(pixels, width, height, cx - 1, cy + r - 7, 2, 2, stud);
+            Color32 ink = disabled ? Colour("steel_3", new Color32(64, 75, 76, 255)) : Colour("text", new Color32(230, 241, 255, 255));
+            int pitch = MonitorScreen.GlyphW + 1;
+            DrawText(pixels, width, height, cx - (line1.Length * pitch - 1) / 2, cy - 8, line1, ink);
+            DrawText(pixels, width, height, cx - (line2.Length * pitch - 1) / 2, cy + 2, line2, ink);
+        }
+
+        private void PaintInteractControl(Color32[] pixels, int width, int height, bool disabled)
+        {
+            int cx = Mathf.RoundToInt(WalkTouchLayout.InteractCenterX);
+            int cy = Mathf.RoundToInt(WalkTouchLayout.InteractCenterY);
+            int r = Mathf.RoundToInt(WalkTouchLayout.InteractRadius);
+            var accent = disabled ? Colour("steel_2", new Color32(45, 55, 54, 255)) : Colour("brass", new Color32(106, 84, 44, 255));
+            DrawCircle(pixels, width, height, cx, cy, r, 0, WithAlpha(Colour("teal_1", new Color32(9, 20, 26, 255)), 198));
+            DrawCircle(pixels, width, height, cx, cy, r, r - 2, WithAlpha(Colour("void", new Color32(4, 5, 7, 255)), 220));
+            DrawCircle(pixels, width, height, cx, cy, r - 2, r - 4,
+                       Colour("linehi", new Color32(63, 85, 112, 255)));
+            DrawCircle(pixels, width, height, cx, cy, r - 5, r - 6, accent);
+            // Tiny reticle icon: a familiar RPG target glyph, redrawn as crisp in-world instrument pixels.
+            Color32 icon = disabled ? Colour("steel_3", new Color32(64, 75, 76, 255)) : Colour("warn", new Color32(255, 209, 102, 255));
+            DrawCircle(pixels, width, height, cx, cy - 2, 9, 7, icon);
+            DrawRect(pixels, width, height, cx - 1, cy - 4, 3, 5, icon);
+            DrawRect(pixels, width, height, cx - 8, cy - 3, 5, 2, icon);
+            DrawRect(pixels, width, height, cx + 4, cy - 3, 5, 2, icon);
+            DrawRect(pixels, width, height, cx - 1, cy - r + 5, 2, 2, accent);
+            DrawRect(pixels, width, height, cx - 1, cy + r - 7, 2, 2, accent);
+
+            // Attached nameplate keeps the full action name readable while the medallion itself stays compact.
+            int labelX = cx - 27, labelY = cy + 14;
+            DrawRect(pixels, width, height, labelX, labelY, 54, 9, WithAlpha(Colour("teal_0", new Color32(5, 9, 13, 255)), 210));
+            DrawRect(pixels, width, height, labelX + 1, labelY, 52, 1,
+                     disabled ? Colour("steel_2", new Color32(45, 55, 54, 255)) : Colour("brass", new Color32(106, 84, 44, 255)));
+            DrawText(pixels, width, height, cx - 24, labelY + 1, "INTERACT",
+                     disabled ? Colour("steel_3", new Color32(64, 75, 76, 255)) : Colour("paper", new Color32(242, 232, 213, 255)));
+        }
+
+        private static string[] WrapControlStatus(string text, int maxChars)
+        {
+            var result = new string[2];
+            string[] words = (text ?? string.Empty).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            int line = 0;
+            for (int i = 0; i < words.Length; i++)
+            {
+                string candidate = string.IsNullOrEmpty(result[line]) ? words[i] : result[line] + " " + words[i];
+                if (candidate.Length <= maxChars) { result[line] = candidate; continue; }
+                if (line == 0) { line = 1; result[line] = words[i]; continue; }
+                result[1] = result[1].Length > maxChars - 3 ? result[1].Substring(0, maxChars - 3) + "..." : result[1] + "...";
+                return result;
+            }
+            return result;
+        }
+
+        private void DrawCircle(Color32[] pixels, int width, int height, int cx, int cy, int outer, int inner, Color32 ink)
+        {
+            int outer2 = outer * outer, inner2 = inner * inner;
+            for (int y = cy - outer; y <= cy + outer; y++)
+                for (int x = cx - outer; x <= cx + outer; x++)
+                {
+                    int dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
+                    if (d2 <= outer2 && d2 >= inner2) BlendPixel(pixels, width, height, x, y, ink);
+                }
+        }
+
+        private void DrawRect(Color32[] pixels, int width, int height, int x, int y, int w, int h, Color32 ink)
+        {
+            int x0 = Mathf.Max(0, x), y0 = Mathf.Max(0, y);
+            int x1 = Mathf.Min(width, x + w), y1 = Mathf.Min(height, y + h);
+            for (int row = y0; row < y1; row++)
+                for (int col = x0; col < x1; col++) BlendPixel(pixels, width, height, col, row, ink);
+        }
+
+        private static void BlendPixel(Color32[] pixels, int width, int height, int x, int y, Color32 ink)
+        {
+            if (x < 0 || y < 0 || x >= width || y >= height) return;
+            int i = y * width + x;
+            if (ink.a == 255) { pixels[i] = ink; return; }
+            float a = ink.a / 255f, inv = 1f - a;
+            Color32 old = pixels[i];
+            pixels[i] = new Color32((byte)(ink.r * a + old.r * inv), (byte)(ink.g * a + old.g * inv),
+                                    (byte)(ink.b * a + old.b * inv), 255);
+        }
+
+        private void DrawText(Color32[] pixels, int width, int height, int x, int y, string text, Color32 ink)
+        {
+            if (string.IsNullOrEmpty(text) || _glyphs == null) return;
+            int pitch = Mathf.Max(1, _glyphs.Pitch);
+            for (int i = 0; i < text.Length; i++)
+                for (int gy = 0; gy < _glyphs.CellH; gy++)
+                    for (int gx = 0; gx < _glyphs.CellW; gx++)
+                        if (_glyphs.InkAt(text[i], gx, gy))
+                            BlendPixel(pixels, width, height, x + i * pitch + gx, y + gy, ink);
         }
 
         /// <summary>
@@ -592,6 +755,7 @@ namespace HRZeroDay.Game.Interaction
                     Colour("textdim", new Color32(106, 124, 144, 255)),
                     Colour("warn", new Color32(255, 209, 102, 255)));
 
+            PaintTouchControls(artPixels, W, H, _touchWalkAxis);
             var buf = SweepPageComposer.Compose(artPixels, W, H, bandLines, bandColours,
                                                 null, SweepScript.StripTop, _glyphs, void_, line_);
 
@@ -618,21 +782,21 @@ namespace HRZeroDay.Game.Interaction
             }
             // ---- the strip: two rows Core publishes, painted into the page buffer ----------------------
             // Line 1: the page prompt (signal ink -- the only UI on the page).
-            // Line 2: the player's key line, quiet enough not to compete with it.
+            // Line 2: the mobile movement hint, quiet enough not to compete with the action status.
             // THE STRIP SPEAKS FOR THE PLAYER'S OWN PRESS (v130.70). Row 1 is the walk's prompt; row 2 is either
-            // the key legend or, for a couple of seconds after a press, what that press DID -- "FLOOR 3 OF 5",
+            // the touch hint or, for a couple of seconds after a press, what that press DID -- "FLOOR 3 OF 5",
             // "YOU WATCH <NAME> FOR A WHILE". Without it, talking to somebody in the corridor and pressing ACTION on
             // a wall are the same experience, which is how a control reads as broken.
-            string second = _said != null ? _said : SweepScript.HintLine();
             // the verb the ACTION key would perform from where the player is standing, or null (v130.72)
             string inReach = _place != null && _place.InReach != null ? _place.InReach.Verb : null;
-            var keyRows = SweepScript.StripRows(SweepScript.KeyLine(_index, _pages.Count, inReach), second);
+            // Fixed touch controls own the widened row; the status band names the exact verb the rules expose here.
+            var keyRows = SweepScript.StripRows(string.Empty, string.Empty);
             int stripInk = SweepPageComposer.ComposeStrip(buf, W, H, keyRows, _glyphs, void_, line_,
                                                           SweepScript.StripTop);
-            if (stripInk == 0)
-                Debug.LogError("SweepView: the key strip painted no glyphs for '" + keyRows[0].Text +
-                               "' / '" + keyRows[1].Text + "'. The walk's only UI would be a blank bar -- " +
-                               "check Resources/fonts/monitor_font_5x7 (json + png).");
+            PaintControlStrip(buf, W, H, inReach);
+            if (stripInk == 0 && _glyphs == null)
+                Debug.LogError("SweepView: touch controls could not load their glyph source; check " +
+                               "Resources/fonts/monitor_font_5x7 (json + png).");
 
             MonitorScreenRaster.FlipToTextureOrder(buf, W, H);
             _pageTex.SetPixels32(buf);
@@ -851,9 +1015,14 @@ namespace HRZeroDay.Game.Interaction
             return Sprite.Create(t, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
         }
 
+        private static Color32 WithAlpha(Color32 color, byte alpha)
+        {
+            return new Color32(color.r, color.g, color.b, alpha);
+        }
+
         private Color32 Colour(string key, Color32 fallback)
         {
-            var palette = MonitorScreenView.Palette.FromResources();
+            var palette = MonitorScreenView.PaletteReadOnly;
             Color32 value;
             return palette.TryGetValue(key, out value) ? value : fallback;
         }

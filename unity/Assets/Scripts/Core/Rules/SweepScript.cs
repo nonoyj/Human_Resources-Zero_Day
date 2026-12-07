@@ -36,20 +36,19 @@ namespace HRZeroDay.Core.Rules
     {
         // ---------------------------------------------------------------- page metrics (art px)
         // 480x270 page, 5x7 glyphs, letterGap 2, lineGap 3 -> 68 columns x 27 rows.
-        // The sweep only uses the top: a caption bar reads badly at the very bottom of a 270 px
-        // page on a phone, and the bottom 22 px are the neon key caps.
+        // The caption uses the top region. The bottom 48 page pixels are reserved for touch controls and their
+        // keyboard alternatives; the walk's room art remains the measured 480x270 canvas.
         public const int PageW = 480;
         public const int PageH = 270;
-        // The bottom strip is the ONLY UI on the walk page. It is painted from the same 5x7 atlas as the
-        // copy above it, from Core's own strings, so the keys and the letters cannot disagree.
-        //   strip  = the page's bottom StripTop .. 269. Two lines: the prompt, then the player's own line
-        //            of control hints. The neon cap art used to live here and was never readable -- it is
-        //            retired (see docs/90 BUG-055); the strip replaces it in the same 32 px.
-        //   band   = prompt line only: a caption that is present on every page, above the fold.
-        //   hints  = the player's line, once per walk, at the very bottom where their eyes return.
-        public const int StripH = 32;
-        public const int StripTop = PageH - StripH;             // 238, y DOWN from the page top
-        public const int KeyBandTop = StripTop;                 // 238 -- the prompt's band starts here
+        // The bottom strip contains the fixed touch status; circular controls live above it on the right.
+        //   strip  = the page's bottom StripTop .. 269; CLOCK OUT then INTERACT sit side-by-side above it.
+        //   band   = the walk page caption, above the fold.
+        // Legacy KeyLine/HintLine helpers remain for their rule/layout tests; the live view paints its touch row
+        // from WalkTouchLayout and the same 5x7 glyph atlas.
+        // v158 touch-first controls: reserve 48 page px for fixed CLOCK OUT and contextual-action targets.
+        public const int StripH = WalkTouchLayout.StripHeight;
+        public const int StripTop = PageH - StripH;             // 222, y DOWN from the page top
+        public const int KeyBandTop = StripTop;                 // 222 -- the legacy text helper starts here
         public const int KeyBandH = 15;                         // one 7 px line + 2*4 px padding
         public const int HintTop = KeyBandTop + KeyBandH;       // 253 -- the player's hint line
         public const int HintBottom = PageH - 10;               // 260 -- glyph bottom, 9 px of breathing room
@@ -295,28 +294,18 @@ namespace HRZeroDay.Core.Rules
         /// <summary>
         /// THE WALK'S KEY LEGEND -- AND THE CONTRACT IT MAKES WITH THE PLAYER (v130.71, BUG-246).
         ///
-        /// This line is printed on the strip, so it is a promise: every key it names must work. It named three and
-        /// **none of the three did what it said**: SPACE turned a page (which "walked" a slideshow), [S] printed
-        /// nothing, and [X] printed a page cue without closing anything. He pressed all three and reported all
-        /// three, in order, as broken: "Shift does not work, space does not work, x does not work."
-        ///
-        /// The line now names the keys the walk actually answers, in the walk's own words, and
-        /// `WalkKeyTests` drives each one through the game's own router so the printed legend cannot outlive the
-        /// code behind it.
+        /// The walk's live controls are touch-first; the lower strip should name those controls rather than
+        /// advertise keyboard bindings or the removed jump action. Keep this within the fixed strip's text width.
         /// </summary>
         public static string HintLine()
         {
-            // [TAB] BOARD and [J] JUMP both name live actions. Jump is J-only so SPACE/ENTER/UP stay an
-            // unambiguous ACTION binding and cannot launch the walker while trying to inspect the desk.
-            return "[A][D] WALK [UP] ACT [J]JUMP [TAB]BOARD [X]OUT";
+            return "STICK MOVE  TAP TO ACT  CHECK BOARD";
         }
 
         /// <summary>
-        /// The strip's text box in STRIP-LOCAL px, y DOWN from the strip's top edge. This is the one place
-        /// that decides where the walk's two UI lines sit; SweepView turns it into the CRT raster's
-        /// y-UP GlassRect and tools/comp/preview_sweep.py mirrors the same two numbers.
-        ///
-        /// Two 7 px glyph rows and one 3 px gap is 17 px inside a 32 px strip, so 7 px above and 8 below.
+        /// Legacy two-row text box in STRIP-LOCAL px, y DOWN from the strip's top edge. The live fixed-control
+        /// row now uses WalkTouchLayout; this helper remains for the pre-existing layout/raster tests.
+        /// Two 7 px glyph rows and one 3 px gap are centered within the 48 px strip.
         /// </summary>
         public static KeyBox KeyBandBox()
         {

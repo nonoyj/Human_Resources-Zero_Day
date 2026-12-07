@@ -158,6 +158,16 @@ namespace HRZeroDay.Game.Desk
                 for (int i = 0; i < 3; i++) Plot(buffer, w, h, tx + i, ty + i, ink);
                 for (int i = 0; i < 2; i++) Plot(buffer, w, h, tx - 1 - i, ty + 3 + i, ink);
             }
+            // A selected reason gets a tiny stamped check at the lower-right, so persistent selection is not
+            // communicated by color alone. It sits below the 5x7 label and does not change the hit rectangle.
+            if (HudRules.ReasonIndex(o.Id) >= 0 && o.State == HudState.Armed)
+            {
+                int tx = o.X + o.W - 7, ty = o.Y + o.H - 6;
+                Plot(buffer, w, h, tx, ty + 1, ink);
+                Plot(buffer, w, h, tx + 1, ty + 2, ink);
+                Plot(buffer, w, h, tx + 2, ty + 1, ink);
+                Plot(buffer, w, h, tx + 3, ty, ink);
+            }
             return painted;
         }
 

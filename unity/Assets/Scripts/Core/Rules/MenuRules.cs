@@ -190,12 +190,16 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>A ten-cell bar, filled to the volume. Painted with two atlas characters, not a sprite.</summary>
-        public static string Bar(float volume01)
+        public static string Bar(float volume01) { return Bar(volume01, 10); }
+
+        /// <summary>A compact proportional bar for tight control rows; the percentage remains the exact value.</summary>
+        public static string Bar(float volume01, int cells)
         {
+            if (cells < 1) return string.Empty;
             float v = volume01 < 0f ? 0f : (volume01 > 1f ? 1f : volume01);
-            int filled = (int)Math.Round(v * 10f);
+            int filled = (int)Math.Round(v * cells);
             string s = "";
-            for (int i = 0; i < 10; i++) s += i < filled ? "#" : "-";
+            for (int i = 0; i < cells; i++) s += i < filled ? "#" : "-";
             return s;
         }
     }

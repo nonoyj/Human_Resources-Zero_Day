@@ -127,7 +127,7 @@ namespace HRZeroDay.Game.Desk
             Text(pixels, w, h, glyphs,
                  string.IsNullOrEmpty(observation) ? "SELECT A FACE REGION." : Fit(observation, 24),
                  160, 211, "ink");
-            Text(pixels, w, h, glyphs, "TAP PHOTO / ARROWS", 160, 220, "ink");
+            Text(pixels, w, h, glyphs, "TAP A PHOTO REGION.", 160, 220, "ink");
 
             // The only visible buttons are the page's own lower and close controls. Paint them with the same
             // shared object painter as every other control, then swing the whole clipboard and its controls as

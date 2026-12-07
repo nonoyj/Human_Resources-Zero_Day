@@ -1,4 +1,4 @@
-# P6 clarity and touch-affordance batch — decision-receipt heading
+# P6 clarity and touch-affordance batch -- decision-receipt heading
 
 **Status:** source change and offline checks completed; Unity Editor Play, device-scale/touch, and first-time-player review remain open. This is a bounded A16/P6 clarity slice, not P6 completion. User-side `check_menu_copy` remains **UNCHECKED**.
 
@@ -12,12 +12,12 @@ The decision receipt itself already existed: `DeskBootstrap.OnCommitted` display
 
 `IncidentCard.DebriefLines` is now the shared line-layout function used by both panel sizing and the overlay painter. It wraps the heading at word boundaries using the existing `TextWrap` rule, then appends the receipt body, preserving the full visible heading as `DECISION` / `RECORDED`. The painter colors both heading rows as heading ink and keeps the receipt body in its existing text ink. Panel width/height are measured from exactly the lines the overlay paints.
 
-The measured offline receipt example now paints five complete rows (`DECISION`, `RECORDED`, `STAMP LOGGED.`, `THE NEXT FILE`, `AWAITS.`) into a 101×59 px panel; the existing maximum width/height and anchor remain unchanged. No hit target, gameplay rule, score, timer, route, applicant evidence, or verdict semantics changed.
+The measured offline receipt example now paints five complete rows (`DECISION`, `RECORDED`, `STAMP LOGGED.`, `THE NEXT FILE`, `AWAITS.`) into a 101x59 px panel; the existing maximum width/height and anchor remain unchanged. No hit target, gameplay rule, score, timer, route, applicant evidence, or verdict semantics changed.
 
 ## Research and rationale
 
 - Nielsen Norman Group's visibility-of-system-status heuristic says an interface should give timely, visible feedback so people can tell that an action registered: https://www.nngroup.com/articles/visibility-system-status/. The project already provides the receipt; the screenshot revealed that its most explicit acknowledgement phrase was clipped, so this change repairs the signal rather than inventing new feedback or a new reward.
-- Material Design 3's navigation-rail label guidance says to avoid truncation, and when necessary break longer phrases between words rather than shrink type: https://m3.material.io/components/navigation-rail/guidelines. This is not a direct prescription for a game callout; it supports the chosen low-risk treatment. The callout's narrow width and fixed 5×7 type stay as-is, while the existing 13-column word-wrap rule is reused.
+- Material Design 3's navigation-rail label guidance says to avoid truncation, and when necessary break longer phrases between words rather than shrink type: https://m3.material.io/components/navigation-rail/guidelines. This is not a direct prescription for a game callout; it supports the chosen low-risk treatment. The callout's narrow width and fixed 5x7 type stay as-is, while the existing 13-column word-wrap rule is reused.
 
 ## Evidence and limits
 

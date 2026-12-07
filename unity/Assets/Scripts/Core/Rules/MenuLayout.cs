@@ -184,6 +184,15 @@ namespace HRZeroDay.Core.Rules
         public const int PillTop = GlassY + 70;    // v119.4: 70, not 72 -- the block sits a row higher so
                                                    // the footer has room below it instead of sitting on the
                                                    // tube's bottom lip (BUG-085)
+        // Explicit end zones on the two settings volume rows. Their painted -/+ marks are also the touch routes;
+        // keep the center label/bar area available for the existing row select/confirm behavior.
+        public const int VolumeAdjustHitWidth = 18;
+        public static int VolumeAdjustAt(int x)
+        {
+            if (x >= PillX - 2 && x < PillX + VolumeAdjustHitWidth) return -1;
+            if (x >= PillX + PillW - VolumeAdjustHitWidth && x < PillX + PillW + 2) return 1;
+            return 0;
+        }
         public static int FooterTop { get { return GlassY + GlassH - 12; } }
 
         // ---- THE KEYBOARD'S TEXT WINDOW (v119.5). Off the tube, on the desk's front face, hanging under
@@ -769,7 +778,8 @@ namespace HRZeroDay.Core.Rules
 
         public static string Volume(string what, float level)
         {
-            return what + " " + MenuRules.Bar(level).Substring(2) + " " + MenuRules.Percent(level);
+            // Five cells leave room for the painted minus/plus touch targets at both ends of the pill.
+            return what + " " + MenuRules.Bar(level, 5) + " " + MenuRules.Percent(level);
         }
 
         private static MenuRow Row(MenuAction action, string label, bool selected)

@@ -85,27 +85,21 @@ namespace HRZeroDay.Tests
         {
             var router = File.ReadAllText("unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs");
             var rules = File.ReadAllText("unity/Assets/Scripts/Core/Rules/HudRules.cs");
-            int page = router.IndexOf("if (game.ClipboardOpen)", StringComparison.Ordinal);
-            int inbox = router.IndexOf("if (game.InboxOpen && !game.HelpVisible)", StringComparison.Ordinal);
-            if (page < 0 || inbox < page)
-                return "FAIL  clipboard keyboard owner must run before the inbox and ordinary desk actions";
-            int branchEnd = router.IndexOf("// ---- THE INBOX", page, StringComparison.Ordinal);
-            string owner = branchEnd > page ? router.Substring(page, branchEnd - page) : string.Empty;
-            if (!owner.Contains("kb.escapeKey.wasPressedThisFrame") || !owner.Contains("kb.xKey.wasPressedThisFrame") ||
-                !owner.Contains("kb.vKey.wasPressedThisFrame") || !owner.Contains("game.CloseClipboard()"))
-                return "FAIL  Escape, X, or V does not close the clipboard";
-            if (!owner.Contains("kb.spaceKey.isPressed") || !owner.Contains("SetClipboardKeyboardLowered") ||
-                !owner.Contains("kb.enterKey.wasPressedThisFrame") || !owner.Contains("game.InspectSelectedClipboardRegion()") ||
-                !owner.Contains("game.SelectClipboardRegion(-1)") || !owner.Contains("game.SelectClipboardRegion(1)"))
-                return "FAIL  Space hold, arrow selection, or Enter inspection is not routed";
-            if (!router.Contains("if (kb.vKey.wasPressedThisFrame) game.ToggleClipboard();"))
-                return "FAIL  V does not open the clipboard from the desk";
-            if (rules.Contains("Make(HudId.Clipboard, PlateX") || router.Contains("if (hx >= 208 && hx < 246"))
-                return "FAIL  generic or hard-coded open button remains instead of the physical prop target";
+            var hud = File.ReadAllText("unity/Assets/Scripts/Game/Interaction/GameHudObjects.cs");
+            int update = router.IndexOf("private void Update()", StringComparison.Ordinal);
+            int night = router.IndexOf("private HudId? NightObjectAt", update, StringComparison.Ordinal);
+            if (update < 0 || night < update) return "FAIL  could not locate the active input update";
+            string body = router.Substring(update, night - update);
+            if (body.Contains("Keyboard.current") || body.Contains("kb."))
+                return "FAIL  a live keyboard-only clipboard route remains after touch-first conversion";
             if (!rules.Contains("case HudId.ClipboardClose:") || !rules.Contains("case HudId.ClipboardFace:") ||
                 !rules.Contains("case HudId.ClipboardLower:"))
-                return "FAIL  clipboard page controls are missing";
-            return "PASS  V is secondary; Space holds the swing; Enter/arrow inspect; Escape/X/V close";
+                return "FAIL  clipboard touch controls are missing";
+            if (!hud.Contains("_pressed == HudId.ClipboardLower") || !hud.Contains("m.ClipboardLowerProgress"))
+                return "FAIL  touch hold no longer animates the clipboard lower action";
+            if (rules.Contains("Make(HudId.Clipboard, PlateX") || router.Contains("if (hx >= 208 && hx < 246"))
+                return "FAIL  generic or hard-coded open button remains instead of the physical prop target";
+            return "PASS  clipboard live interaction is touch-first; existing close/photo/hold actions remain on their HUD targets";
         }
 
         private static string ClipboardControlsAreAvailableAndSeparated()
@@ -130,7 +124,7 @@ namespace HRZeroDay.Tests
             if (face == null || !face.Clickable || face.W < 36 || face.H < 36 || !face.Flat)
                 return "FAIL  the face needs four large photo-region hit areas";
             if (close == null || !close.Clickable || lower == null || !lower.Clickable ||
-                lower.W < 120 || lower.H < 24 || lower.Label != "LOWER" || close.X >= lower.X)
+                lower.W < 120 || lower.H < 24 || lower.Label != "HOLD TO LOWER" || close.X >= lower.X)
                 return "FAIL  page close/lower controls are missing, too small, or not ordered exit-first";
             if (objects.Count != 3) return "FAIL  desk decision controls remain active under the held clipboard";
             return "PASS  held clipboard has only photo, hold-lower and close actions; no desk buttons underneath";

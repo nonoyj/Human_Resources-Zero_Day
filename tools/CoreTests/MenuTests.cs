@@ -26,6 +26,7 @@ namespace HRZeroDay.Tests
             yield return CheckTheNoticeIsHonestAndPainting();
             yield return CheckTheVolumeControlsBehave();
             yield return CheckTheCursorLandsOnAnOffGridVolume();
+            yield return CheckTouchVolumeAdjustersAreVisibleAndRoutedBothWays();
             yield return CheckEveryRowCanBeReachedAndEveryVolumeCanGoBothWays();
             yield return CheckTheConsentRowIsTheDecision();
             yield return CheckTheConceptRowsExistAndFitTheGlass();
@@ -228,6 +229,40 @@ namespace HRZeroDay.Tests
             True(Math.Abs(MenuRules.StepVolume(1.0f, -1) - 0.9f) < 0.0001f, "100% down should reach 90%");
             True(MenuRules.StepVolume(0.5f, 0) == 0.5f, "a zero step moved the slider");
             return "PASS  an off-grid volume lands on the next honest step in both directions";
+        }
+
+        private static string CheckTouchVolumeAdjustersAreVisibleAndRoutedBothWays()
+        {
+            True(MenuLayout.VolumeAdjustAt(MenuLayout.PillX) == -1 &&
+                 MenuLayout.VolumeAdjustAt(MenuLayout.PillX + MenuLayout.PillW - 1) == 1 &&
+                 MenuLayout.VolumeAdjustAt(MenuLayout.PillX + MenuLayout.PillW / 2) == 0,
+                 "the settings pill's minus/plus touch zones do not map to down/up/center");
+            string label = MenuScreenText.Settings(false, 0f, 1f, 0)[1].Label;
+            int labelWidth = label.Length * (MenuLayout.GlyphW + MenuLayout.LetterGap) - MenuLayout.LetterGap;
+            True(labelWidth + 2 * MenuLayout.VolumeAdjustHitWidth <= MenuLayout.PillW,
+                 "volume label overlaps the touch adjusters: " + label + " is " + labelWidth + " px");
+            True(MenuRules.Bar(0f, 5) == "-----" && MenuRules.Bar(1f, 5) == "#####",
+                 "compact five-cell volume bar does not show its endpoints");
+            string menuView = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/MenuView.cs"));
+            string bootstrap = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs"));
+            string router = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                HelpPageTests.RepoRoot(), "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs"));
+            const string footer = "TAP -/+ ONCE; OTHER ROWS TWICE";
+            True(footer.Length <= MenuLayout.TextCols && menuView.Contains(footer),
+                 "the settings footer does not explain one-tap volume adjustment and two-tap rows within the tube");
+            True(menuView.Contains("DrawVolumeAdjusters(buf, pill, ink)") &&
+                 menuView.Contains("DrawScaled(buf, \"-\"") && menuView.Contains("DrawScaled(buf, \"+\""),
+                 "minus/plus volume adjusters are not painted in the settings rows");
+            True(bootstrap.Contains("MenuLayout.VolumeAdjustAt(x)") && bootstrap.Contains("MenuStep(volumeDelta)"),
+                 "the painted volume controls do not route through the existing signed MenuStep action");
+            int touchPoint = router.IndexOf("if (!mouseClick && ts != null && ts.primaryTouch.press.isPressed)",
+                                           StringComparison.Ordinal);
+            int menuDispatch = router.IndexOf("if (px >= 0) game.MenuPointer(px, py);", StringComparison.Ordinal);
+            True(touchPoint >= 0 && menuDispatch > touchPoint,
+                 "a touch-only menu event can still dispatch using a stale Mouse.current position");
+            return "PASS  settings volume controls route both ways and touch-only menu presses use the finger position";
         }
 
         /// <summary>

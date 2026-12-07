@@ -102,5 +102,44 @@ namespace UnityEngine.InputSystem
         public Vector2Control position = new Vector2Control();
         public Vector2Control startPosition = new Vector2Control();
     }
+
+    /// <summary>Input System touch lifecycle values used by the Enhanced Touch polling API.</summary>
+    public enum TouchPhase { None, Began, Moved, Stationary, Ended, Canceled }
+}
+
+namespace UnityEngine.InputSystem.Utilities
+{
+    /// <summary>Small read-only-array surface returned by EnhancedTouch.Touch.activeTouches.</summary>
+    public sealed class ReadOnlyArray<T>
+    {
+        private readonly T[] _items;
+        public ReadOnlyArray(T[] items) { _items = items ?? Array.Empty<T>(); }
+        public int Count { get { return _items == null ? 0 : _items.Length; } }
+        public T this[int index] { get { return _items[index]; } }
+    }
+}
+
+namespace UnityEngine.InputSystem.EnhancedTouch
+{
+    using UnityEngine.InputSystem.Utilities;
+
+    /// <summary>Minimal touch record required by the game's two-finger walk capture.</summary>
+    public struct Touch
+    {
+        public int touchId;
+        public UnityEngine.InputSystem.TouchPhase phase;
+        public UnityEngine.Vector2 screenPosition;
+
+        // The test stub allows fixtures to supply per-frame records; the Unity package exposes this read-only.
+        public static ReadOnlyArray<Touch> activeTouches { get; set; }
+    }
+
+    /// <summary>Mirrors Unity's explicit enable/disable lifetime for Enhanced Touch polling.</summary>
+    public static class EnhancedTouchSupport
+    {
+        public static bool enabled { get; private set; }
+        public static void Enable() { enabled = true; }
+        public static void Disable() { enabled = false; }
+    }
 }
 #endif

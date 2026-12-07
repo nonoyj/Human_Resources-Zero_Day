@@ -56,46 +56,25 @@ namespace HRZeroDay.Tests
             True(update > 0, "GameInputRouter.Update is gone -- this gate has lost its subject");
             int end = src.IndexOf("private HudId? NightObjectAt", update, StringComparison.Ordinal);
             True(end > update, "could not find the end of Update()");
-            string body = src.Substring(update, end - update);
+            string body = StripComments(src.Substring(update, end - update));
 
-            // ---- THE GATE MUST READ CODE, NOT PROSE (v130.48). The first cut of this test searched the raw
-            // text and matched the COMMENT that documents BUG-175 -- `if (game.HelpVisible) { ... return; }` on
-            // one line -- so it reported the bug at the line where the bug is DESCRIBED and failed a file that
-            // had just been fixed. A gate a comment can trip is a gate that will be deleted by the next round.
-            // Comment lines and block-comment lines are stripped here, and blanked lines are kept as blanks so
-            // the line numbers in a failure message still point at the real file.
-            body = StripComments(body);
-
-            // "the pointer is read" = the line that samples the mouse button
             int pointer = body.IndexOf("mouse.leftButton.wasPressedThisFrame", StringComparison.Ordinal);
-            True(pointer > 0, "Update() no longer samples the mouse button at all");
+            True(pointer > 0, "Update() no longer samples the mouse button");
+            True(body.Contains("Touchscreen.current") && body.Contains("primaryTouch.press.wasPressedThisFrame"),
+                 "Update() no longer samples a touch press");
+            True(!body.Contains("Keyboard.current") && !body.Contains("kb."),
+                 "a gameplay keyboard route remains in the central input update");
+            True(body.Contains("DispatchPointer(point)"),
+                 "a same-target touch/mouse release no longer reaches the shared pointer dispatcher");
 
-            // "the keys are swallowed by the page" = the guard that returns while a page is up
-            int pageGuard = body.IndexOf("if (game.HelpVisible)", StringComparison.Ordinal);
-            True(pageGuard > 0, "the help page's own key guard is gone -- did the page stop swallowing keys?");
-
-            True(pointer < pageGuard,
-                 "BUG-175 IS BACK: the pointer is read AFTER the page's key guard, so while a page is open the " +
-                 "guard returns first and the page's CLOSE / PREV / NEXT pads never see a press. The pointer " +
-                 "must be resolved ABOVE the keyboard block (line " + LineOf(body, pageGuard) + " vs " +
-                 LineOf(body, pointer) + ").");
-
-            // ---- AND THE LETTER'S OWN GUARD MUST SWALLOW KEYS, JUST NOT THE POINTER.
-            //
-            // An earlier cut of this test also demanded `if (game.LetterOpen)` sit above the pointer, reasoning
-            // that the page's open key must not be eaten by the page's own guard. That reasoning is wrong about
-            // this file and worth writing down: the guards do not decide WHETHER a key is handled, they decide
-            // what it MEANS while the page is up -- and the letter's branch already gives L/X/ESC the page's own
-            // meaning ("close it"). Putting the guard above the pointer therefore costs the page nothing.
-            // What must be true is the weaker, real invariant: both guards exist, and both come after the pointer.
-            int letterGuard = body.IndexOf("if (game.LetterOpen)", StringComparison.Ordinal);
-            True(letterGuard > 0,
-                 "the letter's key guard is gone -- with a page up, A would stamp the applicant behind it (BUG-130)");
-            True(letterGuard > pointer,
-                 "the letter's key guard sits above the pointer (line " + LineOf(body, letterGuard) + " vs " +
-                 LineOf(body, pointer) + ") -- the page would never see a press");
-            return "PASS  the pointer is resolved before the page's key guard (BUG-175), and the page still " +
-                   "swallows every desk key behind it";
+            int dispatch = src.IndexOf("private void DispatchPointer", end, StringComparison.Ordinal);
+            int hover = dispatch < 0 ? -1 : src.IndexOf("private void UpdateHoverOnly", dispatch, StringComparison.Ordinal);
+            True(dispatch > end && hover > dispatch, "could not find DispatchPointer() boundaries");
+            string pointerBody = StripComments(src.Substring(dispatch, hover - dispatch));
+            True(pointerBody.Contains("bootstrap.HelpVisible || bootstrap.LetterOpen") &&
+                 pointerBody.Contains("bootstrap.HudObjects.Click(hx, hy)"),
+                 "a modal page no longer owns and swallows pointer misses while its own controls remain tappable");
+            return "PASS  touch/mouse routes resolve before state fall-through; modal pages own pointer input and no keyboard path remains";
         }
 
         /// <summary>

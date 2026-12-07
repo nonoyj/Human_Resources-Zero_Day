@@ -150,12 +150,12 @@ namespace HRZeroDay.Game.Desk
         }
 
         /// <summary>
-        /// The manual's own line. It says what the key COSTS before the player presses it: a hidden time cost
-        /// is a trick, and this game teaches its player rather than tricking them.
+        /// The manual control's own line. It says what the action COSTS before the player opens it: a hidden
+        /// time cost is a trick, and this game teaches its player rather than tricking them.
         /// </summary>
         public static string HintLine(bool hintOpen)
         {
-            return hintOpen ? "TAB: CLOSE THE PAGE" : "TAB: FIELD MANUAL -" + HintCostSeconds.ToString() + "S";
+            return hintOpen ? "CLOSE FIELD MANUAL" : "FIELD MANUAL -" + HintCostSeconds.ToString() + "S";
         }
 
         /// <summary>
@@ -179,9 +179,8 @@ namespace HRZeroDay.Game.Desk
             lines.Add("");
             foreach (var l in Wrap(receipt, Columns)) lines.Add(l);
             lines.Add("");
-            // ONE line, and it names every way out -- including the one key that no longer works, because a
-            // spent key that still looks live is a trap (v130.24, BUG-103).
-            lines.Add("PRESS SPACE, ENTER OR A CLICK TO GO ON. TAB IS SPENT.");
+            // The receipt's Continue object is the visible touch action; the manual has already been spent.
+            lines.Add("TAP CONTINUE TO GO ON. MANUAL IS SPENT.");
             return lines;
         }
 
@@ -199,7 +198,7 @@ namespace HRZeroDay.Game.Desk
         /// only thing that looked like a button (the ALARM plaque) is deliberately not one. A screen whose
         /// controls have to be guessed at is a screen that has none.
         /// </summary>
-        public const string AnswerPrompt = "PRESS 1, 2 OR 3 - OR TAP A ROW.";
+        public const string AnswerPrompt = "TAP ONE ANSWER ROW.";
 
 
 

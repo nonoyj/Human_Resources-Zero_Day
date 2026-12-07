@@ -104,7 +104,7 @@ namespace HRZeroDay.Game.Interaction
         private string _clipboardObservation = string.Empty;
         private bool _clipboardKeyboardLowered;
         private int _clipboardPhotoRegion;
-        public bool ClipboardKeyboardLowered { get { return _clipboardKeyboardLowered; } }
+        public bool ClipboardLowered { get { return _clipboardKeyboardLowered; } }
         public int ClipboardPhotoRegion { get { return _clipboardPhotoRegion; } }
         public int ClipboardToggleCount { get; private set; }
         public bool ClipboardOpen { get { return _clipboardOpen; } }
@@ -343,7 +343,7 @@ namespace HRZeroDay.Game.Interaction
         }
 
         /// <summary>Hold state for the keyboard equivalent of the visible lower/release control.</summary>
-        public void SetClipboardKeyboardLowered(bool lowered) { _clipboardKeyboardLowered = _clipboardOpen && lowered; }
+        public void SetClipboardLowered(bool lowered) { _clipboardKeyboardLowered = _clipboardOpen && lowered; }
 
         /// <summary>A free, descriptive art observation only; it never opens evidence or changes a score/budget.</summary>
         public void SelectClipboardRegion(int delta)
@@ -1524,6 +1524,16 @@ namespace HRZeroDay.Game.Interaction
             Menu.SetPointer(x, y, Menu.Count);
             if (Menu.HoverRow >= 0)
             {
+                if (Menu.Screen == MenuScreen.Settings && Menu.HoverRow < 2)
+                {
+                    int volumeDelta = MenuLayout.VolumeAdjustAt(x);
+                    if (volumeDelta != 0)
+                    {
+                        Menu.CancelArm();
+                        MenuStep(volumeDelta);
+                        return true;
+                    }
+                }
                 if (!touch) return MenuChoose();
                 if (Menu.ArmOrConfirm(Menu.HoverRow)) { Cue(Sfx.Key); return MenuChoose(); }
                 Cue(Sfx.Key);                       // armed: the same key click a move makes, so it is felt

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-preview_sweep.py -- render the after-hours walk exactly as SweepView will.
+preview_sweep.py -- offline layout mockup using the current runtime side-view room art.
 
-This is a TWIN, not an illustration: the page list, the captions, the wrap width and the ink colours are
-mirrored from
+This is NOT a Unity screenshot and does not reproduce the live lighting/cue/actor stack. It crops current
+960x540 room resources through the opening camera window, then adds the proposed touch-control overlay.
+The previous version used superseded 480x270 postcard art; never treat that old preview as current.
+It mirrors the page list and caption layout from
 
     unity/Assets/Scripts/Core/Rules/Sweep.cs        (which traces exist, and why)
     unity/Assets/Scripts/Core/Rules/SweepScript.cs  (the pages: floors, headings, wrap, key line)
-    unity/Assets/Scripts/Game/Interaction/SweepView.cs  (which sprite, where the text block sits)
+    unity/Assets/Scripts/Game/Interaction/SweepView.cs  (runtime crop and page composition)
+    unity/Assets/Resources/Art/Kit/sweep/              (current room resources)
 
-If a page reads badly here it reads badly in Unity. tools/CoreTests/SweepScriptTests.cs asserts the same
-numbers on the C# side, and this script fails loudly if the two ever disagree.
+The control artwork below is a design mockup, not implemented/runtime evidence. The page/crop are offline only.
 
     python tools/comp/preview_sweep.py                 # 3-hire walk, every page, side by side
     python tools/comp/preview_sweep.py --hires 1       # the mildest walk
@@ -34,14 +36,9 @@ except ImportError:
 GLYPH_W, GLYPH_H, LETTER_GAP, LINE_GAP = 5, 7, 2, 3
 # ---- mirrored from SweepScript --------------------------------------------------------------
 PAGE_W, PAGE_H = 480, 270
-# mirror of SweepScript: the bottom 32 px is ONE strip of readable text -- the prompt on top,
-# the player's key hints underneath. The neon cap art is retired (BUG-055).
-STRIP_H, STRIP_TOP = 32, 270 - 32
-# mirror of SweepScript.KeyBandBox(): two 7 px rows + one 3 px gap = 17 px, 7 px down from the strip top
-KEY_BOX_TOP = (STRIP_H - (2 * GLYPH_H + LINE_GAP)) // 2      # 7
-KEY_BAND_TOP = STRIP_TOP + KEY_BOX_TOP
-HINT_TOP = KEY_BAND_TOP + GLYPH_H + LINE_GAP
-HINT_LINE = 'SPACE WALK  [S] SHIFT  [X] DESK'
+# mirror of SweepScript/WalkTouchLayout: 48 px reserved for fixed touch targets and key hints.
+STRIP_H, STRIP_TOP = 48, 270 - 48
+CAMERA_Y = 258  # WalkState standing camera; keeps the floor and opening crop aligned.
 # the caption band: a solid 'void' bar behind the words, because the room art is busy and the walk's
 # text is the only thing that must never be hard to read. Same numbers as SweepScript.cs.
 BAND_X, BAND_TOP, BAND_W = 8, 14, 464
@@ -145,11 +142,6 @@ def build_pages(traces):
     return pages
 
 
-def key_line(page, index, count):
-    keys = '[SPACE] CLOCK OUT' if page.get('last') else '[SPACE] WALK ON'
-    return '[WALK %d/%d]   %s' % (index + 1, count, keys)
-
-
 def load_font():
     with open(os.path.join(KIT, 'fonts', 'monitor_font_5x7.json'), encoding='utf-8') as fh:
         metrics = json.load(fh)
@@ -171,11 +163,71 @@ def draw_text(img, rects, atlas, pal, x0, y0, text, colour_key):
         pen += GLYPH_W + LETTER_GAP
 
 
+def room_asset_path(floor):
+    # These are the current Unity resources, not the retired 480x270 postcard images.
+    room_name = 'sweep_lift_480x540.png' if floor == 'lift' else 'sweep_%s_960x540.png' % floor
+    return os.path.join(ROOT, 'unity', 'Assets', 'Resources', 'Art', 'Kit', 'sweep', room_name)
+
+
+def with_alpha(pal, key, alpha):
+    return (*pal[key][:3], alpha)
+
+
+def draw_circle_control(img, rects, atlas, pal, cx, cy, radius, top, bottom, ring):
+    d = ImageDraw.Draw(img)
+    d.ellipse([cx-radius, cy-radius, cx+radius, cy+radius], fill=with_alpha(pal, 'panel2', 198), outline=with_alpha(pal, 'void', 220), width=2)
+    d.ellipse([cx-radius+4, cy-radius+4, cx+radius-4, cy+radius-4], outline=pal['linehi'], width=1)
+    for label, y in ((top, cy-8), (bottom, cy+2)):
+        width = len(label) * (GLYPH_W + LETTER_GAP) - LETTER_GAP
+        draw_text(img, rects, atlas, pal, cx-width//2, y, label, 'text')
+    d.rectangle([cx-1, cy-radius+5, cx, cy-radius+6], fill=ring)
+    d.rectangle([cx-1, cy+radius-7, cx, cy+radius-6], fill=ring)
+
+
+def draw_interact_control(img, rects, atlas, pal, cx, cy, radius):
+    d = ImageDraw.Draw(img)
+    d.ellipse([cx-radius, cy-radius, cx+radius, cy+radius], fill=with_alpha(pal, 'panel2', 198), outline=with_alpha(pal, 'void', 220), width=2)
+    d.ellipse([cx-radius+4, cy-radius+4, cx+radius-4, cy+radius-4], outline=pal['linehi'], width=1)
+    d.ellipse([cx-8, cy-10, cx+8, cy+6], outline=pal['warn'], width=1)
+    d.line([cx, cy-10, cx, cy+3], fill=pal['warn'], width=1)
+    d.line([cx-8, cy-2, cx+8, cy-2], fill=pal['warn'], width=1)
+    d.rectangle([cx-1, cy-radius+5, cx, cy-radius+6], fill=pal['paperdim'])
+    d.rectangle([cx-1, cy+radius-7, cx, cy+radius-6], fill=pal['paperdim'])
+    # Small attached nameplate leaves the circular hit control visually compact while keeping the verb explicit.
+    label_x, label_y = cx-27, cy+14
+    d.rectangle([label_x, label_y, label_x+53, label_y+8], fill=with_alpha(pal, 'panel', 210), outline=pal['paperdim'], width=1)
+    draw_text(img, rects, atlas, pal, cx-24, label_y+1, 'INTERACT', 'paper')
+
+
 def render_page(page, index, count, pal, atlas, rects):
-    bg_path = os.path.join(KIT, 'sweep', 'sweep_%s_480x270.png' % page['floor'])
-    img = Image.open(bg_path).convert('RGBA')
-    if img.size != (PAGE_W, PAGE_H):
-        raise SystemExit('sweep background is %sx%s, expected 480x270' % img.size)
+    bg_path = room_asset_path(page['floor'])
+    room = Image.open(bg_path).convert('RGBA')
+    expected = (480, 540) if page['floor'] == 'lift' else (960, 540)
+    if room.size != expected:
+        raise SystemExit('%s room is %sx%s, expected %sx%s' % (page['floor'], room.width, room.height, *expected))
+    # On the entry side of each floor CameraX is 0; standing CameraY is 258. This is the same pixel crop
+    # direction as SweepView.ArtToRaster(), but this small Python path does not apply Unity's runtime lighting.
+    img = room.crop((0, CAMERA_Y, PAGE_W, CAMERA_Y + PAGE_H))
+
+    # Current frame-zero silhouette at its measured 48x72 draw size. No runtime lighting or animation baked in.
+    actor_path = os.path.join(ROOT, 'unity', 'Assets', 'Resources', 'Art', 'Kit', 'sweep', 'frames',
+                              'sweep_walker_side_64x96__sweep_walker_side_f0.png')
+    actor = Image.open(actor_path).convert('RGBA').resize((48, 72), Image.Resampling.NEAREST)
+    start_x = 160 if page['floor'] == 'desk' else (28 if page['floor'] == 'lift' else 20)
+    screen_x = max(0, start_x - 240)
+    img.alpha_composite(actor, (screen_x - 24, 202 - 72))
+
+    # Fixed-left joystick and the user-requested right-hand circle control cluster.
+    d = ImageDraw.Draw(img)
+    d.ellipse([30, 162, 74, 206], fill=with_alpha(pal, 'panel2', 200), outline=pal['linehi'], width=2)
+    d.ellipse([34, 166, 70, 202], outline=pal['muted'], width=1)
+    d.line([34, 184, 70, 184], fill=with_alpha(pal, 'linehi', 220), width=1)
+    d.ellipse([44, 176, 60, 192], fill=with_alpha(pal, 'signaldim', 240), outline=pal['signal'], width=1)
+    draw_text(img, rects, atlas, pal, 38, 152, 'MOVE', 'text')
+
+    draw_circle_control(img, rects, atlas, pal, 365, 186, 20, 'CLOCK', 'OUT', (106, 143, 164, 255))
+    draw_interact_control(img, rects, atlas, pal, 428, 186, 22)
+    draw_circle_control(img, rects, atlas, pal, 442, 94, 18, 'CHECK', 'BOARD', (112, 167, 189, 255))
 
     lines = [page['heading'], ''] + page['lines']
     if len(lines) > ROWS:
@@ -199,12 +251,11 @@ def render_page(page, index, count, pal, atlas, rects):
         draw_text(img, rects, atlas, pal, TEXT_X, y, text, 'warn' if i == 0 else 'textdim')
         y += ROW_STEP
 
-    # the neon caps are decoration along the very bottom; the WORDS sit on the black band above them,
-    # never on top of a cap (first draft drew the prompt straight across them -- unreadable).
-    # the strip: one bar, two lines of readable text, drawn from the same atlas as the copy above it
+    # The strip now carries location/status, not a second row of keyboard controls.
     d.rectangle([0, STRIP_TOP, PAGE_W - 1, PAGE_H - 1], fill=pal['void'], outline=pal['line'])
-    draw_text(img, rects, atlas, pal, STRIP_PAD_X, KEY_BAND_TOP, key_line(page, index, count), 'signal')
-    draw_text(img, rects, atlas, pal, STRIP_PAD_X, HINT_TOP, HINT_LINE, 'textdim')
+    draw_text(img, rects, atlas, pal, STRIP_PAD_X, STRIP_TOP + 9, 'WALK %d/%d' % (index + 1, count), 'signal')
+    hint = 'CHECK BOARD OR CLOCK OUT' if page.get('last') else 'MOVE WITH LEFT STICK'
+    draw_text(img, rects, atlas, pal, STRIP_PAD_X, STRIP_TOP + 27, hint, 'textdim')
     return img
 
 
@@ -238,9 +289,14 @@ def check():
                 if len(line) > COLS:
                     problems.append('%s line overflows %d cols: %r' % (p['floor'], COLS, line[:20]))
             # the sprite the view will ask Resources for must exist in the repo
-            bg = os.path.join(KIT, 'sweep', 'sweep_%s_480x270.png' % p['floor'])
+            bg = room_asset_path(p['floor'])
             if not os.path.exists(bg):
-                problems.append('missing background ' + os.path.relpath(bg, ROOT))
+                problems.append('missing runtime room art ' + os.path.relpath(bg, ROOT))
+            else:
+                expected = (480, 540) if p['floor'] == 'lift' else (960, 540)
+                with Image.open(bg) as room:
+                    if room.size != expected:
+                        problems.append('%s room art is %s, expected %s' % (p['floor'], room.size, expected))
     # the strip is painted, not imported: nothing to check on disk. What matters is that the hint line
     # fits the page width, which the render above proves by drawing it.
 
@@ -257,7 +313,7 @@ def check():
         for p in problems:
             print('  - ' + p)
         return 1
-    print('PASS: sweep walk builds for 1/2/3 hires, fits %d cols x %d rows, all art present' % (COLS, ROWS))
+    print('PASS: sweep walk layouts for 1/2/3 hires, 64 cols x 19 rows, current 960x540/480x540 room art present')
     return 0
 
 
@@ -281,7 +337,7 @@ def main():
     strip.resize((strip.width * a.zoom, strip.height * a.zoom), Image.NEAREST).convert('RGB').save(dest)
     print('wrote', os.path.relpath(dest, ROOT), '(%dx%d @ %dx)' % (strip.width, strip.height, a.zoom))
     for i, p in enumerate(pages):
-        print('  page %d  %-8s  %s' % (i + 1, p['floor'], key_line(p, i, len(pages))))
+        print('  page %d  %-8s  mobile touch layout' % (i + 1, p['floor']))
     print('\n  cols %d, rows %d per page' % (COLS, ROWS))
     return 0
 

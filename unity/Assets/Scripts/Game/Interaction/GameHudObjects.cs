@@ -178,6 +178,10 @@ namespace HRZeroDay.Game.Interaction
             m.LetterOpen = _game.LetterOpen;
             m.LetterAvailable = s.Paperwork != null && s.Paperwork.CanOpen;
             m.StampedToday = _game.StampedToday;
+            // A fresh decision defaults to the existing Insufficient fallback; selected reason chips repaint from
+            // this one model value and never own or duplicate the scoring decision.
+            m.SelectedReason = _game.Decision == null || !_game.Decision.Reason.HasValue
+                ? 5 : (int)_game.Decision.Reason.Value;
             if (_game.Decision != null && _game.Decision.LastCommittedDecision.HasValue)
             {
                 m.StampImpressionVisible = true;
@@ -204,7 +208,7 @@ namespace HRZeroDay.Game.Interaction
             m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
             m.ClipboardOpen = _game.ClipboardOpen;
-            m.ClipboardLowered = _game.ClipboardKeyboardLowered;
+            m.ClipboardLowered = _game.ClipboardLowered;
             m.ClipboardPhotoRegion = _game.ClipboardPhotoRegion;
             m.ClipboardApplicant = _game.ClipboardApplicant;
             m.ClipboardObservation = _game.ClipboardObservation;
@@ -291,7 +295,9 @@ namespace HRZeroDay.Game.Interaction
                    id == HudId.Inbox || id == HudId.Clipboard ||
                    id == HudId.PrevPage || id == HudId.NextPage || id == HudId.HelpPage ||
                    id == HudId.HelpPrev || id == HudId.HelpNext || id == HudId.InboxClose ||
-                   id == HudId.InboxPrev || id == HudId.InboxNext;
+                   id == HudId.InboxPrev || id == HudId.InboxNext ||
+                   id == HudId.Reason1 || id == HudId.Reason2 || id == HudId.Reason3 ||
+                   id == HudId.Reason4 || id == HudId.Reason5 || id == HudId.Reason6;
         }
 
         private static string Signature(HudModel m, List<HudObject> list)
@@ -304,6 +310,7 @@ namespace HRZeroDay.Game.Interaction
               // and neither was in the signature, so a subject that ran out, or a third hire, could leave the
               // previous frame's numbers on the plate.
               .Append(m.Hired).Append('/').Append(m.HireLimit)
+              .Append(m.SelectedReason)
               .Append(m.LetterAvailable ? 'a' : '-').Append(m.EvidenceOpen ? 'e' : '-')
               .Append(m.IncidentSettled ? 'r' : '-').Append(m.IncidentReceipt)
               .Append(',').Append(m.Name).Append(',').Append(m.Role)
@@ -405,7 +412,7 @@ namespace HRZeroDay.Game.Interaction
                     // the same rule as the letter: a page that prints nothing says so, it does not go blank
                     painted = HelpPage.Draw(buffer, w, h, palette, glyphs,
                                             new List<string> { "THE HELP PAGE COULD NOT BE PRINTED.", "",
-                                                               "H OR ESC: BACK TO THE DESK" });
+                                                               "TAP CLOSE PAGE TO GO BACK." });
                 }
                 // THE PAGE IS THE BACKGROUND; ITS CONTROLS GO ON TOP (v130.31, BUG-120). This branch used to
                 // RETURN here, so CLOSE PAGE, NEXT and PREV -- three controls the rules had drawn and every gate
@@ -560,6 +567,12 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.Flag3: _game.NumberKey(3); break;
                 case HudId.Flag4: _game.NumberKey(4); break;
                 case HudId.Flag5: _game.NumberKey(5); break;
+                case HudId.Reason1: _game.NumberKey(1); break;
+                case HudId.Reason2: _game.NumberKey(2); break;
+                case HudId.Reason3: _game.NumberKey(3); break;
+                case HudId.Reason4: _game.NumberKey(4); break;
+                case HudId.Reason5: _game.NumberKey(5); break;
+                case HudId.Reason6: _game.NumberKey(6); break;
                 case HudId.Approve: _game.Approve(); break;
                 case HudId.Reject: _game.Reject(); break;
                 case HudId.Contain: _game.Contain(); break;

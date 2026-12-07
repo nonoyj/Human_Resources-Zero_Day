@@ -86,7 +86,9 @@ namespace HRZeroDay.Core.Rules
         Clipboard,
         ClipboardClose,
         ClipboardFace,
-        ClipboardLower
+        ClipboardLower,
+        // v159 mobile parity: six individually tappable reason selectors, appended to preserve saved HudId values.
+        Reason1, Reason2, Reason3, Reason4, Reason5, Reason6
     }
 
     public enum HudState
@@ -234,6 +236,8 @@ namespace HRZeroDay.Core.Rules
         // the player.) If auto-advance is ever wanted, it needs a reader first.
         public int FlagCount = 5;
         public bool[] Flagged = new bool[5];
+        /// <summary>Selected decision-reason index (0..5); 5 is the existing Insufficient fallback.</summary>
+        public int SelectedReason = 5;
         /// <summary>
         /// The open letter's flag labels, in tab order (v130.32, BUG-128). The tab prints its flag's name, so the
         /// HUD needs the names -- and it reads them from the page the player is looking at, not from a second
@@ -552,6 +556,24 @@ namespace HRZeroDay.Core.Rules
 
         public const int StampY = 240, StampW = 74, StampH = 24;
         public const int ApproveX = 6, RejectX = 86;
+        // Six touch reason choices occupy the left desk rail, clear of the reserved applicant band (x >= 120)
+        // and above CONTAIN. Targets meet the 20 px page-pixel floor; labels stay short, with full explanations
+        // on the Field Manual page. Existing stamp/contain positions and all world geometry remain unchanged.
+        public const int ReasonX0 = 6, ReasonY0 = 144;
+        public const int ReasonW = 56, ReasonH = TapMin, ReasonGapX = 2, ReasonGapY = 2;
+        public const int ReasonX1 = ReasonX0 + ReasonW + ReasonGapX;
+        private static readonly string[] ReasonLabels =
+            { "MEDIA", "DOCS", "IMPERSON", "COERCION", "SOCIAL", "INSUFF." };
+
+        public static string ReasonLabel(int index)
+        {
+            return index >= 0 && index < ReasonLabels.Length ? ReasonLabels[index] : string.Empty;
+        }
+
+        public static int ReasonIndex(HudId id)
+        {
+            return id >= HudId.Reason1 && id <= HudId.Reason6 ? (int)id - (int)HudId.Reason1 : -1;
+        }
         // v130.16: the CONTAIN pad gets its OWN STRIP above the stamps (y 212..234), not a third slot in the
         // row: 480 px only fits two 74 px pads plus the arrow, and the two stamps must not move -- the player
         // has months of muscle memory for where APPROVE is. Same width, same height, one row up.
@@ -695,18 +717,15 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
-        /// THE MANUAL'S OWN WORDS, in one place (v130.23, BUG-102). The key says what it COSTS before the
-        /// player spends it; `HintLabel` is what the object layer draws and what the rule says, so the price on
-        /// screen cannot drift from the price the clock charges (`HintCostSeconds`).
+        /// THE MANUAL BUTTON'S OWN WORDS. It names the action and shows its cost before the player spends it;
+        /// `HintLabel` is what the object layer draws, so the price cannot drift from `HintCostSeconds`.
         /// </summary>
         public static string HintLabel(bool hintOpen)
         {
-            // ONE LINE, ONE CONTROL, BOTH KEYS (v130.24, BUG-103). The player asked which keys the card
-            // answers. The answer is: 1, 2, 3 answer it and TAB is the manual, which costs 8 seconds of the
-            // night. Printing that as a second line collided with this one -- so this line says both, and it IS
-            // the manual's control, so the words that name the key are on the thing the key presses.
-            return hintOpen ? "TAB: CLOSE THE PAGE - KEYS 1 2 3 ANSWER."
-                            : "TAB: FIELD MANUAL -" + HintCostSeconds.ToString() + "S - KEYS 1 2 3 ANSWER";
+            // The three answer rows remain individually visible and tappable; this label belongs only to the
+            // manual control, so it names that action and its time cost without keyboard-only coaching.
+            return hintOpen ? "CLOSE FIELD MANUAL"
+                            : "FIELD MANUAL -" + HintCostSeconds.ToString() + "S";
         }
 
         /// <summary>The one control on the ending, and the key that presses it.</summary>
@@ -794,7 +813,7 @@ namespace HRZeroDay.Core.Rules
                 list.Add(faceTarget);
                 // The hold control stays on the clipboard's rail while the board swings around the wrist pivot.
                 list.Add(Make(HudId.ClipboardLower, ClipboardLowerX, ClipboardLowerY,
-                              ClipboardLowerW, ClipboardLowerH, "LOWER", m));
+                              ClipboardLowerW, ClipboardLowerH, "HOLD TO LOWER", m));
                 list.Add(Make(HudId.ClipboardClose, ClipboardCloseX, ClipboardCloseY,
                               ClipboardCloseW, ClipboardCloseH, "CLOSE", m));
                 return list;
@@ -955,6 +974,17 @@ namespace HRZeroDay.Core.Rules
             if (!m.AlertsOpen)
                 list.Add(Make(HudId.Inbox, InboxX, InboxY, InboxW, InboxH,
                               string.IsNullOrEmpty(m.InboxPlateLabel) ? "INBOX" : m.InboxPlateLabel, m));
+            // Each evidence reason is a named, directly tappable choice. They share the same six meanings and
+            // 1..6 order as NumberKey; no scoring, evidence, or eligibility rule is implemented in the HUD.
+            for (int i = 0; i < ReasonLabels.Length; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                int x = col == 0 ? ReasonX0 : ReasonX1;
+                int y = ReasonY0 + row * (ReasonH + ReasonGapY);
+                list.Add(Make((HudId)((int)HudId.Reason1 + i), x, y,
+                              ReasonW, ReasonH, ReasonLabel(i), m));
+            }
             list.Add(Make(HudId.Approve, ApproveX, StampY, StampW, StampH, "APPROVE", m));
             list.Add(Make(HudId.Reject, RejectX, StampY, StampW, StampH, "REJECT", m));
             list.Add(Make(HudId.Contain, ContainX, ContainY, ContainW, ContainH, "CONTAIN", m));
@@ -1081,6 +1111,10 @@ namespace HRZeroDay.Core.Rules
         {
             if (!Available(o.Id, m)) return HudState.Disabled;
             if (m.KeyboardArmed.HasValue && m.KeyboardArmed.Value == o.Id) return HudState.Armed;
+            // The reason remains selected until the player picks another. Keep that state visible with the same
+            // selected treatment as a keyboard choice; the painter adds a small shape cue as well as color.
+            int reasonIndex = ReasonIndex(o.Id);
+            if (reasonIndex >= 0 && m.SelectedReason == reasonIndex) return HudState.Armed;
             bool over = m.Hovered.HasValue && m.Hovered.Value == o.Id;
             bool down = m.Pressed.HasValue && m.Pressed.Value == o.Id;
             // A HOLD IS THE LOUDEST STATE (v130.25, BUG-105). It outranks hover and the keyboard, because the
@@ -1118,6 +1152,8 @@ namespace HRZeroDay.Core.Rules
                 case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
                 case HudId.Clipboard: case HudId.ClipboardClose: case HudId.ClipboardFace:
                 case HudId.ClipboardLower:
+                case HudId.Reason1: case HudId.Reason2: case HudId.Reason3:
+                case HudId.Reason4: case HudId.Reason5: case HudId.Reason6:
                     return true;
                 default:
                     return false;
@@ -1142,6 +1178,11 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Flag4:
                 case HudId.Flag5:
                     return m.LetterOpen && IndexOf(id) < m.FlagCount;
+                case HudId.Reason1: case HudId.Reason2: case HudId.Reason3:
+                case HudId.Reason4: case HudId.Reason5: case HudId.Reason6:
+                    return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding
+                           && !m.IncidentOpen && !m.LetterOpen && !m.HelpVisible && !m.ClipboardOpen
+                           && !m.InboxOpen && !m.AlertsOpen && !m.ShowingWalk;
                 case HudId.Approve:
                 case HudId.Reject:
                     return !m.StampedToday && !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding

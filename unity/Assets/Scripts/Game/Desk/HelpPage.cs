@@ -56,22 +56,22 @@ namespace HRZeroDay.Game.Desk
                 {
                     "FINDING THINGS",
                     "",
-                    "L/LETTER: OPEN, READ AND FLAG.",
-                    "V/ID PLATE: APPLICATION + ID.",
+                    "TAP LETTER TO OPEN, READ, FLAG.",
+                    "TAP ID PLATE: APPLICATION + ID.",
                     "TAP PHOTO TO CHECK FACE / ID.",
-                    "SPACE/ENTER DOES THE SAME.",
                     "INBOX TOP RIGHT: TODAY'S MAIL.",
                     "ALLOW, REFUSE OR REPORT.",
-                    "TAB ALERTS. H: THIS PAGE."
+                    "ALERTS BUTTON: SECURITY BOARD.",
+                    "CLOSE PAGE BUTTON LEAVES."
                 },
                 new List<string>
                 {
                     "THE DESK",
                     "",
-                    "A APPROVE  S REJECT  C CONTAIN",
-                    "C NEEDS A SCAN TAKEN FIRST.",
-                    "F MONITOR   K LAMP   TAP BOTH",
-                    "1 2 3 4 5 TICK A LETTER FLAG",
+                    "TAP APPROVE / REJECT / CONTAIN.",
+                    "CONTAIN NEEDS A SCAN FIRST.",
+                    "TAP MONITOR AND LAMP TOGGLE.",
+                    "TAP A LETTER FLAG TO MARK IT.",
                     "",
                     "A TAP IS DOWN AND UP IN ONE",
                     "PLACE. A HOLD NEVER STAMPS."
@@ -80,14 +80,14 @@ namespace HRZeroDay.Game.Desk
                 {
                     "THE REASON KEY",
                     "",
-                    "1 SYNTHETIC MEDIA: PHOTO/VOICE",
-                    "2 DOCS: CONTRADICTORY RECORDS",
-                    "3 IMPERSONATION: ID/REFEREE",
-                    "4 COERCION: LETTER PRESSURE",
-                    "5 SOCIAL: AUTHORITY/FAST-TRACK",
-                    "6 INSUFFICIENT: NO TELL YET",
-                    "CLOSE PAGE, THEN DIGIT 1-6.",
-                    "S REJECTS; C CONTAINS."
+                    "MEDIA: PHOTO / VOICE",
+                    "DOCS: CONTRADICTORY RECORDS",
+                    "IMPERSONATION: ID / REFEREE",
+                    "COERCION: LETTER PRESSURE",
+                    "SOCIAL: AUTHORITY / FAST-TRACK",
+                    "INSUFFICIENT: NO TELL YET",
+                    "TAP REASON, THEN REJECT OR",
+                    "CONTAIN. CLOSE PAGE TO LEAVE."
                 }
             };
         }

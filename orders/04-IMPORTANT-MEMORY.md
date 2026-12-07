@@ -1,3 +1,11 @@
+# NEWEST USER DIRECTION (2026-11-25 continuation): CHECK DRIVE + CURRENT WALK ART + MOBILE CONTROLS
+
+- The user explicitly says to consult the project's Google Drive when checking project material and record this standing instruction in the memory files. Before relying on screenshots, asset previews, research notes, or historical source snapshots, search the approved Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`; use metadata/content reads and distinguish archived/historical artifacts from the current repo. Do not assume a Drive archive or screenshot is the latest runtime state.
+- The user correctly noted `proof/v158-touch-controls/offline-layout.png` shows old walk-room art. Root cause: `tools/comp/preview_sweep.py` opens `sweep_<floor>_480x270.png`, while live `WalkState`/`SweepView` render the current side-view resources (`sweep_<floor>_960x540.png`, with the lift `sweep_lift_480x540.png`) through a vertical camera crop. The v158 preview must be treated as stale for background art, not as a faithful current walk screenshot. Rebuild it from current runtime resource art and camera cropping before using it for any design judgment; retain and label it as an offline composition only.
+- Drive checks in the current continuation found the archived v130.179 sweep research and a v152 full-project bundle, but no standalone current `sweep_*_960x540` assets or v157/v158 walk screenshot. Current source truth is the working repo; consult Drive first for any additional reference/evidence, and explicitly note when Drive has no current item.
+- New requested mobile-control direction: remove keyboard input/keyboard-only visible controls throughout the game and replace with mobile-capable touch controls; on the walk, use right-side circular CLOCK OUT and INTERACT controls placed beside each other, remove JUMP, and add an on-screen HUD button for the existing check/board action (the precise meaning of "check tab" and placement/order among the touch controls still needs confirmation before the global control rewrite). Do not change walk speed, reach/interaction/gameplay rules or world hit geometry without explicit authorization. This request supersedes v158's lower-left stick / bottom-row visual proposal for the next pass, which is still uncompiled and uncommitted.
+- Keep `check_menu_copy` **UNCHECKED** unless the user's HANDOVER reports their own pass. Do not claim Unity/device/first-player evidence, package, or Drive upload unless actually completed and verified.
+
 # LATEST USER PRIORITY UPDATE (2026-11-25)
 
 - User direction: **"Localization not needed"**; **"Not a priority: Accessibility; Help/mismatch feedback."** Keep the rows in `docs/95` as history/status records; mark localization superseded and accessibility plus A23 Help/mismatch work deferred. Do not silently delete or mark them done.
@@ -68,6 +76,10 @@ Current v140 continuation: the four already-physical openables now occupy a rece
 ---
 
 # 04 -- IMPORTANT MEMORY: the player's words, verbatim
+
+## CURRENT v159 MOBILE-CONTROLS BATCH (2026-11-25 continuation)
+
+The user directed: **"Continue, we need to make progress read the instructional files and batch the uploads."** Continue touch-first controls across the game: remove gameplay keyboard input and keyboard-only live instructions; on the walk put circular CLOCK OUT and INTERACT side-by-side on the right, no JUMP, and add the HUD CHECK control for the existing board action. Preserve action meanings, scoring/rules, timing, reach, hit geometry, and modal/page ownership. The source batch is implemented as BuildVersion 159; CoreTests and both stub compile passes are now confirmed green. The official ZIP, clean committed tree, full Art Pipeline/verification, Drive upload, and verification have not yet been completed in this stage. The user-side Unity Editor Play/device/safe-area/dp/two-thumb/first-player evidence is absent; `check_menu_copy` remains UNCHECKED unless their HANDOVER says otherwise. Research and test record: `docs/mobile-controls-v159-report.md`; proposal/history: `docs/mobile-controls-system-v159-proposal.md`, `docs/walk-touch-controls-v158.md`. Follow the exact approved Drive folder and remove only verified duplicate delivery artifacts after upload; preserve source, `.git`, and proof.
 
 ## Current v143 stamp-motion follow-up
 

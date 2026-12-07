@@ -23,6 +23,7 @@ namespace HRZeroDay.Tests
             yield return OpenableStatesAreTactileAndStayInsideTheirHitRect();
             yield return VerdictImpressionPersistsInInkAtTheSelectedStampLocation();
             yield return ApplicantTwoVerdictTargetsRemainEnabledAndReachable();
+            yield return ReasonChipsRenderSelectedStateAsShape();
             yield return NextApplicantClearsPriorImpressionAndRearmsVerdicts();
             yield return PageControlsAreOwnerSpecificPhysicalObjects();
             yield return RelocatedOpenablesSitOnTheirOwnApronRail();
@@ -55,7 +56,7 @@ namespace HRZeroDay.Tests
                 new HudObject { Id = HudId.InboxRefuse, X = 92, Y = 100, W = 72, H = 24, Label = "REFUSE" },
                 new HudObject { Id = HudId.InboxReport, X = 168, Y = 100, W = 72, H = 24, Label = "REPORT" },
                 new HudObject { Id = HudId.Incident, X = 380, Y = 100, W = 88, H = 26, Label = "ALARM" },
-                new HudObject { Id = HudId.ClipboardLower, X = 203, Y = 232, W = 128, H = 26, Label = "LOWER" },
+                new HudObject { Id = HudId.ClipboardLower, X = 203, Y = 232, W = 128, H = 26, Label = "HOLD TO LOWER" },
                 new HudObject { Id = HudId.ClipboardClose, X = 149, Y = 232, W = 50, H = 26, Label = "CLOSE" },
                 new HudObject { Id = HudId.Hint, X = 16, Y = 112, W = 440, H = 12, Label = "TAB MANUAL 8S", Flat = true }
             };
@@ -726,6 +727,33 @@ namespace HRZeroDay.Tests
             if (a.Length != b.Length) return false;
             for (int i = 0; i < a.Length; i++) if (!a[i].Equals(b[i])) return false;
             return true;
+        }
+
+        private static string ReasonChipsRenderSelectedStateAsShape()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            for (int i = 0; i < 6; i++)
+            {
+                var o = new HudObject
+                {
+                    Id = (HudId)((int)HudId.Reason1 + i),
+                    X = i % 2 == 0 ? HudRules.ReasonX0 : HudRules.ReasonX1,
+                    Y = HudRules.ReasonY0 + (i / 2) * (HudRules.ReasonH + HudRules.ReasonGapY),
+                    W = HudRules.ReasonW, H = HudRules.ReasonH,
+                    Label = HudRules.ReasonLabel(i), State = HudState.Armed
+                };
+                var pixels = new Color32[480 * 270];
+                True(ObjectPlate.Draw(pixels, 480, 270, o, palette, glyphs) > 0,
+                     o.Id + " draws no reason control");
+                Color32 ink = ObjectPlate.Key(palette, HudRules.InkKey(o.Id, o.State));
+                int tx = o.X + o.W - 7, ty = o.Y + o.H - 6;
+                foreach (var p in new[] { new[] { tx, ty + 1 }, new[] { tx + 1, ty + 2 },
+                                          new[] { tx + 2, ty + 1 }, new[] { tx + 3, ty } })
+                    True(pixels[p[1] * 480 + p[0]].Equals(ink),
+                         o.Id + " has no full selected check shape inside the control");
+            }
+            return "PASS  all six selected reason controls paint an in-bounds check mark as well as their label";
         }
 
         private static string PassiveReadingsAreNotConvertedIntoPlates()

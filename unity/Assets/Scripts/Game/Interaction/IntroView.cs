@@ -40,6 +40,21 @@ namespace HRZeroDay.Game.Interaction
         private const int LineStep = 10;                  // GlyphH 7 + LineGap 3, the project's pitch
         private const int Cols = 56;                      // (400 - 2*12 + 2) / 7 = 54 -> 53 usable, rounded safe
 
+        // The intro is a full-screen modal. Keep its two touch actions visible and comfortably separated;
+        // keyboard shortcuts remain optional, but neither advancing nor skipping is keyboard-only.
+        public const int ContinueTouchX = CardX + PadX;
+        public const int SkipTouchX = CardX + CardW - PadX - 150;
+        public const int TouchButtonsY = CardY + CardH - 31;
+        public const int ContinueTouchW = 190;
+        public const int SkipTouchW = 150;
+        public const int TouchButtonsH = 20;
+
+        public static bool IsSkipTouch(int x, int y)
+        {
+            return x >= SkipTouchX && x < SkipTouchX + SkipTouchW &&
+                   y >= TouchButtonsY && y < TouchButtonsY + TouchButtonsH;
+        }
+
         private DeskBootstrap _game;
         private IntroScript _script;
         private int _index;
@@ -244,10 +259,30 @@ namespace HRZeroDay.Game.Interaction
             // and the story breathes between them.
             raster.Add(new MonitorScreenRaster.RasterRow
             {
-                text = "BEAT " + (_index + 1) + " / " + _script.Beats.Count +
-                       "     [SPACE] NEXT   [X] SKIP",
+                text = "BEAT " + (_index + 1) + " / " + _script.Beats.Count,
                 x = CardX + PadX,
-                top = CardY + CardH - PadY - MonitorScreen.GlyphH,
+                top = TouchButtonsY - 15,
+                colour = "textdim"
+            });
+
+            // Two distinct, outlined controls make both touch actions discoverable. The continue action still
+            // works anywhere on the card (as before); this hit target names it and gives it a reliable target.
+            DrawButton(buf, w, h, ContinueTouchX, TouchButtonsY, ContinueTouchW, TouchButtonsH,
+                       Colour("signal", new Color32(80, 190, 210, 255)), voidInk);
+            DrawButton(buf, w, h, SkipTouchX, TouchButtonsY, SkipTouchW, TouchButtonsH,
+                       lineInk, voidInk);
+            raster.Add(new MonitorScreenRaster.RasterRow
+            {
+                text = "TAP TO CONTINUE",
+                x = ContinueTouchX + 42,
+                top = TouchButtonsY + 6,
+                colour = "text"
+            });
+            raster.Add(new MonitorScreenRaster.RasterRow
+            {
+                text = "SKIP INTRO",
+                x = SkipTouchX + 40,
+                top = TouchButtonsY + 6,
                 colour = "textdim"
             });
 
@@ -259,6 +294,23 @@ namespace HRZeroDay.Game.Interaction
 
             _fadeT = 0f;
             ApplyFade();
+        }
+
+        private static void DrawButton(Color32[] pixels, int width, int height,
+                                       int x, int y, int buttonWidth, int buttonHeight,
+                                       Color32 edge, Color32 fill)
+        {
+            for (int py = y; py < y + buttonHeight; py++)
+            {
+                if (py < 0 || py >= height) continue;
+                for (int px = x; px < x + buttonWidth; px++)
+                {
+                    if (px < 0 || px >= width) continue;
+                    bool border = px == x || px == x + buttonWidth - 1 ||
+                                  py == y || py == y + buttonHeight - 1;
+                    pixels[py * width + px] = border ? edge : fill;
+                }
+            }
         }
 
         private Color32 Colour(string key, Color32 fallback)

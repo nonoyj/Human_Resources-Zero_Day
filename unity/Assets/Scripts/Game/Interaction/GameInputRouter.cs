@@ -9,6 +9,7 @@ using HRZeroDay.Core.Rules;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using EnhancedTouch = UnityEngine.InputSystem.EnhancedTouch;
 
 namespace HRZeroDay.Game.Interaction
 {
@@ -20,6 +21,19 @@ namespace HRZeroDay.Game.Interaction
         private const float ReferencePpu = 16f;
 
         public DeskBootstrap bootstrap;
+        // Mouse capture plus two independent finger captures let one thumb hold MOVE while another taps ACT.
+        private int _walkPointerControl;
+        private Vector2 _walkPointerStart;
+        private float _walkPointerStartedAt;
+        private struct WalkTouchCapture
+        {
+            public int FingerId;
+            public int Control;
+            public Vector2 Start;
+            public float StartedAt;
+            public bool Active;
+        }
+        private WalkTouchCapture _walkTouchA, _walkTouchB;
 
         private void Awake()
         {
@@ -196,53 +210,34 @@ namespace HRZeroDay.Game.Interaction
         {
             var game = bootstrap;
             if (game == null) return;
-
-            var kb = Keyboard.current;
+            // A walk action can close the walk during a captured two-finger gesture. Clear every owner on the
+            // next state transition so a held stick cannot leak movement into the desk or another page.
+            if (!game.ShowingSweep && (_walkPointerControl != WalkTouchLayout.None ||
+                _walkTouchA.Active || _walkTouchB.Active)) ResetWalkPointer();
 
             // THE FRONT DOOR OWNS EVERY KEY WHILE IT IS UP (v110). It comes before the intro and before the
             // desk: nothing behind the menu may move, and no key may stamp an applicant the player cannot see.
             if (game.ShowingMenu)
             {
-                if (kb != null)
-                {
-                    // ONE key, one action. v110 could fire twice on a frame where two bindings were true
-                    // (arrow and WASD both pressed, say), which is how a toggle appears not to work at all.
-                    if (kb.escapeKey.wasPressedThisFrame) { game.MenuBack(); return; }
-                    // K = the front door's lamp (v130.5). The room's props are clickable, but a key that
-                    // switches the key light is how a player proves to themselves that the light IS the lamp.
-                    if (kb.kKey.wasPressedThisFrame) { game.MenuToggleLamp(); return; }
-                    // M = the wall of monitors behind the desk (v130.6)
-                    if (kb.mKey.wasPressedThisFrame) { game.MenuToggleStack(); return; }
-                    // T = the main monitor itself (v130.7): its wash leaves the desk and its bezel goes dark.
-                    if (kb.tKey.wasPressedThisFrame) { game.MenuToggleTube(); return; }
-                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                    { game.MenuChoose(); return; }
-                    if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame)
-                    { game.MenuMove(-1); return; }
-                    if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
-                    { game.MenuMove(1); return; }
-                    // LEFT/RIGHT step the selected row -- the way back down a volume (v111)
-                    if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
-                    { game.MenuStep(-1); return; }
-                    if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
-                    { game.MenuStep(1); return; }
-                }
                 // THE POINTER (v119). Hover is tracked every frame so the row under the cursor lights up,
                 // and a click is resolved against the row first and the room's props second. A click that
                 // lands on nothing still chooses -- the old behaviour -- so a keyboard player who happens to
                 // click somewhere harmless is never stuck.
                 var mm = Mouse.current;
                 var ts = Touchscreen.current;
+                bool mouseClick = mm != null && mm.leftButton.wasPressedThisFrame;
+                bool touchTap = ts != null && ts.primaryTouch.press.wasPressedThisFrame;
                 int px = -1, py = -1;
                 if (mm != null) { var pos = mm.position.ReadValue(); ToCanvas(pos, out px, out py); }
-                else if (ts != null && ts.primaryTouch.press.isPressed)
+                // A desktop can expose both a Mouse and a Touchscreen. Use the live finger position for a
+                // touch-only event rather than the stale mouse hover; otherwise the tap is dispatched to a
+                // different menu row/prop. If a mouse click happened too, retain the established mouse path.
+                if (!mouseClick && ts != null && ts.primaryTouch.press.isPressed)
                 { var pos = ts.primaryTouch.position.ReadValue(); ToCanvas(pos, out px, out py); }
 
                 if (px >= 0) game.MenuPointer(px, py);
                 else game.MenuPointerLeave();
 
-                bool mouseClick = mm != null && mm.leftButton.wasPressedThisFrame;
-                bool touchTap = ts != null && ts.primaryTouch.press.wasPressedThisFrame;
                 bool tappedMenu = mouseClick || touchTap;
                 // A THUMB IS NOT A CURSOR (v120): the menu asks twice for a decision on touch only.
                 bool byTouch = touchTap && !mouseClick;
@@ -264,16 +259,28 @@ namespace HRZeroDay.Game.Interaction
             // SPACE/ENTER steps a beat, X/ESC leaves, everything else is swallowed until it closes.
             if (game.ShowingIntro)
             {
-                if (kb != null)
-                {
-                    if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) game.IntroSkip();
-                    else if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) game.IntroAdvance();
-                }
                 var m0 = Mouse.current;
-                bool tapped = (m0 != null && m0.leftButton.wasPressedThisFrame) ||
-                              (Touchscreen.current != null &&
-                               Touchscreen.current.primaryTouch.press.wasPressedThisFrame);
-                if (tapped) game.IntroAdvance();
+                var introTouch = Touchscreen.current;
+                bool tapped = false;
+                Vector2 introPoint = Vector2.zero;
+                if (m0 != null && m0.leftButton.wasPressedThisFrame)
+                {
+                    tapped = true;
+                    introPoint = m0.position.ReadValue();
+                }
+                else if (introTouch != null && introTouch.primaryTouch.press.wasPressedThisFrame)
+                {
+                    tapped = true;
+                    introPoint = introTouch.primaryTouch.position.ReadValue();
+                }
+                if (tapped)
+                {
+                    var introCanvas = ScreenToCanvasTopDown(introPoint, Screen.width, Screen.height);
+                    int ix = Mathf.RoundToInt(introCanvas.X);
+                    int iy = Mathf.RoundToInt(introCanvas.Y);
+                    if (IntroView.IsSkipTouch(ix, iy)) game.IntroSkip();
+                    else game.IntroAdvance();
+                }
                 return;
             }
 
@@ -290,44 +297,6 @@ namespace HRZeroDay.Game.Interaction
             // One branch, first, and it returns: the night is not the desk.
             if (game.IncidentOpen || game.ShowEnding)
             {
-                if (kb != null)
-                {
-                    if (game.IncidentOpen)
-                    {
-                        // THE RECEIPT COMES FIRST (v130.23, BUG-102). Once the alarm has been answered the
-                        // card is showing what the answer cost, and only a press that dismisses THAT may move
-                        // the day. Before this, the press after an answer fell through to the day summary and
-                        // then to the next day -- "clicking anywhere takes me to day 5".
-                        if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                        { game.DismissIncidentReceipt(); return; }
-                        if (game.IncidentSettled)
-                        {
-                            // the alarm is answered: the rows are spent, and nothing here may reach the day
-                            if (kb.tabKey.wasPressedThisFrame || kb.digit1Key.wasPressedThisFrame ||
-                                kb.digit2Key.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame)
-                            { game.DenyCue(); return; }
-                            return;
-                        }
-                        if (kb.tabKey.wasPressedThisFrame) { game.ToggleIncidentHint(); return; }
-                        if (kb.digit1Key.wasPressedThisFrame) { game.AnswerIncidentSlot(1); return; }
-                        if (kb.digit2Key.wasPressedThisFrame) { game.AnswerIncidentSlot(2); return; }
-                        if (kb.digit3Key.wasPressedThisFrame) { game.AnswerIncidentSlot(3); return; }
-                        if (kb.digit4Key.wasPressedThisFrame || kb.digit5Key.wasPressedThisFrame ||
-                            kb.digit6Key.wasPressedThisFrame || kb.aKey.wasPressedThisFrame ||
-                            kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
-                            kb.lKey.wasPressedThisFrame)
-                        { game.DenyCue(); return; }          // a dead key answers, and it says so
-                    }
-                    else
-                    {
-                        // the ending: SPACE/ENTER and R both start a new run, ESC does nothing (there is no
-                        // screen behind this one to go back to, and a half-restarted run is worse than a
-                        // restart the player can see).
-                        if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
-                            kb.rKey.wasPressedThisFrame)
-                        { game.Restart(); return; }
-                    }
-                }
                 // THE POINTER, DOWN AND UP (v130.25, BUG-105). This branch fired the card's rows on the button
                 // going DOWN, which meant the night's three answers could be committed by a press the player
                 // made to see whether the row was alive -- the same bug as the desk's pads, on the loudest screen
@@ -384,54 +353,18 @@ namespace HRZeroDay.Game.Interaction
                 return;
             }
 
-            // THE WALK OWNS EVERY KEY WHILE IT IS UP (v130.21, BUG-100), and it is asked BEFORE the desk.
-            //
-            // The player got to his fourth night, found the walk on screen, and reported "nothing happens when I
-            // press any of the keys". There were two faults and this is the second one: only SPACE and ENTER did
-            // anything on the walk, and every other key fell through to A/S/C/L on the desk behind a page that
-            // covers it. A screen that swallows a key silently is indistinguishable from a game that has crashed.
-            // Now every key the walk can see is either a page turn or a receipt, and it never reaches the desk.
-            // v130.70 (A40): THE WALK IS A PLACE NOW, AND THESE ARE ITS KEYS.
-            //
-            // LEFT / RIGHT walk. UP takes the lift when you are standing at it, and does nothing anywhere else --
-            // the strip says so, which is why a press at a wall is not a dead key. DOWN goes back the way you came.
-            // SPACE / ENTER / UP is ACTION: inspect, talk, watch, use the lift or stairs, or exit. J is the
-            // optional jump key only. Keep those paths disjoint so Space cannot jump instead of inspecting.
-            if (game.ShowingSweep && kb != null)
+            // The walk owns the whole frame and routes only its fixed touch controls to existing actions.
+            // No keyboard movement, jump, or action route remains in the live walk.
+            if (game.ShowingSweep)
             {
-                // THE LEGEND ON THE STRIP IS A PROMISE (v130.71, BUG-246). It used to print
-                // `SPACE WALK  [S] SHIFT  [X] DESK` and NONE of the three did what it said: SPACE turned a page,
-                // [S] printed nothing, [X] printed a page cue and closed nothing. He pressed all three and
-                // reported all three. Each key below is one the game actually answers, and it is named on the
-                // strip in `SweepScript.HintLine()` -- the same words, because the gate drives this router.
-                //
-                //   [A]/[LEFT]  walk left          [D]/[RIGHT] walk right
-                //   [W]/[UP]    ACTION in reach; SPACE/ENTER are the same action (including INSPECT DESK)
-                //   [S]/[DOWN]  step back the way you came (a look back, never off the floor)
-                //   [J]         jump, read only by SweepView's physics tick; it never calls SweepAct
-                //   [X] / ESC   clock out. TAB reads the board. The strip names these controls.
-                if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
-                { game.SweepStep(-1); return; }
-                if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
-                { game.SweepStep(1); return; }
-                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame ||
-                    kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                { game.SweepAct(); return; }
-                if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
-                { game.SweepStepBack(); return; }
-                // [TAB] READS THE BOARD WITHOUT LEAVING THE WALK (v130.72, BUG-252). It prints the security line
-                // on the strip instead of opening a panel over the page.
-                if (kb.tabKey.wasPressedThisFrame)
-                { game.SweepReadBoard(); return; }
-                if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
-                { game.SweepClockOut(); return; }
-                // ANY OTHER KEY IS SILENT ON PURPOSE (v130.72). This used to cue a footstep for a key that did
-                // nothing, which is a sound claiming the player moved when they did not.
-                return;
+                // Walk input is touch-first; no keyboard actions or jump are routed here. Pointer routing continues
+                // even when a Keyboard device exists, and visible controls preserve the existing action methods.
+                UpdateWalkPointer(game);
+                return; // the walk owns touch input; nothing reaches the desk behind it
             }
 
             // ==========================================================================================
-            // THE POINTER IS READ BEFORE THE KEYS, AND THIS LINE IS THE WHOLE OF BUG-175 (v130.48).
+            // THE POINTER IS READ BEFORE STATE FALL-THROUGH; this ordering is the whole of BUG-175 (v130.48).
             //
             // THE PLAYER, sixth report of the same two plates, and the first one that named the right half:
             //     "the Letter and the help button DOES open the tabs, but the problem is the buttons IN them."
@@ -540,165 +473,15 @@ namespace HRZeroDay.Game.Interaction
                 {
                     DispatchPointer(point);
                 }
-                else if (bootstrap != null && _pressStartedOn.HasValue)
+                else if (bootstrap != null && _pressStartedOn.HasValue &&
+                         !(_pressStartedOn.Value == HudId.ClipboardLower && bootstrap.ClipboardOpen))
                 {
-                    // a hold or a drag on a pad: the desk hears the deny cue and nothing else. No stamp, no day,
-                    // no state. (A press on bare room never reaches here as a "hold" -- it has no object.)
+                    // A hold or drag on an ordinary pad is denied. ClipboardLower is the deliberate exception:
+                    // holding it is the action, and releasing it raises the clipboard without a denial cue.
                     bootstrap.CueDeniedHold();
                 }
                 _pressStartedOn = null;
                 return;
-            }
-
-            if (kb != null)
-            {
-                // ---- THE HELP PAGE SWALLOWS THE DESK KEYS WHILE IT IS UP (v130.28, BUG-112).
-                //
-                // It is a full-screen page, so the desk behind it must not answer: H or ESC closes it, and
-                // nothing else does anything except the deny cue saying "the press arrived". Without this,
-                // A on the help page would stamp the applicant the player has not read yet -- the exact
-                // failure the tap-window fix (BUG-105) exists to prevent, one screen over.
-                if (game.HelpVisible)
-                {
-                    if (kb.hKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame ||
-                        kb.xKey.wasPressedThisFrame)
-                    { game.ToggleHelp(); return; }
-                    // A and D turn the page, exactly as they turn the letter's sheets
-                    if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
-                    { game.HelpPageTurn(-1); return; }
-                    if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
-                    { game.HelpPageTurn(1); return; }
-                    // every key the desk honours, asked one by one: a silent swallow is indistinguishable
-                    // from a crash, so a key that does nothing on this page still answers with the deny cue.
-                    if (kb.aKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
-                        kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame ||
-                        kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
-                        kb.digit1Key.wasPressedThisFrame || kb.digit2Key.wasPressedThisFrame ||
-                        kb.digit3Key.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame ||
-                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame ||
-                        kb.vKey.wasPressedThisFrame)
-                        game.CueDeniedHold();
-                    return;
-                }
-                // ---- THE CLIPBOARD OWNS THE DESK KEYS WHILE IT IS UP (v132).
-                if (game.ClipboardOpen)
-                {
-                    game.SetClipboardKeyboardLowered(kb.spaceKey.isPressed);
-                    if (kb.spaceKey.isPressed || kb.spaceKey.wasReleasedThisFrame) return;
-                    if (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame || kb.vKey.wasPressedThisFrame)
-                    { game.SetClipboardKeyboardLowered(false); game.CloseClipboard(); return; }
-                    if (kb.leftArrowKey.wasPressedThisFrame) { game.SelectClipboardRegion(-1); return; }
-                    if (kb.rightArrowKey.wasPressedThisFrame) { game.SelectClipboardRegion(1); return; }
-                    if (kb.enterKey.wasPressedThisFrame)
-                    { game.InspectSelectedClipboardRegion(); return; }
-                    game.CueDeniedHold();
-                    return;
-                }
-                // ---- THE INBOX OWNS THE DESK KEYS WHILE IT IS UP (v130.50, docs/95 row A07).
-                //
-                // The fourth page, obeying the rule the other three were taught one bug at a time: a full-screen
-                // page that lets the desk's keys through stamps the applicant standing behind it. I (or ESC or
-                // X) closes, A/LEFT and D/RIGHT turn, SPACE/ENTER is the answer -- the same key that commits a
-                // stamp commits a verdict, deliberately, because both are "yes, this is what I say". Everything
-                // else answers with the deny cue: a key that does nothing silently is a crash to the player.
-                if (game.InboxOpen && !game.HelpVisible)
-                {   // the help page outranks it, as it outranks everything: opening HELP over the inbox leaves one
-                    // set of keys live, and they are the help page's
-                    if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame ||
-                        kb.iKey.wasPressedThisFrame)   // I: inbox, the plate's own letter
-                    { game.CloseInbox(); return; }
-                    if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
-                    { game.InboxTurn(-1); return; }
-                    if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
-                    { game.InboxTurn(+1); return; }
-                    // ---- THE THREE VERDICTS ON THE THREE NUMBER KEYS, the same digits the letter's flag tabs
-                    // use. SPACE does NOT answer here: on every other screen it means "go on", and a key that
-                    // silently means APPROVE on one screen is how a player waves a phish through by reflex.
-                    if (kb.digit1Key.wasPressedThisFrame) { game.InboxAnswer(InboxVerdict.Allow); return; }
-                    if (kb.digit2Key.wasPressedThisFrame) { game.InboxAnswer(InboxVerdict.Refuse); return; }
-                    if (kb.digit3Key.wasPressedThisFrame) { game.InboxAnswer(InboxVerdict.Report); return; }
-                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
-                    { game.CueDeniedHold(); return; }
-                    if (kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
-                        kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame ||
-                        kb.hKey.wasPressedThisFrame || kb.lKey.wasPressedThisFrame ||
-                        kb.tabKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame ||
-                        kb.digit5Key.wasPressedThisFrame || kb.digit6Key.wasPressedThisFrame ||
-                        kb.vKey.wasPressedThisFrame)
-                        game.CueDeniedHold();
-                    return;
-                }
-
-                // ---- THE LETTER PAGE OWNS THE DESK KEYS WHILE IT IS UP (v130.32, BUG-130).
-                //
-                // Same structure as the help page above, and it is here for the same reason: a full-screen page
-                // that lets A/S/C through stamps the applicant standing behind the sheet the player is still
-                // reading. That was not a hypothetical -- A also means PREV on the pages this game prints, so a
-                // player pressing A to turn back a sheet STAMPED the person they had not read. The page's keys
-                // are the page's controls: A/LEFT is PREV, D/RIGHT is NEXT (a shortcut for the pads that are
-                // painted on the band), 1..5 tick a flag, L/X/ESC close it. Everything else answers with the
-                // deny cue, because a key that does nothing silently is indistinguishable from a crash.
-                if (game.LetterOpen)
-                {
-                    if (kb.lKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame ||
-                        kb.escapeKey.wasPressedThisFrame)
-                    { game.ToggleLetter(); return; }
-                    if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
-                    { game.LetterTurn(-1); return; }
-                    if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
-                    { game.LetterTurn(+1); return; }
-                    if (kb.digit1Key.wasPressedThisFrame) { game.NumberKey(1); return; }
-                    if (kb.digit2Key.wasPressedThisFrame) { game.NumberKey(2); return; }
-                    if (kb.digit3Key.wasPressedThisFrame) { game.NumberKey(3); return; }
-                    if (kb.digit4Key.wasPressedThisFrame) { game.NumberKey(4); return; }
-                    if (kb.digit5Key.wasPressedThisFrame) { game.NumberKey(5); return; }
-                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
-                        kb.sKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame ||
-                        kb.fKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame ||
-                        kb.hKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame ||
-                        kb.digit6Key.wasPressedThisFrame || kb.vKey.wasPressedThisFrame)
-                        game.CueDeniedHold();
-                    return;
-                }
-                if (kb.lKey.wasPressedThisFrame) game.ToggleLetter();
-                if (kb.xKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) game.CloseLetter();
-                if (kb.hKey.wasPressedThisFrame) game.ToggleHelp();
-                // I = the inbox (v130.50, docs/95 row A07): the plate's own letter, next to H for help.
-                if (kb.iKey.wasPressedThisFrame) game.ToggleInbox();
-                // V = secondary access to the applicant's application/ID clipboard.
-                if (kb.vKey.wasPressedThisFrame) game.ToggleClipboard();
-                // F = the monitor's power switch (v130.4). The player asked how to turn it on; this is how.
-                if (kb.fKey.wasPressedThisFrame) game.ToggleMonitor();
-                // K = the DESK LAMP's switch (v130.5). The room has two practicals; F was the only switch on
-                // the desk, so the lamp was the one light the player could not prove was lighting anything.
-                if (kb.kKey.wasPressedThisFrame) game.ToggleLamp();
-                // ALERTS (v119.6): TAB is the one key the desk and the letter both honour, because the panel is
-                // read-only and never steals a decision. ESC closes it before it closes anything else.
-                // v130.18: while the night is running TAB is the FIELD MANUAL's key, not the alerts panel.
-                // One key, two meanings, decided by which screen is up -- and the manual is the only thing in
-                // this game that charges time for being read, so it must be the obvious press, not a hidden one.
-                if (kb.tabKey.wasPressedThisFrame)
-                {
-                    if (game.IncidentOpen) game.ToggleIncidentHint();
-                    else game.ToggleAlerts();
-                }
-                else if (game.AlertsOpen && (kb.escapeKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame))
-                { game.CloseAlerts(); return; }
-                if (kb.aKey.wasPressedThisFrame) game.Approve();
-                if (kb.sKey.wasPressedThisFrame) game.Reject();
-                // C = CONTAIN (v130.16). Next to A and S on purpose: a verdict you cannot reach without a
-                // mouse is a verdict most players will never use, and this one is the whole point of the
-                // round. It obeys the same refusal as the pad -- DeskBootstrap.Contain checks the evidence.
-                if (kb.cKey.wasPressedThisFrame) game.Contain();
-                // The walk owns SPACE while it is on screen: turning a page must never also advance the
-                // day behind it. Order matters here, not cleverness.
-
-                if (kb.digit1Key.wasPressedThisFrame) game.NumberKey(1);
-                if (kb.digit2Key.wasPressedThisFrame) game.NumberKey(2);
-                if (kb.digit3Key.wasPressedThisFrame) game.NumberKey(3);
-                if (kb.digit4Key.wasPressedThisFrame) game.NumberKey(4);
-                if (kb.digit5Key.wasPressedThisFrame) game.NumberKey(5);
-                if (kb.digit6Key.wasPressedThisFrame) game.NumberKey(6);
             }
 
             // CS0165: this was declared unassigned and then passed to DispatchPointer under a flag the
@@ -782,6 +565,186 @@ namespace HRZeroDay.Game.Interaction
             return duplicate;
         }
 
+        /// <summary>Captures mouse and up to two independent touch controls on the walk.</summary>
+        private void UpdateWalkPointer(DeskBootstrap game)
+        {
+            if (game == null || game.Walk == null) { ResetWalkPointer(); return; }
+
+            var touches = EnhancedTouch.Touch.activeTouches;
+            if (touches.Count > 0 || _walkTouchA.Active || _walkTouchB.Active)
+            {
+                UpdateWalkTouches(game, touches);
+                // Do not let a touch-emulated mouse pointer steal, reset or duplicate the finger action.
+                if (_walkPointerControl != WalkTouchLayout.None) CancelWalkMousePointer(game);
+                return;
+            }
+            UpdateWalkMousePointer(game);
+        }
+
+        private void UpdateWalkTouches(DeskBootstrap game, UnityEngine.InputSystem.Utilities.ReadOnlyArray<EnhancedTouch.Touch> touches)
+        {
+            bool sawA = false, sawB = false;
+            for (int i = 0; i < touches.Count; i++)
+            {
+                var p = touches[i];
+                bool down = p.phase == UnityEngine.InputSystem.TouchPhase.Began;
+                bool up = p.phase == UnityEngine.InputSystem.TouchPhase.Ended;
+                bool canceled = p.phase == UnityEngine.InputSystem.TouchPhase.Canceled;
+                bool held = down || p.phase == UnityEngine.InputSystem.TouchPhase.Moved ||
+                            p.phase == UnityEngine.InputSystem.TouchPhase.Stationary;
+
+                int fingerId = p.touchId;
+                Vector2 screenPoint = p.screenPosition;
+                if (down) BeginWalkTouch(game, fingerId, screenPoint);
+
+                if (_walkTouchA.Active && _walkTouchA.FingerId == fingerId)
+                {
+                    sawA = true;
+                    if (canceled) CancelWalkTouch(ref _walkTouchA, game);
+                    else UpdateWalkTouch(ref _walkTouchA, game, screenPoint, down, up, held);
+                }
+                else if (_walkTouchB.Active && _walkTouchB.FingerId == fingerId)
+                {
+                    sawB = true;
+                    if (canceled) CancelWalkTouch(ref _walkTouchB, game);
+                    else UpdateWalkTouch(ref _walkTouchB, game, screenPoint, down, up, held);
+                }
+            }
+
+            // A missing contact without a release/cancel record means device loss. Never leave a stick latched.
+            if (_walkTouchA.Active && !sawA) CancelWalkTouch(ref _walkTouchA, game);
+            if (_walkTouchB.Active && !sawB) CancelWalkTouch(ref _walkTouchB, game);
+        }
+
+        private void BeginWalkTouch(DeskBootstrap game, int fingerId, Vector2 screenPoint)
+        {
+            if ((_walkTouchA.Active && _walkTouchA.FingerId == fingerId) ||
+                (_walkTouchB.Active && _walkTouchB.FingerId == fingerId)) return;
+
+            PixelPoint p = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
+            if (p.X < 0f || p.X >= WalkTouchLayout.PageWidth ||
+                p.Y < 0f || p.Y >= WalkTouchLayout.PageHeight) return;
+            int control = WalkTouchLayout.ControlAt(p.X, p.Y);
+            // A second finger on an already-owned control cannot duplicate its action or override its capture.
+            if ((_walkTouchA.Active && _walkTouchA.Control == control) ||
+                (_walkTouchB.Active && _walkTouchB.Control == control)) return;
+
+            var capture = new WalkTouchCapture
+            {
+                FingerId = fingerId,
+                Control = control,
+                Start = new Vector2(p.X, p.Y),
+                StartedAt = Time.unscaledTime,
+                Active = true
+            };
+            if (!_walkTouchA.Active) _walkTouchA = capture;
+            else if (!_walkTouchB.Active) _walkTouchB = capture;
+        }
+
+        private void UpdateWalkTouch(ref WalkTouchCapture capture, DeskBootstrap game,
+                                    Vector2 screenPoint, bool down, bool up, bool held)
+        {
+            PixelPoint p = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
+            if (capture.Control == WalkTouchLayout.Stick && held)
+                game.Walk.SetTouchWalkAxis(WalkTouchLayout.HorizontalAxis(p.X));
+
+            if (up)
+            {
+                CompleteWalkPointer(capture.Control, capture.Start, capture.StartedAt, p, game);
+                if (!game.ShowingSweep) { ResetWalkPointer(); return; }
+                if (capture.Control == WalkTouchLayout.Stick) game.Walk.SetTouchWalkAxis(0f);
+                capture.Active = false;
+            }
+            else if (!held && !down)
+            {
+                CancelWalkTouch(ref capture, game);
+            }
+        }
+
+        private void UpdateWalkMousePointer(DeskBootstrap game)
+        {
+            var mouse = Mouse.current;
+            if (mouse == null)
+            {
+                if (_walkPointerControl != WalkTouchLayout.None) CancelWalkMousePointer(game);
+                return;
+            }
+
+            bool down = mouse.leftButton.wasPressedThisFrame;
+            bool up = mouse.leftButton.wasReleasedThisFrame;
+            bool held = mouse.leftButton.isPressed;
+            PixelPoint p = ScreenToCanvasTopDown(mouse.position.ReadValue(), Screen.width, Screen.height);
+            if (down)
+            {
+                _walkPointerStart = new Vector2(p.X, p.Y);
+                _walkPointerStartedAt = Time.unscaledTime;
+                _walkPointerControl = WalkTouchLayout.ControlAt(p.X, p.Y);
+            }
+            if (_walkPointerControl == WalkTouchLayout.Stick && held)
+                game.Walk.SetTouchWalkAxis(WalkTouchLayout.HorizontalAxis(p.X));
+            if (up && _walkPointerControl != WalkTouchLayout.None)
+            {
+                CompleteWalkPointer(_walkPointerControl, _walkPointerStart, _walkPointerStartedAt, p, game);
+                if (!game.ShowingSweep) { ResetWalkPointer(); return; }
+                if (_walkPointerControl == WalkTouchLayout.Stick) game.Walk.SetTouchWalkAxis(0f);
+                _walkPointerControl = WalkTouchLayout.None;
+            }
+            else if (_walkPointerControl != WalkTouchLayout.None && !held && !down)
+            {
+                CancelWalkMousePointer(game);
+            }
+        }
+
+        private static void CompleteWalkPointer(int control, Vector2 start, float startedAt,
+                                                PixelPoint p, DeskBootstrap game)
+        {
+            float dx = p.X - start.x, dy = p.Y - start.y;
+            float heldFor = Time.unscaledTime - startedAt;
+            bool quickTap = PointerRules.IsTap(true, heldFor) &&
+                            PointerRules.StayedOnTarget(true, true, dx, dy);
+            if (control == WalkTouchLayout.ClockOut && WalkTouchLayout.ClockOutButton.Contains(p.X, p.Y) && quickTap)
+                game.SweepClockOut();
+            else if (control == WalkTouchLayout.CheckBoard && WalkTouchLayout.CheckButton.Contains(p.X, p.Y) && quickTap)
+                game.SweepReadBoard();
+            else if (control == WalkTouchLayout.ContextAction && WalkTouchLayout.ContextActionButton.Contains(p.X, p.Y) && quickTap)
+            {
+                var place = game.WalkPlace;
+                if (place != null && place.InReach != null) game.SweepAct();
+            }
+            else if (control == WalkTouchLayout.LegacyLeftStep && p.X < 160f && quickTap) game.SweepStep(-1);
+            else if (control == WalkTouchLayout.LegacyRightStep && p.X > 320f && quickTap) game.SweepStep(1);
+            else if (control == WalkTouchLayout.LegacyCenterAction && p.X >= 160f && p.X <= 320f && quickTap) game.SweepAct();
+        }
+
+        private void CancelWalkTouch(ref WalkTouchCapture capture, DeskBootstrap game)
+        {
+            if (capture.Active && capture.Control == WalkTouchLayout.Stick) game.Walk.SetTouchWalkAxis(0f);
+            capture.Active = false;
+        }
+
+        private void CancelWalkMousePointer(DeskBootstrap game)
+        {
+            if (_walkPointerControl == WalkTouchLayout.Stick) game.Walk.SetTouchWalkAxis(0f);
+            _walkPointerControl = WalkTouchLayout.None;
+        }
+
+        private void ResetWalkPointer()
+        {
+            _walkPointerControl = WalkTouchLayout.None;
+            _walkTouchA = new WalkTouchCapture();
+            _walkTouchB = new WalkTouchCapture();
+            if (bootstrap != null && bootstrap.Walk != null) bootstrap.Walk.SetTouchWalkAxis(0f);
+        }
+
+        private void OnEnable() { EnhancedTouch.EnhancedTouchSupport.Enable(); }
+        private void OnDisable()
+        {
+            ResetWalkPointer();
+            EnhancedTouch.EnhancedTouchSupport.Disable();
+        }
+        private void OnApplicationFocus(bool hasFocus) { if (!hasFocus) ResetWalkPointer(); }
+        private void OnApplicationPause(bool paused) { if (paused) ResetWalkPointer(); }
+
         /// <summary>
         /// Turns a touch into an artifact. The applicant's hotspots are the only world-space targets;
         /// the rest of the desk is keyboard.
@@ -843,17 +806,18 @@ namespace HRZeroDay.Game.Interaction
                 HudClick(screenPoint);
                 return;
             }
-            // THE WALK ON A TOUCH SCREEN (v130.70, A40). A player with no arrow keys must still be able to walk,
-            // so a press is read by WHERE it lands: the left third of the page steps left, the right third steps
-            // right, and the middle is ACTION -- which is talk, watch, lift or out, depending on what is in reach.
-            // The split is in the same canvas space the walker's own x lives in, so the third a player presses is
-            // the third they are walking towards.
+            // Fallback walk route for a dispatched quick tap. Normal walk pointer capture is handled before
+            // this dispatcher so held-stick state and button down/up ownership remain explicit.
             if (bootstrap != null && bootstrap.ShowingSweep)
             {
                 var wp = ScreenToCanvasTopDown(screenPoint, Screen.width, Screen.height);
-                if (wp.X < 160f)      { bootstrap.SweepStep(-1); return; }
-                if (wp.X > 320f)      { bootstrap.SweepStep(1);  return; }
-                bootstrap.SweepAct();
+                int control = WalkTouchLayout.ControlAt(wp.X, wp.Y);
+                if (control == WalkTouchLayout.ClockOut) bootstrap.SweepClockOut();
+                else if (control == WalkTouchLayout.CheckBoard) bootstrap.SweepReadBoard();
+                else if (control == WalkTouchLayout.ContextAction || control == WalkTouchLayout.LegacyCenterAction)
+                { if (bootstrap.WalkPlace != null && bootstrap.WalkPlace.InReach != null) bootstrap.SweepAct(); }
+                else if (control == WalkTouchLayout.LegacyLeftStep) bootstrap.SweepStep(-1);
+                else if (control == WalkTouchLayout.LegacyRightStep) bootstrap.SweepStep(1);
                 return;
             }
 
