@@ -1,4 +1,4 @@
-# v156 — Applicant world-tap routing fix
+# v156 -- Applicant world-tap routing fix
 
 ## Scope
 
@@ -22,7 +22,7 @@ The primary investigation was a call-path trace of the production router, the HU
 
 - Added `world_taps_reach_applicant_hotspots_without_hud_ids` in `InputPathTests`. It covers a bare-room tap, allowed small wobble, ending on HUD, large drag, and hold.
 - The user ran the full CoreTests suite from the repository root after applying the source fix: **`ALL TESTS PASSED`**. The new world-tap test and rapid-next-action test both passed.
-- The user then confirmed in Unity Play, “It now properly works.” Their supplied screenshot shows a cyan applicant hotspot outline and the `LANYARD AND ..` inspection callout, demonstrating that the live body tap reaches the inspection presenter. The Console counters visible in that screenshot show 0 warnings and 0 errors (14 info logs).
+- The user then confirmed in Unity Play, "It now properly works." Their supplied screenshot shows a cyan applicant hotspot outline and the `LANYARD AND ..` inspection callout, demonstrating that the live body tap reaches the inspection presenter. The Console counters visible in that screenshot show 0 warnings and 0 errors (14 info logs).
 - This confirms a body hotspot responds; it does **not** separately verify the Step 5 `skin_band` identification-note pairing for a synthetic applicant, nor Android-device scale/touch, first-time-player clarity, or the user-side `check_menu_copy` gate.
 
 ## Workspace verification
