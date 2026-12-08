@@ -1,5 +1,9 @@
 # v174 - Shift Options overlap and explanation key
 
+## Current status correction (2026-12-08)
+
+v174's code is included in the user's applied v176 project. The v176 HANDOVER confirms the original-project apply, exact 1,997-file manifest, successful build, and `ALL TESTS PASSED`. MP-10 is selected with MP-08 and MP-09 for a combined Unity Play review. On the current source tree, CoreTests again pass the four-page Help copy/raster/fit/navigation assertions; Unity-stub Editor/Player builds report 0 warnings/errors. These are source/gate results, not runtime Help evidence. The user has since supplied `image-85.png` (Reason Key page 3/4) and `image-84.png` (Letter Flag Key page 4/4); both visibly fit and show the relevant controls. Page-turn and Close actions remain unproven from stills. The user cannot record video; paired stills are acceptable but do not establish action timing/continuity. User-side `check_menu_copy` remains **UNCHECKED**.
+
 **Status:** source candidate; the official v174 ZIP is built and locally verified. CoreTests, Art Pipeline, Unity-stub Editor/Player compiles, source/document checks, fresh-clone, bundle shape, publish parity, and read-only HANDOVER preflight pass. Drive upload and original-project runtime proof are not yet complete.
 
 ## User-selected batch

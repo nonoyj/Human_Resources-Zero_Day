@@ -2,15 +2,15 @@
 
 Date: 2026-11-25 (workspace task date)
 
-## Added monitor appearance fix — lower bezel was covered by the live glass
+## Added monitor appearance fix -- lower bezel was covered by the live glass
 
 The attached desk screenshot showed the tube nearly flush with the monitor's bottom edge, making the lower bezel appear absent. Source tracing now establishes a concrete geometry mismatch: `desk_layout.json` authors the live glass as monitor-local `(x=20, y=9, w=175, h=116)` in bottom-left/y-up coordinates, but `MonitorScreenView` creates a centre-pivot sprite and left its child transform at local zero. At 200x143 art size, the centered sprite therefore began at `(12,13)` top-left pixels, while the authored rectangle begins at `(20,18)`. The overlay was 8 px too far left and 5 px too low, covering the control-strip/lower bezel. This matches the screenshot symptom; no Unity runtime reproduction was supplied.
 
 The source patch positions the child renderer at the centre-pivot offset computed from the authored rect and monitor art dimensions, on both initial construction and saved-scene healing. With 16 PPU, the current offset is `(0.46875, -0.28125)` local units. A `MonitorScreenTests` regression checks that the resulting sprite bounds exactly recover the layout rect. An offline art composition was rendered to `art/monitor_glass_corrected_preview.png`; it confirms a lower bezel strip remains visible in the corrected alignment. It is an offline structural preview, not a Unity screenshot.
 
-**v176 gates now pass:** CoreTests (`ALL TESTS PASSED`), CompileCheck (0 warnings/errors), Test-ArtPipeline, publish/twin, fresh-install, document/source gates, and agent-side `check_menu_copy --require`. These establish source and automated-gate readiness only. The ZIP identity and Drive location are recorded in the separate v176 handoff report. Original-project apply, build, Unity view capture, and user-side `check_menu_copy` remain unverified; keep the latter UNCHECKED.
+**v176 source gates and user HANDOVER:** CoreTests (`ALL TESTS PASSED`), Editor/Player CompileCheck (0 warnings/errors), Test-ArtPipeline, publish/twin, fresh-install, document/source gates, and agent-side `check_menu_copy --require` passed. The user then confirmed original-project apply/build at clean `ba6c73d` (1,997 manifest files) and supplied approved Credits/live-monitor captures. This proves visual review for MP-07/BUG-284, not device QA. User-side `check_menu_copy` remains explicitly UNCHECKED. MP-09 still has no full Unity route recording; the hotspot acknowledgement gap remains a source observation, not a user-confirmed defect.
 
-## MP-07 — Credits wording and names
+## MP-07 -- Credits wording and names
 
 ### Change made
 
@@ -35,7 +35,7 @@ The 480x270 canvas has a 228x152 glass with a 4 px tube inset; the body-copy are
 - Run all repository gates on the resulting change.
 - In the original Unity project, open Credits from the root menu and capture the entire glass at the supported landscape viewport. Verify tagline, all four names and punctuation visually, plus the visible BACK row/footer. Return screenshot and Unity Console/build result. `check_menu_copy` remains UNCHECKED until the user's HANDOVER explicitly reports a pass.
 
-## MP-09 — Action/decision feedback route inventory (source only)
+## MP-09 -- Action/decision feedback route inventory (source only)
 
 ### Shared HUD-object route
 
@@ -64,3 +64,8 @@ The inventory above follows the currently declared `HudId` action switch in `Gam
 ### Evidence limitations / next check
 
 No Unity runtime capture was supplied for MP-09. Source establishes route structure and intended 120 ms state, but cannot establish whether the acknowledgement is visible/noticed at actual device scale, whether every route completes exactly once in play, or how fast the result receipt arrives. Next authorized Play check: capture a short landscape recording that includes (1) one hotspot touch-down and its observation callout, (2) one ordinary openable HUD plate, (3) an enabled CONTAIN or incident answer plate, (4) Approve/Reject through stamp and debrief, and (5) a second applicant after the debrief. Keep `check_menu_copy` UNCHECKED. If hotspot acknowledgement remains a gap in the recording, propose an isolated touch-down-only affordance within the existing collider, then test input-down vs result frames, one action/one receipt, and next-applicant reset before changing behavior.
+
+
+## 2026-11-25 image-only review update: MP-08/09/10
+
+See `docs/mp08-mp09-mp10-still-image-review.md` for the still inventory and boundaries. Key MP-08 finding: screenshot `image-76.png` shows `SECURE 92` and three filled/two outlined pips; `image-75.png` shows ALERTS `SECURITY 67` / `SHAKY`, TRUST contribution 39 with raw value 92, and HUMAN RUIN 0. Source confirms the HUD text uses `BoardLine(m.Trust)` while pips use `m.Security`. The visible surface therefore pairs the trust band/number with security pips, while the panel gives security 67. This is screenshot + source evidence of a semantic mismatch, separate from the fixed shared-HumanRuin source path; no positive-loss or save/resume proof is present. MP-09 remains static-only; no feedback effect proposed. MP-10 page 3/4 and 4/4 stills show copy fit; actions remain unproven. The user later selected a bounded UI correction for MP-08; see `docs/v177-hud-security-display.md` for the uncompiled source candidate and gate blocker.

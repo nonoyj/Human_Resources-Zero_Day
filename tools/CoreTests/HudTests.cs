@@ -518,7 +518,7 @@ namespace HRZeroDay.Tests
             True(HudRules.FilledPips(0) == 0, "a zero score fills a pip");
             True(HudRules.FilledPips(50) == 3, "50 rounds to three pips, not " + HudRules.FilledPips(50));
             True(HudRules.FilledPips(90) == 5, "90 does not read as full");
-            var line = HudRules.BoardLine(62);
+            var line = HudRules.SecurityBoardLine(new HudModel { Trust = 92, Security = 67 });
             // THE SHAPE IS THE PIPS, AND THE PIPS ARE DRAWN, NOT TYPED (v126): the atlas has no block glyph,
             // so the board's shape lives in PipRect/PipFilled as five 4x7 blocks, and the string carries only
             // the band word and the number. This test used to look for "\u25AE" in the string, which passed --
@@ -532,13 +532,13 @@ namespace HRZeroDay.Tests
                 True(w >= 3 && h >= 5, "pip " + i + " is too small to read as a shape");
                 True(x >= HudRules.BoardX && x + w <= HudRules.BoardX + HudRules.BoardW,
                      "pip " + i + " is outside the board");
-                if (HudRules.PipFilled(62, i)) filled++;
+                if (HudRules.PipFilled(67, i)) filled++;
             }
-            True(filled == 3, "62 fills " + filled + " pips, not 3");
-            True(line.EndsWith("62"), "the number is not last on the board line: " + line);
-            True(HudRules.BandWord(62) == "WATCH", "62 is not WATCH: " + HudRules.BandWord(62));
-            True(HudRules.BandWord(88) == "SECURE" && HudRules.BandWord(30) == "BREACH",
-                 "the band words do not climb");
+            True(filled == 3, "67 fills " + filled + " pips, not 3");
+            True(line == "SHAKY 67", "the HUD board must match the shared security band/rating: " + line);
+            True(HudRules.BandWord(67) == "SHAKY", "67 is not SHAKY: " + HudRules.BandWord(67));
+            True(HudRules.BandWord(70) == "STABLE" && HudRules.BandWord(39) == "BREACHED",
+                 "the HUD security bands do not match the ALERTS thresholds");
             return "PASS  the score is five pips and a band word, and the number follows them";
         }
 

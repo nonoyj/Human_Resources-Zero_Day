@@ -1301,13 +1301,12 @@ namespace HRZeroDay.Game.Desk
                     DrawPip(buffer, w, h, px, py, pw, ph, HudRules.PipFilled(m.Security, i), pip);
                     painted += pw * ph;
                 }
-                // ---- THE BOARD'S BAND READING (v130.25, UI pass). This line was `paper_1` (luma 0.18) on the
-                // desk's own background (0.03): a 0.14 gap, where the bar for a 5x7 font at this size is 0.30.
-                // It was the least legible copy on the screen and it was the one place the hire count was said
-                // twice, in two columns, in two colours. `muted` is 0.47 against the same dark -- and the count
-                // is 13 cells of the board's 102 px, so it cannot grow into the ALERTS tab below it.
+                // ---- THE BOARD'S SECURITY READING. Its band/number must describe the same live security value
+                // as these pips and the ALERTS panel, not the separate raw trust input.
+                // Keep the measured compact placement: the line is 13 cells of the board's 102 px and cannot
+                // grow into the ALERTS tab below it.
                 painted += DrawReading(buffer, w, h, HudRules.BoardX + 4, HudRules.BoardY + 23,
-                                       HudRules.BoardLine(m.Trust),
+                                       HudRules.SecurityBoardLine(m),
                                        palette, glyphs, "muted", "void");
             }
             return painted;

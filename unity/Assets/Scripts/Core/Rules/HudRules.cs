@@ -1468,21 +1468,15 @@ namespace HRZeroDay.Core.Rules
             return (int)Math.Round(score / 20.0, MidpointRounding.AwayFromZero);
         }
 
-        /// <summary>The band word. It says which way is good, because a number alone does not.</summary>
+        /// <summary>The security rating's band, shared with the ALERTS panel.</summary>
         public static string BandWord(int score)
         {
-            if (score >= 85) return "SECURE";
-            if (score >= 65) return "STABLE";
-            if (score >= 45) return "WATCH";
-            if (score >= 25) return "BREACH";
-            return "LOST";
+            return SecurityRules.BandWord(score);
         }
 
         /// <summary>
-        /// The board's one-line reading: band, then score. THE PIPS ARE NOT IN THIS STRING -- the 5x7 atlas
-        /// has no block glyph, so "\u25AE" rendered as nothing and the board came out as "WATCH 62" with its
-        /// shape missing. The pips are drawn as PIXEL BLOCKS by the view (see PipRect), which is what a
-        /// shape-first reading needs anyway: five solid 4x6 blocks read across a room, five characters do not.
+        /// The board's one-line SECURITY reading: band, then rating. The pips are drawn as PIXEL BLOCKS by the
+        /// view (see PipRect), which is what a shape-first reading needs: five solid 4x6 blocks read across a room.
         /// </summary>
         /// <summary>
         /// A COUNT, IN FIVE CHARACTERS OR FEWER (v130.25, BUG-104). The top-left column is 74 px of type and
@@ -1498,6 +1492,12 @@ namespace HRZeroDay.Core.Rules
         public static string BoardLine(int score)
         {
             return BandWord(score) + " " + score;
+        }
+
+        /// <summary>Formats the same security value used by the HUD pips, never the separate trust input.</summary>
+        public static string SecurityBoardLine(HudModel model)
+        {
+            return BoardLine(model.Security);
         }
 
         /// <summary>The rect of pip `index` (0-based) in the security board, in canvas px, top-down.</summary>
