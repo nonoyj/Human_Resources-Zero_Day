@@ -36,7 +36,12 @@ Agent-side results (run after implementation; not Unity evidence):
 - `scripts/Test-ArtPipeline.ps1`: `ART PIPELINE OK`; its embedded CoreTests also report `ALL TESTS PASSED`.
 - `python tools/comp/twin_desk.py --verify` and `python tools/art/publish_to_unity.py --verify`: pass.
 - C# locals, project XML/asmdef, ASCII, BuildVersion, asks/evidence, phase board, orders, workspace, Apply-Bundle copies, scene bindings, rule ownership, gate runner, and HANDOVER guards: pass. The PowerShell parser is rerun below using the installed PowerShell 7 runtime before packaging.
-- Fresh-clone and official bundle-shape/read-only HANDOVER preflight remain pending until the commit/bundle is built.
+- `python tools/verify_fresh_clone.py`: `PASS` on the committed project; 1,993 files / 22.0 MB and all listed assets/render checks pass.
+- `python tools/check_bundle_shape.py HR-ZeroDay-bundle-v174.zip`: `PASS`, 1,993 manifest files and bundle history matches the committed source.
+- `python tools/check_publish.py HR-ZeroDay-bundle-v174.zip`: `PASS`, archive matches tracked tree with no missing/stale files.
+- Canonical `orders/HANDOVER.ps1 -Check -Zip <bundle> -WorkingCopy <repo>`: `PASS`, v174 ZIP header/SHA/manifest/version verified; it reports no changes were made.
+- `python tools/check_powershell_syntax.py`: 22 PowerShell files parsed by pwsh. `Build-Bundle.ps1` also parsed 24 bundled PowerShell files.
+- Remaining: final report/ledger metadata commit and bundle rebuild, then upload/Drive metadata verification and delete only the verified local ZIP duplicate. Original-project apply/Unity proof remains pending.
 - User-side `check_menu_copy`: **UNCHECKED**; the agent's static menu regeneration check is not a user visual review.
 
 ## Original-project check required
