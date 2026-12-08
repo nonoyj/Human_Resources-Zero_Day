@@ -4,7 +4,7 @@ Authorized parent: `v130.203-original-project-review` (`1fny-poVYyAEJV-DL7Yzn8pR
 
 | Round folder | Drive ID | Contents/status |
 |---|---|---|
-| `v170-test-only` | `1u73MWllI1ixlV-vOg9Dy-kAvKPN91yXT` | v170 source candidate and supporting research/offline practice renders; use for read-only inspection only. Handover contains exact file identities and verification. Original-project apply and Unity runtime/device validation remain pending. |
+| `v170-test-only` | `1u73MWllI1ixlV-vOg9Dy-kAvKPN91yXT` | v170 source candidate and supporting research/offline practice renders; use for read-only inspection only. Receipt: `docs/v170-delivery-receipt.md`; original-project apply and Unity runtime/device validation remain pending. Original-project apply and Unity runtime/device validation remain pending. |
 | `v138-test-only` | `1ojoFKiZej20o19JnTTNZQytaxMkQQBQp` | One final corrected v138 TEST-ONLY bundle, current A16 research note, and offline preview. Use only for original-project Unity/Android/player validation; not a release. |
 | `superseded-builds-and-notes` | `1F4JoC3koCPAqiDYc5TWRywz2rdb1h14-` | Earlier v138 uploads retained for audit; explicitly named superseded; never apply. |
 | `v134-current-delivery` | `17O4kzGmVIxEKK5voWPS_1TisPRCmLhc8` | Exactly one official v134 bundle; Field Manual research and page previews; archive policy and this index. |
