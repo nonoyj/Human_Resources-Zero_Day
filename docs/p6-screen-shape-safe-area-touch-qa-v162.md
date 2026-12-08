@@ -10,7 +10,11 @@ The v162 HANDOVER ran the suite containing `p6_reference_viewport_profiles_round
 
 ## Aspect-ratio profiles
 
-Use Unity Editor Game view in landscape for an initial visual pass. These exact resolutions preserve the 480x270 design canvas and centered contain mapping:
+The user reports an RMX2170 with Android 12, physical display 1080x2400 portrait (2400x1080 landscape), and density 480 dpi. API level was not specified. The user will start with Unity Editor Game view. This profile helps choose the aspect ratio, but does not provide physical safe-area or touch evidence.
+
+On a full 2400x1080 landscape window, a 16:9 480x270 canvas would contain-fit to 1920x1080 at x=240..2160, leaving theoretical 240 px side bars on each side (80 dp at 480 dpi). This assumes the full display is available; actual `Screen.safeArea`, cutout and gesture exclusions are not measured by Editor Game view.
+
+Use Unity Editor Game view in landscape for the initial visual pass. These exact resolutions preserve the 480x270 design canvas and centered contain mapping:
 
 | Profile | Test window | Ratio | Expected canvas rectangle (bottom-left origin) |
 |---|---:|---:|---:|
