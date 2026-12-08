@@ -1,4 +1,4 @@
-# v175 MP-06 Round Report — Inbox verdict/receipt readability
+# v175 MP-06 Round Report -- Inbox verdict/receipt readability
 
 **Status:** source candidate; official bundle and Drive delivery pending final packaging/verification. Original-project apply and Unity runtime review are not claimed.
 

@@ -1,4 +1,4 @@
-# v175 / MP-06 — full inbox receipt view
+# v175 / MP-06 -- full inbox receipt view
 
 **Status:** source candidate implemented; CoreTests, Editor/Player stub compiles, Art Pipeline, publish/twin and source/document gates pass. Official bundle/apply and original-project Unity review are still pending. No Unity runtime claim.
 
@@ -24,7 +24,7 @@ Before this patch, `InboxRules.AnswerRowsReserved` was 2. In answered mail, `Ans
 
 `InboxGlassTests` now contains:
 
-1. `FullReceiptViewShowsEveryShippedVerdictOnTheRaster`: 15 shipped templates × 3 verdicts (45 cases), JSON-loaded with public fields enabled; checks every wrapped row against the exact `Judge` receipt, reassembles all non-space characters (so no address tail is lost), enforces glass bounds/line width, paints with the shipped atlas and requires ink on each receipt row.
+1. `FullReceiptViewShowsEveryShippedVerdictOnTheRaster`: 15 shipped templates x 3 verdicts (45 cases), JSON-loaded with public fields enabled; checks every wrapped row against the exact `Judge` receipt, reassembles all non-space characters (so no address tail is lost), enforces glass bounds/line width, paints with the shipped atlas and requires ink on each receipt row.
 2. `ReceiptViewUsesTheExistingMailTurns`: checks PREV to the answer-time sheet, traversal through remaining email sheets, receipt reopening, next-email traversal, reverse navigation to the prior receipt, and invariant sheet counts.
 3. The existing monitor signature test now requires `Mail.ReceiptView`.
 
