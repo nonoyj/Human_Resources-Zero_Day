@@ -1,6 +1,6 @@
 # v175 / MP-06 -- full inbox receipt view
 
-**Status:** source candidate implemented; CoreTests, Editor/Player stub compiles, Art Pipeline, publish/twin and source/document gates pass. The official v175 bundle shape/read-only HANDOVER and Drive identity/size/MD5 checks pass. Original-project apply and Unity review remain pending; no Unity runtime claim. Local `check_menu_copy --require` passed, but user-side v175 status awaits their HANDOVER.
+**Status:** source candidate implemented; CoreTests, Editor/Player stub compiles, Art Pipeline, publish/twin and source/document gates pass. The user supplied v175 HANDOVER confirming original-project apply/build/CoreTests and listed document gates except `check_menu_copy`, explicitly UNCHECKED. User then said "Everything confirmed"; record as verbal MP-06 confirmation only, since no screenshot/video/Unity Console artifact was supplied. Preserve the reported pre-apply snapshot. Local `check_menu_copy --require` passed separately and does not change user-side status.
 
 ## Reproduction
 
