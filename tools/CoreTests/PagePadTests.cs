@@ -304,7 +304,9 @@ namespace HRZeroDay.Tests
                  "Editor dump no longer lands in the project's Library folder");
             string player = RuntimeStateDump.ResolveOutputPath(false, @"/data/app/game.apk",
                                                                 @"/storage/emulated/0/Android/data/game/files");
-            True(player == "/storage/emulated/0/Android/data/game/files/" + RuntimeStateDump.FileName,
+            string expectedPlayer = System.IO.Path.Combine("/storage/emulated/0/Android/data/game/files",
+                                                            RuntimeStateDump.FileName);
+            True(player == expectedPlayer,
                  "built-player dump must use persistentDataPath, not the APK dataPath");
             bool rejectedEmptyPath = false;
             try { RuntimeStateDump.ResolveOutputPath(false, @"/data/app/game.apk", ""); }

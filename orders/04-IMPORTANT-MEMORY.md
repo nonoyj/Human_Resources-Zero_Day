@@ -1,3 +1,11 @@
+# NEWEST USER HANDOVER (2026-12-08): v164 WINDOWS TEST FAILURE / v165 HOTFIX
+
+- The user ran v164 `HANDOVER.ps1 -Check` successfully, then applied v164 to the original `C:\Users\User\HR-ZeroDay`. Apply verified 1,929 manifest-matched files, clean HEAD `b7f6d87`, BuildVersion 164, and a successful .NET build. The C# suite reports `3 TEST(S) FAILED`; the named failure is `built-player dump must use persistentDataPath, not the APK dataPath`.
+- The new test hard-coded `/` in its expected Android path while using `Path.Combine` for the actual path. On Windows .NET uses native `\\`; this is a cross-platform test assertion defect, not evidence of a failed runtime output route. v165 keeps runtime routing unchanged and makes expected path via `Path.Combine`.
+- Preserve the user-created v164 pre-apply snapshot `C:\Users\User\HR-ZeroDay.preapply-20261208-101340-415` and all earlier snapshots. Do not delete any based on name.
+- User-side `check_menu_copy` remains **UNCHECKED**. No Android Player/RMX2170 run, safe-area/cutout/DPI/touch evidence, system-bars screenshot, or API level has been received.
+- Next delivery: v165 hotfix bundle and fresh HANDOVER. After it passes on Windows, proceed to Android Player run using `Application.persistentDataPath` and collect the runtime dump, system/gesture-area screenshot and API level. Report: `docs/v165-windows-path-test-hotfix.md`.
+
 # NEWEST USER DIRECTION (2026-12-08): P6 ANDROID DIAGNOSTIC FILE PATH
 
 - User said **"Proceed to the next batch"** after supplying the v163 original-project HANDOVER and runtime dump. The user clarified the dump was captured from **Unity Editor/PC**, not the RMX2170.
