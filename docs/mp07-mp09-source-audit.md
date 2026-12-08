@@ -8,7 +8,7 @@ The attached desk screenshot showed the tube nearly flush with the monitor's bot
 
 The source patch positions the child renderer at the centre-pivot offset computed from the authored rect and monitor art dimensions, on both initial construction and saved-scene healing. With 16 PPU, the current offset is `(0.46875, -0.28125)` local units. A `MonitorScreenTests` regression checks that the resulting sprite bounds exactly recover the layout rect. An offline art composition was rendered to `art/monitor_glass_corrected_preview.png`; it confirms a lower bezel strip remains visible in the corrected alignment. It is an offline structural preview, not a Unity screenshot.
 
-**v176 gates now pass:** CoreTests (`ALL TESTS PASSED`), CompileCheck (0 warnings/errors), Test-ArtPipeline, publish/twin, fresh-install, document/source gates, and agent-side `check_menu_copy --require`. These establish source/package readiness only. Original-project apply, build, Unity view capture, and user-side `check_menu_copy` remain unverified; keep the latter UNCHECKED.
+**v176 gates now pass:** CoreTests (`ALL TESTS PASSED`), CompileCheck (0 warnings/errors), Test-ArtPipeline, publish/twin, fresh-install, document/source gates, and agent-side `check_menu_copy --require`. These establish source and automated-gate readiness only. The ZIP identity and Drive location are recorded in the separate v176 handoff report. Original-project apply, build, Unity view capture, and user-side `check_menu_copy` remain unverified; keep the latter UNCHECKED.
 
 ## MP-07 — Credits wording and names
 
