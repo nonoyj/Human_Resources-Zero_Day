@@ -40,8 +40,7 @@ The fairness policy is the user's approved rule, cross-checked against `docs/86-
 - `python tools/art/publish_to_unity.py --verify` and `python tools/comp/twin_desk.py --verify`: both **PASS**.
 - `check_asks.py`, `check_asks_evidence.py`, `check_phase_board.py`, `check_orders.py`, `check_ghosts.py`, `check_menu_copy.py`, and `check_apply_fresh_install.py`: **PASS**. The menu-copy result here is agent-side reproducibility only; user's `check_menu_copy` review remains **UNCHECKED**.
 - `git diff --check`: **PASS**. Unity `.meta` generation repaired `StaffPage.cs.meta` with 0 problems.
-- `python tools/verify_fresh_clone.py`: **PASS** on implementation commit `4619fe2`; exported 1,941 files / 18.1 MB and verified the listed asset/import/render checks. The report/status update following this run is a documentation-only commit and will be rechecked.
-- The official ZIP/Drive verification is the remaining delivery check.
+- `python tools/verify_fresh_clone.py`: **PASS** on source commits `4619fe2` and `a38ede2`; each exported 1,941 files / 18.1 MB and verified the listed asset/import/render checks.
 
 Source tests do not establish Unity import, click geometry, visual legibility, save migration in an existing user save, device behavior, or first-time comprehension. The user must review the original project before the row can move beyond source-only status.
 
