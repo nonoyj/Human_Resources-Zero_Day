@@ -43,6 +43,7 @@ namespace HRZeroDay.Tests
             yield return NoPageTurnsWithOnlyTheKeyboard();
             yield return TheDumpNamesItsOwnBuild();
             yield return RuntimeDumpReportsDeviceGeometry();
+            yield return RuntimeDumpWaitsForTheDeskInputOwner();
             yield return RuntimeDumpUsesWritablePlatformPath();
         }
 
@@ -294,6 +295,36 @@ namespace HRZeroDay.Tests
             True(full.Contains("dpi=0 (unavailable/unknown)"), "unknown DPI must not be presented as a measurement");
             True(full.Contains("full app window"), "full-window safe-area status is not labelled");
             return "PASS  runtime display diagnostics report DPI and safeArea in pixels, label origin, and preserve unknown values";
+        }
+
+        private static string RuntimeDumpWaitsForTheDeskInputOwner()
+        {
+            True(!RuntimeStateDump.DeskOwnsInput(true, false, false),
+                 "the front door must not count as active desk input");
+            True(!RuntimeStateDump.DeskOwnsInput(false, true, false),
+                 "the intro must not count as active desk input");
+            True(!RuntimeStateDump.DeskOwnsInput(false, false, true),
+                 "the after-hours walk must not count as active desk input");
+            True(RuntimeStateDump.DeskOwnsInput(false, false, false),
+                 "normal desk mode must be recognized as the active input owner");
+            True(RuntimeStateDump.InputOwner(true, false, false) == "FRONT DOOR" &&
+                 RuntimeStateDump.InputOwner(false, true, false) == "INTRO" &&
+                 RuntimeStateDump.InputOwner(false, false, true) == "AFTER-HOURS WALK" &&
+                 RuntimeStateDump.InputOwner(false, false, false) == "DESK",
+                 "the dump's input owner labels do not match the active modes");
+
+            string src = Read("unity/Assets/Scripts/Game/Interaction/RuntimeStateDump.cs");
+            int tick = src.IndexOf("public static void Tick(DeskBootstrap game)", StringComparison.Ordinal);
+            int guard = src.IndexOf("!DeskOwnsInput(game.ShowingMenu, game.ShowingIntro, game.ShowingSweep)", tick,
+                                    StringComparison.Ordinal);
+            int timer = src.IndexOf("_t += Time.unscaledDeltaTime", tick, StringComparison.Ordinal);
+            True(tick >= 0 && guard > tick && timer > guard,
+                 "the automatic timer must defer before accumulating elapsed time outside desk input mode");
+            True(src.Contains("cached desk HUD is not evidence of active controls") &&
+                 src.Contains("rules say       not compared: ") &&
+                 src.Contains("hotspot hit-testing is suspended while "),
+                 "a manual off-desk dump can still mislabel cached controls or hotspot geometry as active");
+            return "PASS  the automatic runtime dump waits for desk input and labels modal-mode HUD/hotspot data as inactive";
         }
 
         private static string RuntimeDumpUsesWritablePlatformPath()

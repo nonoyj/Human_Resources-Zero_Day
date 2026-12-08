@@ -1,10 +1,19 @@
-# NEWEST USER HANDOVER (2026-12-08): v164 WINDOWS TEST FAILURE / v165 HOTFIX
+# NEWEST USER HANDOVER (2026-12-08): v165 PASS / EDITOR DUMP / v166 DIAGNOSTIC FOLLOW-UP
+
+- User applied v165 to the original `C:\Users\User\HR-ZeroDay`: 1,930 manifest-exact files, clean HEAD `d555b15`, 676 commits, BuildVersion 165. The .NET build and full CoreTests passed. All listed document gates passed except `check_menu_copy`, which explicitly remains **UNCHECKED**.
+- The returned runtime dump is Unity Editor/PC, 1920x1080, reported 120 DPI, full-window safeArea, no cutouts. It is not RMX2170 or Android-device evidence.
+- It captured at 4 seconds while `ShowingMenu=True` / front door owns input, then showed 14 desk HUD objects vs zero desk rules and called them a live disagreement. It also described desk hotspots/page controls out of their active input mode. Source review: `GameInputRouter.Update` gives front door/intro/walk their own input branches before normal desk dispatch; `HudRules.Objects` empties desk controls when ShowingWalk is true. The live comparison must be gated by active input owner.
+- v166 authorized bounded batch: keep the four-second unscaled delay but start it only while the desk owns input; print the active input owner; describe menu/intro/walk HUD entries as cached and skip desk mismatch/hotspot clickability conclusions then. Preserve gameplay, routing, output paths, screen geometry and hit rectangles. Details/research: `docs/v166-context-aware-runtime-diagnostics.md`.
+- Do not clean the user's Windows folders or any pre-apply snapshots. Local workspace cleanup may delete only the verified exact v165 ZIP duplicate after Drive verification; the active repo, source, `.git`, evidence and user files stay.
+- After v166 HANDOVER passes on Windows, request a built Android Player run on RMX2170, the dump from its printed `Application.persistentDataPath`, screenshot including status/gesture areas, and Android API level. No physical safe-area/cutout/DPI/touch acceptance is yet established.
+
+# PRIOR USER HANDOVER (2026-12-08): v164 WINDOWS TEST FAILURE / v165 HOTFIX
 
 - The user ran v164 `HANDOVER.ps1 -Check` successfully, then applied v164 to the original `C:\Users\User\HR-ZeroDay`. Apply verified 1,929 manifest-matched files, clean HEAD `b7f6d87`, BuildVersion 164, and a successful .NET build. The C# suite reports `3 TEST(S) FAILED`; the named failure is `built-player dump must use persistentDataPath, not the APK dataPath`.
 - The new test hard-coded `/` in its expected Android path while using `Path.Combine` for the actual path. On Windows .NET uses native `\\`; this is a cross-platform test assertion defect, not evidence of a failed runtime output route. v165 keeps runtime routing unchanged and makes expected path via `Path.Combine`.
 - Preserve the user-created v164 pre-apply snapshot `C:\Users\User\HR-ZeroDay.preapply-20261208-101340-415` and all earlier snapshots. Do not delete any based on name.
 - User-side `check_menu_copy` remains **UNCHECKED**. No Android Player/RMX2170 run, safe-area/cutout/DPI/touch evidence, system-bars screenshot, or API level has been received.
-- Next delivery: v165 hotfix bundle and fresh HANDOVER. After it passes on Windows, proceed to Android Player run using `Application.persistentDataPath` and collect the runtime dump, system/gesture-area screenshot and API level. Report: `docs/v165-windows-path-test-hotfix.md`.
+- This historical v164 failure was resolved by v165, whose original-project HANDOVER is reported passed above. See `docs/v165-windows-path-test-hotfix.md`.
 
 # NEWEST USER DIRECTION (2026-12-08): P6 ANDROID DIAGNOSTIC FILE PATH
 

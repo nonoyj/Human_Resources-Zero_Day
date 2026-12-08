@@ -27,19 +27,39 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "165";
+        public const string BuildVersion = "166";
 
-        /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
+        /// <summary>After this many seconds with desk input ownership, the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
         public const string FileName = "HRZeroDay-state.txt";
+
+        /// <summary>Only the normal desk mode routes pointer input through the HUD and applicant hotspots.</summary>
+        public static bool DeskOwnsInput(bool showingMenu, bool showingIntro, bool showingSweep)
+        {
+            return !showingMenu && !showingIntro && !showingSweep;
+        }
+
+        /// <summary>Names the screen that currently owns input, so an out-of-mode dump cannot imply desk clickability.</summary>
+        public static string InputOwner(bool showingMenu, bool showingIntro, bool showingSweep)
+        {
+            if (showingMenu) return "FRONT DOOR";
+            if (showingIntro) return "INTRO";
+            if (showingSweep) return "AFTER-HOURS WALK";
+            return "DESK";
+        }
 
         private static float _t;
         private static bool _done;
 
-        /// <summary>Called by DeskBootstrap.Update. Cheap until it fires.</summary>
+        /// <summary>
+        /// Called by DeskBootstrap.Update. Do not spend the one automatic capture on the front door, intro or
+        /// after-hours walk: those modes own input, and the desk HUD/page/hotspot diagnostics would be misleading.
+        /// Start the four-second delay only once the actual desk owns input. The inspector/manual dump still works
+        /// at any time and labels the active owner.
+        /// </summary>
         public static void Tick(DeskBootstrap game)
         {
-            if (_done || game == null) return;
+            if (_done || game == null || !DeskOwnsInput(game.ShowingMenu, game.ShowingIntro, game.ShowingSweep)) return;
             _t += Time.unscaledDeltaTime;
             if (_t < DumpAfterSeconds) return;
             _done = true;
@@ -120,6 +140,10 @@ namespace HRZeroDay.Game.Interaction
             sb.AppendLine("MonitorLit      " + game.MonitorLit + "   (switch off = " + game.MonitorSwitchOff + ")");
             sb.AppendLine("LampOn          " + game.LampOn);
             sb.AppendLine("ShowingMenu     " + game.ShowingMenu + "   ShowingIntro " + game.ShowingIntro);
+            sb.AppendLine("Input owner     " + InputOwner(game.ShowingMenu, game.ShowingIntro, game.ShowingSweep) +
+                          (DeskOwnsInput(game.ShowingMenu, game.ShowingIntro, game.ShowingSweep)
+                              ? "   (desk HUD and applicant hotspots receive input)"
+                              : "   (desk HUD and applicant hotspots are not the active input route)"));
             sb.AppendLine("AlertsOpen      " + game.AlertsOpen);
             // ---- THE INBOX (v130.50, docs/95 row A07). The same shape as the letter and help lines above, and for
             // the same reason: "the press never arrived" and "the press arrived and was refused" are different
@@ -234,37 +258,42 @@ namespace HRZeroDay.Game.Interaction
 
             // ---- the object layer: the pads, and where they actually are
             sb.AppendLine();
-            sb.AppendLine("--- the object layer (what the pointer can press) ------------------------------");
+            bool deskOwnsInput = DeskOwnsInput(game.ShowingMenu, game.ShowingIntro, game.ShowingSweep);
+            string inputOwner = InputOwner(game.ShowingMenu, game.ShowingIntro, game.ShowingSweep);
+            sb.AppendLine(deskOwnsInput
+                ? "--- the object layer (what the desk pointer can press) --------------------------"
+                : "--- cached desk HUD objects (NOT pressable; " + inputOwner + " owns input) ----------------");
             var hud = game.HudObjects;
             if (hud == null) sb.AppendLine("GameHudObjects   MISSING");
             else
             {
                 var list = hud.Painted;
-                sb.AppendLine("objects         " + (list == null ? 0 : list.Count) + "   empty layer = " + hud.IsEmpty);
+                sb.AppendLine((deskOwnsInput ? "objects         " : "cached objects  ") +
+                              (list == null ? 0 : list.Count) + "   empty layer = " + hud.IsEmpty);
                 if (list != null)
                     foreach (var o in list)
                         sb.AppendLine(string.Format("  {0,-10} rect {1,3},{2,3} {3,3}x{4,-3} state {5,-8} label '{6}'",
                             o.Id, o.X, o.Y, o.W, o.H, o.State, o.Label));
+                if (!deskOwnsInput)
+                    sb.AppendLine("                cached desk HUD is not evidence of active controls; " + inputOwner + " owns input");
             }
 
-            // ---- the same question asked of the RULES, not of the live object: if these two lists differ,
-            // the live layer is stale and that alone explains unpressable pads.
+            // Compare the model and live HUD only when the router actually sends input through the desk HUD.
+            // The front door, intro and after-hours walk have separate input routes; their desk HUD can be cached.
             sb.AppendLine();
             sb.AppendLine("--- the rules' own answer for the state the game says it is in ------------------");
             try
             {
                 var hudNow = game.HudObjects;
                 var model = hudNow != null ? hudNow.ModelNow() : null;
-                if (model == null)
+                if (!deskOwnsInput)
+                    sb.AppendLine("rules say       not compared: " + inputOwner + " owns input; desk HUD rules are inactive");
+                else if (model == null)
                     sb.AppendLine("rules say       (no model: the game has no session yet, so there is nothing to ask)");
                 else
                 {
                     var rules = HudRules.Objects(model);
                     sb.AppendLine("rules say       " + rules.Count + " object(s): " + Ids(rules));
-                    // ---- THE COMPARISON WAS MISSING, AND IT IS THE ONLY REASON THIS SECTION EXISTS.
-                    // A previous dump printed "objects 6 / rules say 0" at the front door with no run behind it
-                    // and left a reader to conclude the live layer was stale. It was not: the question was
-                    // asked of an empty game. Say which case this is, in words.
                     var live = hudNow != null ? hudNow.Painted : null;
                     int liveCount = live == null ? 0 : live.Count;
                     if (liveCount != rules.Count)
@@ -329,8 +358,13 @@ namespace HRZeroDay.Game.Interaction
                         Mathf.RoundToInt(r.Width), Mathf.RoundToInt(r.Height),
                         inside ? "inside the canvas" : "OUTSIDE the canvas -- a press can never reach it"));
                 }
-                sb.AppendLine("of " + parts.Length + ", " + off + " cannot be pressed anywhere on the canvas");
-                sb.AppendLine("  (the nine parts are clickable while a page is CLOSED: the desk owns the pointer then)");
+                if (deskOwnsInput)
+                {
+                    sb.AppendLine("of " + parts.Length + ", " + off + " cannot be pressed anywhere on the canvas");
+                    sb.AppendLine("  (the nine parts are clickable while a page is CLOSED: the desk owns the pointer then)");
+                }
+                else
+                    sb.AppendLine("hotspot hit-testing is suspended while " + inputOwner + " owns input; these rects are geometry only");
             }
             catch (Exception ex) { sb.AppendLine("hotspots could not be listed: " + ex.GetType().Name); }
 
@@ -349,20 +383,21 @@ namespace HRZeroDay.Game.Interaction
                     sb.AppendLine("HELP open, page " + (game.HelpPageIndex + 1));
                     PadLines(sb, hud, "help");
                 }
-                else sb.AppendLine("no page is open -- press L (letter) or ? (help), THEN press this again.\n" +
-                                   "  NOTE: this dump fires by itself 4 s after Play, which is while the FRONT DOOR is\n" +
-                                   "  up. A dump taken there can say nothing about the letter or the help page.");
+                else sb.AppendLine("no page is open -- open the letter/help page, then trigger showStateDump again for page-pad details.\n" +
+                                   "  The automatic capture now waits until the desk owns input; it does not spend the\n" +
+                                   "  one-shot dump on the front door, intro, or after-hours walk.");
             }
             catch (Exception ex) { sb.AppendLine("page pads could not be listed: " + ex.GetType().Name); }
 
             sb.AppendLine();
             sb.AppendLine("--- what to do with this file -------------------------------------------------");
             sb.AppendLine("Send it back whole. Every line is a fact about the RUNNING scene, and none of it");
-            sb.AppendLine("can be read from the source. The lines that matter most:");
+            sb.AppendLine("can be read from the source. Read Input owner before interpreting HUD or hotspot lines:");
             sb.AppendLine("  'renderer bound false'      the lamp cannot paint its own switch");
             sb.AppendLine("  'sprite NULL'               a layer was built with no art");
-            sb.AppendLine("  'objects 0'                 the pointer has nothing to press");
-            sb.AppendLine("  'rules say' != 'objects'    the live layer is stale");
+            sb.AppendLine("  'objects 0'                 no desk HUD controls; only meaningful when Input owner is DESK");
+            sb.AppendLine("  'rules say' != 'objects'    compare only when Input owner is DESK");
+            sb.AppendLine("  'cached objects'            not active controls; another screen owns input");
 
             string outputPath = null;
             string text;
