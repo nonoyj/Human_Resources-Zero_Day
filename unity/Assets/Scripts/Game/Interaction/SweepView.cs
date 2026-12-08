@@ -534,7 +534,7 @@ namespace HRZeroDay.Game.Interaction
 
         /// <summary>
         /// Fixed horizontal joystick affordance, composited into the room raster (not a Collider or world anchor).
-        /// It is deliberately labelled and a separate persistent visual from the rendered character.
+        /// Its clean instrument face stays visually separate from the rendered character; the status band explains movement.
         /// </summary>
         private void PaintTouchControls(Color32[] pixels, int width, int height, float axis)
         {
@@ -551,7 +551,6 @@ namespace HRZeroDay.Game.Interaction
             int thumbX = cx + Mathf.RoundToInt(axis * WalkTouchLayout.StickTravel);
             DrawCircle(pixels, width, height, thumbX, cy, 8, 0, WithAlpha(Colour("cyan_1", new Color32(42, 113, 122, 255)), 240));
             DrawCircle(pixels, width, height, thumbX, cy, 8, 6, Colour("cyan_3", new Color32(143, 231, 221, 255)));
-            DrawText(pixels, width, height, cx - 14, cy - radius - 10, "MOVE", Colour("text", new Color32(230, 241, 255, 255)));
         }
 
         /// <summary>Paints the fixed mobile status band (no keyboard-only coaching).</summary>
@@ -580,11 +579,11 @@ namespace HRZeroDay.Game.Interaction
                      Colour("textdim", new Color32(169, 199, 228, 255)));
 
             PaintRoundControl(pixels, width, height, WalkTouchLayout.ClockOutCenterX,
-                WalkTouchLayout.ClockOutCenterY, WalkTouchLayout.ClockOutRadius, "CLOCK", "OUT",
+                WalkTouchLayout.ClockOutCenterY, WalkTouchLayout.ClockOutRadius, string.Empty, string.Empty,
                 Colour("linehi", new Color32(63, 85, 112, 255)), false);
             PaintInteractControl(pixels, width, height, string.IsNullOrEmpty(contextualVerb));
             PaintRoundControl(pixels, width, height, WalkTouchLayout.CheckCenterX,
-                WalkTouchLayout.CheckCenterY, WalkTouchLayout.CheckRadius, "CHECK", "BOARD",
+                WalkTouchLayout.CheckCenterY, WalkTouchLayout.CheckRadius, string.Empty, string.Empty,
                 Colour("cyan_2", new Color32(101, 194, 194, 255)), false);
         }
 
@@ -604,8 +603,10 @@ namespace HRZeroDay.Game.Interaction
             DrawRect(pixels, width, height, cx - 1, cy + r - 7, 2, 2, stud);
             Color32 ink = disabled ? Colour("steel_3", new Color32(64, 75, 76, 255)) : Colour("text", new Color32(230, 241, 255, 255));
             int pitch = MonitorScreen.GlyphW + 1;
-            DrawText(pixels, width, height, cx - (line1.Length * pitch - 1) / 2, cy - 8, line1, ink);
-            DrawText(pixels, width, height, cx - (line2.Length * pitch - 1) / 2, cy + 2, line2, ink);
+            if (!string.IsNullOrEmpty(line1))
+                DrawText(pixels, width, height, cx - (line1.Length * pitch - 1) / 2, cy - 8, line1, ink);
+            if (!string.IsNullOrEmpty(line2))
+                DrawText(pixels, width, height, cx - (line2.Length * pitch - 1) / 2, cy + 2, line2, ink);
         }
 
         private void PaintInteractControl(Color32[] pixels, int width, int height, bool disabled)

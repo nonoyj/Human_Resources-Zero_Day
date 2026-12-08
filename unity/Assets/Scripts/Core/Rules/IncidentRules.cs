@@ -87,6 +87,7 @@ namespace HRZeroDay.Core.Rules
         public int Right, Half, Wrong;  // which slot holds right / half / wrong
         public string Alarm;            // the headline the CRT screams at 02:14
         public string Detail;           // two lines: what the log shows
+        public bool TriggeredBySkillGap; // cause receipt for the approved hire + access chain
     }
 
     public static class IncidentRules
@@ -115,6 +116,16 @@ namespace HRZeroDay.Core.Rules
             if (corruption == 1) return Roll(picked, nights);
             // corruption 0: night 4 only
             return day == 4 ? Roll(picked, 1) : IncidentKind.None;
+        }
+
+        /// <summary>
+        /// The approved skills/access chain substitutes the existing DataExfil incident for this night's seeded
+        /// kind. No extra incident, response, damage, trust price, or corruption rule is created.
+        /// </summary>
+        public static IncidentKind ForNight(int day, int seed, int corruption, bool skillTriggeredDataExfil)
+        {
+            if (day < FirstNight) return IncidentKind.None;
+            return skillTriggeredDataExfil ? IncidentKind.DataExfil : ForNight(day, seed, corruption);
         }
 
         private static int NightSeed(int seed, int day)
@@ -193,6 +204,18 @@ namespace HRZeroDay.Core.Rules
                     p.Alarm = "";
                     p.Detail = "";
                     break;
+            }
+            return p;
+        }
+
+        /// <summary>Builds the existing DataExfil plan with a cause receipt only when the approved chain fires.</summary>
+        public static IncidentPlan Plan(IncidentKind kind, bool triggeredBySkillGap)
+        {
+            var p = Plan(kind);
+            if (triggeredBySkillGap && kind == IncidentKind.DataExfil)
+            {
+                p.TriggeredBySkillGap = true;
+                p.Detail = "A HIRED TASK MISSED ACCESS CONTROL. A GRANTED ACCOUNT IS EXPORTING.";
             }
             return p;
         }

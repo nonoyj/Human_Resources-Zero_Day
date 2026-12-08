@@ -1524,7 +1524,15 @@ namespace HRZeroDay.Tests
             True(view.Contains("SweepScript.TouchEffectsLine") &&
                  view.Contains("Colour(\"textdim\", new Color32(169, 199, 228, 255))"),
                  "the runtime view does not paint readable action-effect captions / the disabled INTERACT label");
-            return "PASS  interaction readiness, clock-out and board effects are explicit and their captions fit";
+            True(!view.Contains("\"MOVE\"") &&
+                 view.Contains("WalkTouchLayout.ClockOutRadius, string.Empty, string.Empty") &&
+                 view.Contains("WalkTouchLayout.CheckRadius, string.Empty, string.Empty"),
+                 "walk joystick or non-action control text returned to the HUD");
+            True(view.Contains("DrawText(pixels, width, height, cx - 24, labelY + 1, \"INTERACT\"") &&
+                 view.Contains("WalkTouchLayout.StickRadius") && view.Contains("WalkTouchLayout.ClockOutRadius") &&
+                 view.Contains("WalkTouchLayout.CheckRadius"),
+                 "INTERACT nameplate or existing hit-control geometry was removed");
+            return "PASS  walk controls are text-light; status retains effects and INTERACT keeps its nameplate";
         }
 
         private static string PointerInputRemainsLiveWithAKeyboardDevice()

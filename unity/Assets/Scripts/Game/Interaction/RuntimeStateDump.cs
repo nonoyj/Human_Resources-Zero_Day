@@ -26,7 +26,7 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "160";
+        public const string BuildVersion = "161";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -100,7 +100,14 @@ namespace HRZeroDay.Game.Interaction
             }
             sb.AppendLine("LetterOpen      " + game.LetterOpen);
             sb.AppendLine("ClipboardOpen   " + game.ClipboardOpen + "   observation: " + game.ClipboardObservation);
+            sb.AppendLine("Clipboard page  " + (game.ClipboardPageIndex + 1) + " / 2   turning=" +
+                           (game.ClipboardPageTurnProgress < 1f));
             sb.AppendLine("Clipboard asks  x" + game.ClipboardToggleCount + "   no cost / no proof");
+            if (sessionState != null && sessionState.Shift != null)
+                sb.AppendLine("Skill/exfil     critical-gap hire=" + sessionState.Shift.CriticalGapDataAccessHireSeen +
+                              " access breach=" + sessionState.Shift.GrantDatabaseAccessBreachSeen +
+                              " pending=" + sessionState.Shift.DataExfilTriggerPending +
+                              " used=" + sessionState.Shift.DataExfilTriggerUsed);
             sb.AppendLine("HelpVisible     " + game.HelpVisible + "   page " + game.HelpPageIndex);
             sb.AppendLine("Letter page     " + game.LetterPageIndex + " of " + game.LetterPageCount);
             sb.AppendLine("asked for       letter x" + game.LetterToggleCount + "   help x" + game.HelpToggleCount);

@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Data;
+using HRZeroDay.Core.Rules;
 
 namespace HRZeroDay.Core.Data
 {
@@ -212,6 +213,10 @@ namespace HRZeroDay.Core.Data
             a.referral = GenerationConfig.Referrals[rng.Next(GenerationConfig.Referrals.Length)];
             a.coverLetterId = "letter_" + archetype.ToString().ToLowerInvariant() + "_" + rng.Next(1, 4);
             a.portraitId = "portrait_" + (_idCounter++).ToString("D3");
+            // Derive the work-sample tier from a separate stable hash keyed by the newly generated random record
+            // identifier (before synthetic checksum edits). Do not use portraitId: its counter follows construction
+            // order, which groups archetypes. The existing seeded RNG stream and I1-I8 identity/tell path are unchanged.
+            a.roleSkillRatingRaw = (int)RoleSkillRules.RatingFor(Seed, a.idNumber, a.role);
             // ---- VARIETY (v130, the player's instruction: "add varieties of the applicant").
             // Until now the sprite was a function of the ARCHETYPE -- six values for a whole run -- so every
             // warehouse supervisor in the game was the same person. The art already ships variants

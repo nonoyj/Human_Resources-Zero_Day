@@ -36,6 +36,10 @@ namespace HRZeroDay.Core.Data
                         violations.Add(new Violation("I2", "duplicate name " + a.fullName, a.id));
                     if (!seenIds.Add(a.idNumber))
                         violations.Add(new Violation("I2", "duplicate id " + a.idNumber, a.id));
+                    if (!HRZeroDay.Core.Rules.RoleSkillRules.IsKnownRole(a.role))
+                        violations.Add(new Violation("S1", "unknown role task " + a.role, a.id));
+                    if (!HRZeroDay.Core.Rules.RoleSkillRules.IsValidRating(a.roleSkillRatingRaw))
+                        violations.Add(new Violation("S2", "invalid role-skill rating " + a.roleSkillRatingRaw, a.id));
 
                     if (a.IsSynthetic)
                     {
@@ -93,8 +97,8 @@ namespace HRZeroDay.Core.Data
                 foreach (var a in gen.GenerateDay(day))
                 {
                     sb.Append(a.id).Append('|').Append(a.fullName).Append('|')
-                      .Append(a.idNumber).Append('|').Append(string.Join(",", a.tellsPresent.ToArray()))
-                      .Append(';');
+                      .Append(a.idNumber).Append('|').Append(a.role).Append('|').Append(a.roleSkillRatingRaw).Append('|')
+                      .Append(string.Join(",", a.tellsPresent.ToArray())).Append(';');
                 }
             }
             return sb.ToString();

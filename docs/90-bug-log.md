@@ -6955,3 +6955,13 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Research:** the production call-path trace supplied the diagnosis. Unity's Input System reference documents the separate per-frame press/release states used by this router: https://docs.unity3d.com/Packages/com.unity.inputsystem@1.1/manual/Migration.html. This fix retains the current event contract and only distinguishes HUD targets from world-space targets.
 - **Regression and player evidence:** `InputPathTests.WorldTapsReachApplicantHotspots` checks bare-room acceptance and rejects a HUD-ending gesture, a large drag and a hold. The user's full CoreTests run ends `ALL TESTS PASSED`; the new regression passes. The supplied Unity screenshot shows the cyan body hotspot outline and `LANYARD AND ..` callout, with 0 warnings/errors. It demonstrates a body hotspot route, not the Step 5 `skin_band` claim pairing, Android touch/scale or first-time-player comprehension.
 - **Prevention rule:** *Do not use a HUD-only object ID as the universal press target. A world tap has no HudId; classify it separately, preserve drag/hold/HUD ownership guards, and test the exact routing gate used before hit resolution.*
+
+
+## BUG-278 -- redundant labels crowded the walk control faces
+
+- **Found:** source review for the screenshot-control explanation and requested HUD simplification.
+- **Symptom:** joystick displayed `MOVE`; two non-action buttons displayed `CLOCK OUT` and `CHECK BOARD` even though the bottom status strip already names their effects.
+- **Change (v161 candidate):** remove those three face labels, keep the existing effect key and the attached `INTERACT` nameplate. The existing paint positions, hit geometry, owner/router paths, movement/action behavior, reach, timing and scoring are unchanged.
+- **Regression added:** `WalkTouchLabelsExplainTheirEffects` now asserts the removed labels stay absent, `INTERACT` remains, effect descriptions remain, and the corresponding existing layout-radius references remain present. Preview source is synchronized.
+- **Evidence boundary:** offline preview layout/raster check and `git diff --check` pass; CoreTests `ALL TESTS PASSED`; Unity-stub Editor/Player builds report 0 warnings/errors. No Unity/device evidence, official source bundle, or original-project apply is claimed; the research memo only was separately uploaded to Drive.
+- **Prevention rule:** *remove redundant words from controls only while a visible, persistent explanation still covers their effect; preserve a clear explicit name for the primary contextual action and test that geometry/routing stay intact.*

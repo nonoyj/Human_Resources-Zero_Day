@@ -178,8 +178,9 @@ def draw_circle_control(img, rects, atlas, pal, cx, cy, radius, top, bottom, rin
     d.ellipse([cx-radius, cy-radius, cx+radius, cy+radius], fill=with_alpha(pal, 'panel2', 198), outline=with_alpha(pal, 'void', 220), width=2)
     d.ellipse([cx-radius+4, cy-radius+4, cx+radius-4, cy+radius-4], outline=pal['linehi'], width=1)
     for label, y in ((top, cy-8), (bottom, cy+2)):
-        width = len(label) * (GLYPH_W + LETTER_GAP) - LETTER_GAP
-        draw_text(img, rects, atlas, pal, cx-width//2, y, label, 'text')
+        if label:
+            width = len(label) * (GLYPH_W + LETTER_GAP) - LETTER_GAP
+            draw_text(img, rects, atlas, pal, cx-width//2, y, label, 'text')
     d.rectangle([cx-1, cy-radius+5, cx, cy-radius+6], fill=ring)
     d.rectangle([cx-1, cy+radius-7, cx, cy+radius-6], fill=ring)
 
@@ -223,11 +224,10 @@ def render_page(page, index, count, pal, atlas, rects):
     d.ellipse([34, 166, 70, 202], outline=pal['muted'], width=1)
     d.line([34, 184, 70, 184], fill=with_alpha(pal, 'linehi', 220), width=1)
     d.ellipse([44, 176, 60, 192], fill=with_alpha(pal, 'signaldim', 240), outline=pal['signal'], width=1)
-    draw_text(img, rects, atlas, pal, 38, 152, 'MOVE', 'text')
 
-    draw_circle_control(img, rects, atlas, pal, 365, 186, 20, 'CLOCK', 'OUT', (106, 143, 164, 255))
+    draw_circle_control(img, rects, atlas, pal, 365, 186, 20, '', '', (106, 143, 164, 255))
     draw_interact_control(img, rects, atlas, pal, 428, 186, 22)
-    draw_circle_control(img, rects, atlas, pal, 442, 94, 18, 'CHECK', 'BOARD', (112, 167, 189, 255))
+    draw_circle_control(img, rects, atlas, pal, 442, 94, 18, '', '', (112, 167, 189, 255))
 
     lines = [page['heading'], ''] + page['lines']
     if len(lines) > ROWS:

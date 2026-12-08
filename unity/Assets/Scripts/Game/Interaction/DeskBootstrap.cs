@@ -101,6 +101,10 @@ namespace HRZeroDay.Game.Interaction
         public DayResult LastDay { get; private set; }
         public bool HelpVisible { get { return _helpVisible; } }
         private bool _clipboardOpen;
+        private int _clipboardPageIndex;
+        private int _clipboardPageFromIndex;
+        private int _clipboardPageTargetIndex;
+        private float _clipboardPageTurnProgress = 1f;
         private string _clipboardObservation = string.Empty;
         private bool _clipboardKeyboardLowered;
         private int _clipboardPhotoRegion;
@@ -108,6 +112,10 @@ namespace HRZeroDay.Game.Interaction
         public int ClipboardPhotoRegion { get { return _clipboardPhotoRegion; } }
         public int ClipboardToggleCount { get; private set; }
         public bool ClipboardOpen { get { return _clipboardOpen; } }
+        public int ClipboardPageIndex { get { return _clipboardPageIndex; } }
+        public int ClipboardPageFromIndex { get { return _clipboardPageFromIndex; } }
+        public int ClipboardPageTargetIndex { get { return _clipboardPageTargetIndex; } }
+        public float ClipboardPageTurnProgress { get { return _clipboardPageTurnProgress; } }
         public string ClipboardObservation { get { return _clipboardObservation; } }
         public ApplicantViewData ClipboardApplicant { get { return Session == null ? null : Session.Current; } }
 
@@ -330,6 +338,10 @@ namespace HRZeroDay.Game.Interaction
             if (ClipboardApplicant == null || StampedToday) { DenyCue(); return; }
             _clipboardObservation = string.Empty;
             _clipboardPhotoRegion = 0;
+            _clipboardPageIndex = 0;
+            _clipboardPageFromIndex = 0;
+            _clipboardPageTargetIndex = 0;
+            _clipboardPageTurnProgress = 1f;
             _clipboardOpen = true;
             Cue(Sfx.Page);
         }
@@ -339,6 +351,20 @@ namespace HRZeroDay.Game.Interaction
             if (!_clipboardOpen) return;
             _clipboardOpen = false;
             _clipboardKeyboardLowered = false;
+            _clipboardPageIndex = 0;
+            _clipboardPageFromIndex = 0;
+            _clipboardPageTargetIndex = 0;
+            _clipboardPageTurnProgress = 1f;
+            Cue(Sfx.Page);
+        }
+
+        /// <summary>Turn the clipboard from the applicant record to its role-skill assessment and back.</summary>
+        public void ToggleClipboardPage()
+        {
+            if (!_clipboardOpen || _clipboardPageTurnProgress < 1f) { DenyCue(); return; }
+            _clipboardPageFromIndex = _clipboardPageIndex;
+            _clipboardPageTargetIndex = _clipboardPageIndex == 0 ? 1 : 0;
+            _clipboardPageTurnProgress = 0f;
             Cue(Sfx.Page);
         }
 
@@ -976,10 +1002,13 @@ namespace HRZeroDay.Game.Interaction
             // ONE FULL-SCREEN SCREEN AT A TIME (v130.21). If a caller reaches this while the walk is still up,
             // the night is NOT dropped -- it stays owed and is raised when the walk clocks out.
             if (!Core.Rules.HudRules.NightMayBegin(ShowingSweep, false)) { _nightOwedDay = day; _nightOwed = true; return; }
+            bool skillTriggeredDataExfil = Session != null && Session.Shift != null &&
+                                            Session.Shift.ConsumeDataExfilTriggerForNight(day);
             var kind = Core.Rules.IncidentRules.ForNight(day, Session != null ? Session.Seed : 0,
-                                                        Session != null ? Session.CorruptionLevel : 0);
+                                                        Session != null ? Session.CorruptionLevel : 0,
+                                                        skillTriggeredDataExfil);
             if (kind == Core.Rules.IncidentKind.None) return;
-            _incidentPlan = Core.Rules.IncidentRules.Plan(kind);
+            _incidentPlan = Core.Rules.IncidentRules.Plan(kind, skillTriggeredDataExfil);
             _incidentAnswer = Core.Rules.IncidentResponse.None;
             _incidentAnswered = false;
             _incidentSettled = false;
@@ -1798,6 +1827,15 @@ namespace HRZeroDay.Game.Interaction
 
         private void Update()
         {
+            if (_clipboardOpen && _clipboardPageTurnProgress < 1f)
+            {
+                const float PageTurnSeconds = 0.42f;
+                _clipboardPageTurnProgress = Mathf.Min(1f,
+                    _clipboardPageTurnProgress + Time.unscaledDeltaTime / PageTurnSeconds);
+                if (_clipboardPageTurnProgress >= 1f)
+                    _clipboardPageIndex = _clipboardPageTargetIndex;
+            }
+
             // THE STATE DUMP, ONCE, FOUR SECONDS IN (v130.45). It asks the RUNNING scene what it has, because
             // six faults in the last report could not be settled from the source: the lamp says no renderer is
             // bound although the layout has a lamp layer, the glass is drawn but prints nothing, the pads are

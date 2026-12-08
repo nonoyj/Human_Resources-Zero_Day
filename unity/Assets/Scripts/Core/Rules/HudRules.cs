@@ -88,7 +88,9 @@ namespace HRZeroDay.Core.Rules
         ClipboardFace,
         ClipboardLower,
         // v159 mobile parity: six individually tappable reason selectors, appended to preserve saved HudId values.
-        Reason1, Reason2, Reason3, Reason4, Reason5, Reason6
+        Reason1, Reason2, Reason3, Reason4, Reason5, Reason6,
+        // v161: page tab on the physical clipboard, appended to preserve serialized HudId values.
+        ClipboardFlip
     }
 
     public enum HudState
@@ -202,6 +204,10 @@ namespace HRZeroDay.Core.Rules
         public bool InboxOpen, InboxAvailable;
         /// <summary>v132: the application/ID clipboard owns the frame while open.</summary>
         public bool ClipboardOpen;
+        public int ClipboardPageIndex;
+        public int ClipboardPageFromIndex;
+        public int ClipboardPageTargetIndex;
+        public float ClipboardPageTurnProgress = 1f;
         public bool ClipboardLowered;
         public float ClipboardLowerProgress;
         public int ClipboardPhotoRegion;
@@ -274,6 +280,8 @@ namespace HRZeroDay.Core.Rules
         // Exit is left-most, followed by the held lower control, all on the board's own bottom rail.
         public const int ClipboardCloseX = 149, ClipboardCloseY = 232, ClipboardCloseW = 50, ClipboardCloseH = 26;
         public const int ClipboardLowerX = 203, ClipboardLowerY = 232, ClipboardLowerW = 128, ClipboardLowerH = 26;
+        // Upper-right page tab, above the applicant's face/play band; owned by the clipboard itself.
+        public const int ClipboardFlipX = 282, ClipboardFlipY = 18, ClipboardFlipW = 46, ClipboardFlipH = 22;
 
         // ---- WHERE THE OBJECTS ARE.
         //
@@ -807,10 +815,16 @@ namespace HRZeroDay.Core.Rules
             // ---- THE APPLICATION / ID CLIPBOARD (v132). It owns the frame; only photo inspection, hold-lower and close remain.
             if (m.ClipboardOpen)
             {
-                var faceTarget = Make(HudId.ClipboardFace, ClipboardPhotoX, ClipboardPhotoY,
-                                      ClipboardPhotoSize, ClipboardPhotoSize, "", m);
-                faceTarget.Flat = true; // the page paints the face; this object supplies only its broad hit area
-                list.Add(faceTarget);
+                if (m.ClipboardPageIndex == 0)
+                {
+                    var faceTarget = Make(HudId.ClipboardFace, ClipboardPhotoX, ClipboardPhotoY,
+                                          ClipboardPhotoSize, ClipboardPhotoSize, "", m);
+                    faceTarget.Flat = true; // the page paints the face; this object supplies only its broad hit area
+                    list.Add(faceTarget);
+                }
+                list.Add(Make(HudId.ClipboardFlip, ClipboardFlipX, ClipboardFlipY,
+                              ClipboardFlipW, ClipboardFlipH,
+                              m.ClipboardPageIndex == 0 ? "TASK >" : "< FILE", m));
                 // The hold control stays on the clipboard's rail while the board swings around the wrist pivot.
                 list.Add(Make(HudId.ClipboardLower, ClipboardLowerX, ClipboardLowerY,
                               ClipboardLowerW, ClipboardLowerH, "HOLD TO LOWER", m));
@@ -1151,7 +1165,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.InboxPrev: case HudId.InboxNext:
                 case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
                 case HudId.Clipboard: case HudId.ClipboardClose: case HudId.ClipboardFace:
-                case HudId.ClipboardLower:
+                case HudId.ClipboardLower: case HudId.ClipboardFlip:
                 case HudId.Reason1: case HudId.Reason2: case HudId.Reason3:
                 case HudId.Reason4: case HudId.Reason5: case HudId.Reason6:
                     return true;
@@ -1167,8 +1181,10 @@ namespace HRZeroDay.Core.Rules
             {
                 case HudId.Clipboard: return m.ClipboardApplicant != null && !m.StampedToday && !m.LetterOpen && !m.ClipboardOpen;
                 case HudId.ClipboardClose: return m.ClipboardOpen;
-                case HudId.ClipboardFace: return m.ClipboardOpen && m.ClipboardApplicant != null;
-                case HudId.ClipboardLower: return m.ClipboardOpen;
+                case HudId.ClipboardFace: return m.ClipboardOpen && m.ClipboardPageIndex == 0 &&
+                                                 m.ClipboardPageTurnProgress >= 1f && m.ClipboardApplicant != null;
+                case HudId.ClipboardLower: return m.ClipboardOpen && m.ClipboardPageTurnProgress >= 1f;
+                case HudId.ClipboardFlip: return m.ClipboardOpen && m.ClipboardPageTurnProgress >= 1f;
                 case HudId.Letter:
                     if (m.LetterOpen) return true;              // it is CLOSE FILE
                     return m.LetterAvailable && !m.StampedToday;

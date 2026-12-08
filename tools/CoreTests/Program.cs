@@ -20,6 +20,8 @@ internal static class Program
         // "what does the walk look like" is a file the painter produced rather than a drawing of my belief.
         if (args.Length > 0 && args[0] == "--dump-walk")
             return DumpWalk.Run(args);
+        if (args.Length > 0 && args[0] == "--dump-role-skill-page")
+            return RoleSkillTests.DumpPage(args);
 
         if (args.Length > 0 && int.TryParse(args[0], out int seeds))
             return Soak(seeds);
@@ -79,6 +81,7 @@ internal static class Program
         Run(lines, ref failed, () => MenuTests.RunAll());
         Run(lines, ref failed, () => HudTests.RunAll());
         Run(lines, ref failed, () => ClipboardTests.RunAll());
+        Run(lines, ref failed, () => RoleSkillTests.RunAll());
         Run(lines, ref failed, () => DeskReadTests.RunAll());
         Run(lines, ref failed, () => ControlAffordanceTests.RunAll());
         Run(lines, ref failed, () => LightRigTests.RunAll());

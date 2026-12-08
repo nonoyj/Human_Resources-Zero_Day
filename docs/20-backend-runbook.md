@@ -45,8 +45,9 @@ python -m pytest -q          # 22 tests
 | `POST /v1/runs` | Creates a run; UUID-validated; idempotent (retry-safe); refuses PII-looking keys | `test_run_create_is_idempotent` |
 | `POST /v1/runs/{id}/events` | **Partial accept** (`202` + per-item rejects); 256 KB body cap; unknown run -> 404 | `test_events_partial_accept`, `test_events_body_cap_256kb` |
 | `POST /v1/runs/{id}/finish` | Closes the run, returns rank | `test_finish_and_leaderboard` |
+| `DELETE /v1/devices/{key}` | Content-key protected purge of the device key's runs and linked events | `test_purge_removes_every_run_and_its_events`, `test_purge_needs_the_key_and_says_nothing_about_unknown_devices` |
 | `GET /v1/leaderboard` | Top 50, anonymous (no names, no device keys) | `test_finish_and_leaderboard` |
-| `GET /v1/research/export` | Aggregated counts only, `minCell` respected | `test_research_export_is_aggregated` |
+| `GET /v1/research/export` | Aggregated event-type counts only, `minCell` respected | `test_research_export_is_aggregated` |
 
 Event types accepted are exactly the taxonomy in `docs/10-analytics-spec.md` #3 -- if the client
 sends a type that is not in the spec, the batch is still accepted but that item is reported back as
@@ -60,9 +61,9 @@ The 256 KB cap, the PII-key refusal, and the "reject unknown event types" rule a
 1. **Object storage wiring** -- packs currently store a `url` string; you must upload the file to
    MinIO/S3 under a hash-derived name and fill `sha256`/`bytes`. Nothing validates that the URL
    actually serves the hash yet.
-2. **Rate limits** (60 / 10 min per device key, `rate_limits` table already created) -- not enforced.
+2. **Rate limits** (60 / 10 min per device key) are implemented in `backend/app/main.py` / `db.py`; retain their regression coverage when changing event ingestion.
 3. **Ops console** -- pack list, revoke (`revoked_at` column exists), counters. Read-only HTML page.
-4. **`DELETE /v1/devices/{key}`** purge, for the retroactive opt-out the ethics spec promises.
+4. **Analytics client wiring and consent enforcement** -- Unity has event models and local consent state, but no event dispatcher/outbox/network sender; do not send until opt-in is enforced in that client.
 5. **Deploy** SG/PH + HTTPS + backup **restore drill** + the CI grep that fails on PII in logs.
 6. **Load/soak** -- 20 devices x 20 runs, p95 < 400 ms.
 7. **OpenAPI committed + `fixtures/`** -- real request/response pairs so anyone can build a client

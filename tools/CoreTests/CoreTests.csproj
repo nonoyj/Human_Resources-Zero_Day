@@ -52,6 +52,7 @@
     <Compile Include="LightRigTests.cs" />
     <Compile Include="HudTests.cs" />
     <Compile Include="ClipboardTests.cs" />
+    <Compile Include="RoleSkillTests.cs" />
     <Compile Include="DeskReadTests.cs" />
     <Compile Include="ControlAffordanceTests.cs" />
     <Compile Include="SecurityTests.cs" />

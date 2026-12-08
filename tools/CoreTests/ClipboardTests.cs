@@ -20,6 +20,7 @@ namespace HRZeroDay.Tests
             yield return ClipboardControlsAreAvailableAndSeparated();
             yield return ClipboardKeyboardActionsAreRoutedAndScoped();
             yield return ClipboardPageIsAContainedHeldObjectAndSwings();
+            yield return ClipboardPageTurnAnimatesAndDisablesPageActionsDuringTurn();
         }
 
         private static string ObservationDescribesFaceFeaturesWithoutTruthInput()
@@ -93,8 +94,10 @@ namespace HRZeroDay.Tests
             if (body.Contains("Keyboard.current") || body.Contains("kb."))
                 return "FAIL  a live keyboard-only clipboard route remains after touch-first conversion";
             if (!rules.Contains("case HudId.ClipboardClose:") || !rules.Contains("case HudId.ClipboardFace:") ||
-                !rules.Contains("case HudId.ClipboardLower:"))
+                !rules.Contains("case HudId.ClipboardLower:") || !rules.Contains("case HudId.ClipboardFlip:"))
                 return "FAIL  clipboard touch controls are missing";
+            if (!hud.Contains("case HudId.ClipboardFlip: _game.ToggleClipboardPage();"))
+                return "FAIL  the physical clipboard page tab is not routed through the shared action table";
             if (!hud.Contains("_pressed == HudId.ClipboardLower") || !hud.Contains("m.ClipboardLowerProgress"))
                 return "FAIL  touch hold no longer animates the clipboard lower action";
             if (rules.Contains("Make(HudId.Clipboard, PlateX") || router.Contains("if (hx >= 208 && hx < 246"))
@@ -114,20 +117,36 @@ namespace HRZeroDay.Tests
 
             var page = new HudModel { ClipboardOpen = true, ClipboardApplicant = applicant };
             var objects = HudRules.Objects(page);
-            HudObject face = null, close = null, lower = null;
+            HudObject face = null, close = null, lower = null, flip = null;
             foreach (var o in objects)
             {
                 if (o.Id == HudId.ClipboardFace) face = o;
                 if (o.Id == HudId.ClipboardClose) close = o;
                 if (o.Id == HudId.ClipboardLower) lower = o;
+                if (o.Id == HudId.ClipboardFlip) flip = o;
             }
             if (face == null || !face.Clickable || face.W < 36 || face.H < 36 || !face.Flat)
                 return "FAIL  the face needs four large photo-region hit areas";
             if (close == null || !close.Clickable || lower == null || !lower.Clickable ||
                 lower.W < 120 || lower.H < 24 || lower.Label != "HOLD TO LOWER" || close.X >= lower.X)
                 return "FAIL  page close/lower controls are missing, too small, or not ordered exit-first";
-            if (objects.Count != 3) return "FAIL  desk decision controls remain active under the held clipboard";
-            return "PASS  held clipboard has only photo, hold-lower and close actions; no desk buttons underneath";
+            if (flip == null || flip.Id != HudId.ClipboardFlip || flip.Label != "TASK >" ||
+                flip.X != HudRules.ClipboardFlipX || flip.Y != HudRules.ClipboardFlipY ||
+                flip.W < 40 || flip.H < 20 || flip.X < 276 || flip.Y + flip.H > HudRules.MiddleY0)
+                return "FAIL  the physical upper-right page tab is missing, too small, or intrudes on the applicant play band";
+            if (objects.Count != 4) return "FAIL  desk decision controls remain active under the held clipboard";
+            var taskPage = HudRules.Objects(new HudModel { ClipboardOpen = true, ClipboardPageIndex = 1, ClipboardApplicant = applicant });
+            bool faceOnTask = false, returnTab = false;
+            foreach (var o in taskPage)
+            {
+                if (o.Id == HudId.ClipboardFace) faceOnTask = true;
+                if (o.Id == HudId.ClipboardFlip && o.Label == "< FILE") returnTab = true;
+                if (o.Id == HudId.Approve || o.Id == HudId.Reject || o.Id == HudId.Contain)
+                    return "FAIL  desk verdict actions remain active under the task sheet";
+            }
+            if (faceOnTask || !returnTab || taskPage.Count != 3)
+                return "FAIL  second sheet does not own its return tab or suppress portrait inspection";
+            return "PASS  held clipboard owns record/task sheets with an upper-right tab, close and hold; desk buttons stay hidden";
         }
 
         private static string ClipboardPageIsAContainedHeldObjectAndSwings()
@@ -137,7 +156,8 @@ namespace HRZeroDay.Tests
             var person = new ApplicantViewData
             {
                 Id = "test_001", FullName = "MARISOL REYES", IdNumber = "12345670", Age = 34,
-                Role = "SOC ANALYST", University = "UNIVERSITY OF SAN CARLOS", GraduationYear = 2015,
+                Role = "SOC Tier 1 Analyst", RoleSkillRatingRaw = (int)RoleSkillRating.CriticalGap,
+                University = "UNIVERSITY OF SAN CARLOS", GraduationYear = 2015,
                 Employer = "NORTHWIND LOGISTICS", EmploymentStartYear = 2018,
                 YearsExperience = 8, Referral = "PUBLIC POSTING", SpriteKey = "human_solid_a"
             };
@@ -155,6 +175,16 @@ namespace HRZeroDay.Tests
             if (Contrast(palette["ink"], palette["paper"]) < 4.5)
                 return "FAIL  clipboard print does not reach 4.5:1 contrast on paper";
 
+            var taskControls = HudRules.Objects(new HudModel { ClipboardOpen = true, ClipboardPageIndex = 1, ClipboardApplicant = person });
+            var taskPage = new Color32[480 * 270];
+            ClipboardPage.Draw(taskPage, 480, 270, palette, glyphs, person, "", 0f, 0, taskControls, 1);
+            int taskInk = MonitorScreenRaster.InkPixelCount(taskPage, new Color32(0, 0, 0, 0));
+            if (taskInk < 350 || taskPage[100 * 480 + 200].a == 0 || taskControls.Count != 3 ||
+                taskControls[0].Id != HudId.ClipboardFlip)
+                return "FAIL  the second clipboard sheet does not paint a distinct task and assessor-rating page";
+            if (taskPage[100 * 480 + 200].r == raised[100 * 480 + 200].r)
+                return "FAIL  the task sheet is not visually distinct from the applicant-record front";
+
             var mid = new Color32[480 * 270];
             ClipboardPage.Draw(mid, 480, 270, palette, glyphs, person, "BROW: SHORT DARK ARCH.",
                                0.5f, 0, controls);
@@ -171,6 +201,58 @@ namespace HRZeroDay.Tests
                 ClipboardPage.RegionAt(10, 10) != -1)
                 return "FAIL  the four face-area hit quadrants do not map to the printed photo";
             return "PASS  clipboard is a contained physical object with real clip/paper, face-feature notes and an eased wrist-pivot swing";
+        }
+
+        private static string ClipboardPageTurnAnimatesAndDisablesPageActionsDuringTurn()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var person = new ApplicantViewData
+            {
+                Id = "turn_test", FullName = "MARA SANTOS", IdNumber = "73910462", Age = 36,
+                Role = "Database Administrator", RoleSkillRatingRaw = (int)RoleSkillRating.CriticalGap,
+                University = "VISAYAS TECHNICAL COLLEGE", GraduationYear = 2012,
+                Employer = "NORTHWIND LOGISTICS", EmploymentStartYear = 2018,
+                YearsExperience = 8, Referral = "PUBLIC POSTING", SpriteKey = "human_solid_a"
+            };
+            var controls = HudRules.Objects(new HudModel { ClipboardOpen = true, ClipboardApplicant = person });
+            var quarter = new Color32[480 * 270];
+            var middle = new Color32[480 * 270];
+            var threeQuarter = new Color32[480 * 270];
+            ClipboardPage.Draw(quarter, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 0.25f);
+            ClipboardPage.Draw(middle, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 0.50f);
+            ClipboardPage.Draw(threeQuarter, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 0.75f);
+            if (!PixelsDiffer(quarter, middle) || !PixelsDiffer(middle, threeQuarter) ||
+                !PixelsDiffer(quarter, threeQuarter))
+                return "FAIL  clipboard page-turn phases do not render distinct outgoing, hinge, and incoming frames";
+
+            var during = HudRules.Objects(new HudModel
+            {
+                ClipboardOpen = true, ClipboardApplicant = person, ClipboardPageTurnProgress = 0.5f
+            });
+            HudObject tab = null, close = null;
+            foreach (var o in during)
+            {
+                if (o.Id == HudId.ClipboardFlip) tab = o;
+                if (o.Id == HudId.ClipboardClose) close = o;
+            }
+            if (tab == null || tab.State != HudState.Disabled || close == null || !close.Clickable)
+                return "FAIL  page turn fails to lock another flip while retaining the clipboard's exit";
+            string bootstrap = File.ReadAllText("unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs");
+            if (!bootstrap.Contains("const float PageTurnSeconds = 0.42f") ||
+                !bootstrap.Contains("_clipboardPageTurnProgress + Time.unscaledDeltaTime / PageTurnSeconds") ||
+                !bootstrap.Contains("_clipboardPageTurnProgress < 1f) { DenyCue(); return; }"))
+                return "FAIL  the 0.42-second unscaled turn clock or repeat-turn guard is not wired to the live clipboard action";
+            return "PASS  page-turn render contracts the old face, reveals the new face from the hinge, and disables repeat turns until settled";
+        }
+
+        private static bool PixelsDiffer(Color32[] a, Color32[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return true;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i].r != b[i].r || a[i].g != b[i].g || a[i].b != b[i].b || a[i].a != b[i].a)
+                    return true;
+            return false;
         }
 
         private static int AlphaCount(Color32[] pixels)

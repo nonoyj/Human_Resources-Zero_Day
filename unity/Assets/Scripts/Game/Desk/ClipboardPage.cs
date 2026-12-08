@@ -11,6 +11,7 @@ namespace HRZeroDay.Game.Desk
     {
         private static readonly Dictionary<string, Texture2D> Portraits = new Dictionary<string, Texture2D>();
         private static Color32[] SwingScratch;
+        private static Color32[] SheetScratch;
 
         public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
                               IGlyphSource glyphs, ApplicantViewData applicant, string observation)
@@ -37,6 +38,23 @@ namespace HRZeroDay.Game.Desk
         public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
                               IGlyphSource glyphs, ApplicantViewData applicant, string observation,
                               float lowerProgress, int selectedRegion, IList<HudObject> controls)
+        {
+            return Draw(pixels, w, h, palette, glyphs, applicant, observation,
+                        lowerProgress, selectedRegion, controls, 0);
+        }
+
+        public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
+                              IGlyphSource glyphs, ApplicantViewData applicant, string observation,
+                              float lowerProgress, int selectedRegion, IList<HudObject> controls, int pageIndex)
+        {
+            return Draw(pixels, w, h, palette, glyphs, applicant, observation,
+                        lowerProgress, selectedRegion, controls, pageIndex, pageIndex, 1f);
+        }
+
+        public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
+                              IGlyphSource glyphs, ApplicantViewData applicant, string observation,
+                              float lowerProgress, int selectedRegion, IList<HudObject> controls,
+                              int pageFromIndex, int pageTargetIndex, float pageTurnProgress)
         {
             if (pixels == null || w <= 0 || h <= 0 || palette == null || glyphs == null || applicant == null) return 0;
             Array.Clear(pixels, 0, pixels.Length); // everything outside the held object leaves the room visible
@@ -83,51 +101,83 @@ namespace HRZeroDay.Game.Desk
             Fill(pixels, w, h, 214, 21, 3, 3, steelHighlight);
             Fill(pixels, w, h, 263, 21, 3, 3, steelHighlight);
 
-            Text(pixels, w, h, glyphs, "APPLICATION / ID FILE", 160, 42, "ink");
-            Text(pixels, w, h, glyphs, "PHOTO AND RECORD", 160, 53, "ink");
-
-            // Existing nearest-neighbour portrait, inset as a photo clipped to paper (not a second screen).
-            int photoX = HudRules.ClipboardPhotoX, photoY = HudRules.ClipboardPhotoY;
-            int photoSize = HudRules.ClipboardPhotoSize;
-            Fill(pixels, w, h, photoX - 3, photoY - 3, photoSize + 6, photoSize + 6, wood0);
-            Fill(pixels, w, h, photoX - 1, photoY - 1, photoSize + 2, photoSize + 2, ink);
-            var portrait = Portrait(applicant.SpriteKey);
-            if (portrait != null && portrait.isReadable)
+            float turn = Mathf.Clamp01(pageTurnProgress);
+            float easedTurn = turn * turn * (3f - 2f * turn);
+            int visiblePageIndex = turn < 0.5f ? pageFromIndex : pageTargetIndex;
+            float reveal = turn < 0.5f ? 1f - 2f * easedTurn : 2f * easedTurn - 1f;
+            int revealWidth = Mathf.RoundToInt(pw * Mathf.Clamp01(reveal));
+            if (SheetScratch == null || SheetScratch.Length != pixels.Length)
+                SheetScratch = new Color32[pixels.Length];
+            else Array.Clear(SheetScratch, 0, SheetScratch.Length);
+            var sheet = SheetScratch;
+            if (visiblePageIndex == 0)
             {
-                var src = portrait.GetPixels32();
-                int sw = portrait.width, sh = portrait.height;
-                for (int sy = 0; sy < photoSize; sy++)
-                    for (int sx = 0; sx < photoSize; sx++)
-                    {
-                        int tx = photoX + sx, ty = photoY + (photoSize - 1 - sy);
-                        if (tx < 0 || tx >= w || ty < 0 || ty >= h) continue;
-                        Color32 c = src[(sy * sh / photoSize) * sw + sx * sw / photoSize];
-                        if (c.a != 0) pixels[ty * w + tx] = c;
-                    }
+                Text(sheet, w, h, glyphs, "APPLICANT RECORD", 160, 42, "ink");
+                Text(sheet, w, h, glyphs, "IDENTITY AND HISTORY", 160, 53, "ink");
+
+                // Existing nearest-neighbour portrait, inset as a photo clipped to paper (not a second screen).
+                int photoX = HudRules.ClipboardPhotoX, photoY = HudRules.ClipboardPhotoY;
+                int photoSize = HudRules.ClipboardPhotoSize;
+                Fill(sheet, w, h, photoX - 3, photoY - 3, photoSize + 6, photoSize + 6, wood0);
+                Fill(sheet, w, h, photoX - 1, photoY - 1, photoSize + 2, photoSize + 2, ink);
+                var portrait = Portrait(applicant.SpriteKey);
+                if (portrait != null && portrait.isReadable)
+                {
+                    var src = portrait.GetPixels32();
+                    int sw = portrait.width, sh = portrait.height;
+                    for (int sy = 0; sy < photoSize; sy++)
+                        for (int sx = 0; sx < photoSize; sx++)
+                        {
+                            int tx = photoX + sx, ty = photoY + (photoSize - 1 - sy);
+                            if (tx < 0 || tx >= w || ty < 0 || ty >= h) continue;
+                            Color32 c = src[(sy * sh / photoSize) * sw + sx * sw / photoSize];
+                            if (c.a != 0) sheet[ty * w + tx] = c;
+                        }
+                }
+                else Text(sheet, w, h, glyphs, "PHOTO", photoX + 24, photoY + 34, "ink");
+                FrameRegion(sheet, w, h, selectedRegion, cyan);
+
+                // Record facts remain on the front face; they are not used to infer skill readiness.
+                var rows = new List<string>();
+                AddWrapped(rows, "NAME " + Safe(applicant.FullName), 24);
+                AddWrapped(rows, "ID " + Safe(applicant.IdNumber), 24);
+                AddWrapped(rows, "AGE " + applicant.Age + " / " + Safe(applicant.Role), 24);
+                AddWrapped(rows, "SCHOOL " + Safe(applicant.University) + " " + applicant.GraduationYear, 24);
+                AddWrapped(rows, "WORK " + Safe(applicant.Employer), 24);
+                AddWrapped(rows, "START " + applicant.EmploymentStartYear + " EXP " + applicant.YearsExperience, 24);
+                AddWrapped(rows, "REF " + Safe(applicant.Referral), 24);
+                int rowY = 128;
+                for (int i = 0; i < rows.Count && i < 9; i++, rowY += 8)
+                    Text(sheet, w, h, glyphs, rows[i], 160, rowY, "ink");
+
+                Fill(sheet, w, h, 158, 201, 174, 1, Colour(palette, "line"));
+                Text(sheet, w, h, glyphs, "FACE NOTE", 160, 203, "ink");
+                Text(sheet, w, h, glyphs,
+                     string.IsNullOrEmpty(observation) ? "SELECT A FACE REGION." : Fit(observation, 24),
+                     160, 211, "ink");
+                Text(sheet, w, h, glyphs, "TAP A PHOTO REGION.", 160, 220, "ink");
+
             }
-            else Text(pixels, w, h, glyphs, "PHOTO", photoX + 24, photoY + 34, "ink");
-            FrameRegion(pixels, w, h, selectedRegion, cyan);
+            else
+            {
+                DrawSkillAssessment(sheet, w, h, palette, glyphs, applicant);
+            }
 
-            // Record facts flow beneath the portrait on the portrait-shaped sheet. Values wrap rather than
-            // being clipped; every printed value comes from the applicant record, never an inferred verdict.
-            var rows = new List<string>();
-            AddWrapped(rows, "NAME " + Safe(applicant.FullName), 24);
-            AddWrapped(rows, "ID " + Safe(applicant.IdNumber), 24);
-            AddWrapped(rows, "AGE " + applicant.Age + " / " + Safe(applicant.Role), 24);
-            AddWrapped(rows, "SCHOOL " + Safe(applicant.University) + " " + applicant.GraduationYear, 24);
-            AddWrapped(rows, "WORK " + Safe(applicant.Employer), 24);
-            AddWrapped(rows, "START " + applicant.EmploymentStartYear + " EXP " + applicant.YearsExperience, 24);
-            AddWrapped(rows, "REF " + Safe(applicant.Referral), 24);
-            int rowY = 128;
-            for (int i = 0; i < rows.Count && i < 9; i++, rowY += 8)
-                Text(pixels, w, h, glyphs, rows[i], 160, rowY, "ink");
-
-            Fill(pixels, w, h, 158, 201, 174, 1, Colour(palette, "line"));
-            Text(pixels, w, h, glyphs, "FACE NOTE", 160, 203, "ink");
-            Text(pixels, w, h, glyphs,
-                 string.IsNullOrEmpty(observation) ? "SELECT A FACE REGION." : Fit(observation, 24),
-                 160, 211, "ink");
-            Text(pixels, w, h, glyphs, "TAP A PHOTO REGION.", 160, 220, "ink");
+            // The page face turns around the clipboard's left binding. Its printed face contracts to the spine,
+            // then the other face expands from the same edge; a narrow shadow tracks the folding page edge.
+            int visibleRight = px + revealWidth;
+            for (int y = py + 2; y < py + ph - 2; y++)
+                for (int x = px + 2; x < visibleRight && x < px + pw - 2; x++)
+                {
+                    int i = y * w + x;
+                    if (sheet[i].a != 0) pixels[i] = sheet[i];
+                }
+            if (turn > 0f && turn < 1f)
+            {
+                int edgeX = px + Math.Max(2, Math.Min(pw - 4, revealWidth));
+                Fill(pixels, w, h, edgeX - 1, py + 4, 1, ph - 8, Colour(palette, "paper_0"));
+                Fill(pixels, w, h, edgeX, py + 4, 1, ph - 8, Colour(palette, "paper_3"));
+            }
 
             // The only visible buttons are the page's own lower and close controls. Paint them with the same
             // shared object painter as every other control, then swing the whole clipboard and its controls as
@@ -135,12 +185,42 @@ namespace HRZeroDay.Game.Desk
             if (controls != null)
                 for (int i = 0; i < controls.Count; i++)
                     if (controls[i] != null &&
-                        (controls[i].Id == HudId.ClipboardLower || controls[i].Id == HudId.ClipboardClose))
+                        (controls[i].Id == HudId.ClipboardLower || controls[i].Id == HudId.ClipboardClose ||
+                         controls[i].Id == HudId.ClipboardFlip))
                         ObjectPlate.Draw(pixels, w, h, controls[i], palette, glyphs,
                                          false, controls[i].State == HudState.Armed);
 
             Swing(pixels, w, h, lowerProgress);
             return 1;
+        }
+
+        private static void DrawSkillAssessment(Color32[] pixels, int w, int h,
+                                                IDictionary<string, Color32> palette, IGlyphSource glyphs,
+                                                ApplicantViewData applicant)
+        {
+            Text(pixels, w, h, glyphs, "ROLE SKILL CHECK", 160, 42, "ink");
+            Text(pixels, w, h, glyphs, "STANDARD WORK SAMPLE", 160, 53, "ink");
+            Fill(pixels, w, h, 158, 63, 174, 1, Colour(palette, "line"));
+            Text(pixels, w, h, glyphs, "ROLE", 160, 70, "ink");
+            Text(pixels, w, h, glyphs, RoleSkillRules.RoleLabel(applicant.Role), 160, 78, "ink");
+            Text(pixels, w, h, glyphs, "TASK", 160, 94, "ink");
+            string[] task = RoleSkillRules.Wrap(RoleSkillRules.Task(applicant.Role), 24);
+            for (int i = 0; i < task.Length && i < 3; i++)
+                Text(pixels, w, h, glyphs, task[i], 160, 103 + i * 8, "ink");
+
+            Text(pixels, w, h, glyphs, "SUBMITTED WORK", 160, 130, "ink");
+            RoleSkillRating rating = RoleSkillRules.RatingFromRaw(applicant.RoleSkillRatingRaw);
+            string[] sample = RoleSkillRules.Wrap(RoleSkillRules.WorkSample(applicant.Role, rating), 24);
+            for (int i = 0; i < sample.Length && i < 3; i++)
+                Text(pixels, w, h, glyphs, sample[i], 160, 139 + i * 8, "ink");
+
+            Fill(pixels, w, h, 158, 169, 174, 1, Colour(palette, "line"));
+            Text(pixels, w, h, glyphs, "ASSESSOR RATING", 160, 176, "ink");
+            Text(pixels, w, h, glyphs, RoleSkillRules.RatingLabel(rating), 160, 185, "ink");
+            string[] meaning = RoleSkillRules.Wrap(RoleSkillRules.RatingMeaning(rating), 24);
+            for (int i = 0; i < meaning.Length && i < 2; i++)
+                Text(pixels, w, h, glyphs, meaning[i], 160, 195 + i * 8, "ink");
+            Text(pixels, w, h, glyphs, "RATING IS NOT IDENTITY.", 160, 218, "ink");
         }
 
         /// <summary>Returns one of four portrait quadrants, or -1 outside the portrait.</summary>

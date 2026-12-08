@@ -88,6 +88,12 @@ namespace HRZeroDay.Core.Data
         public int identityInvestigationStage;
         public string identityInvestigationLead = "";
 
+        // v161: the independent skills/access-to-exfil chain survives a quit before the next night.
+        public bool criticalGapDataAccessHireSeen;
+        public bool grantDatabaseAccessBreachSeen;
+        public bool dataExfilTriggerPending;
+        public bool dataExfilTriggerUsed;
+
         public List<string> approvedIds = new List<string>();
         public List<string> rejectedIds = new List<string>();
         public List<string> pendingApplicantIds = new List<string>();

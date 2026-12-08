@@ -208,6 +208,10 @@ namespace HRZeroDay.Game.Interaction
             m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
             m.ClipboardOpen = _game.ClipboardOpen;
+            m.ClipboardPageIndex = _game.ClipboardPageIndex;
+            m.ClipboardPageFromIndex = _game.ClipboardPageFromIndex;
+            m.ClipboardPageTargetIndex = _game.ClipboardPageTargetIndex;
+            m.ClipboardPageTurnProgress = _game.ClipboardPageTurnProgress;
             m.ClipboardLowered = _game.ClipboardLowered;
             m.ClipboardPhotoRegion = _game.ClipboardPhotoRegion;
             m.ClipboardApplicant = _game.ClipboardApplicant;
@@ -292,7 +296,7 @@ namespace HRZeroDay.Game.Interaction
         {
             return id == HudId.Approve || id == HudId.Reject ||
                    id == HudId.Letter || id == HudId.Alerts || id == HudId.Help ||
-                   id == HudId.Inbox || id == HudId.Clipboard ||
+                   id == HudId.Inbox || id == HudId.Clipboard || id == HudId.ClipboardFlip ||
                    id == HudId.PrevPage || id == HudId.NextPage || id == HudId.HelpPage ||
                    id == HudId.HelpPrev || id == HudId.HelpNext || id == HudId.InboxClose ||
                    id == HudId.InboxPrev || id == HudId.InboxNext ||
@@ -325,7 +329,9 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.LetterPageIndex).Append('/').Append(m.LetterPageCount)
               .Append(m.HelpPageIndex).Append('/').Append(m.HelpPageCount)
               .Append(m.ClipboardOpen ? 'C' : '-').Append(m.ClipboardLowered ? 'L' : '-')
-              .Append((int)(m.ClipboardLowerProgress * 120f)).Append(m.ClipboardPhotoRegion).Append(m.ClipboardObservation)
+              .Append(m.ClipboardPageIndex).Append(m.ClipboardPageFromIndex).Append(m.ClipboardPageTargetIndex)
+              .Append((int)(m.ClipboardPageTurnProgress * 12f)).Append((int)(m.ClipboardLowerProgress * 120f))
+              .Append(m.ClipboardPhotoRegion).Append(m.ClipboardObservation)
               .Append(m.ClipboardApplicant == null ? "-" : ((ApplicantViewData)m.ClipboardApplicant).Id)
               // v130.50: the inbox changes the screen in four ways at once -- open, which email, whether it is
               // answered, and what its pad is called -- and every one of them has to repaint. This is BUG-105's
@@ -397,7 +403,8 @@ namespace HRZeroDay.Game.Interaction
             {
                 int painted = ClipboardPage.Draw(buffer, w, h, palette, glyphs,
                     m.ClipboardApplicant as ApplicantViewData, m.ClipboardObservation,
-                    m.ClipboardLowerProgress, m.ClipboardPhotoRegion, list);
+                    m.ClipboardLowerProgress, m.ClipboardPhotoRegion, list,
+                    m.ClipboardPageFromIndex, m.ClipboardPageTargetIndex, m.ClipboardPageTurnProgress);
                 return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted,
                                            controlsPaintedWithClipboard: true);
             }
@@ -561,6 +568,7 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.Clipboard: _game.ToggleClipboard(); break;
                 case HudId.ClipboardClose: _game.CloseClipboard(); break;
                 case HudId.ClipboardFace: _game.InspectSelectedClipboardRegion(); break;
+                case HudId.ClipboardFlip: _game.ToggleClipboardPage(); break;
                 case HudId.ClipboardLower: break; // hold state is read continuously; release raises the page
                 case HudId.Flag1: _game.NumberKey(1); break;
                 case HudId.Flag2: _game.NumberKey(2); break;

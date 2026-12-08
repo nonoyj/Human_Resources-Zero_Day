@@ -22,6 +22,7 @@ namespace HRZeroDay.Game.Interaction
         public int EmploymentStartYear;
         public int YearsExperience;
         public string Role;
+        public int RoleSkillRatingRaw;
         public string Referral;
         public string CoverLetterId;
         public string PortraitId;
@@ -42,6 +43,7 @@ namespace HRZeroDay.Game.Interaction
             v.EmploymentStartYear = a.employmentStartYear;
             v.YearsExperience = a.yearsExperience;
             v.Role = a.role;
+            v.RoleSkillRatingRaw = a.roleSkillRatingRaw;
             v.Referral = a.referral;
             v.CoverLetterId = a.coverLetterId;
             v.PortraitId = a.portraitId;
@@ -131,7 +133,9 @@ namespace HRZeroDay.Game.Interaction
             // ONE judgement, priced once, at the press: `Judge` is the only place a verdict becomes a number,
             // so the page's receipt and the shift's trust cannot be two different opinions.
             var result = HRZeroDay.Core.Rules.InboxRules.Judge(item, said);
-            _shift.ApplyEmailTrust(result.TrustDelta, result.Breach);
+            bool grantedDatabaseAccess = result.Breach > 0 && item.malicious &&
+                                         item.kind == "grant_database_access" && said == HRZeroDay.Core.Rules.InboxVerdict.Allow;
+            _shift.ApplyEmailTrust(result.TrustDelta, result.Breach, grantedDatabaseAccess);
             line = result.DebriefLine;
         }
 

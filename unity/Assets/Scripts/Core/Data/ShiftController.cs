@@ -95,6 +95,12 @@ namespace HRZeroDay.Core.Data
         public int DaySyntheticHired { get; private set; }
         public int DaySyntheticCaught { get; private set; }
 
+        // Separate skill-to-access chain. It never changes ScoringService verdicts or trust prices.
+        public bool CriticalGapDataAccessHireSeen { get; private set; }
+        public bool GrantDatabaseAccessBreachSeen { get; private set; }
+        public bool DataExfilTriggerPending { get; private set; }
+        public bool DataExfilTriggerUsed { get; private set; }
+
         public IList<ApplicantRecord> Today { get { return _days[Day]; } }
 
         /// <summary>
@@ -188,6 +194,12 @@ namespace HRZeroDay.Core.Data
             {
                 DayApproved++;
                 if (input.Applicant.IsSynthetic) { DaySyntheticHired++; SyntheticsHired++; }
+                if (input.Applicant.RoleSkillRating == RoleSkillRating.CriticalGap &&
+                    RoleSkillRules.IsDataAccessRole(input.Applicant.role))
+                {
+                    CriticalGapDataAccessHireSeen = true;
+                    UpdateDataExfilTrigger();
+                }
             }
             else
             {
@@ -226,11 +238,31 @@ namespace HRZeroDay.Core.Data
         /// let a permission through the door. Same direction of damage, different receipt, and the day summary
         /// needs to say which one happened.
         /// </summary>
-        public void ApplyEmailTrust(int trustDelta, int breaches)
+        public void ApplyEmailTrust(int trustDelta, int breaches, bool grantedDatabaseAccess = false)
         {
             Trust = Math.Max(0, Math.Min(100, Trust + trustDelta));
-            if (breaches > 0) EmailBreaches = Math.Min(3, EmailBreaches + breaches);
+            if (breaches > 0)
+            {
+                EmailBreaches = Math.Min(3, EmailBreaches + breaches);
+                if (grantedDatabaseAccess) GrantDatabaseAccessBreachSeen = true;
+                UpdateDataExfilTrigger();
+            }
             CheckDefeat();
+        }
+
+        private void UpdateDataExfilTrigger()
+        {
+            if (!DataExfilTriggerUsed && CriticalGapDataAccessHireSeen && GrantDatabaseAccessBreachSeen)
+                DataExfilTriggerPending = true;
+        }
+
+        /// <summary>Consumes the approved skill/access chain once, on the next eligible night only.</summary>
+        public bool ConsumeDataExfilTriggerForNight(int day)
+        {
+            if (day < IncidentRules.FirstNight || !DataExfilTriggerPending || DataExfilTriggerUsed) return false;
+            DataExfilTriggerPending = false;
+            DataExfilTriggerUsed = true;
+            return true;
         }
 
         /// <summary>Hostile emails the player let through today-of-run (0..3). Feeds the ending's read.</summary>
@@ -309,6 +341,10 @@ namespace HRZeroDay.Core.Data
             // v130.18: the night's damage and the people the player put in a cell, restored with the run.
             c.PeopleContained = Math.Max(0, save.peopleContained);
             c.IncidentCorruption = Math.Max(0, Math.Min(3, save.incidentCorruption));
+            c.CriticalGapDataAccessHireSeen = save.criticalGapDataAccessHireSeen;
+            c.GrantDatabaseAccessBreachSeen = save.grantDatabaseAccessBreachSeen;
+            c.DataExfilTriggerPending = save.dataExfilTriggerPending;
+            c.DataExfilTriggerUsed = save.dataExfilTriggerUsed;
             return c;
         }
 
@@ -330,6 +366,10 @@ namespace HRZeroDay.Core.Data
             save.Outcome = Outcome;
             save.peopleContained = PeopleContained;
             save.incidentCorruption = IncidentCorruption;
+            save.criticalGapDataAccessHireSeen = CriticalGapDataAccessHireSeen;
+            save.grantDatabaseAccessBreachSeen = GrantDatabaseAccessBreachSeen;
+            save.dataExfilTriggerPending = DataExfilTriggerPending;
+            save.dataExfilTriggerUsed = DataExfilTriggerUsed;
         }
     }
 }

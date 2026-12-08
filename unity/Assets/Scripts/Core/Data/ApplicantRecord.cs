@@ -3,6 +3,7 @@
 // JsonUtility-friendly: public fields only, no dictionaries, no nullable value types.
 using System;
 using System.Collections.Generic;
+using HRZeroDay.Core.Rules;
 
 namespace HRZeroDay.Core.Data
 {
@@ -35,6 +36,7 @@ namespace HRZeroDay.Core.Data
         public int employmentStartYear;
         public int yearsExperience;
         public string role;
+        public int roleSkillRatingRaw;       // assessor-rated, role-specific work sample; independent of identity truth
         public string referral;
         public string coverLetterId;
         public string portraitId;
@@ -50,6 +52,7 @@ namespace HRZeroDay.Core.Data
         public Archetype Archetype { get { return (Archetype)archetypeRaw; } }
         public GroundTruth Truth { get { return (GroundTruth)groundTruthRaw; } }
         public bool IsSynthetic { get { return Truth == GroundTruth.Synthetic; } }
+        public RoleSkillRating RoleSkillRating { get { return RoleSkillRules.RatingFromRaw(roleSkillRatingRaw); } }
         public int CareerSpanYears { get { return RunGenerator.CurrentYear - graduationYear; } }
 
         /// <summary>
