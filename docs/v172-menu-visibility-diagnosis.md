@@ -1,4 +1,4 @@
-# v172 menu visibility diagnosis — 2026-11-25
+# v172 menu visibility diagnosis -- 2026-11-25
 
 ## Evidence
 

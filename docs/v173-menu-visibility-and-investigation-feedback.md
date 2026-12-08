@@ -1,6 +1,6 @@
-# v173 — MENU visibility and MP-03 observation receipts
+# v173 -- MENU visibility and MP-03 observation receipts
 
-**Status:** source candidate; BuildVersion is 173. CoreTests pass (`ALL TESTS PASSED`), including the new MP-03 result/raster cases and the MENU full-painter ink check. Unity-stub CompileCheck reports 0 warnings/errors; Test-ArtPipeline reports `ART PIPELINE OK`; publish/twin and source/document gates pass. Fresh-clone, official bundle/HANDOVER preflight, original-project apply, and Unity Play evidence remain pending. v172 remains the latest applied build; the user-side `check_menu_copy` review remains **UNCHECKED**.
+**Status:** source candidate; BuildVersion is 173. CoreTests pass (`ALL TESTS PASSED`), including the new MP-03 result/raster cases and the MENU full-painter ink check. Unity-stub CompileCheck reports 0 warnings/errors; Test-ArtPipeline reports `ART PIPELINE OK`; publish/twin and source/document gates pass. Fresh-clone verification passed; the official bundle passed bundle-shape and read-only HANDOVER preflight. Original-project apply and Unity Play evidence remain pending. v172 remains the latest applied build; the user-side `check_menu_copy` review remains **UNCHECKED**.
 
 ## User-selected batch and delivery scope
 
@@ -10,7 +10,7 @@ The user asked to pair the missing MENU fix with a selectable addition, and sele
 
 The v172 HUD put `PauseMenu` at `(8,4,74,20)`, overlapping the top-left status/read band. `ObjectPlate.DrawHud()` paints object plates before it paints the day/person readings, so the status ink covered MENU. This matches the user's supplied screenshot: the top status text and STAFF are visible, but MENU is not.
 
-v173 keeps the same `HudId.PauseMenu` action, `ObjectPlate` treatment and touch-first route. It moves the plate to `(8,54,56,20)`: below STAFF `(8,28,74,20)` with 6 px vertical clearance, below the read-band end at y=26, and ending at x=64. The applicant sprite's first-frame alpha begins at canvas x≈72.6 in the MENU's y band, leaving about 8.6 px between art and target. No shared menu art or generator was changed.
+v173 keeps the same `HudId.PauseMenu` action, `ObjectPlate` treatment and touch-first route. It moves the plate to `(8,54,56,20)`: below STAFF `(8,28,74,20)` with 6 px vertical clearance, below the read-band end at y=26, and ending at x=64. The applicant sprite's first-frame alpha begins at canvas x~72.6 in the MENU's y band, leaving about 8.6 px between art and target. No shared menu art or generator was changed.
 
 `MenuTests` checks the canonical rect, status-band separation, STAFF gutter, tap action, hit geometry and actual MENU ink after the complete `ObjectPlate.DrawHud()` painter has rendered its later readings. Offline overview: `proof/v173-menu-mp03-menu-placement.png`. It is a geometry/offline preview, not Unity evidence.
 
@@ -42,6 +42,6 @@ These receipts report the completed inspection only. They do not say the applica
 - `python tools/art/publish_to_unity.py --verify`: 147 sprites, SHA-256 verified; `python tools/comp/twin_desk.py --verify`: 8 layers and 9 hotspots resolve.
 - Build-version, asked-list/evidence, phase, order, workspace, one-source, project/asmdef, ASCII, PowerShell parser, HANDOVER structure, agent-side menu-copy, and `git diff --check` gates pass. The user-side `check_menu_copy` review remains **UNCHECKED**.
 - Offline HUD preview reports 29.6% screen coverage and an empty middle band. This is not Unity runtime proof.
-- Fresh-clone and official bundle shape/read-only HANDOVER checks are the next gates after committing the reviewed source. No original-project apply or Unity Play evidence yet.
+- `verify_fresh_clone.py` passed for the committed source; `check_bundle_shape.py` confirmed all 1,992 manifest files and history match, and `orders/HANDOVER.ps1 -Check` verified the 60,520,393-byte ZIP read-only. No original-project apply or Unity Play evidence yet. The final Drive upload identity and hash are supplied in the separate delivery receipt.
 
 Once a verified ZIP and report are uploaded to the approved Drive folder, remove only the local ZIP and standalone delivery duplicate. Apply through read-only HANDOVER first. In Unity Play, capture MENU and its opened pause screen, then exercise one newly recorded tell, one no-usable-observation case, and a repeat. Preserve this tracked report, proof, source repo, `.git`, uploads and unrelated proof. Do not claim the user-side menu-copy review passed unless their HANDOVER says so.
