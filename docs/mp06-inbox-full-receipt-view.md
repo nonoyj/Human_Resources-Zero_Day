@@ -1,6 +1,6 @@
 # v175 / MP-06 -- full inbox receipt view
 
-**Status:** source candidate implemented; CoreTests, Editor/Player stub compiles, Art Pipeline, publish/twin and source/document gates pass. Official bundle/apply and original-project Unity review are still pending. No Unity runtime claim.
+**Status:** source candidate implemented; CoreTests, Editor/Player stub compiles, Art Pipeline, publish/twin and source/document gates pass. The official v175 bundle shape/read-only HANDOVER and Drive identity/size/MD5 checks pass. Original-project apply and Unity review remain pending; no Unity runtime claim. Local `check_menu_copy --require` passed, but user-side v175 status awaits their HANDOVER.
 
 ## Reproduction
 
