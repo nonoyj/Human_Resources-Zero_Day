@@ -1,6 +1,6 @@
 # v175 MP-06 Round Report -- Inbox verdict/receipt readability
 
-**Status:** source candidate; official bundle and Drive delivery pending final packaging/verification. Original-project apply and Unity runtime review are not claimed.
+**Status:** source candidate; official v175 bundle built, bundle-shape validated, and read-only HANDOVER preflight passed. Original-project apply and Unity runtime review are not claimed.
 
 ## Scope and behavior
 
@@ -16,7 +16,7 @@ Implementation, reproduction context, acceptance steps, and evidence paths are i
 - Sprite publishing, twin-desk, phase/ghost/build-version/HANDOVER checks: passed.
 - Local required `check_menu_copy.py --require`: passed against the committed 1x/3x references. This is not user-side confirmation; the v174 user HANDOVER marked that gate UNCHECKED, and v175 user-side status remains pending.
 
-Final bundle-shape, read-only HANDOVER preflight, fresh-clone, and Drive copy identity/hash verification are required before this report can be treated as delivered. Any later verification is recorded in the delivery response; no claim of original-project or Unity runtime review is made here.
+Fresh-clone verification passed for commit `1d05438`; bundle shape passed for all 1,995 manifest-matched files, and read-only HANDOVER verified the 60,565,148-byte v175 ZIP, bundle version, SHA-256, and history/manifest transport files without changing the source repo. Drive upload identity/size/MD5 verification is reported in the delivery response. These are source/package checks only; no claim of original-project apply or Unity runtime review is made here.
 
 ## Runtime acceptance after apply
 
