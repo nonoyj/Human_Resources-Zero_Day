@@ -1,6 +1,6 @@
 # v174 - Shift Options overlap and explanation key
 
-**Status:** source candidate; CoreTests, Art Pipeline, Unity-stub Editor/Player compiles, source/document checks pass. Fresh-clone/package/Drive delivery and original-project runtime proof are not yet complete.
+**Status:** source candidate; the official v174 ZIP is built and locally verified. CoreTests, Art Pipeline, Unity-stub Editor/Player compiles, source/document checks, fresh-clone, bundle shape, publish parity, and read-only HANDOVER preflight pass. Drive upload and original-project runtime proof are not yet complete.
 
 ## User-selected batch
 
@@ -41,7 +41,7 @@ Agent-side results (run after implementation; not Unity evidence):
 - `python tools/check_publish.py HR-ZeroDay-bundle-v174.zip`: `PASS`, archive matches tracked tree with no missing/stale files.
 - Canonical `orders/HANDOVER.ps1 -Check -Zip <bundle> -WorkingCopy <repo>`: `PASS`, v174 ZIP header/SHA/manifest/version verified; it reports no changes were made.
 - `python tools/check_powershell_syntax.py`: 22 PowerShell files parsed by pwsh. `Build-Bundle.ps1` also parsed 24 bundled PowerShell files.
-- Remaining: final report/ledger metadata commit and bundle rebuild, then upload/Drive metadata verification and delete only the verified local ZIP duplicate. Original-project apply/Unity proof remains pending.
+- Remaining: upload the ZIP and this report to the approved Drive folder, verify parent/name/size/hash, then remove only the verified local ZIP duplicate. Original-project apply/Unity proof remains pending.
 - User-side `check_menu_copy`: **UNCHECKED**; the agent's static menu regeneration check is not a user visual review.
 
 ## Original-project check required
