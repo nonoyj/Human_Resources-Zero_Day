@@ -145,7 +145,17 @@ namespace HRZeroDay.Tests
                 int pageLabelX = HelpPage.PageX + HelpPage.PageW - HelpPage.Pad -
                                  HelpPage.TextWidth(HelpPage.PageIndicator(pageIndex + 1, pages.Count), glyphs, HelpPage.Scale);
                 if (!HasInk(pageBuffer, w, pageLabelX, titleTop, w - HelpPage.Pad, titleTop + HelpPage.BodyGlyphH, ink))
-                    return "FAIL  help_page_indicator_not_painted  page " + (pageIndex + 1);
+                {
+                    int inkMin = w, inkMax = -1, inkCount = 0;
+                    for (int yy = titleTop; yy < titleTop + HelpPage.BodyGlyphH; yy++)
+                        for (int xx = left; xx < w - HelpPage.Pad; xx++)
+                            if (pageBuffer[yy * w + xx].Equals(ink))
+                            { inkCount++; if (xx < inkMin) inkMin = xx; if (xx > inkMax) inkMax = xx; }
+                    return "FAIL  help_page_indicator_not_painted  page " + (pageIndex + 1) +
+                           " expected x=" + pageLabelX + " y=" + titleTop + " text=" +
+                           HelpPage.PageIndicator(pageIndex + 1, pages.Count) + " actual ink=" +
+                           inkCount + " x=" + inkMin + ".." + inkMax;
+                }
                 if (pageLabelX < left + pageTitleWidth + 4)
                     return "FAIL  help_title_and_page_indicator_overlap  page " + (pageIndex + 1) +
                            ", gap " + (pageLabelX - left - pageTitleWidth) + " px";
@@ -782,10 +792,19 @@ namespace HRZeroDay.Tests
         private static string ReasonKeyListsAllSixChoices()
         {
             var pages = HelpCopy.Pages();
-            if (pages.Count != 3) return "FAIL  help_page_count  expected three pages, got " + pages.Count;
+            if (pages.Count != 4) return "FAIL  help_page_count  expected four pages, got " + pages.Count;
             string page = string.Join(" ", pages[2].ToArray());
-            if (!page.Contains("TAP REASON") || !page.Contains("THEN REJECT OR") || !page.Contains("CONTAIN"))
-                return "FAIL  reason_choice_not_visible  page 3 does not explain tapping a reason before Reject or Contain";
+            if (!page.Contains("MATCH A REASON") || !page.Contains("REJECT OR CONTAIN"))
+                return "FAIL  reason_choice_not_visible  page 3 must explain matching a reason to evidence before a decision";
+            foreach (string cue in new[] { "PHOTO / VOICE", "CLASHING RECORDS", "IMPERSONATION:",
+                                           "ID / REFEREE", "CHECK FOR PRESSURE", "MISUSED TRUST",
+                                           "INSUFFICIENT:", "NO TELL YET" })
+                if (!page.Contains(cue)) return "FAIL  reason_explanation_missing  page 3 omits " + cue;
+            string flags = string.Join(" ", pages[3].ToArray());
+            foreach (string flag in new[] { "MON:", "PRE:", "TEM:", "REF:", "SIG:" })
+                if (!flags.Contains(flag)) return "FAIL  letter_flag_explanation_missing  page 4 omits " + flag;
+            if (!flags.Contains("NOT PROOF") || !flags.Contains("POINT TO"))
+                return "FAIL  flag_use_boundary_missing  flags must be evidence-led, not treated as proof";
             if (Enum.GetValues(typeof(HRZeroDay.Core.Data.EvidenceCategory)).Length != 6)
                 return "FAIL  reason_category_count  the existing six categories changed";
             for (int i = 0; i < 6; i++)

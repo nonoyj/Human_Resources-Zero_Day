@@ -4,6 +4,8 @@
 
 **Newest user correction:** "We'll be quick and increase accuracy this time and always update and read to do list to finish them quickly". Read and update `docs/95-THE-ASKED-FOR-LIST.md` and `TO-DO-BOARD.md` each round; batch compatible work efficiently without skipping gates. Authorized repo-local Git author: `June0904 <ilczar9@gmail.com>`; do not set global config.
 
+**Concrete "what to check" contract (2026-11-25):** every player-facing check instruction must name the exact screen/modal and prerequisite state, the exact tap/key/target, the expected on-screen text/layout/action/result plus invariants, and the exact screenshot/video/log evidence and output location to return. State actual results only when shown by evidence. Do not write generic "check it" requests or treat tests/offline renders as Unity runtime proof; see `orders/02-report-format.md` and `CHECKLIST.md`.
+
 **The user's latest direction supersedes the older one-time TEST-ONLY wording:** deliver A16 into the original Unity repository, `C:\Users\User\HR-ZeroDay` (project `unity\`); do not create/use a separate test project and do not call the integration a one-time test candidate. This does not itself mean release approval. Keep the apply preflight read-only first, then apply only after the player reviews it.
 
 **Drive-first hygiene:** once a round artifact/report is complete, upload it to the HR-ZeroDay Drive `bundles/` or `living-docs/` folder, verify the upload (name, size, and SHA-256 where available), then remove the finished duplicate from the workspace. Do not delete the source repo, `.git`, user uploads, or unrelated proof.

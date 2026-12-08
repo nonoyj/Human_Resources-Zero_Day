@@ -1050,7 +1050,8 @@ namespace HRZeroDay.Game.Interaction
         public void SetPointer(int x, int y, int rowCount)
         {
             if (!_open) return;
-            int row = MenuLayout.RowAt(x, y, rowCount);
+            int rowTop = _screen == MenuScreen.Pause ? MenuLayout.PausePillTop : MenuLayout.PillTop;
+            int row = MenuLayout.RowAt(x, y, rowCount, rowTop);
             // A printed manual note is information, not a row-shaped control. Disabled rows neither select nor
             // catch a tap, so the description cannot accidentally choose the previously armed action.
             if (row >= 0 && row < _items.Count && !_items[row].Enabled) row = -1;
@@ -1061,7 +1062,7 @@ namespace HRZeroDay.Game.Interaction
             // the desk. It is the glass, not the whole case, so the bezel glow still reads as the screen's.
             // ...but NOT the part of the glass the rows are drawn on: those pixels are the door, and the
             // four pills must keep winning there. The glass is a switch only where it is not a row.
-            bool tube = MenuLayout.InGlass(x, y) && !MenuLayout.InRowBlock(x, y, rowCount);
+            bool tube = MenuLayout.InGlass(x, y) && !MenuLayout.InRowBlock(x, y, rowCount, rowTop);
             if (row == _hoverRow && cell == _hoverCell && lamp == _hoverLamp && kb == _hoverKeyboard &&
                 tube == _hoverTube) return;
             _hoverRow = row; _hoverCell = cell; _hoverLamp = lamp; _hoverKeyboard = kb; _hoverTube = tube;
@@ -1545,11 +1546,12 @@ namespace HRZeroDay.Game.Interaction
             if (!string.IsNullOrEmpty(sub))
                 Title(buf, sub, MenuLayout.SubtitleTop, "red_2", MenuLayout.TitleScale);
             string tag = Tagline_();
-            if (!string.IsNullOrEmpty(tag)) Centre(buf, tag, MenuLayout.TaglineTop, "amber_3", 1);
+            int taglineTop = _screen == MenuScreen.Pause ? MenuLayout.PauseTaglineTop : MenuLayout.TaglineTop;
+            if (!string.IsNullOrEmpty(tag)) Centre(buf, tag, taglineTop, "amber_3", 1);
 
             // a rule between the title block and the rows: the concept has one and it is what stops the
             // header reading as a fourth row
-            Rule(buf, MenuLayout.RuleTop);
+            Rule(buf, _screen == MenuScreen.Pause ? MenuLayout.PauseRuleTop : MenuLayout.RuleTop);
 
             // THE BOOT REVEAL (v119). The rows do not pop in: the tube warms up, then each row types itself
             // in 90 ms apart. It is 0.5 s of ceremony that makes the front door feel like a machine waking
@@ -1586,7 +1588,8 @@ namespace HRZeroDay.Game.Interaction
                 if (armed) { fill = "cyan_2"; ink = "void"; }
                 else if (rows[i].Selected) { fill = "void"; ink = "white"; }
                 else { fill = "void"; ink = hovered ? "white" : "paper_2"; }
-                var pill = MenuLayout.Row(i, fill, ink, rows.Count);
+                var pill = MenuLayout.Row(i, fill, ink, rows.Count,
+                    _screen == MenuScreen.Pause ? MenuLayout.PausePillTop : MenuLayout.PillTop);
                 DrawPill(buf, pill, rows[i].Selected || armed);
                 // the hover case: draw the row's edge in the tube's cyan, one pixel, no fill. A hovered row
                 // is a PREVIEW of the selection, so it gets the selection's colour and none of its weight.

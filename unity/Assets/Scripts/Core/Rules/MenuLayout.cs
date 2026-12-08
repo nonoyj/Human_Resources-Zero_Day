@@ -183,6 +183,12 @@ namespace HRZeroDay.Core.Rules
         public const int PillStep = 14;            // root rows keep one pixel of air between targets
         public const int SettingsPillStep = 13;    // six settings targets tile at full 13 px touch height
         public const int PillTop = GlassY + 70;    // v119.4: 70, not 72 -- the block sits a row higher so
+        // The six-row in-shift menu needs six full 13 px targets plus their 1 px gutters. Raise only this
+        // screen's header/rule/rows by 14 px so the final row clears the fixed footer without shrinking targets.
+        public const int PauseContentLift = 14;
+        public static int PauseTaglineTop { get { return TaglineTop - PauseContentLift; } }
+        public static int PauseRuleTop { get { return RuleTop - PauseContentLift; } }
+        public static int PausePillTop { get { return PillTop - PauseContentLift; } }
         public static int RowStep(int count) { return count == 6 ? SettingsPillStep : PillStep; }
         public static int SettingsFooterTop { get { return RuleTop - 7; } }
                                                    // the footer has room below it instead of sitting on the
@@ -584,6 +590,11 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static int RowAt(int x, int y, int count)
         {
+            return RowAt(x, y, count, PillTop);
+        }
+
+        public static int RowAt(int x, int y, int count, int top)
+        {
             if (count <= 0) return -1;
 
             // ---- v119.5, BUG-086: THE FRONT DOOR IS NOW A DOOR, NOT A HIT-REGION -------------------
@@ -603,7 +614,7 @@ namespace HRZeroDay.Core.Rules
             if (!InGlass(x, y)) return -1;
             if (x < PillX - 2 || x >= PillX + PillW + 2) return -1;
             int step = RowStep(count);
-            int top = PillTop, bottom = PillTop + count * step;
+            int bottom = top + count * step;
             // The 2 px slop is OUTSIDE the block only, and it is TWO pixels -- not the whole tube. Inside
             // the block the bands tile exactly, so borders belong to a row; below the block the last row
             // owns exactly its 2 px of slop and nothing further. The old code clamped EVERY y below the block
@@ -629,10 +640,15 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public static bool InRowBlock(int x, int y, int count)
         {
+            return InRowBlock(x, y, count, PillTop);
+        }
+
+        public static bool InRowBlock(int x, int y, int count, int top)
+        {
             if (count <= 0) return false;
             if (!InGlass(x, y)) return false;
             return x >= PillX - 2 && x < PillX + PillW + 2 &&
-                   y >= PillTop - 2 && y < PillTop + count * RowStep(count) + 2;
+                   y >= top - 2 && y < top + count * RowStep(count) + 2;
         }
 
         /// <summary>Which tube of the monitor cluster the pointer is over, or -1. Uses StackCells.</summary>
@@ -686,10 +702,15 @@ namespace HRZeroDay.Core.Rules
 
         public static Pill Row(int index, string fill, string ink, int count)
         {
+            return Row(index, fill, ink, count, PillTop);
+        }
+
+        public static Pill Row(int index, string fill, string ink, int count, int top)
+        {
             return new Pill
             {
                 X = PillX,
-                Y = PillTop + index * RowStep(count),
+                Y = top + index * RowStep(count),
                 W = PillW,
                 H = PillH,
                 Fill = fill,

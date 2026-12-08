@@ -63,11 +63,25 @@ namespace HRZeroDay.Tests
                      "pause menu row " + i + " has different visible copy");
                 True(pause[i].Label.Length <= MenuRules.MaxLabelChars,
                      "pause label exceeds atlas limit: " + pause[i].Label);
-                var pill = MenuLayout.Row(i, "void", "white", pause.Count);
+                var pill = MenuLayout.Row(i, "void", "white", pause.Count, MenuLayout.PausePillTop);
                 True(MenuLayout.InGlass(pill.X, pill.Y) &&
                      MenuLayout.InGlass(pill.X + pill.W - 1, pill.Y + pill.H - 1),
                      "pause-menu row " + i + " falls outside the monitor glass");
+                True(MenuLayout.RowAt(pill.X + pill.W / 2, pill.Y + pill.H / 2, pause.Count,
+                                      MenuLayout.PausePillTop) == i,
+                     "pause-menu row " + i + " paint bounds and pointer routing disagree");
+                if (i == pause.Count - 1)
+                    True(pill.Y + pill.H <= MenuLayout.FooterTop,
+                         "the final pause option overlaps the tap/escape footer");
             }
+            True(MenuLayout.PauseTaglineTop + MenuLayout.GlyphH <= MenuLayout.PauseRuleTop,
+                 "pause tagline overlaps its divider");
+            True(MenuLayout.PauseRuleTop < MenuLayout.PausePillTop,
+                 "pause divider and first row have no breathing gap");
+            var finalPause = MenuLayout.Row(pause.Count - 1, "void", "white", pause.Count,
+                                            MenuLayout.PausePillTop);
+            True(finalPause.Y + finalPause.H < MenuLayout.FooterTop,
+                 "pause footer has no visual gutter below the last full-size row");
             var confirm = MenuRules.SurrenderConfirm();
             var paintedConfirm = MenuScreenText.SurrenderConfirm(1);
             True(confirm.Count == 2 && paintedConfirm.Count == 2,

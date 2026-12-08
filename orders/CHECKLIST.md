@@ -77,6 +77,7 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] The PowerShell block is complete: copy the zip, extract, apply, push, and write the gate log to a file.
 - [ ] "What I did" says which file to send back and where the ERROR lines are in it.
 - [ ] Every reply names **what was added/changed**, **how to trigger/check it**, and **what the player should do next**.
+- [ ] Every "what to check" is operational: exact screen/modal + required state, exact tap/key/target, expected visible/action result and invariants, actual observed result only if evidenced, and the exact screenshot/video/log filename and location to return. No vague "please test" and no source-test-to-runtime overclaim.
 - [ ] State the batching decision: which related, fully specified items were grouped and what remains separate/unresolved; honor the player's request to batch compatible work.
 - [ ] Include relevant side notes/caveats, especially destructive apply effects and evidence limits.
 - [ ] For each implementation, perform and summarize deep research; say which concrete implementation choices it informed and cite reliable sources.

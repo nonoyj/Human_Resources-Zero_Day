@@ -40,8 +40,8 @@ namespace HRZeroDay.Game.Desk
         public const string Title = "THE DESK, AND WHAT PRESSES IT";
 
         /// <summary>
-        /// THE PAGE, as pages -- three in all: two for desk controls and a third for the six existing reason
-        /// choices. A and D turn them, exactly as they turn the letter's sheets, and every page carries the same
+        /// THE PAGE, as pages -- two for desk controls, one for the six existing decision reasons, and one for
+        /// the five existing letter-flag tabs. A and D turn them, exactly as they turn the letter's sheets, and every page carries the same
         /// keys line so the way out never depends on which page you are on.
         ///
         /// ORDER IS THE PLAYER'S ORDER, not the keyboard's. The things he could not find come first -- the
@@ -80,14 +80,27 @@ namespace HRZeroDay.Game.Desk
                 {
                     "THE REASON KEY",
                     "",
-                    "MEDIA: PHOTO / VOICE",
-                    "DOCS: CONTRADICTORY RECORDS",
+                    "MEDIA: TEST PHOTO / VOICE TELLS",
+                    "DOCS: FIND CLASHING RECORDS",
                     "IMPERSONATION: ID / REFEREE",
-                    "COERCION: LETTER PRESSURE",
-                    "SOCIAL: AUTHORITY / FAST-TRACK",
+                    "COERCION: CHECK FOR PRESSURE",
+                    "SOCIAL: MISUSED TRUST / POWER",
                     "INSUFFICIENT: NO TELL YET",
-                    "TAP REASON, THEN REJECT OR",
-                    "CONTAIN. CLOSE PAGE TO LEAVE."
+                    "MATCH A REASON TO EVIDENCE.",
+                    "THEN REJECT OR CONTAIN."
+                },
+                new List<string>
+                {
+                    "LETTER FLAG KEY",
+                    "",
+                    "MON: MONEY / FEES REQUESTED",
+                    "PRE: URGENCY / DEADLINE PUSH",
+                    "TEM: GENERIC / COPIED LETTER",
+                    "REF: NO REFERRAL ON RECORD",
+                    "SIG: NO SIGN-OFF / CONTACT",
+                    "FLAG A SIGN YOU CAN POINT TO.",
+                    "FLAGS HELP REVIEW; NOT PROOF.",
+                    "USE REASON + EVIDENCE TOGETHER."
                 }
             };
         }
@@ -293,6 +306,7 @@ namespace HRZeroDay.Game.Desk
                 case "FINDING THINGS":
                 case "THE DESK":
                 case "THE REASON KEY":
+                case "LETTER FLAG KEY":
                 case "READING THE PERSON":
                 case "LEAVING":
                     return true;

@@ -55,7 +55,7 @@ For commits in this repository, the user explicitly supplied `June0904 <ilczar9@
 Always make these items explicit, under the four headings above:
 
 1. **What was added or changed:** name the feature/fix, version, and what did (and did not) ship. Distinguish source edits, a bundle, an applied build, and Unity evidence.
-2. **How to trigger or check it:** say where in the game it appears, the prerequisite/state needed, the exact action to take, and the expected text/behavior. For command-based work, give the exact command and output path.
+2. **How to trigger or check it (concrete acceptance checklist):** for each changed item, specify (a) the exact screen/modal and required game state or save prerequisite, (b) the precise tap/key/action and target, (c) the expected visible text, layout/action/result, including what must remain unchanged, (d) the observed outcome only when evidence actually exists, and (e) exactly what proof to return (named screenshot/video/log and where it is saved). Never substitute a generic "check it" or report source tests as Unity runtime proof. For command-based work, give the exact command and output path.
 3. **What the player should do next:** one ordered action at a time, plus exactly what to send back and where to find it.
 4. **Batch decision:** when the player has asked to batch work, name the related, sufficiently specified items grouped together and what stays separate or awaits a decision. Do not silently drop the batching instruction or invent unspecified scope.
 5. **Side notes:** include relevant caveats (destructive apply, deleted untracked files, save-state prerequisites, unverified visuals); label them as side notes. Do not bury a blocker.
