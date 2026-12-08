@@ -43,7 +43,7 @@ Android's accessibility design guidance recommends useful, descriptive labels fo
 - `dotnet build tools/UnityStubs/CompileCheck.csproj -c Release`: **PASS**, 0 warnings / 0 errors.
 - `dotnet build tools/UnityStubs/CompileCheckPlayer.csproj -c Release`: **PASS**, 0 warnings / 0 errors.
 - `scripts/Test-ArtPipeline.ps1`: **PASS -- ART PIPELINE OK**. `scripts/Test-Scripts.ps1`: **PASS -- All scripts healthy**.
-- `tools/check_ascii.py`, `check_csharp_locals.py`, `check_project_files.py`, `check_asks.py`, `check_asks_evidence.py`, `check_phase_board.py`, `check_ghosts.py`, `check_handover.py`, `check_powershell_syntax.py`, `publish_to_unity.py --verify`, and `twin_desk.py --verify`: **PASS**. The ASCII check normalized punctuation in the v161 memo and this ledger line so the repository's Windows PowerShell gate can parse all tracked docs; no gameplay/art data changed.
+- `tools/check_ascii.py`, `check_csharp_locals.py`, `check_project_files.py`, `check_asks.py`, `check_asks_evidence.py`, `check_phase_board.py`, `check_ghosts.py`, `check_handover.py`, `check_powershell_syntax.py`, `check_apply_fresh_install.py`, `publish_to_unity.py --verify`, and `twin_desk.py --verify`: **PASS**. `verify_fresh_clone.py`: **PASS** on clean source commit `f86bdf8`. The ASCII check normalized punctuation in the v161 memo and ledger so the repository's Windows PowerShell gate can parse all tracked docs; no gameplay/art data changed.
 - Offline Unity-painter outputs: `proof/v162-clipboard-flip/turn-cycle-offline.gif` and the 0/10/25/40/50/60/75/90/100 PNG frames; walk painter output: `proof/v162-walk-labels/walk-hud.png`. These are code-path/offline render proofs, not Unity Editor evidence.
 - During the first offline PageDump restore, NuGet reported existing NU1902/NU1903 advisories for the PageDump project's `SixLabors.ImageSharp` 3.1.5 dependency; this batch did not change that diagnostic-only dependency. The game source compiles/tests pass; this note does not reclassify those package advisories as runtime proof.
 - Original-project Unity Play, Android/device scale, safe-area, and screen-reader behavior remain unverified. The user-supplied screenshots show the static prior state only, not the animation. User-side menu-copy review remains **UNCHECKED** unless the user's own HANDOVER explicitly reports a pass.
@@ -59,9 +59,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\orders\HANDOVER.ps1 -Zip "
 
 Send the entire `gate-v162.log` (from `==> the bundle` through the verdict), including any `[ok]` lines. Also report the read-only preflight log. If there are failures, send the whole log so the build number and prior working-copy snapshot remain visible.
 
-## Delivery identity
+## Delivery identity and verification
 
-The exact bundle name, byte size, SHA-256, Drive file ID/link, parent and available Drive checksum are recorded in the companion post-build delivery record and the player-facing handover. They are intentionally not embedded in this archive's own report: the ZIP's hash cannot be self-recorded without changing that hash.
+- Source commit: `f86bdf80a23a` (`feat(ui): flip clipboard and label walk controls`). The archive was built from the clean committed tree; manifest and embedded `main` history resolve to this commit.
+- Official ZIP: `HR-ZeroDay-bundle-v162.zip`, **53,592,899 bytes**, local SHA-256 `2be8a53629cbe903ca7a37a595cd8bda23555c978d354422b6bfb9c19b0f80f5`, local MD5 `b9c7ba19ddcf63f1908fd550ae760927`.
+- Drive file: [HR-ZeroDay-bundle-v162.zip](https://drive.google.com/file/d/1x0HKpMIB23u9rpiTyTHTffbOr_8gSF3c/view?usp=drivesdk), ID `1x0HKpMIB23u9rpiTyTHTffbOr_8gSF3c`, parent `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`. A fresh metadata read verified exact name, ZIP MIME type, parent, byte size and Drive MD5; the Drive MD5 matches the locally computed MD5. The archive also passes `check_bundle_shape.py` (1,926 manifest files, all hashes match; history matches source commit) and read-only `HANDOVER.ps1 -Check`.
+- Drive exposes MD5 metadata here; the archive was not downloaded back for an independent SHA-256 recomputation. The local SHA-256 is the handover identity; the matching Drive MD5/size/parent verifies the uploaded object to the available metadata level.
+
+The hash is recorded outside the ZIP itself because embedding a ZIP's own hash would change that hash.
 - Source render output is offline evidence only. It does not prove Unity Editor Play, the animation as perceived in the original project, Android/device scale, safe areas, or screen-reader behavior.
 
 ## Next validation requested from the player
