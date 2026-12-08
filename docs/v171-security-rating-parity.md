@@ -1,6 +1,6 @@
 # v171 source-candidate report -- BUG-283 security-rating parity
 
-**Status (updated 2026-11-25):** narrow source patch prepared; CoreTests, Editor/Player Unity-stub compile projects, Art Pipeline, PowerShell parsing, document/source gates, fresh-clone, bundle-shape, and read-only HANDOVER checks pass. Official v171 bundle is prepared for Drive verification; original-project apply and Unity runtime review remain pending. This report is the round's Drive-uploadable status/research note.
+**Status (updated 2026-11-25):** narrow source patch prepared; CoreTests, Editor/Player Unity-stub compile projects, Art Pipeline, PowerShell parsing, document/source gates, fresh-clone, bundle-shape, read-only HANDOVER, and final Drive copy checks pass. Original-project apply and Unity runtime review remain pending. This report is the round's Drive-uploadable status/research note.
 
 ## User-selected scope
 
