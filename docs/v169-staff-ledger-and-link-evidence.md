@@ -32,6 +32,13 @@ Concrete choices: print OFFICIAL DOMAIN, then a separately parsed LINK HOST, the
 - `tools/CoreTests/StaffTests.cs`, `tools/CoreTests/LinkTellTests.cs` -- targeted regressions.
 - `unity/Assets/Scripts/Game/Interaction/RuntimeStateDump.cs` -- BuildVersion 169.
 
-## Validation plan / known limits
+## Validation results and known limits
 
-Run CoreTests and UnityStubs CompileCheck, then document/source gates. Inspect the staff-page fit against the existing layout and ensure every URL remains complete and inert. A source pass does not establish visual legibility at device scale or touch accuracy. Do not claim a bundle, original-project apply, Unity Play result, device test, or a passing user-side `check_menu_copy` gate until separately evidenced.
+- CoreTests: `ALL TESTS PASSED`, including route diversity/full-URL retention and staff-control owner/bounds/hover/press regressions.
+- UnityStubs CompileCheck: build succeeded with 0 warnings and 0 errors.
+- Test-ArtPipeline: `ART PIPELINE OK`; it ran the suite and compile from the pipeline environment after the dotnet path was supplied.
+- Test-Scripts: `All scripts healthy.`; art publish SHA verification and twin-desk layout gates passed.
+- Source/document checks: `git diff --check`, `check_ascii.py`, `check_csharp_locals.py`, `check_project_files.py`, `check_asks.py`, `check_asks_evidence.py`, `check_phase_board.py`, `check_orders.py`, `check_menu_copy.py --require`, and `check_handover.py` passed. The menu-copy pass is agent-side only; the user's own `check_menu_copy` remains **UNCHECKED**.
+- `verify_fresh_clone.py` passed on the committed v169 source tree before final bundle publication. Official Build-Bundle v169, bundle-shape validation, and read-only `HANDOVER.ps1 -Check` passed. Drive metadata verifies the uploaded exact-name bundle and research note in the approved `bundles` folder; local ZIP SHA-256 is recorded in the user handoff.
+
+No Unity Editor/Play image, original-project apply, Android/device review, touch-scale check, or first-player comprehension result is available. The custom pixel control tests establish source raster output and unchanged target bounds, not an in-engine visual acceptance. This remains source-only, not a runtime-tested build or release approval.
