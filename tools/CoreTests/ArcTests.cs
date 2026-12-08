@@ -35,8 +35,34 @@ namespace HRZeroDay.Tests
             yield return CheckTheSummaryArrivesInBeatsAndFinishes();
             yield return CheckDaySummaryAutoAdvanceIsWired();
             yield return CheckRefusingEveryoneEndsTheRunAndTheDeskCouldHaveWarned();
+            yield return AConfirmedSurrenderEndsAsAnExistingLossWithoutChangingScores();
         }
 
+
+        private static string AConfirmedSurrenderEndsAsAnExistingLossWithoutChangingScores()
+        {
+            var shift = new ShiftController(172);
+            int trust = shift.Trust;
+            int wrongful = shift.WrongfulRejections;
+            int hires = shift.SyntheticsHired;
+            int applicantIndex = shift.CurrentIndex;
+            True(shift.Surrender(), "a live run refused confirmed surrender");
+            True(shift.RunFinished && shift.Outcome == RunOutcome.DefeatedGhostQuota,
+                 "surrender did not use the selected existing defeat outcome");
+            True(shift.Trust == trust && shift.WrongfulRejections == wrongful &&
+                 shift.SyntheticsHired == hires && shift.CurrentIndex == applicantIndex,
+                 "surrender changed trust, score counters, hires, or applicant progress");
+            True(!shift.Surrender(), "a finished run accepted a second surrender");
+            var save = new SaveData();
+            shift.WriteTo(save);
+            var resumed = ShiftController.FromSave(save);
+            True(resumed.RunFinished && resumed.Outcome == RunOutcome.DefeatedGhostQuota,
+                 "a surrendered run became resumable or lost its defeat outcome after save/resume");
+            True(resumed.Trust == trust && resumed.WrongfulRejections == wrongful &&
+                 resumed.SyntheticsHired == hires && resumed.CurrentIndex == applicantIndex,
+                 "surrender save/resume changed trust, scores, hires, or progress");
+            return "PASS  surrender ends as the existing loss, survives resume, and changes no trust, score, or progress";
+        }
 
         /// <summary>
         /// THE SUMMARY'S CARD SEQUENCE (v130.200). Every card fades in, holds, fades out, and the final

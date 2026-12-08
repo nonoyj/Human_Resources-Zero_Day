@@ -58,6 +58,7 @@ namespace HRZeroDay.Game.Interaction
         private int _index;
         private int _manualPage;
         private bool _open;
+        private bool _pauseMode;
 
         private GameObject _root;
         private SpriteRenderer _card;
@@ -105,6 +106,7 @@ namespace HRZeroDay.Game.Interaction
         private bool _muted;
 
         public bool IsOpen { get { return _open; } }
+        public bool IsPauseMode { get { return _open && _pauseMode; } }
         public MenuScreen Screen { get { return _screen; } }
         public int Selected { get { return _index; } }
 
@@ -968,6 +970,7 @@ namespace HRZeroDay.Game.Interaction
             _roomVolume = roomVolume;
             _sfxVolume = sfxVolume;
             _muted = muted;
+            _pauseMode = false;
             _screen = MenuScreen.Root;
             _items = MenuRules.Root(_hasSave, _runInProgress);
             _index = 0;
@@ -984,6 +987,34 @@ namespace HRZeroDay.Game.Interaction
             _clock = 0f;
             Paint();
             return true;
+        }
+
+        /// <summary>Opens the existing menu art as a live-shift pause screen.</summary>
+        public bool OpenPause(bool consentDecided, bool consentGranted, float roomVolume, float sfxVolume, bool muted)
+        {
+            if (!Open(true, true, consentDecided, consentGranted, roomVolume, sfxVolume, muted)) return false;
+            _pauseMode = true;
+            _screen = MenuScreen.Pause;
+            _items = MenuRules.Pause();
+            _index = 0;
+            Paint();
+            return true;
+        }
+
+        private void ShowParentScreen()
+        {
+            if (_pauseMode)
+            {
+                _screen = MenuScreen.Pause;
+                _items = MenuRules.Pause();
+            }
+            else
+            {
+                _screen = MenuScreen.Root;
+                _items = MenuRules.Root(_hasSave, _runInProgress);
+            }
+            _index = 0;
+            Paint();
         }
 
         public void OpenSettings()
@@ -1250,11 +1281,38 @@ namespace HRZeroDay.Game.Interaction
                     return true;         // bootstrap closes the door and opens isolated guided practice
 
                 case MenuAction.Back:
+                    ShowParentScreen();
+                    return false;
+
+                case MenuAction.SaveNow:
+                    bool saved = _game != null && _game.PersistSave();
+                    item.Label = saved ? "RUN SAVED" : "SAVE FAILED";
+                    Paint();
+                    return false;
+
+                case MenuAction.SaveAndFrontDoor:
+                    if (_game == null || !_game.PersistSave())
+                    {
+                        item.Label = "SAVE FAILED";
+                        Paint();
+                        return false;
+                    }
+                    _pauseMode = false;
                     _screen = MenuScreen.Root;
-                    _items = MenuRules.Root(_hasSave, _runInProgress);
+                    _items = MenuRules.Root(true, true);
                     _index = 0;
                     Paint();
                     return false;
+
+                case MenuAction.OpenSurrenderConfirm:
+                    _screen = MenuScreen.SurrenderConfirm;
+                    _items = MenuRules.SurrenderConfirm();
+                    _index = 1; // default to the safe exit, not the destructive confirmation
+                    Paint();
+                    return false;
+
+                case MenuAction.ConfirmSurrender:
+                    return true; // bootstrap commits the existing loss outcome after closing the confirmation
 
                 case MenuAction.None:
                     ApplySettingRow();
@@ -1268,15 +1326,12 @@ namespace HRZeroDay.Game.Interaction
         public bool Back()
         {
             if (!_open) return false;
-            if (_screen != MenuScreen.Root)
+            if (_screen != MenuScreen.Root && _screen != MenuScreen.Pause)
             {
-                _screen = MenuScreen.Root;
-                _items = MenuRules.Root(_hasSave, _runInProgress);
-                _index = 0;
-                Paint();
+                ShowParentScreen();
                 return false;
             }
-            return true;                  // the bootstrap closes it and starts the desk
+            return true;                  // close the menu and return to the live shift (or start screen)
         }
 
         private void ApplySettingRow()
@@ -2124,6 +2179,8 @@ namespace HRZeroDay.Game.Interaction
             if (_screen == MenuScreen.Consent) return "DATA AND CONSENT";
             if (_screen == MenuScreen.Credits) return "CREDITS";
             if (_screen == MenuScreen.Manual) return "FIELD MANUAL";
+            if (_screen == MenuScreen.Pause) return "SHIFT OPTIONS";
+            if (_screen == MenuScreen.SurrenderConfirm) return "END THIS SHIFT?";
             return MenuScreenText.Title;
         }
 
@@ -2138,6 +2195,8 @@ namespace HRZeroDay.Game.Interaction
             if (_screen == MenuScreen.Root) return MenuScreenText.Tagline;
             if (_screen == MenuScreen.Consent) return "RECORDS DECISIONS, NEVER YOUR NAME";
             if (_screen == MenuScreen.Manual) return "ONE DETAIL NEVER DECIDES";
+            if (_screen == MenuScreen.Pause) return "SAVE BEFORE LEAVING THE DESK";
+            if (_screen == MenuScreen.SurrenderConfirm) return "THE RUN ENDS AS A LOSS";
             if (_screen == MenuScreen.Credits) return "MADE WITH THE ARENA AGENT";
             return "";
         }
@@ -2147,6 +2206,8 @@ namespace HRZeroDay.Game.Interaction
             if (_screen == MenuScreen.Manual)
                 return "PAGE " + (_manualPage + 1).ToString() + "/" + ManualRules.PageCount.ToString() + "  TAP PREV / NEXT TWICE";
             if (_screen == MenuScreen.Settings) return "TAP -/+ ONCE; OTHER ROWS TWICE";
+            if (_screen == MenuScreen.Pause) return "TAP ROW TWICE / ESC TO RETURN";
+            if (_screen == MenuScreen.SurrenderConfirm) return "NO EXTRA TRUST OR SCORE COST";
             if (_screen == MenuScreen.Consent)
                 return "TAP SHARE DATA TWICE / " + MenuRules.ConsentState(_consentGranted, _consentDecided);
             return _muted ? "TAP ROW TWICE / SOUND OFF" : "TAP ROW TWICE / SOUND ON";
@@ -2168,6 +2229,10 @@ namespace HRZeroDay.Game.Interaction
                     return MenuScreenText.Settings(_muted, _roomVolume, _sfxVolume, _index);
                 case MenuScreen.Consent:
                     return MenuScreenText.Consent(_consentGranted, _consentDecided, _index);
+                case MenuScreen.Pause:
+                    return MenuScreenText.Pause(_index);
+                case MenuScreen.SurrenderConfirm:
+                    return MenuScreenText.SurrenderConfirm(_index);
                 default:
                     return MenuScreenText.Root(_hasSave, _runInProgress, _index);
             }

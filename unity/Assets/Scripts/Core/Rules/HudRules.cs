@@ -94,7 +94,9 @@ namespace HRZeroDay.Core.Rules
         // v168 staff roster controls. Appended to preserve serialized HudId values.
         Staff, StaffClose, StaffPrev, StaffNext, StaffFire,
         // v170: explicit local-only in-game link simulation; appended to preserve serialized HudId values.
-        InboxSimOpen
+        InboxSimOpen,
+        // v172: explicit live-shift route into the pause menu; appended to preserve serialized IDs.
+        PauseMenu
     }
 
     public enum MonitorTapAction { None, TogglePower, ReturnToApplicant, Swallow }
@@ -1012,6 +1014,8 @@ namespace HRZeroDay.Core.Rules
             }
 
             // ---- the desk, idle.
+            // The MENU plate sits above STAFF in the unused upper-left margin; both targets are fixed and separate.
+            list.Add(Make(HudId.PauseMenu, 8, 4, 74, 20, "MENU", m));
             // Staff management lives in the unused upper-left margin, clear of the glass/play band and all existing
             // targets. It is a labeled in-world desk plate; the roster itself uses the shared page compositor.
             list.Add(Make(HudId.Staff, 8, 28, 74, 20, "STAFF", m));
@@ -1201,7 +1205,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Letter: case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4:
                 case HudId.Flag5: case HudId.Approve: case HudId.Reject: case HudId.Contain:
                 case HudId.Answer1: case HudId.Answer2: case HudId.Answer3: case HudId.Hint:
-                case HudId.Alerts: case HudId.Help: case HudId.Continue:
+                case HudId.Alerts: case HudId.Help: case HudId.Continue: case HudId.PauseMenu:
                 case HudId.HelpPage:          // v130.28: the help page's own CLOSE
                 case HudId.PrevPage: case HudId.NextPage:   // v130.29: the letter's turn pads
                 case HudId.HelpPrev: case HudId.HelpNext:   // v130.30: the help page's own turn pads
@@ -1285,6 +1289,7 @@ namespace HRZeroDay.Core.Rules
                     return true;                                 // always: it is CLOSE while it is open
                 case HudId.Help:
                 case HudId.Continue:
+                case HudId.PauseMenu:
                     return true;
                 case HudId.PrevPage:  return m.LetterOpen && m.LetterPageIndex > 0;
                 case HudId.NextPage:  return m.LetterOpen && m.LetterPageIndex + 1 < Math.Max(1, m.LetterPageCount);

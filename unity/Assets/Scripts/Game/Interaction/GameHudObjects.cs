@@ -592,6 +592,7 @@ namespace HRZeroDay.Game.Interaction
             if (_game == null) return;
             switch (id)
             {
+                case HudId.PauseMenu: _game.OpenPauseMenu(); break;
                 case HudId.Letter:
                     if (_game.LetterOpen) _game.CloseLetter(); else _game.ToggleLetter();
                     break;

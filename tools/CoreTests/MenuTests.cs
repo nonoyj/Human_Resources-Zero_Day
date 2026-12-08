@@ -42,6 +42,83 @@ namespace HRZeroDay.Tests
             // nothing held them against each other. A drift there presses one row and shows another.
             yield return ThePaintedRowsAreTheRowsThatFire();
             yield return TheLampIsWhereItIsDrawn();
+            yield return TheLivePauseMenuHasSaveReturnAndConfirmedSurrenderActions();
+        }
+
+        private static string TheLivePauseMenuHasSaveReturnAndConfirmedSurrenderActions()
+        {
+            var pause = MenuRules.Pause();
+            var painted = MenuScreenText.Pause(0);
+            True(pause.Count == 6 && painted.Count == pause.Count,
+                 "pause menu rules and paint should share six rows");
+            var required = new[] { MenuAction.Continue, MenuAction.SaveNow, MenuAction.OpenManual,
+                                   MenuAction.OpenSettings, MenuAction.SaveAndFrontDoor,
+                                   MenuAction.OpenSurrenderConfirm };
+            for (int i = 0; i < required.Length; i++)
+            {
+                True(pause[i].Action == required[i] && painted[i].Action == required[i],
+                     "pause menu row " + i + " has a different action in its paint model");
+                True(pause[i].Label == painted[i].Label,
+                     "pause menu row " + i + " has different visible copy");
+                True(pause[i].Label.Length <= MenuRules.MaxLabelChars,
+                     "pause label exceeds atlas limit: " + pause[i].Label);
+                var pill = MenuLayout.Row(i, "void", "white", pause.Count);
+                True(MenuLayout.InGlass(pill.X, pill.Y) &&
+                     MenuLayout.InGlass(pill.X + pill.W - 1, pill.Y + pill.H - 1),
+                     "pause-menu row " + i + " falls outside the monitor glass");
+            }
+            var confirm = MenuRules.SurrenderConfirm();
+            var paintedConfirm = MenuScreenText.SurrenderConfirm(1);
+            True(confirm.Count == 2 && paintedConfirm.Count == 2,
+                 "surrender confirmation should contain exactly two choices");
+            True(confirm[0].Action == MenuAction.ConfirmSurrender && confirm[1].Action == MenuAction.Back,
+                 "surrender confirmation must separate destructive confirmation from safe exit");
+            True(confirm[0].Label == paintedConfirm[0].Label && confirm[1].Label == paintedConfirm[1].Label,
+                 "surrender confirmation paint does not match its actions");
+
+            var normal = HudRules.Objects(new HudModel());
+            HudObject menu = null, staff = null;
+            for (int i = 0; i < normal.Count; i++)
+            {
+                if (normal[i].Id == HudId.PauseMenu) menu = normal[i];
+                if (normal[i].Id == HudId.Staff) staff = normal[i];
+            }
+            True(menu != null && menu.Label == "MENU", "normal desk has no visible MENU plate");
+            True(menu.X == 8 && menu.Y == 4 && menu.W == 74 && menu.H == 20,
+                 "MENU plate bounds drifted from the unused upper-left margin");
+            True(HudRules.HasAction(HudId.PauseMenu) && HudRules.Available(HudId.PauseMenu, new HudModel()),
+                 "MENU plate is visible but not actionable");
+            True(staff != null && menu.Y + menu.H < staff.Y,
+                 "MENU and STAFF plates overlap or have no vertical separation");
+            True(HudRules.IsAllowed(menu), "MENU plate violates the screen safe area/play-band rule");
+            True(HudRules.GutterViolation(normal) == null, "MENU plate overlaps another HUD target");
+            string root = HelpPageTests.RepoRoot();
+            string hudSource = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "unity/Assets/Scripts/Game/Interaction/GameHudObjects.cs"));
+            string bootstrap = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs"));
+            string view = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "unity/Assets/Scripts/Game/Interaction/MenuView.cs"));
+            string escapeInput = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "unity/Assets/Scripts/Game/Interaction/PauseMenuEscapeInput.cs"));
+            string inputRouter = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "unity/Assets/Scripts/Game/Interaction/GameInputRouter.cs"));
+            True(hudSource.Contains("case HudId.PauseMenu: _game.OpenPauseMenu(); break;"),
+                 "the visible MENU plate is not routed through the shared HUD action table");
+            True(bootstrap.Contains("public bool OpenPauseMenu()") && bootstrap.Contains("if (!Menu.OpenPause("),
+                 "DeskBootstrap does not open the pause UI and freeze the running desk");
+            True(view.Contains("case MenuAction.SaveNow:") && view.Contains("case MenuAction.SaveAndFrontDoor:") &&
+                 view.Contains("case MenuAction.OpenSurrenderConfirm:") && view.Contains("case MenuAction.ConfirmSurrender:"),
+                 "the pause-menu action routes are incomplete");
+            True(view.Contains("if (_game == null || !_game.PersistSave())") && view.Contains("item.Label = \"SAVE FAILED\";"),
+                 "Save & Front Door returns to the menu without first confirming a successful save");
+            True(escapeInput.Contains("keyboard.escapeKey.wasPressedThisFrame") &&
+                 escapeInput.Contains("bootstrap.CanOpenPauseMenu") && escapeInput.Contains("bootstrap.MenuBack()") &&
+                 escapeInput.Contains("bootstrap.Menu.IsPauseMode"),
+                 "Escape does not open the in-run menu and return/back through its pause screens");
+            True(!inputRouter.Contains("Keyboard.current") && !inputRouter.Contains("kb."),
+                 "the bounded Escape shortcut leaked into the touch-first central router");
+            return "PASS  live pause menu exposes save/settings/manual/front-door and confirmed surrender";
         }
 
         private static void True(bool condition, string message)

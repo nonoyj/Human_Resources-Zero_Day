@@ -299,6 +299,10 @@ namespace HRZeroDay.Game.Interaction
                 TryStartIntro();
                 if (!ShowingIntro) TryStartTutorial(false);
             }
+            var pauseInput = GetComponent<PauseMenuEscapeInput>();
+            if (pauseInput == null) pauseInput = gameObject.AddComponent<PauseMenuEscapeInput>();
+            pauseInput.bootstrap = this;
+
             if (ResumedFromSave)
                 watchCopy = "SHIFT RESUMED - DAY " + Session.Day + " / " + watchCopy;
             PersistSave();                  // a run that is quit on day 1 must still persist
@@ -1635,6 +1639,37 @@ namespace HRZeroDay.Game.Interaction
             PersistSave();
         }
 
+        /// <summary>True only at an idle desk, where pausing cannot cover an emergency or another page.</summary>
+        public bool CanOpenPauseMenu
+        {
+            get
+            {
+                return Session != null && !Session.Finished && !ShowingMenu && !ShowingTutorial && !ShowingIntro &&
+                       !_showingDebrief && !_showingDaySummary && !ShowEnding && !IncidentOpen && !ShowingSweep &&
+                       !LetterOpen && !_clipboardOpen && !_inboxOpen && !_staffOpen && !_alertsOpen && !_helpVisible;
+            }
+        }
+
+        /// <summary>Persist first, then show the existing in-world menu over the paused live shift.</summary>
+        public bool OpenPauseMenu()
+        {
+            if (!CanOpenPauseMenu || Menu == null) return false;
+            PersistSave();
+            var p = Save == null ? null : Save.profile;
+            bool decided = p != null && p.consentDecided;
+            bool granted = p != null && p.consentGranted;
+            float room = p == null ? 0.8f : p.bedVolume;
+            float sfx = p == null ? 0.9f : p.sfxVolume;
+            bool muted = p != null && p.muted;
+            if (!Menu.OpenPause(decided, granted, room, sfx, muted)) return false;
+            Presenter.Hide();
+            var actors = GetComponentsInChildren<ApplicantView>(true);
+            for (int i = 0; i < actors.Length; i++)
+                if (actors[i] != null) actors[i].enabled = false;
+            if (Hud != null) Hud.RefreshNow();
+            return true;
+        }
+
         /// <summary>UP/DOWN while the menu is up.</summary>
         public bool MenuMove(int delta)
         {
@@ -1744,6 +1779,13 @@ namespace HRZeroDay.Game.Interaction
                     break;
                 case MenuAction.ReplayTutorial:
                     TryStartTutorial(true);
+                    break;
+                case MenuAction.ConfirmSurrender:
+                    if (Session != null && Session.Shift != null && Session.Shift.Surrender())
+                    {
+                        PersistSave();
+                        if (Hud != null) Hud.RefreshNow();
+                    }
                     break;
             }
             return true;
@@ -2099,16 +2141,16 @@ namespace HRZeroDay.Game.Interaction
 
         // --------------------------------------------------------------- persistence
         /// <summary>Snapshots the run. Cheap enough to call after every stamp (a few KB).</summary>
-        public void PersistSave()
+        public bool PersistSave()
         {
-            if (Session == null || Save == null) return;
+            if (Session == null || Save == null) return false;
             Session.WriteTo(Save);
             if (_inbox != null)
                 Save.inboxMessages = HRZeroDay.Core.Rules.InboxRules.SaveState(_inbox);
             // The ending is stored so a resumed finished run shows the ending, not day 1.
             if (Session.Finished && Save.Outcome == RunOutcome.InProgress)
                 Save.Outcome = Session.Shift.Outcome;
-            SaveSystem.Write(Save);
+            return SaveSystem.Write(Save);
         }
 
         /// <summary>

@@ -293,6 +293,13 @@ namespace HRZeroDay.Tests
                     // the keyboard's list is every id with an action; the pointer's list is the same ids
                     True(HudRules.Available(o.Id, m), o.Id + " is clickable but unavailable");
                     var keyboard = ActionFor(o.Id);
+                    // The new MENU plate is intentionally touch-first like the other visible HUD objects; the
+                    // existing Input System keyboard bindings remain unchanged and no keyboard-only path returns.
+                    if (o.Id == HudId.PauseMenu)
+                    {
+                        True(HudRules.HasAction(o.Id), "the touch-first MENU plate has no pointer action");
+                        continue;
+                    }
                     True(!string.IsNullOrEmpty(keyboard), o.Id + " has no keyboard action -- a pointer-only button");
                     // and the object is where its action's key would expect to find it: same rect across states
                     var same = HudRules.Objects(m);

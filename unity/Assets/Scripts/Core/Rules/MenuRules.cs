@@ -31,7 +31,12 @@ namespace HRZeroDay.Core.Rules
         ManualNext,
         ReplayTutorial,
         Back,
-        QuitApp
+        QuitApp,
+        // v172: actions available from the live-shift pause menu.
+        SaveNow,
+        SaveAndFrontDoor,
+        OpenSurrenderConfirm,
+        ConfirmSurrender
     }
 
     /// <summary>Which screen the menu is showing.</summary>
@@ -41,7 +46,9 @@ namespace HRZeroDay.Core.Rules
         Settings,
         Consent,
         Credits,
-        Manual
+        Manual,
+        Pause,
+        SurrenderConfirm
     }
 
     public sealed class MenuItem
@@ -81,6 +88,30 @@ namespace HRZeroDay.Core.Rules
             // DATA moved into SETTINGS in v113: the concept's root is exactly five rows, and someone
             // looking for the data setting looks in settings. Nothing was cut; one row moved.
             return items;
+        }
+
+        /// <summary>The live-shift pause menu. Explicitly save, resume, adjust settings, or leave the desk.</summary>
+        public static List<MenuItem> Pause()
+        {
+            return new List<MenuItem>
+            {
+                new MenuItem(MenuAction.Continue, "RESUME SHIFT", true),
+                new MenuItem(MenuAction.SaveNow, "SAVE SHIFT", true),
+                new MenuItem(MenuAction.OpenManual, "FIELD MANUAL", true),
+                new MenuItem(MenuAction.OpenSettings, "SETTINGS", true),
+                new MenuItem(MenuAction.SaveAndFrontDoor, "SAVE & FRONT DOOR", true),
+                new MenuItem(MenuAction.OpenSurrenderConfirm, "SURRENDER SHIFT", true)
+            };
+        }
+
+        /// <summary>Destructive run-ending choice is confirmed on a separate screen.</summary>
+        public static List<MenuItem> SurrenderConfirm()
+        {
+            return new List<MenuItem>
+            {
+                new MenuItem(MenuAction.ConfirmSurrender, "END SHIFT - ACCEPT LOSS", true),
+                new MenuItem(MenuAction.Back, "BACK TO SHIFT", true)
+            };
         }
 
         /// <summary>

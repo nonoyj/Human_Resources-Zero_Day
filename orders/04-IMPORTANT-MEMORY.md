@@ -6,7 +6,14 @@ The bounded issue map and evidence-backed research for the requested Human Resou
 
 The user said: **"We'll be quick and increase accuracy this time and always update and read to do list to finish them quickly"** and supplied the Git author identity: **name `June0904`; email `ilczar9@gmail.com`**. Read `docs/95-THE-ASKED-FOR-LIST.md` and the current to-do/phase trackers before each work batch; update touched states and the next action as evidence changes. Work efficiently by batching compatible tasks, but never skip a gate or claim an unverified result for speed. Configure this identity repo-locally only (`git config --local`), never globally, and do not treat it as an app account, sharing identity, or game-visible name.
 
-# CURRENT USER SELECTION -- MP-08 SECURITY PARITY (v171 SOURCE CANDIDATE)
+# CURRENT USER SELECTION -- A47 IN-RUN MENU (v172 SOURCE CANDIDATE)
+
+- Add an in-run menu consistent with `docs/89-decided.md`: Save Now, Save & Front Door, Settings, Manual, Resume, and confirmed Surrender.
+- Quit means **save and return to the front door**, never `Application.Quit`. Surrender uses the existing trust-collapse defeat presentation and changes no trust/score/progress beyond ending the run. Preserve autosave and scoring.
+- Include Escape access, while keeping the established central input router's touch-first routes unchanged. `check_menu_copy` remains **UNCHECKED** unless the user's HANDOVER explicitly reports PASS.
+- Source is in `/home/user/HR-ZeroDay-work`; CoreTests, CompileCheck, Art Pipeline, publish/twin, source/document checks and fresh-clone pass. Official v172 bundle shape and read-only HANDOVER preflight pass; bundle/research note/handover README are uploaded and metadata-verified in Drive. Original-project apply and Unity runtime review remain pending. See `docs/v172-in-run-menu-and-surrender.md`.
+
+# HISTORICAL USER SELECTION -- MP-08 SECURITY PARITY (v171 SOURCE CANDIDATE)
 
 - User selected **"Security-rating parity (recommended)"**. Scope: one narrow BUG-283 correction; keep inbox/credits, joystick-device measurement, and intro/outro work separate.
 - v171 source now routes HUD and Alerts through shared `SecurityRules.AfterHumanRuin`; Alerts prints a signed `HUMAN RUIN` row. Existing penalty amount, zero floor, bands and scoring remain unchanged. Regression source covers 880 combinations.

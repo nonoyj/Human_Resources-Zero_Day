@@ -17,6 +17,10 @@ can quietly re-litigate them.
 | 5 | The menu button | **Full pause menu**: Settings, Manual, Quit / back to the front door | a new screen + a HUD object + `MenuRules` rows |
 | 6 | Which round first | **Proceed** -- v131 as proposed (clipboard + ID + notes) | the round order in `docs/88` #5 stands |
 
+### 1b. v172 in-run menu semantics (user-approved clarification)
+
+The full pause menu above is available from the live desk. Its rows are Resume, Save Now, Field Manual, Settings, Save & Front Door, and Surrender Shift. **Save & Front Door persists the run and returns to the existing front door; it does not quit the application.** Surrender requires a second confirmation and ends through the existing trust-collapse defeat presentation without a new penalty or changes to trust, score, hires, or applicant progress. Preserve existing autosave. Escape opens the menu only at an eligible idle desk, backs out of nested pause pages, and closes at the pause root. Implementation/status: `docs/v172-in-run-menu-and-surrender.md`; user-side `check_menu_copy` remains UNCHECKED unless their HANDOVER reports PASS.
+
 ### 1a. The consequence of "6" that must be designed in the same round
 
 Six applicants means the day is **6 x 180 s = 18 minutes**. That changes three systems at once:

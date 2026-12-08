@@ -165,6 +165,14 @@ namespace HRZeroDay.Core.Data
         public bool EndedByHiringLimit { get { return Outcome == RunOutcome.DefeatedPerfectEmployee; } }
         public bool EndedByTrust { get { return Outcome == RunOutcome.DefeatedGhostQuota; } }
         public bool EndedBySurvival { get { return Outcome == RunOutcome.Survived; } }
+
+        /// <summary>Ends a live run by the player's confirmed surrender choice; no trust/score counters change.</summary>
+        public bool Surrender()
+        {
+            if (RunFinished) return false;
+            Outcome = RunOutcome.DefeatedGhostQuota;
+            return true;
+        }
         public Dictionary<int, List<ApplicantRecord>> AllDays { get { return _days; } }
 
         /// <summary>The whole run's invariants -- call once at start-up in debug, and in tests.</summary>

@@ -743,6 +743,24 @@ namespace HRZeroDay.Core.Rules
             return rows;
         }
 
+        public static List<MenuRow> Pause(int index)
+        {
+            var rows = new List<MenuRow>();
+            var items = MenuRules.Pause();
+            for (int i = 0; i < items.Count; i++)
+                rows.Add(Row(items[i].Action, items[i].Label, index == i));
+            return rows;
+        }
+
+        public static List<MenuRow> SurrenderConfirm(int index)
+        {
+            var rows = new List<MenuRow>();
+            var items = MenuRules.SurrenderConfirm();
+            for (int i = 0; i < items.Count; i++)
+                rows.Add(Row(items[i].Action, items[i].Label, index == i));
+            return rows;
+        }
+
         public static List<MenuRow> Settings(bool muted, float room, float sfx, int index)
         {
             var rows = new List<MenuRow>();
