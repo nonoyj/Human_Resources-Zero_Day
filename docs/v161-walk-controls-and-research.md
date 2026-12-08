@@ -1,6 +1,6 @@
 # v161 candidate — walk HUD text simplification and controls / analytics answer
 
-**State:** Source candidate v161, now combined with the user-approved role-skill / clipboard task-sheet and page-turn implementation. BuildVersion is 161 and the repository ledger agrees. No official bundle or release has been produced.
+**State:** Source candidate v161, combined with the user-approved role-skill / clipboard task-sheet and page-turn implementation. BuildVersion is 161 and the repository ledger agrees. The official bundle and anonymous Drive integrity verification are reported in the delivery handoff; this note does not claim Unity/device runtime validation or release approval.
 
 ## Screenshot crops: what those controls are
 
@@ -33,4 +33,4 @@ Apple's [Human Interface Guidelines — Buttons](https://developer.apple.com/des
 - Unity-stub Editor and Player compile checks: PASS, 0 warnings / 0 errors. `scripts/Test-ArtPipeline.ps1`: `ART PIPELINE OK`.
 - Backend contract tests and deployment remain unverified; the prior test collection was blocked because FastAPI was not installed (`ModuleNotFoundError: fastapi`). No backend runtime traffic or deployment was tested.
 - No Unity Editor Play/device/safe-area/two-thumb/first-time-player evidence was produced. `check_menu_copy` remains **UNCHECKED**.
-- No official ZIP has been built or uploaded. Build-Bundle requires a clean committed tree; all candidate changes must first be scope-reviewed and committed through the repository workflow. Do not apply until the official bundle is prepared and verified.
+- The official ZIP is a committed-tree source candidate, not a release approval. Its archive/Drive integrity checks are documented in the delivery handoff; Unity Editor Play/device/safe-area/two-thumb/first-time-player review and original-project apply remain outstanding.
