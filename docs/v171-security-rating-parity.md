@@ -1,6 +1,6 @@
 # v171 source-candidate report -- BUG-283 security-rating parity
 
-**Status (updated 2026-11-25):** narrow source patch prepared; CoreTests and Editor/Player Unity-stub compile projects pass. Full art/document/bundle delivery gates and official ZIP/Drive upload remain pending, as do original-project apply and runtime verification. This report is the round's Drive-uploadable status/research note.
+**Status (updated 2026-11-25):** narrow source patch prepared; CoreTests, Editor/Player Unity-stub compile projects, Art Pipeline, PowerShell parsing, document/source gates, fresh-clone, bundle-shape, and read-only HANDOVER checks pass. Official v171 bundle is prepared for Drive verification; original-project apply and Unity runtime review remain pending. This report is the round's Drive-uploadable status/research note.
 
 ## User-selected scope
 
@@ -44,6 +44,6 @@ In the user's original Unity project only (not a separate project), run a contro
 
 - Source edits remain in `/home/user/HR-ZeroDay-work`; no source or evidence file was deleted.
 - Source and instruction edits remain in `/home/user/HR-ZeroDay-work`; none of the source or user-provided proof assets were deleted. Git author identity is configured repo-locally as `June0904 <ilczar9@gmail.com>`; no global identity was set.
-- **No official v171 ZIP or PowerShell HANDOVER is available yet.** `scripts/Build-Bundle.ps1` requires a clean committed tree; remaining steps are to finish final review, commit the scoped source/docs, run fresh-clone and official Build-Bundle/shape/read-only HANDOVER gates, then upload and verify the ZIP. Do not apply by manual file copying.
-- The v171 report's earlier Drive copy is ID `1Fs7EEsgOv8AZ1drTvbd_EiUfNJjre6gq`, but its contents are stale after this status update. Upload the finalized report revision and verify parent/name/size/hash/readback before claiming the report copy is current. Keep the local file as repository documentation.
+- Official v171 ZIP was created through `scripts/Build-Bundle.ps1` from a clean committed tree. `check_bundle_shape.py` verifies all 1,986 files and the embedded history at the same commit; read-only `orders/HANDOVER.ps1 -Check -Zip <path>` confirms ZIP header, version and expected payload without applying anything. The final reply carries the exact artifact name, size, SHA-256, MD5 and the user's PowerShell handoff. Do not apply by manual file copying.
+- The v171 report's earlier Drive copy is ID `1Fs7EEsgOv8AZ1drTvbd_EiUfNJjre6gq`, but its contents are stale after these status updates. Upload this final report revision and verify parent/name/size/hash/readback before claiming the report copy is current. Keep the local file as repository documentation.
 - The sampled JPG/contact-sheet evidence remains preserved because previous Drive filename searches were inconclusive; no duplicate-cleanup claim is made. The only prior deletion was the local MP4 after byte-for-byte Drive match verification.
