@@ -16,7 +16,7 @@ Implementation, reproduction context, acceptance steps, and evidence paths are i
 - Sprite publishing, twin-desk, phase/ghost/build-version/HANDOVER checks: passed.
 - Local required `check_menu_copy.py --require`: passed against the committed 1x/3x references. This is not user-side confirmation; the v174 user HANDOVER marked that gate UNCHECKED, and v175 user-side status remains pending.
 
-Fresh-clone verification passed for commit `1d05438`; bundle shape passed for all 1,995 manifest-matched files, and read-only HANDOVER verified the 60,565,148-byte v175 ZIP, bundle version, SHA-256, and history/manifest transport files without changing the source repo. Drive upload identity/size/MD5 verification is reported in the delivery response. These are source/package checks only; no claim of original-project apply or Unity runtime review is made here.
+Fresh-clone verification passed for commit `1d05438`. An initial v175 package passed bundle-shape validation for all 1,995 manifest-matched files and read-only HANDOVER preflight (including version, ZIP header, SHA-256, history/manifest transport) without changing the source repo. The final published ZIP is revalidated separately; its exact size and local SHA-256, plus Drive identity/parent/size/MD5, are reported in the delivery response. These are source/package checks only; no claim of original-project apply or Unity runtime review is made here.
 
 ## Runtime acceptance after apply
 
