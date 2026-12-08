@@ -38,11 +38,17 @@ Check the applied clipboard turn forward/backward and close action, CLOCK OUT an
 4. A compact result table for each profile: canvas visible, labels/text readable, each named control responds, no accidental adjacent action, and any clipping/overlap. Mark unavailable device checks **NOT RUN**.
 5. The full v162 HANDOVER log is already supplied; do not repeat v162 apply/build/tests. Keep `check_menu_copy` **UNCHECKED** unless a subsequent HANDOVER explicitly reports a pass.
 
-## v163 device-evidence preparation
+## v163 applied and Editor runtime evidence received
 
-The user asked to proceed autonomously and make the next implementation choice from research. v163 extends the existing runtime state dump with raw `Screen.dpi` and `Screen.safeArea` values, including the safe rectangle's pixel dimensions and bottom-left origin. It labels a zero DPI as unavailable and a full app-window safe area as exactly that; neither is converted into a physical-device pass. The diagnostics are emitted in Play mode after the existing four-second delay and saved to `Library/HRZeroDay-state.txt` (or can be requested from `HR//0D > Write Runtime State File (while playing)`). No gameplay, camera, layout or hit geometry is changed before real-device values are measured.
+The user's v163 HANDOVER confirms the official bundle was applied to the original project: 1,928 manifest-matched files, clean HEAD `f828f3b`, BuildVersion 163, successful .NET build, and `ALL TESTS PASSED`. The `check_menu_copy` document gate was explicitly **UNCHECKED**. The log records a verified pre-apply snapshot at `C:\Users\User\HR-ZeroDay.preapply-20261208-094433-863`; preserve it. The prior named snapshot must also remain preserved.
 
-Editor evidence received after the original plan: the user reports all tested target-profile interactions work without clipping. No Unity Play clip, physical-device capture, API level, numeric `Screen.dpi`, or `Screen.safeArea` value has yet been supplied. 4:3 remains an explicitly accepted non-target limitation, not a pass.
+The user confirmed that the supplied runtime dump came from Unity Editor/PC. It reports 1920x1080, 120 DPI, a full app-window safeArea, no Unity-reported cutouts, Unity 6000.3.29f1, and a 16:9 canvas filling that window. This is useful Editor runtime evidence only; it is not the reported RMX2170 profile (2400x1080, 480 dpi), and the screenshot does not show Android system/gesture bars. Do not treat it as physical-device safe-area, cutout, DPI, or touch-size evidence.
+
+## v164 Android file-retrieval correction
+
+A path audit found the v163 dump wrote to `Application.dataPath/../Library`. That correctly maps in Editor, but Unity documents Android `Application.dataPath` as normally the APK itself. A Player must instead use `Application.persistentDataPath` for writable app-specific output. v164 therefore preserves the existing Editor path and redirects built Players to `persistentDataPath/HRZeroDay-state.txt`; the dump prints the selected full path and keeps a console fallback if writing fails. This is a diagnostic delivery-path correction only: it changes no gameplay, camera, layout, safe-area policy, or hit geometry. Detailed research and validation limits: `docs/v164-android-diagnostic-path.md`.
+
+After applying v164, run a built Player on the RMX2170 in landscape, retrieve the file from the printed persistent-data path (or send the console copy if file writing fails), and provide a system/gesture-area screenshot plus Android API level. The Editor output cannot substitute for this run.
 
 ## Research / constraints
 

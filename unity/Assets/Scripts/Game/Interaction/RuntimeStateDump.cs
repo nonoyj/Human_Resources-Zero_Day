@@ -8,9 +8,9 @@
 // something in the SCENE is not what the CODE believes it is. Reading source cannot settle that. This dump
 // can, in one line each, and it costs the player nothing but waiting a second.
 //
-// It writes to Library/HRZeroDay-state.txt AND logs a short version once (not per frame), so the player's
-// console carries it even if he only sends a screenshot. It never throws: a diagnostic may not be the
-// reason Play fails.
+// It writes to the project's Library folder in Editor or the Player's persistent data directory in a build,
+// and logs the full state once (not per frame), so the console remains a fallback. It never throws: a diagnostic
+// may not be the reason Play fails.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -27,7 +27,7 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "163";
+        public const string BuildVersion = "164";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -364,18 +364,48 @@ namespace HRZeroDay.Game.Interaction
             sb.AppendLine("  'objects 0'                 the pointer has nothing to press");
             sb.AppendLine("  'rules say' != 'objects'    the live layer is stale");
 
-            var text = sb.ToString();
+            string outputPath = null;
+            string text;
             try
             {
-                var dir = System.IO.Path.Combine(Application.dataPath, "..", "Library");
-                System.IO.Directory.CreateDirectory(dir);
-                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, FileName), text);
+                outputPath = ResolveOutputPath(Application.isEditor, Application.dataPath,
+                                               Application.persistentDataPath);
+                sb.AppendLine("state file " + outputPath);
+                var dir = System.IO.Path.GetDirectoryName(outputPath);
+                if (!string.IsNullOrEmpty(dir)) System.IO.Directory.CreateDirectory(dir);
+                text = sb.ToString();
+                System.IO.File.WriteAllText(outputPath, text);
             }
-            catch (Exception) { /* the console copy is the fallback */ }
+            catch (Exception ex)
+            {
+                // The console copy remains useful even when a platform or storage policy blocks file access.
+                sb.AppendLine(outputPath == null
+                    ? "state file path unavailable: " + ex.GetType().Name + "; use the console copy"
+                    : "state file write failed: " + ex.GetType().Name + "; use the console copy");
+                text = sb.ToString();
+            }
 
             // the console gets the whole thing once, because a player screenshots the console
             Debug.Log("[HR//0D] runtime state\n" + text);
-            if (loud) Debug.Log("[HR//0D] runtime state written to Library/" + FileName);
+            if (loud && outputPath != null) Debug.Log("[HR//0D] runtime state written to " + outputPath);
+        }
+
+        /// <summary>
+        /// Select a writable location for the diagnostic. In the Editor retain the project Library path that
+        /// the user already uses. In a built player, use Unity's per-app persistent data directory; Android's
+        /// dataPath normally points at the APK and is not a writable save location.
+        /// </summary>
+        internal static string ResolveOutputPath(bool isEditor, string dataPath, string persistentDataPath)
+        {
+            if (isEditor)
+            {
+                if (string.IsNullOrWhiteSpace(dataPath))
+                    throw new ArgumentException("Editor dataPath is empty", "dataPath");
+                return System.IO.Path.Combine(dataPath, "..", "Library", FileName);
+            }
+            if (string.IsNullOrWhiteSpace(persistentDataPath))
+                throw new ArgumentException("Player persistentDataPath is empty", "persistentDataPath");
+            return System.IO.Path.Combine(persistentDataPath, FileName);
         }
 
         /// <summary>

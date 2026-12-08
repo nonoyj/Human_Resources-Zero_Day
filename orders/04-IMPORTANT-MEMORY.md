@@ -1,3 +1,11 @@
+# NEWEST USER DIRECTION (2026-12-08): P6 ANDROID DIAGNOSTIC FILE PATH
+
+- User said **"Proceed to the next batch"** after supplying the v163 original-project HANDOVER and runtime dump. The user clarified the dump was captured from **Unity Editor/PC**, not the RMX2170.
+- The v163 HANDOVER confirms original-project apply, 1,928 manifest-matched files, clean `f828f3b`, BuildVersion 163, successful build and `ALL TESTS PASSED`; the user's `check_menu_copy` remains **UNCHECKED**. The pre-apply snapshot `C:\Users\User\HR-ZeroDay.preapply-20261208-094433-863` and the previously named backup must both be preserved.
+- Current Editor dump is 1920x1080 / 120 DPI / full app-window safeArea / no cutouts. This is not physical RMX2170 evidence (reported target: 2400x1080 / 480 DPI, Android 12; API level unspecified).
+- The authorized next bounded batch is v164: preserve Editor output at project `Library/HRZeroDay-state.txt`, route built-player diagnostics to `Application.persistentDataPath/HRZeroDay-state.txt`, print the selected absolute path, and keep console fallback. No gameplay, camera, UI placement, safe-area policy, or hit geometry change. Deep research and validation boundary: `docs/v164-android-diagnostic-path.md`.
+- After v164 HANDOVER, run a built Player on RMX2170 and provide the file from its printed path (or console copy), a screenshot showing system/gesture areas, and Android API level. Do not claim device safe-area/cutout/DPI/touch acceptance before this.
+
 # NEWEST USER DIRECTION (2026-11-25 continuation): AUTONOMOUS P6 DEVICE-DIAGNOSTICS BATCH
 
 - The user said: **"Proceed. I'll leave everything up to your assumptions for now and build everything according to your research. Read instructional fiels"**.

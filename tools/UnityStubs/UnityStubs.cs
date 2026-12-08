@@ -644,6 +644,7 @@ namespace UnityEngine
     // temp dir so the headless runner can exercise the save path if a test ever needs the real file.
     public static class Application
     {
+        public static bool isEditor { get { return true; } }
         public static string dataPath { get { return "unity/Assets"; } }
         public static string unityVersion = "6000.3.29f1";   // Unity: the editor's own version string
         public static RuntimePlatform platform = RuntimePlatform.WindowsEditor;

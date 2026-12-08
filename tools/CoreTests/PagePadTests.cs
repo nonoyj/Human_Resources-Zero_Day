@@ -43,6 +43,7 @@ namespace HRZeroDay.Tests
             yield return NoPageTurnsWithOnlyTheKeyboard();
             yield return TheDumpNamesItsOwnBuild();
             yield return RuntimeDumpReportsDeviceGeometry();
+            yield return RuntimeDumpUsesWritablePlatformPath();
         }
 
         /// <summary>
@@ -293,6 +294,28 @@ namespace HRZeroDay.Tests
             True(full.Contains("dpi=0 (unavailable/unknown)"), "unknown DPI must not be presented as a measurement");
             True(full.Contains("full app window"), "full-window safe-area status is not labelled");
             return "PASS  runtime display diagnostics report DPI and safeArea in pixels, label origin, and preserve unknown values";
+        }
+
+        private static string RuntimeDumpUsesWritablePlatformPath()
+        {
+            string editor = RuntimeStateDump.ResolveOutputPath(true, @"C:\\Project\\unity\\Assets", @"C:\\unused");
+            True(editor.EndsWith(System.IO.Path.Combine("Library", RuntimeStateDump.FileName),
+                                 StringComparison.OrdinalIgnoreCase),
+                 "Editor dump no longer lands in the project's Library folder");
+            string player = RuntimeStateDump.ResolveOutputPath(false, @"/data/app/game.apk",
+                                                                @"/storage/emulated/0/Android/data/game/files");
+            True(player == "/storage/emulated/0/Android/data/game/files/" + RuntimeStateDump.FileName,
+                 "built-player dump must use persistentDataPath, not the APK dataPath");
+            bool rejectedEmptyPath = false;
+            try { RuntimeStateDump.ResolveOutputPath(false, @"/data/app/game.apk", ""); }
+            catch (ArgumentException) { rejectedEmptyPath = true; }
+            True(rejectedEmptyPath, "an empty player persistentDataPath must not silently write beside the APK");
+
+            string src = Read("unity/Assets/Scripts/Game/Interaction/RuntimeStateDump.cs");
+            True(src.Contains("Application.isEditor") && src.Contains("Application.persistentDataPath") &&
+                 src.Contains("\"state file \" + outputPath"),
+                 "runtime dump does not select and print a platform-appropriate output path");
+            return "PASS  runtime diagnostics keep the Editor Library path and use the player's writable persistentDataPath";
         }
 
         private static string TheDumpNamesItsOwnBuild()
