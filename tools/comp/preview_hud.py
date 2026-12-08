@@ -33,8 +33,10 @@ W, H = 480, 270
 CANVAS = (480, 270)
 MIDDLE = (120, 40, 380, 230)          # x0, y0, x1, y1 -- must stay empty
 READ = (8, 6)                          # ReadX, ReadY1 (painted text, no plate)
-GREET = (6, 4, 112, 20)                 # v130.19: the greeting chip -- name + role wrapped inside it
-PLATE = (6, 26, 74, 16)                # PlateX, PlateY, PlateW, PlateH
+GREET = (6, 4, 112, 20)                 # greeting chip -- name + role wrapped inside it
+PAUSE_MENU = (8, 54, 56, 20)            # v173: below STAFF, clear of later-painted readings
+STAFF = (8, 28, 74, 20)
+PLATE = (6, 26, 74, 16)                # legacy shift plate reference
 BOARD = (372, 6, 102, 30)
 # The four physical openables now share a 316x38 apron fascia below the authored front lip.
 # These are their actual HudRules hit rectangles, not the former tabletop placements.
@@ -73,6 +75,8 @@ def objects(state='desk'):
     out.append(('GREETING CHIP  name + role, wrapped', GREET[0], GREET[1], GREET[2], GREET[3]))
     out.append(('SHIFT PLATE  day/subject/name', PLATE[0], PLATE[1], PLATE[2], PLATE[3]))
     out.append(('SECURITY BOARD  5 pips + band + score', BOARD[0], BOARD[1], BOARD[2], BOARD[3]))
+    out.append(('STAFF', STAFF[0], STAFF[1], STAFF[2], STAFF[3]))
+    out.append(('MENU', PAUSE_MENU[0], PAUSE_MENU[1], PAUSE_MENU[2], PAUSE_MENU[3]))
     if state == 'desk':
         x, y, w, h = CONTROL_RAIL
         out.append(('APRON RAIL', x, y, w, h))

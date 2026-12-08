@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game;
+using HRZeroDay.Game.Desk;
 using HRZeroDay.Game.Interaction;
 using UnityEngine;
 
@@ -84,14 +85,30 @@ namespace HRZeroDay.Tests
                 if (normal[i].Id == HudId.Staff) staff = normal[i];
             }
             True(menu != null && menu.Label == "MENU", "normal desk has no visible MENU plate");
-            True(menu.X == 8 && menu.Y == 4 && menu.W == 74 && menu.H == 20,
-                 "MENU plate bounds drifted from the unused upper-left margin");
+            True(menu.X == HudRules.PauseMenuX && menu.Y == HudRules.PauseMenuY &&
+                 menu.W == HudRules.PauseMenuW && menu.H == HudRules.PauseMenuH,
+                 "MENU plate bounds drifted from the clear left-gutter slot below STAFF");
+            True(menu.Y >= HudRules.ReadBottom + 2 && menu.Y >= 28 + 20 + 4,
+                 "MENU plate overlaps the later-painted read band or STAFF plate");
             True(HudRules.HasAction(HudId.PauseMenu) && HudRules.Available(HudId.PauseMenu, new HudModel()),
                  "MENU plate is visible but not actionable");
-            True(staff != null && menu.Y + menu.H < staff.Y,
-                 "MENU and STAFF plates overlap or have no vertical separation");
+            True(staff != null && staff.Y + staff.H + 4 <= menu.Y,
+                 "MENU must sit below STAFF with a 4 px vertical gutter");
             True(HudRules.IsAllowed(menu), "MENU plate violates the screen safe area/play-band rule");
             True(HudRules.GutterViolation(normal) == null, "MENU plate overlaps another HUD target");
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var hudPixels = new Color32[HudRules.CanvasW * HudRules.CanvasH];
+            ObjectPlate.DrawHud(hudPixels, HudRules.CanvasW, HudRules.CanvasH,
+                                new HudModel(), normal, palette, glyphs);
+            Color32 menuInk = ObjectPlate.Key(palette, HudRules.InkKey(HudId.PauseMenu, menu.State));
+            int menuLabelPixels = 0;
+            for (int y = menu.Y; y < menu.Y + menu.H; y++)
+                for (int x = menu.X; x < menu.X + menu.W; x++)
+                    if (hudPixels[y * HudRules.CanvasW + x].Equals(menuInk)) menuLabelPixels++;
+            True(menuLabelPixels >= 4,
+                 "MENU label ink is absent after the full desk painter paints the later status readings");
+            // This regression does not close the separate user-side check_menu_copy review; that gate stays UNCHECKED until HANDOVER.
             string root = HelpPageTests.RepoRoot();
             string hudSource = System.IO.File.ReadAllText(System.IO.Path.Combine(
                 root, "unity/Assets/Scripts/Game/Interaction/GameHudObjects.cs"));

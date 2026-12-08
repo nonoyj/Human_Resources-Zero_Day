@@ -122,6 +122,49 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
+        public const string ObservationRecordedCopy = "RECORDED";
+        public const string NoUsableObservationHeading = "CHECKED";
+        public const string NoUsableObservationCopy = "NO USABLE OBSERVATION RECORDED.";
+        public const string PreviouslyCheckedHeading = "ALREADY CHECKED";
+        public const string PreviouslyCheckedCopy = "NO NEW OBSERVATION RECORDED.";
+        public const string PreviouslyRecordedHeading = "ALREADY RECORDED";
+        public const string PreviouslyRecordedCopy = "NO NEW OBSERVATION.";
+
+        /// <summary>
+        /// Acknowledge a completed inspection without inferring identity. Keep the catalog tell wording intact in
+        /// the body: the status occupies the existing heading slot so long evidence descriptions are not pushed
+        /// out of the compact callout. Score, truth and decision remain owned by their existing rules.
+        /// </summary>
+        public static void InspectionFeedback(ObservationResult result, out string heading, out string body)
+        {
+            if (result != null && result.RequiresMoreTime)
+            {
+                heading = string.Empty;
+                body = result.Wording ?? string.Empty;
+                return;
+            }
+            if (result != null && result.IsEvidence)
+            {
+                heading = ObservationRecordedCopy;
+                body = result.Wording ?? string.Empty;
+                return;
+            }
+            if (result != null && result.PreviouslyRecorded)
+            {
+                heading = PreviouslyRecordedHeading;
+                body = PreviouslyRecordedCopy;
+                return;
+            }
+            if (result != null && result.PreviouslyInspected)
+            {
+                heading = PreviouslyCheckedHeading;
+                body = PreviouslyCheckedCopy;
+                return;
+            }
+            heading = NoUsableObservationHeading;
+            body = NoUsableObservationCopy;
+        }
+
         public static bool IsBodyArtifact(string artifact)
         {
             var t = ForArtifact(artifact);

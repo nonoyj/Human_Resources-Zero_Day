@@ -40,15 +40,17 @@ namespace HRZeroDay.Game.Interaction
                 _overlay.ShowCallout(rect, Label(artifact), _watchCopy);
                 return result;
             }
+            string feedbackHeading, feedbackBody;
+            EvidenceMap.InspectionFeedback(result, out feedbackHeading, out feedbackBody);
             if (result.Style == RevealStyle.MagnifierRing)
             {
-                // Body tells: 2x region zoom. The wording sits beside the ring, not over the art.
-                _overlay.ShowMagnifier(rect, Label(artifact), result.Wording);
+                // Body tells: 2x region zoom. The status and wording sit beside the ring, not over the art.
+                _overlay.ShowMagnifier(rect, feedbackHeading, feedbackBody);
             }
             else
             {
-                // Face tells: text callout, so no tell is conveyed by colour alone (I8).
-                _overlay.ShowCallout(rect, Label(artifact), result.Wording);
+                // Face tells: text callout, so neither the status nor tell is conveyed by colour alone (I8).
+                _overlay.ShowCallout(rect, feedbackHeading, feedbackBody);
             }
             return result;
         }

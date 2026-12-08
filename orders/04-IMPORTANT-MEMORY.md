@@ -1,3 +1,7 @@
+# NEWEST USER INSTRUCTION (current turn)
+
+The user said: **"Proceed, send me the zip file and powershell command then clean up workspace"**. Complete the v173 official ZIP and attach/provide the exact PowerShell handover command, upload and verify the ZIP plus round report in the approved Drive folder, then remove only verified duplicate delivery artifacts. Preserve the active source repo, `.git`, user uploads, actual source edits and unrelated proof. Do not claim a bundle or cleanup until each step is verified; if a gate blocks delivery, state the blocker and preserve the only copy.
+
 # ACTIVE MOBILE-POLISH RESEARCH MAP -- CONTINUE, DO NOT RESTART
 
 The bounded issue map and evidence-backed research for the requested Human Resources: Zero Day mobile-polish batch live at `docs/mobile-polish-batch-map-research.md`; the subordinate MP-01..MP-09 worklist is linked from A16 in `docs/95-THE-ASKED-FOR-LIST.md`. Read and extend those records before creating a second backlog or making implementation claims.

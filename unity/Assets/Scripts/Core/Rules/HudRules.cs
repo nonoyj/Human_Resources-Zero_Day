@@ -336,6 +336,10 @@ namespace HRZeroDay.Core.Rules
         /// <summary>The bottom of the reading band, exclusive: the row the plate's top edge sits on.</summary>
         public const int ReadBottom = 26;
 
+        // v173: the MENU plate is deliberately below STAFF and outside the later-painted status/read band.
+        // Its 56x20 target fits the left gutter without reaching the applicant art or the protected play band.
+        public const int PauseMenuX = 8, PauseMenuY = 54, PauseMenuW = 56, PauseMenuH = 20;
+
         // ---- THE GREETING CHIP (v130.19, BUG-098). The name and the role used to be printed straight onto the
         // room, so a two-word surname ran out of the left column and into the LETTER tab beside it: the player's
         // first screenshot has "ENRIQUE GALLARDO / SYSTEMS ADMINISTRATOR" crossing a 74 px plate and covering
@@ -1014,10 +1018,13 @@ namespace HRZeroDay.Core.Rules
             }
 
             // ---- the desk, idle.
-            // The MENU plate sits above STAFF in the unused upper-left margin; both targets are fixed and separate.
-            list.Add(Make(HudId.PauseMenu, 8, 4, 74, 20, "MENU", m));
-            // Staff management lives in the unused upper-left margin, clear of the glass/play band and all existing
-            // targets. It is a labeled in-world desk plate; the roster itself uses the shared page compositor.
+            // The old MENU bounds (8,4,74,20) sat directly under the later-painted day/person read band (y 5..26).
+            // The screenshot showed the status text where the plate was supposed to be. Keep the approved shared
+            // plate treatment, but put the touch target in the left gutter below STAFF and above the reason rail.
+            // At x=8..64 it stays left of the applicant art; y=54..74 clears both the read band and STAFF.
+            list.Add(Make(HudId.PauseMenu, PauseMenuX, PauseMenuY, PauseMenuW, PauseMenuH, "MENU", m));
+            // Staff management remains in the upper-left margin, clear of the status band and play area.
+            // It is a labeled in-world desk plate; the roster itself uses the shared page compositor.
             list.Add(Make(HudId.Staff, 8, 28, 74, 20, "STAFF", m));
             // The letter tray is DISABLED (not hidden) once the stamp has landed: the letter is read once
             // and committed, and Rule 4 says a target that has become unavailable says so by going grey.

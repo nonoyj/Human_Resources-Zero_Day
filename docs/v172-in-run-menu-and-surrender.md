@@ -1,6 +1,6 @@
-# v172 — In-run menu, save/front-door, surrender, and Escape
+# v172 -- In-run menu, save/front-door, surrender, and Escape
 
-**Status: source candidate only; do not treat as applied or runtime-verified.** The user requested an in-run menu consistent with the approved pause-menu direction in `docs/89-decided.md`, with Save Now, Save & return to the front door, settings/manual access, surrender confirmation, and Escape access.
+**Status update (2026-11-25): v172 was applied to the original project per user HANDOVER (1,989 exact manifest files; clean HEAD `8452f10`; BuildVersion 172; build and `ALL TESTS PASSED`). Runtime acceptance is not established: the user's in-game screenshot shows no MENU plate. Source diagnosis confirms its target overlaps the later-painted upper-left status/read band; see `docs/v172-menu-visibility-diagnosis.md`. No fix is included in v172. `check_menu_copy` remains UNCHECKED. The user requested an in-run menu consistent with the approved pause-menu direction in `docs/89-decided.md`, with Save Now, Save & return to the front door, settings/manual access, surrender confirmation, and Escape access.
 
 ## User-locked behavior
 

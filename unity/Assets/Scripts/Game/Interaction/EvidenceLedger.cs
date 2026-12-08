@@ -18,6 +18,8 @@ namespace HRZeroDay.Game.Interaction
         public RevealSurface Surface;
         public bool Proven;                   // true only for a tell present on this applicant
         public bool Changed;                  // false on a repeat inspection (no double counting)
+        public bool PreviouslyInspected;      // this artifact was already opened before this tap
+        public bool PreviouslyRecorded;       // this catalog tell was already proven on another route
         public bool RequiresMoreTime;         // timed tells such as no_blink need a longer look
         public string Wording;                // plain language, from TellCatalog (Dev C owns final copy)
 
@@ -89,6 +91,8 @@ namespace HRZeroDay.Game.Interaction
             }
 
             bool firstArtifact = _artifacts.Contains(artifact) == false;
+            result.PreviouslyInspected = !firstArtifact;
+            result.PreviouslyRecorded = target.TellId != null && _tells.Contains(target.TellId);
             _artifacts.Add(artifact);
             _surfaces.Add(RevealSurface.ApplicantStage);
 

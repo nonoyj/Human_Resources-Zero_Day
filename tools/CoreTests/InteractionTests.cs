@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game;
+using HRZeroDay.Game.Desk;
 using HRZeroDay.Game.Interaction;
 
 namespace HRZeroDay.Tests
@@ -20,6 +22,7 @@ namespace HRZeroDay.Tests
             yield return Check("every_synthetic_is_provable_on_its_day", EverySyntheticIsProvableOnItsDay);
             yield return Check("locked_surface_cannot_be_proven", LockedSurfaceCannotBeProven);
             yield return Check("repeat_taps_do_not_double_count", RepeatTapsDoNotDoubleCount);
+            yield return Check("inspection_feedback_reports_added_empty_and_repeat_states", InspectionFeedbackReportsAddedEmptyAndRepeatStates);
             yield return Check("hit_test_safe_area_and_overlap", HitTestSafeAreaAndOverlap);
             yield return Check("tool_budget_is_2_2_1", ToolBudgetIs221);
             yield return Check("full_minute_stamp_and_view_dto", FullMinuteStampAndViewDto);
@@ -156,6 +159,95 @@ namespace HRZeroDay.Tests
             var input = ledger.BuildDecision(Decision.Reject, EvidenceCategory.SyntheticMedia, 12);
             True(input.TellsInspected.Count == 1, "decision input has duplicate evidence");
             True(input.SurfacesOpened.Contains(RevealSurface.ApplicantStage), "stage surface not recorded");
+        }
+
+        private static void InspectionFeedbackReportsAddedEmptyAndRepeatStates()
+        {
+            var synthetic = new EvidenceLedger();
+            synthetic.Begin(Make(GroundTruth.Synthetic, TellCatalog.PortraitBlendSeam));
+            var found = synthetic.InspectArtifact("seam", 2);
+            string foundHeading, foundBody;
+            EvidenceMap.InspectionFeedback(found, out foundHeading, out foundBody);
+            True(found.IsEvidence && foundHeading == EvidenceMap.ObservationRecordedCopy,
+                 "a newly proven tell did not acknowledge that an observation was recorded");
+            True(foundBody == TellCatalog.Get(TellCatalog.PortraitBlendSeam).Wording,
+                 "the found observation lost or changed its existing tell explanation");
+            int countAfterFirst = synthetic.FoundCount;
+
+            var repeated = synthetic.InspectArtifact("seam", 2);
+            string repeatedHeading, repeatedBody;
+            EvidenceMap.InspectionFeedback(repeated, out repeatedHeading, out repeatedBody);
+            True(repeated.PreviouslyInspected && repeated.PreviouslyRecorded &&
+                 repeatedHeading == EvidenceMap.PreviouslyRecordedHeading &&
+                 repeatedBody == EvidenceMap.PreviouslyRecordedCopy,
+                 "a repeated proven artifact did not say that the observation was already recorded");
+            True(synthetic.FoundCount == countAfterFirst,
+                 "feedback for a repeat changed the evidence count");
+
+            var artOnly = new EvidenceLedger();
+            artOnly.Begin(Make(GroundTruth.Synthetic));
+            var firstArtOnly = artOnly.InspectArtifact("hands", 2);
+            string emptyHeading, emptyBody;
+            EvidenceMap.InspectionFeedback(firstArtOnly, out emptyHeading, out emptyBody);
+            True(firstArtOnly.Changed && !firstArtOnly.IsEvidence &&
+                 emptyHeading == EvidenceMap.NoUsableObservationHeading &&
+                 emptyBody == EvidenceMap.NoUsableObservationCopy,
+                 "an art-only inspection was mislabeled as proof or failed to acknowledge no usable observation");
+            var repeatedArtOnly = artOnly.InspectArtifact("hands", 2);
+            string repeatEmptyHeading, repeatEmptyBody;
+            EvidenceMap.InspectionFeedback(repeatedArtOnly, out repeatEmptyHeading, out repeatEmptyBody);
+            True(repeatedArtOnly.PreviouslyInspected &&
+                 repeatEmptyHeading == EvidenceMap.PreviouslyCheckedHeading &&
+                 repeatEmptyBody == EvidenceMap.PreviouslyCheckedCopy,
+                 "a repeated no-evidence inspection did not say that no new observation was recorded");
+            True(artOnly.FoundCount == 0,
+                 "an acknowledgement changed evidence for an art-only observation");
+
+            var human = new EvidenceLedger();
+            human.Begin(Make(GroundTruth.Human));
+            var absent = human.InspectArtifact("seam", 2);
+            string absentHeading, absentBody;
+            EvidenceMap.InspectionFeedback(absent, out absentHeading, out absentBody);
+            True(!absent.IsEvidence && absentHeading == EvidenceMap.NoUsableObservationHeading &&
+                 absentBody == EvidenceMap.NoUsableObservationCopy,
+                 "a no-tell inspection did not use the neutral no-usable-observation acknowledgement");
+            True(human.FoundCount == 0 && human.BuildDecision(Decision.Reject,
+                 EvidenceCategory.SyntheticMedia, 12).TellsInspected.Count == 0,
+                 "the neutral acknowledgement leaked into evidence or decision scoring");
+
+            string[] receipts = { foundHeading, foundBody, repeatedHeading, repeatedBody,
+                                  emptyHeading, emptyBody, repeatEmptyHeading, repeatEmptyBody,
+                                  absentHeading, absentBody };
+            foreach (var receipt in receipts)
+                True(!receipt.Contains(" AI ") && !receipt.Contains("SYNTHETIC") &&
+                     !receipt.Contains("HUMAN"),
+                     "inspection acknowledgement disclosed hidden identity");
+
+            var headings = new[] { foundHeading, repeatedHeading, emptyHeading,
+                                   repeatEmptyHeading, absentHeading };
+            var bodies = new[] { foundBody, repeatedBody, emptyBody,
+                                 repeatEmptyBody, absentBody };
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            for (int i = 0; i < headings.Length; i++)
+            {
+                var lines = IncidentCard.DebriefLines(headings[i], bodies[i]);
+                True(lines.Count > 0 && lines.Count <= IncidentCard.DebriefMaxLines,
+                     "feedback callout exceeds the existing line budget for " + headings[i]);
+                int headingLines = IncidentCard.Wrap(headings[i], IncidentCard.DebriefCols).Count;
+                var colours = new List<string>();
+                for (int line = 0; line < lines.Count; line++)
+                    colours.Add(line < headingLines ? "warn" : "text");
+                int panelW, panelH;
+                IncidentCard.DebriefPanelSize(headings[i], bodies[i], out panelW, out panelH);
+                var pixels = TextPanel.Paint(panelW, panelH, lines, colours, glyphs,
+                                             palette["panel"], palette["line"]);
+                int inked = 0;
+                foreach (var pixel in pixels)
+                    if (!pixel.Equals(palette["panel"]) && !pixel.Equals(palette["line"])) inked++;
+                True(inked > 0,
+                     "feedback callout painted no 5x7 text for " + headings[i]);
+            }
         }
 
         private static void HitTestSafeAreaAndOverlap()
