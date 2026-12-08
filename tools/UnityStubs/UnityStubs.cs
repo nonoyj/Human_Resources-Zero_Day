@@ -444,6 +444,9 @@ namespace UnityEngine
     {
         public static int width = 480;
         public static int height = 270;
+        public static float dpi;
+        public static Rect safeArea = new Rect(0f, 0f, 480f, 270f);
+        public static Rect[] cutouts = new Rect[0];
     }
 
     // UnityEditor Play-mode surface. The editor menu refuses to build the scene while in Play mode

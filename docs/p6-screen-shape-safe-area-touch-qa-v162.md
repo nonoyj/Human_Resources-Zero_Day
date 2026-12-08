@@ -2,7 +2,7 @@
 
 **Status:** The user's HANDOVER confirms v162 is applied to the original `C:\Users\User\HR-ZeroDay` project: 1,926 files match the bundle manifest, HEAD is `f86bdf8` on `main`, BuildVersion is 162, the tree is clean, the build has 0 warnings/errors, and CoreTests report `ALL TESTS PASSED`. Document gates passed except `check_menu_copy`, which was explicitly **UNCHECKED**. No Unity Play clip or physical-device evidence was included in that HANDOVER. Treat source/test success separately from runtime and device proof.
 
-**User's selected next batch:** P6 screen-shape / safe-area / touch QA. This is an evidence-gathering pass, not permission to change gameplay or enlarge/reposition approved hit regions without measured results. No new APK is produced by this QA plan.
+**User's selected batch and current evidence:** P6 screen-shape / safe-area / touch QA. The user supplied Editor Game-view captures for 16:9, 20:9 and 4:3, then confirmed that the in-scope target profiles and interactions work without clipping, including 2000x900. The user accepted the observed 4:3 clipping as a non-target limitation (no 4:3 phone in scope). This is user-reported Editor evidence, not physical-device proof. The user then delegated the next implementation choice to research. v163 adds read-only runtime display diagnostics only; it does not change camera fitting, gameplay layout, or hit geometry. Physical `Screen.safeArea`, DPI and on-device touch measurements remain open.
 
 ## Automated baseline already present
 
@@ -37,6 +37,12 @@ Check the applied clipboard turn forward/backward and close action, CLOCK OUT an
 3. If a device/emulator is available: model, OS/API, resolution, DPI, safe-area rectangle, and screenshots showing cutout/gesture regions.
 4. A compact result table for each profile: canvas visible, labels/text readable, each named control responds, no accidental adjacent action, and any clipping/overlap. Mark unavailable device checks **NOT RUN**.
 5. The full v162 HANDOVER log is already supplied; do not repeat v162 apply/build/tests. Keep `check_menu_copy` **UNCHECKED** unless a subsequent HANDOVER explicitly reports a pass.
+
+## v163 device-evidence preparation
+
+The user asked to proceed autonomously and make the next implementation choice from research. v163 extends the existing runtime state dump with raw `Screen.dpi` and `Screen.safeArea` values, including the safe rectangle's pixel dimensions and bottom-left origin. It labels a zero DPI as unavailable and a full app-window safe area as exactly that; neither is converted into a physical-device pass. The diagnostics are emitted in Play mode after the existing four-second delay and saved to `Library/HRZeroDay-state.txt` (or can be requested from `HR//0D > Write Runtime State File (while playing)`). No gameplay, camera, layout or hit geometry is changed before real-device values are measured.
+
+Editor evidence received after the original plan: the user reports all tested target-profile interactions work without clipping. No Unity Play clip, physical-device capture, API level, numeric `Screen.dpi`, or `Screen.safeArea` value has yet been supplied. 4:3 remains an explicitly accepted non-target limitation, not a pass.
 
 ## Research / constraints
 

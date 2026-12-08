@@ -42,6 +42,7 @@ namespace HRZeroDay.Tests
             yield return NavigationGeometryAndOwnershipStayShared();
             yield return NoPageTurnsWithOnlyTheKeyboard();
             yield return TheDumpNamesItsOwnBuild();
+            yield return RuntimeDumpReportsDeviceGeometry();
         }
 
         /// <summary>
@@ -276,6 +277,24 @@ namespace HRZeroDay.Tests
         /// misstates its own provenance makes every line under it suspect, so the version is READ from one
         /// constant and that constant must match the round's bundle.
         /// </summary>
+        private static string RuntimeDumpReportsDeviceGeometry()
+        {
+            string inset = RuntimeStateDump.DisplayMetricsLines(2400, 1080, 480f,
+                new UnityEngine.Rect(24f, 0f, 2376f, 1080f),
+                new[] { new UnityEngine.Rect(1180f, 0f, 40f, 80f) });
+            True(inset.Contains("dpi=480 (reported)"), "device DPI is missing from the runtime dump");
+            True(inset.Contains("x=24 y=0 w=2376 h=1080 px, bottom-left origin; inset app window"),
+                 "safe-area values or their coordinate origin are not explicit");
+            True(inset.Contains("cutout[0] x=1180 y=0 w=40 h=80 px, bottom-left origin"),
+                 "reported cutout rectangle or coordinate origin is missing");
+
+            string full = RuntimeStateDump.DisplayMetricsLines(2400, 1080, 0f,
+                new UnityEngine.Rect(0f, 0f, 2400f, 1080f), new UnityEngine.Rect[0]);
+            True(full.Contains("dpi=0 (unavailable/unknown)"), "unknown DPI must not be presented as a measurement");
+            True(full.Contains("full app window"), "full-window safe-area status is not labelled");
+            return "PASS  runtime display diagnostics report DPI and safeArea in pixels, label origin, and preserve unknown values";
+        }
+
         private static string TheDumpNamesItsOwnBuild()
         {
             string src = Read("unity/Assets/Scripts/Game/Interaction/RuntimeStateDump.cs");
@@ -297,6 +316,9 @@ namespace HRZeroDay.Tests
                  "the runtime dump cannot distinguish a locked debrief from a fresh applicant transition");
             True(src.Contains("queueIndex=") && src.Contains("debrief=") && src.Contains("stamped="),
                  "the runtime dump omits the queue/display/debrief state needed to diagnose verdict input");
+            True(src.Contains("Screen.dpi") && src.Contains("Screen.safeArea") && src.Contains("Screen.cutouts") &&
+                 src.Contains("bottom-left origin") && src.Contains("full app window") && src.Contains("none reported"),
+                 "the runtime dump omits DPI, safe-area/cutout rectangles, or their coordinate origin");
             // The code has exactly one numeric version literal: this constant. Comments are removed first, so
             // historical examples in the explanation cannot make the gate fail on a later major round.
             var literals = System.Text.RegularExpressions.Regex.Matches(StripComments(src), "\\\"[0-9]+(?:\\.[0-9]+)*\\\"");

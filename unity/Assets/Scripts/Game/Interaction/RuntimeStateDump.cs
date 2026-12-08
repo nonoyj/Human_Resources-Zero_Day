@@ -13,6 +13,7 @@
 // reason Play fails.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using UnityEngine;
 using HRZeroDay.Core.Rules;
@@ -26,7 +27,7 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "162";
+        public const string BuildVersion = "163";
 
         /// <summary>After this many seconds of Play the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -59,6 +60,7 @@ namespace HRZeroDay.Game.Interaction
             // one constant now, next to the build it describes, and every branch of this dump prints it.
             sb.AppendLine("version   " + BuildVersion + "   unity " + Application.unityVersion);
             sb.AppendLine("window    " + Screen.width + "x" + Screen.height + "   camera " + CameraText());
+            sb.Append(DisplayMetricsLines(Screen.width, Screen.height, Screen.dpi, Screen.safeArea, Screen.cutouts));
             sb.AppendLine();
 
             // ---- the camera and the canvas rect: the two numbers the pointer is built from
@@ -374,6 +376,43 @@ namespace HRZeroDay.Game.Interaction
             // the console gets the whole thing once, because a player screenshots the console
             Debug.Log("[HR//0D] runtime state\n" + text);
             if (loud) Debug.Log("[HR//0D] runtime state written to Library/" + FileName);
+        }
+
+        /// <summary>
+        /// Screen DPI, safe-area geometry and cutout rectangles for the P6 device run. Unity reports these
+        /// rectangles in screen pixels with a bottom-left origin; a full safe-area rectangle is reported as-is,
+        /// not treated as proof that the physical device has no system bars (older Android can inset the app window first).
+        /// </summary>
+        internal static string DisplayMetricsLines(int screenWidth, int screenHeight, float dpi,
+                                                    Rect safeArea, Rect[] cutouts)
+        {
+            bool full = Math.Abs(safeArea.x) < 1f && Math.Abs(safeArea.y) < 1f &&
+                        Math.Abs(safeArea.width - screenWidth) < 1f &&
+                        Math.Abs(safeArea.height - screenHeight) < 1f;
+            var sb = new StringBuilder();
+            sb.AppendLine("display   dpi=" + PixelNumber(dpi) +
+                          (dpi > 0f ? " (reported)" : " (unavailable/unknown)"));
+            sb.AppendLine("safeArea  x=" + PixelNumber(safeArea.x) + " y=" + PixelNumber(safeArea.y) +
+                          " w=" + PixelNumber(safeArea.width) + " h=" + PixelNumber(safeArea.height) +
+                          " px, bottom-left origin; " + (full ? "full app window" : "inset app window"));
+            if (cutouts == null || cutouts.Length == 0)
+                sb.AppendLine("cutouts   none reported");
+            else
+            {
+                for (int i = 0; i < cutouts.Length; i++)
+                {
+                    var cutout = cutouts[i];
+                    sb.AppendLine("cutout[" + i + "] x=" + PixelNumber(cutout.x) +
+                                  " y=" + PixelNumber(cutout.y) + " w=" + PixelNumber(cutout.width) +
+                                  " h=" + PixelNumber(cutout.height) + " px, bottom-left origin");
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static string PixelNumber(float value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
         /// <summary>

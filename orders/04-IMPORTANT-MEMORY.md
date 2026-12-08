@@ -1,3 +1,10 @@
+# NEWEST USER DIRECTION (2026-11-25 continuation): AUTONOMOUS P6 DEVICE-DIAGNOSTICS BATCH
+
+- The user said: **"Proceed. I'll leave everything up to your assumptions for now and build everything according to your research. Read instructional fiels"**.
+- In the P6 Editor Game-view QA follow-up, the user confirmed the tested in-scope profiles/interactions work without clipping, including 2000x900. They explicitly accepted the observed 4:3 clipping as out of scope because no target phone is 4:3.
+- Next chosen bounded batch: instrument the existing runtime state dump to report `Screen.dpi` and `Screen.safeArea` in pixel coordinates, label the bottom-left origin, and represent unavailable DPI honestly. Do not change gameplay, camera fitting, UI placement, or hit geometry until real-device measurements justify it. Continue to keep `check_menu_copy` UNCHECKED unless a HANDOVER explicitly says otherwise.
+- Physical device validation remains outstanding for the reported RMX2170 (Android 12, 2400x1080 landscape / 1080x2400 portrait, reported 480 dpi; API level unspecified). Do not infer its actual safe area from Editor Game view.
+
 # NEWEST USER DIRECTION (2026-11-25 continuation): A46 CLIPBOARD FLIP + WALK CONTROL LABELS
 
 - The user supplied Unity screenshots of the role-skill clipboard page and walk HUD, then said everything was approved and to proceed with the next batch. Exact additional request: **"Btw just an update about the clipboard turning, can we give it a flip animation rather than a slide, the right side button texts missing during walk. If possible fix these and also include the next bundle"**. Batch these two related, specified UI fixes in v162.
