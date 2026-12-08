@@ -28,6 +28,7 @@ namespace HRZeroDay.Tests
             yield return PageControlsAreOwnerSpecificPhysicalObjects();
             yield return RelocatedOpenablesSitOnTheirOwnApronRail();
             yield return PointerStatesHaveDifferentRasterShapes();
+            yield return EveryActionPlateAcknowledgesPointerDownWithoutMovingItsTarget();
             yield return PassiveReadingsAreNotConvertedIntoPlates();
         }
 
@@ -711,6 +712,64 @@ namespace HRZeroDay.Tests
             True(frame[(o.Y + 1) * 480 + o.X + o.W - 2].Equals(edge), "hover has no complete right focus edge");
             True(frame[(o.Y + o.H - 2) * 480 + o.X + 1].Equals(edge), "hover has no complete bottom focus edge");
             return "PASS  idle, hover, pointer-held, keyboard-focus, and disabled controls have distinct rasters; hover closes its focus frame";
+        }
+
+        private static string EveryActionPlateAcknowledgesPointerDownWithoutMovingItsTarget()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var cases = new[]
+            {
+                new HudObject { Id = HudId.Contain, X = HudRules.ContainX, Y = HudRules.ContainY,
+                    W = HudRules.ContainW, H = HudRules.ContainH, Label = "CONTAIN", State = HudState.Hover },
+                new HudObject { Id = HudId.Continue, X = HudRules.ContinueX, Y = HudRules.ContinueY,
+                    W = HudRules.ContinueW, H = HudRules.ContinueH, Label = "CONTINUE", State = HudState.Hover },
+                new HudObject { Id = HudId.Answer1, X = HudRules.AnswerX, Y = HudRules.AnswerY0,
+                    W = HudRules.AnswerW, H = HudRules.AnswerH, Label = "1  RESTORE OFFLINE",
+                    State = HudState.Hover, LabelScale = HudRules.AnswerLabelScale }
+            };
+            foreach (var o in cases)
+            {
+                var idle = new Color32[480 * 270];
+                var down = new Color32[480 * 270];
+                ObjectPlate.Draw(idle, 480, 270, o, palette, glyphs);
+                ObjectPlate.Draw(down, 480, 270, o, palette, glyphs, held: false, pressProgress: 0f);
+                True(!Same(idle, down), o.Id + " did not visibly acknowledge the first pointer-down frame");
+                // The effect is strictly visual inside the authored target: no neighboring hitbox is painted or moved.
+                for (int y = 0; y < 270; y++)
+                    for (int x = 0; x < 480; x++)
+                        if (x < o.X || x >= o.X + o.W || y < o.Y || y >= o.Y + o.H)
+                            True(idle[y * 480 + x].Equals(down[y * 480 + x]), o.Id + " press cue escaped its hit rectangle");
+            }
+
+            // Verify live object-list routing for CONTAIN, an incident answer, and CONTINUE, not only their
+            // isolated painters. Their model objects and authored rectangles are the actual hit-test contract.
+            var routeCases = new[]
+            {
+                new { Id = HudId.Contain, Model = new HudModel { EvidenceOpen = true } },
+                new { Id = HudId.Answer1, Model = new HudModel { IncidentOpen = true,
+                    IncidentAnswer1 = "RESTORE OFFLINE", IncidentAnswer2 = "ISOLATE THE HOST", IncidentAnswer3 = "PAY THE DEMAND" } },
+                new { Id = HudId.Continue, Model = new HudModel { ShowingDebrief = true } }
+            };
+            foreach (var route in routeCases)
+            {
+                route.Model.Hovered = route.Id;
+                route.Model.Pressed = route.Id;
+                route.Model.HeldSeconds = 0.06f;
+                var objects = HudRules.Objects(route.Model);
+                HudObject control = null;
+                for (int i = 0; i < objects.Count; i++) if (objects[i].Id == route.Id) control = objects[i];
+                True(control != null && control.Clickable, route.Id + " is not present as a live routed HUD object");
+                var routed = new Color32[480 * 270];
+                ObjectPlate.DrawObjects(routed, 480, 270, route.Model, objects, palette, glyphs);
+                var direct = new Color32[480 * 270];
+                ObjectPlate.Draw(direct, 480, 270, control, palette, glyphs, held: false, pressProgress: 0.5f);
+                for (int y = control.Y; y < control.Y + control.H; y++)
+                    for (int x = control.X; x < control.X + control.W; x++)
+                        True(routed[y * 480 + x].Equals(direct[y * 480 + x]),
+                             "DrawObjects did not pass the 120 ms press progress to " + route.Id);
+            }
+            return "PASS  CONTAIN, incident answer, and CONTINUE show immediate bounded press feedback; live routing preserves their authored hit rectangles";
         }
 
         private static Color32[] Render(HudState state, bool held, IDictionary<string, Color32> palette, IGlyphSource glyphs)

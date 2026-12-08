@@ -6982,3 +6982,13 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Fix (v166):** count the existing unscaled four-second delay only while desk mode owns input; print the owner; label HUD entries as cached and skip desk-rule comparisons/hotspot clickability conclusions while menu/intro/walk owns input. Manual dumps remain available in any mode. Runtime output routing, gameplay, layout, hit targets and verdict rules are unchanged.
 - **Regression:** `PagePadTests.RuntimeDumpWaitsForTheDeskInputOwner` exercises the four owner classifications and source-orders the modal-mode guard before the timer, and verifies the dump identifies cached controls and suspended hotspot hit-testing. CoreTests and CompileCheck results are recorded in the v166 report. This is headless/source proof, not Unity Play evidence.
 - **Prevention rule:** *diagnostic comparisons must be conditioned on the same active mode/input owner as the live route; a cached object list in a modal screen is not evidence of active controls.*
+
+
+## BUG-281 -- generic action controls acknowledged a tap only on release
+
+- **Found:** v167 A16 source audit; Severity: P2 (weak action acknowledgement on touch).
+- **Symptom:** page/openable controls and APPROVE/REJECT had timed press travel, but CONTAIN, incident answer rows and CONTINUE remained in their hover pose during a short pointer-down. A touch user could not see that those taps had registered until the action completed.
+- **Root cause:** `ObjectPlate.DrawObjects` passed `HeldSeconds / 0.12` only to a short allow-list of controls. The general plate painter had no pointer-down visual input for the rest.
+- **Fix:** pass the same clamped 120 ms progress to every enabled HUD object; shift its word/object immediately and inset the plate rim at midpoint. No hit rectangle, route, label, game rule, timer, score or owner changes.
+- **Regression:** `ControlAffordanceTests.EveryActionPlateAcknowledgesPointerDownWithoutMovingItsTarget` compares idle and first-down rasters, checks paint stays inside each authored target, and verifies live HudRules -> DrawObjects routing for CONTAIN, Answer1 and CONTINUE. RenderDump proofs are in `proof/v167-control-press/`.
+- **Prevention:** all enabled action objects receive the common transient press state; object-specific painters may refine appearance but cannot opt out without a documented reason/test.

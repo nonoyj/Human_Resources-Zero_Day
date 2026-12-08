@@ -91,7 +91,9 @@ namespace HRZeroDay.Game.Desk
                 int flatIconWidth = CanFitSemanticCue(o, flatCue) ? IconWidth(o) : 0;
                 int flatIconScale = flatIconWidth > 0 ? IconScale(o, flatIconWidth) : 1;
                 int flatPixelWidth = flatIconWidth * flatIconScale;
-                int flatShift = held ? 1 : (o.State == HudState.Hover ? -1 : 0);
+                // Any pointer-down gets an immediate one-pixel seat, before a hold threshold is reached.
+                // The cue is perceptible on touch as well as mouse and changes no target geometry.
+                int flatShift = (held || pressProgress >= 0f) ? 1 : (o.State == HudState.Hover ? -1 : 0);
                 int flatInk = DrawLabel(buffer, w, h, o, ink, glyphs, false, 0,
                                         flatIconWidth > 0 ? flatPixelWidth + 3 : 0, flatShift);
                 if (flatIconWidth > 0)
@@ -102,7 +104,11 @@ namespace HRZeroDay.Game.Desk
             // ---- a HELD plate is drawn pressed IN (v130.25, BUG-105): see HudRules.DrawnHeld. One extra pixel of
             // border all round, so hover (flush, lighter) and hold (inset, darkest-lit) are two different shapes
             // rather than two nearby shades of cyan.
-            int inset = held ? 2 : 1;
+            bool pointerDown = pressProgress >= 0f;
+            // A short down-state shifts the word/object immediately; the 120 ms travel then seats the rim
+            // one additional pixel at its midpoint. `held` keeps the same seated shape for long-press actions.
+            bool seated = held || (pointerDown && pressProgress >= 0.5f);
+            int inset = seated ? 2 : 1;
 
             // ---- the body: fill inside a 1 px sunk border
             for (int y = o.Y + inset; y < o.Y + o.H - inset; y++)
@@ -147,7 +153,7 @@ namespace HRZeroDay.Game.Desk
             int iconWidth = CanFitSemanticCue(o, cue) ? IconWidth(o) : 0;
             int iconPixelWidth = iconWidth * IconScale(o, iconWidth);
             int iconReserve = iconWidth > 0 ? RequiredLabelInset(o, iconPixelWidth) : 0;
-            int visualShift = held ? 1 : (o.State == HudState.Hover ? -1 : 0);
+            int visualShift = (held || pointerDown) ? 1 : (o.State == HudState.Hover ? -1 : 0);
             painted += DrawLabel(buffer, w, h, o, ink, glyphs, true, 0, iconReserve, visualShift);
             if (iconWidth > 0) painted += DrawObjectIcon(buffer, w, h, o, cue, ink, edge, sunk,
                                                           iconWidth, IconScale(o, iconWidth), visualShift);
@@ -1097,34 +1103,14 @@ namespace HRZeroDay.Game.Desk
                 }
                 bool held = HudRules.DrawnHeld(o.Id, o.State, m);
                 float pressProgress = -1f;
-                if ((IsPageControl(o) || IsTimedPressControl(o) || o.Id == HudId.Approve || o.Id == HudId.Reject) &&
-                    m.Pressed.HasValue && m.Pressed.Value == o.Id)
+                // Give every actionable HUD object the same brief tactile down-state. Previously only
+                // openables/page controls/verdict stamps received timed travel; CONTAIN, incident answers,
+                // and Continue stayed in their hover pose until release. The state remains visual-only.
+                if (o.State != HudState.Disabled && m.Pressed.HasValue && m.Pressed.Value == o.Id)
                     pressProgress = Mathf.Clamp01(m.HeldSeconds / 0.12f);
                 painted += Draw(buffer, w, h, o, palette, glyphs, flagged, held, pressProgress);
             }
             return painted;
-        }
-
-        private static bool IsTimedPressControl(HudObject o)
-        {
-            if (o == null) return false;
-            switch (o.Id)
-            {
-                case HudId.Letter:
-                    return o.X == HudRules.LetterX && o.Y == HudRules.LetterY &&
-                           o.W == HudRules.LetterW && o.H == HudRules.LetterH;
-                case HudId.Alerts:
-                    return o.X == HudRules.AlertsX && o.Y == HudRules.AlertsY &&
-                           o.W == HudRules.AlertsW && o.H == HudRules.AlertsH;
-                case HudId.Help:
-                    return o.X == HudRules.HelpX && o.Y == HudRules.HelpY &&
-                           o.W == HudRules.HelpW && o.H == HudRules.HelpH;
-                case HudId.Inbox:
-                    return o.X == HudRules.InboxX && o.Y == HudRules.InboxY &&
-                           o.W == HudRules.InboxW && o.H == HudRules.InboxH;
-                case HudId.Clipboard: return true;
-                default: return false;
-            }
         }
 
         public static int DrawHud(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,

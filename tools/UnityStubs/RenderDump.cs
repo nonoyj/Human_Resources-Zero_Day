@@ -220,9 +220,23 @@ public static class RenderDump
             };
         }
         if (mode == "hudlimit") { m.Hired = 3; m.Day = 4; m.Subject = 3; }
+        if (mode == "hudcontainpress")
+        {
+            m.EvidenceOpen = true;
+            m.Hovered = HudId.Contain;
+            m.Pressed = HudId.Contain;
+            m.HeldSeconds = 0.06f;
+        }
+        if (mode == "hudcontinuepress")
+        {
+            m.ShowingDebrief = true;
+            m.Hovered = HudId.Continue;
+            m.Pressed = HudId.Continue;
+            m.HeldSeconds = 0.06f;
+        }
         // the night's rows under the same gestures (v130.25): a hovered row and a HELD row, painted by the one
         // card painter, so the player can judge that screen's animation too
-        if (mode == "hudnighthover" || mode == "hudnightheld")
+        if (mode == "hudnighthover" || mode == "hudnightheld" || mode == "hudnightpress")
         {
             m = new HudModel
             {
@@ -233,6 +247,7 @@ public static class RenderDump
                 Hovered = HudId.Answer2
             };
             if (mode == "hudnightheld") { m.Pressed = HudId.Answer2; m.HeldSeconds = 0.7f; }
+            if (mode == "hudnightpress") { m.Pressed = HudId.Answer2; m.HeldSeconds = 0.06f; }
             var hplan = IncidentRules.Plan(IncidentKind.Ransomware);
             var hbuf = new Color32[480 * 270];
             var hroom = RoomBuffer(glyphs);
