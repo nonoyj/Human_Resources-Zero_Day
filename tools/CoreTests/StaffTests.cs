@@ -4,6 +4,7 @@ using System.Linq;
 using HRZeroDay.Core.Data;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game.Desk;
+using UnityEngine;
 
 namespace HRZeroDay.Tests
 {
@@ -16,6 +17,7 @@ namespace HRZeroDay.Tests
             yield return Check("daily_fire_allowance_resets_after_day_close", DailyFireAllowanceResets);
             yield return Check("hired_roster_and_fire_limit_survive_save_resume", RosterAndFireLimitSurviveSave);
             yield return Check("staff_page_is_exclusive_and_its_controls_fit", StaffPageControlsAndCopy);
+            yield return Check("staff_fire_is_a_distinct_stamped_action_and_file_navigation_is_physical", StaffControlsRenderDistinctly);
         }
 
         private static void FireRemovesHireAndCostsTrust()
@@ -114,6 +116,10 @@ namespace HRZeroDay.Tests
                  "staff modal did not own only CLOSE/FIRE/PREV/NEXT: " + string.Join(",", ids));
             True(controls.All(x => x.X >= 12 && x.X + x.W <= 468 && x.Y == HudRules.ControlRow.Y && x.H == HudRules.ControlRow.H),
                  "a staff action escaped the standard sheet control band");
+            True(controls[0].X < controls[1].X && controls[1].X < controls[2].X && controls[2].X < controls[3].X,
+                 "the exit, destructive action, and record turns are out of reading order");
+            True(controls[1].Label == "FIRE-4" && controls[1].W == 48,
+                 "the firing stamp label or its established target width changed");
             True(HudRules.Available(HudId.StaffFire, model), "live FIRE action is dead with an active employee");
             model.StaffCanFire = false;
             True(!HudRules.Available(HudId.StaffFire, model), "FIRE stayed active after today's allowance was spent");
@@ -121,7 +127,53 @@ namespace HRZeroDay.Tests
             var lines = StaffPage.Lines(model);
             True(lines.Contains("NAME: MARIA SANTOS") && lines.Contains("ROLE: SYSTEMS ADMINISTRATOR"),
                  "staff page did not identify the selected person and role");
-            True(lines.Any(x => x.Contains("TRUST COST TO FIRE: 4")), "staff page hid the trust cost");
+            True(lines.Any(x => x.Contains("FIRE COST: 4 TRUST")), "staff page hid the trust cost");
+            True(lines.Any(x => x.Contains("DISMISSAL AVAILABLE TODAY")), "staff page hid the live daily allowance");
+        }
+
+        private static void StaffControlsRenderDistinctly()
+        {
+            var palette = HelpPageTests.RealPalette();
+            var glyphs = HelpPageTests.RealAtlas();
+            var model = new HudModel { StaffOpen = true, StaffHasEmployees = true, StaffCanFire = true,
+                                      StaffCount = 2, StaffIndex = 0, StaffName = "MARIA SANTOS",
+                                      StaffRole = "SYSTEMS ADMINISTRATOR" };
+            var objects = HudRules.Objects(model);
+            HudObject fire = objects.First(x => x.Id == HudId.StaffFire);
+            HudObject close = objects.First(x => x.Id == HudId.StaffClose);
+            HudObject prev = objects.First(x => x.Id == HudId.StaffPrev);
+            HudObject next = objects.First(x => x.Id == HudId.StaffNext);
+            var idle = new Color32[480 * 270];
+            True(ObjectPlate.Draw(idle, 480, 270, fire, palette, glyphs) > 0, "FIRE -4 stamp painted no pixels");
+            int redInk = idle.Count(pixel => pixel.Equals(ObjectPlate.Key(palette, "red_1")));
+            True(redInk > 0, "the idle FIRE control does not carry its dedicated warning-color form");
+            foreach (var control in new[] { close, prev, next })
+            {
+                var pixels = new Color32[480 * 270];
+                True(ObjectPlate.Draw(pixels, 480, 270, control, palette, glyphs) > 0,
+                     control.Id + " file-object control painted no pixels");
+                for (int y = 0; y < 270; y++)
+                    for (int x = 0; x < 480; x++)
+                        if (!control.Contains(x, y))
+                            True(pixels[y * 480 + x].Equals(default(Color32)),
+                                 control.Id + " drew outside its unchanged hit rectangle");
+            }
+            fire.State = HudState.Hover;
+            var hover = new Color32[480 * 270];
+            ObjectPlate.Draw(hover, 480, 270, fire, palette, glyphs);
+            True(!SameInside(idle, hover, fire), "FIRE had no distinct hover/focus treatment");
+            fire.State = HudState.Armed;
+            var pressed = new Color32[480 * 270];
+            ObjectPlate.Draw(pressed, 480, 270, fire, palette, glyphs, held: true, pressProgress: 1f);
+            True(!SameInside(hover, pressed, fire), "FIRE did not visibly seat under press");
+        }
+
+        private static bool SameInside(Color32[] a, Color32[] b, HudObject o)
+        {
+            for (int y = o.Y; y < o.Y + o.H; y++)
+                for (int x = o.X; x < o.X + o.W; x++)
+                    if (!a[y * 480 + x].Equals(b[y * 480 + x])) return false;
+            return true;
         }
 
         private static string Check(string name, Action test)

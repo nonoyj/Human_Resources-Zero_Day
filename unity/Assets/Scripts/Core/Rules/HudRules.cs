@@ -831,8 +831,10 @@ namespace HRZeroDay.Core.Rules
             // ---- PERSONNEL LEDGER (v168, A24). The roster owns the frame while selecting a prior hire.
             if (m.StaffOpen)
             {
+                // Keep the established, exclusive four-control rail and hit rectangles; the ledger copy
+                // states the trust cost before the destructive stamp is touched.
                 list.Add(Make(HudId.StaffClose, 258, ControlRow.Y, 52, ControlRow.H, "CLOSE", m));
-                list.Add(Make(HudId.StaffFire, 314, ControlRow.Y, 48, ControlRow.H, "FIRE", m));
+                list.Add(Make(HudId.StaffFire, 314, ControlRow.Y, 48, ControlRow.H, "FIRE-4", m));
                 list.Add(Make(HudId.StaffPrev, 366, ControlRow.Y, 48, ControlRow.H, "PREV", m));
                 list.Add(Make(HudId.StaffNext, 418, ControlRow.Y, 48, ControlRow.H, "NEXT", m));
                 return list;

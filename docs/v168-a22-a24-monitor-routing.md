@@ -1,4 +1,4 @@
-# v168 — A24 firing + A22 application-link fairness + monitor routing
+# v168 -- A24 firing + A22 application-link fairness + monitor routing
 
 **Status:** source candidate in the shared project checkout. The v167 apply is not repeated. No original-project apply, Unity Editor/Play, Android/device run, or release approval is claimed. User-side `check_menu_copy` remains **UNCHECKED**.
 

@@ -87,35 +87,93 @@ namespace HRZeroDay.Core.Data
             }
         }
 
-        private static string LookalikeDomain(string domain)
+        private static uint StableHash(ApplicantRecord applicant, int seed)
         {
-            // One obvious, inspectable character substitution. The stated official domain remains unchanged.
-            int at = domain.IndexOf('i');
-            if (at >= 0) return domain.Substring(0, at) + "1" + domain.Substring(at + 1);
-            at = domain.IndexOf('o');
-            if (at >= 0) return domain.Substring(0, at) + "0" + domain.Substring(at + 1);
-            return "secure-" + domain;
-        }
-
-        /// <summary>
-        /// Give one applicant in three a link, using a separate stable hash so the established generation RNG
-        /// stream for names, identities and existing tells is not shifted by this feature. Human/bait links are
-        /// legitimate; synthetic links use a visible one-character lookalike hostname.
-        /// </summary>
-        public static string ForApplicant(ApplicantRecord applicant, int seed)
-        {
-            if (applicant == null) return string.Empty;
             unchecked
             {
                 uint hash = 2166136261;
                 hash = (hash ^ (uint)seed) * 16777619;
-                string id = applicant.id ?? string.Empty;
+                string id = applicant == null ? string.Empty : applicant.id ?? string.Empty;
                 for (int i = 0; i < id.Length; i++) hash = (hash ^ id[i]) * 16777619;
-                if (hash % 3u != 0u) return string.Empty;
+                return hash;
             }
+        }
+
+        private static string LookalikeDomain(string domain, uint hash)
+        {
+            // Keep the deception to inspectable host patterns: one-character swaps, or a misleading brand
+            // label embedded under another reserved example host. No live brand or domain is used.
+            string brand = domain.EndsWith(DomainSuffix, StringComparison.Ordinal)
+                ? domain.Substring(0, domain.Length - DomainSuffix.Length) : domain;
+            switch ((hash >> 3) % 3u)
+            {
+                case 1:
+                {
+                    int at = brand.IndexOf('i');
+                    if (at >= 0) return brand.Substring(0, at) + "1" + brand.Substring(at + 1) + DomainSuffix;
+                    at = brand.IndexOf('o');
+                    if (at >= 0) return brand.Substring(0, at) + "0" + brand.Substring(at + 1) + DomainSuffix;
+                    return "secure-" + domain;
+                }
+                case 2:
+                    return brand + ".careers.example";
+                default:
+                    return "careers-" + brand + DomainSuffix;
+            }
+        }
+
+        private static string RoleSlug(string role)
+        {
+            var slug = new StringBuilder();
+            bool dash = false;
+            string source = (role ?? "open role").ToLowerInvariant();
+            for (int i = 0; i < source.Length; i++)
+            {
+                char c = source[i];
+                if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9')
+                {
+                    if (dash && slug.Length > 0) slug.Append('-');
+                    slug.Append(c);
+                    dash = false;
+                }
+                else dash = true;
+            }
+            return slug.Length == 0 ? "open-role" : slug.ToString();
+        }
+
+        private static string ApplicationPath(ApplicantRecord applicant, uint hash)
+        {
+            string role = RoleSlug(applicant.role);
+            string req = (1000u + ((hash >> 8) % 9000u)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            switch ((hash >> 5) % 3u)
+            {
+                case 1: return "/jobs/" + role + "/application?source=careers&ref=" + req;
+                case 2: return "/talent/openings/" + role + "/submit?posting=" + req;
+                default: return "/careers/jobs/" + role + "/apply?req=" + req;
+            }
+        }
+
+        /// <summary>
+        /// Give one applicant in three a link, using a stable hash so the established generation RNG stream is
+        /// untouched. Human/bait links use the stated employer host. Synthetic links use a visible host mismatch.
+        /// All examples are reserved .example addresses; every URL is printed inertly and is never opened.
+        /// </summary>
+        public static string ForApplicant(ApplicantRecord applicant, int seed)
+        {
+            if (applicant == null) return string.Empty;
+            uint hash = StableHash(applicant, seed);
+            if (hash % 3u != 0u) return string.Empty;
             string official = OfficialDomainFor(applicant);
-            string host = applicant.Truth == GroundTruth.Synthetic ? LookalikeDomain(official) : official;
-            return "https://" + host + "/careers/apply";
+            string host = applicant.Truth == GroundTruth.Synthetic ? LookalikeDomain(official, hash) : official;
+            return "https://" + host + ApplicationPath(applicant, hash);
+        }
+
+        /// <summary>The ASCII hostname shown as a separate, explicit comparison row beside the full inert URL.</summary>
+        public static string HostFor(string url)
+        {
+            Uri parsed;
+            return !string.IsNullOrEmpty(url) && Uri.TryCreate(url, UriKind.Absolute, out parsed)
+                ? parsed.Host.ToLowerInvariant() : string.Empty;
         }
 
         public static bool IsDomainMismatch(string url, string officialDomain)
@@ -124,6 +182,7 @@ namespace HRZeroDay.Core.Data
             return !string.IsNullOrEmpty(url) && !string.IsNullOrEmpty(officialDomain) &&
                    Uri.TryCreate(url, UriKind.Absolute, out parsed) &&
                    string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(parsed.UserInfo, string.Empty, StringComparison.Ordinal) &&
                    !string.Equals(parsed.Host, officialDomain, StringComparison.OrdinalIgnoreCase);
         }
     }
@@ -220,7 +279,10 @@ namespace HRZeroDay.Core.Data
             // The link itself is inert text; the player compares its complete host without leaving the game.
             p.body += "\n\nOFFICIAL DOMAIN: " + ApplicationLinkRules.OfficialDomainFor(a);
             if (!string.IsNullOrEmpty(a.applicationUrl))
+            {
+                p.body += "\nLINK HOST: " + ApplicationLinkRules.HostFor(a.applicationUrl);
                 p.body += "\nAPPLICATION LINK: " + a.applicationUrl;
+            }
             // The signature is part of the letter the player reads, so it is part of the text the flags
             // are derived from. Passing the body alone made "NO SIGNATURE" true on EVERY letter --
             // caught by the 40-seed test, not by reading the code.

@@ -131,7 +131,10 @@ namespace HRZeroDay.Core.Rules
             {
                 char c = address[i];
                 run += c;
-                bool boundary = (c == '@' || c == '.' || c == '-' || c == '_');
+                // URLs are wrapped at structural punctuation too, so the scheme, host, path, and query remain
+                // intact while no long path segment is allowed to conceal or truncate the hostname.
+                bool boundary = (c == '@' || c == '.' || c == '-' || c == '_' || c == '/' ||
+                                 c == ':' || c == '?' || c == '&' || c == '=');
                 if (!boundary) continue;
                 // a boundary char ends the run, EXCEPT `@`, which belongs to the part before it and is kept
                 if (c == '@') { pieces.Add(run); run = string.Empty; }

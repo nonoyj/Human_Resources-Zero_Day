@@ -69,6 +69,14 @@ namespace HRZeroDay.Game.Desk
                 return DrawPageControl(buffer, w, h, o, palette, glyphs, held, amount);
             }
 
+            // The personnel page gets file hardware for navigation and a visibly destructive handled stamp
+            // for FIRE. Labels, target rectangles and the shared 120 ms press response remain rule-owned.
+            if (IsStaffControl(o))
+            {
+                float amount = pressProgress < 0f ? (held ? 1f : 0f) : Mathf.Clamp01(pressProgress);
+                return DrawStaffControl(buffer, w, h, o, palette, glyphs, held, amount);
+            }
+
             string fillKey = IsFlag(o.Id) ? HudRules.FlagFillKey(flagged, o.State) : HudRules.FillKey(o.Id, o.State);
             string inkKey = IsFlag(o.Id) ? HudRules.FlagInkKey(flagged, o.State) : HudRules.InkKey(o.Id, o.State);
             string edgeKey = HudRules.EdgeKey(o.Id, o.State);
@@ -245,6 +253,95 @@ namespace HRZeroDay.Game.Desk
             }
             if (hover && !disabled)
                 n += FrameRect(b, w, h, o.X + 1, o.Y + 1, o.W - 2, o.H - 2, edge);
+            return n;
+        }
+
+        private static bool IsStaffControl(HudObject o)
+        {
+            return o != null && (o.Id == HudId.StaffClose || o.Id == HudId.StaffFire ||
+                                 o.Id == HudId.StaffPrev || o.Id == HudId.StaffNext);
+        }
+
+        private static int DrawStaffControl(Color32[] b, int w, int h, HudObject o,
+                                            IDictionary<string, Color32> palette, IGlyphSource glyphs,
+                                            bool held, float pressProgress)
+        {
+            bool fire = o.Id == HudId.StaffFire;
+            bool disabled = o.State == HudState.Disabled;
+            bool hover = o.State == HudState.Hover;
+            int depth = Mathf.RoundToInt(Mathf.Clamp01(pressProgress) * 2f);
+            int lift = hover && depth == 0 ? -1 : 0;
+            int x = o.X + 1;
+            int y = o.Y + 1 + lift + depth;
+            int rw = o.W - 2;
+            int rh = o.H - 3 - depth;
+            Color32 face, light, shade, ink, edge, shadow;
+
+            if (fire)
+            {
+                face = Key(palette, disabled ? "steel_1" : (depth > 0 ? "orange" : (hover ? "red_2" : "red_1")));
+                light = Key(palette, disabled ? "steel_2" : "red_2");
+                shade = Key(palette, disabled ? "steel_0" : "red_0");
+                ink = Key(palette, disabled ? "muted" : (depth > 0 || hover ? "void" : "white"));
+                edge = Key(palette, disabled ? "steel_2" : "red_2");
+                shadow = Key(palette, "void");
+            }
+            else
+            {
+                face = Key(palette, disabled ? "steel_1" : (o.Id == HudId.StaffClose ? "paper_2" : "paper_3"));
+                light = Key(palette, disabled ? "steel_2" : "paperdim");
+                shade = Key(palette, disabled ? "steel_0" : "paper_1");
+                ink = Key(palette, disabled ? "muted" : "void");
+                edge = Key(palette, disabled ? "steel_2" : (held || depth > 0 ? "brass" : "wood_3"));
+                shadow = Key(palette, "void");
+            }
+
+            int n = 0;
+            n += FillRect(b, w, h, x + 4, o.Y + o.H - 2, rw - 8, 1, shadow);
+            if (fire)
+            {
+                // A small handled rubber stamp, with a red die face. The warning is carried by both shape and
+                // the explicit FIRE -4 label, never by red alone. Disabled state remains legible but visibly sunk.
+                int cx = x + rw / 2;
+                n += FillRect(b, w, h, cx - 7, y + 2, 14, 4, shade);
+                n += FillRect(b, w, h, cx - 6, y + 2, 12, 3, face);
+                n += FillRect(b, w, h, cx - 2, y + 5, 4, 5, shade);
+                n += FillRect(b, w, h, x + 3, y + 9, rw - 6, rh - 9, shadow);
+                n += FillRect(b, w, h, x + 3, y + 8, rw - 6, rh - 9, face);
+                n += FillRect(b, w, h, x + 5, y + 8, rw - 10, 1, light);
+                var label = new HudObject { Id = o.Id, X = x + 2, Y = y + 10, W = rw - 4, H = rh - 10,
+                                            Label = o.Label, State = o.State, LabelScale = o.LabelScale };
+                n += DrawLabel(b, w, h, label, ink, glyphs, true, 0, 0, held || depth > 0 ? 1 : 0);
+            }
+            else
+            {
+                // Close is a pocket-file tab; PREV/NEXT are stacked index cards with a directional notch.
+                bool close = o.Id == HudId.StaffClose;
+                n += FillSlantedRect(b, w, h, x + 3, y + 7, rw - 6, rh - 9, shadow, 1);
+                n += FillSlantedRect(b, w, h, x + 2, y + 6, rw - 6, rh - 9, shade, 1);
+                n += FillSlantedRect(b, w, h, x + 2, y + 5, rw - 7, rh - 9, face, 1);
+                if (close)
+                {
+                    n += FillRect(b, w, h, x + 7, y + 2, 20, 4, shade);
+                    n += FillRect(b, w, h, x + 8, y + 2, 17, 1, light);
+                    n += FillRect(b, w, h, x + 5, y + 6, 2, 2, edge);
+                }
+                else
+                {
+                    int ax = o.Id == HudId.StaffPrev ? x + 5 : x + rw - 8;
+                    int dir = o.Id == HudId.StaffPrev ? -1 : 1;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int px = ax + (dir > 0 ? k / 2 : -(k / 2));
+                        int py = y + 9 + k - (k > 1 ? (k - 1) * 2 : 0);
+                        Plot(b, w, h, px, py, edge);
+                    }
+                }
+                var label = new HudObject { Id = o.Id, X = x + 1, Y = y + 7, W = rw - 2, H = rh - 8,
+                                            Label = o.Label, State = o.State, LabelScale = o.LabelScale };
+                n += DrawLabel(b, w, h, label, ink, glyphs, true, 0, 0, held || depth > 0 ? 1 : 0);
+            }
+            if (hover && !disabled) n += FrameRect(b, w, h, o.X + 1, o.Y + 1, o.W - 2, o.H - 2, edge);
             return n;
         }
 

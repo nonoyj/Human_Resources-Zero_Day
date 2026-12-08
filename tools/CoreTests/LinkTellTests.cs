@@ -20,6 +20,8 @@ namespace HRZeroDay.Tests
         private static void ApplicationLinkRuleIsSeededAndVisible()
         {
             int linkedHumans = 0, linkedSynthetics = 0;
+            var paths = new HashSet<string>(StringComparer.Ordinal);
+            var syntheticHosts = new HashSet<string>(StringComparer.Ordinal);
             for (int seed = 1; seed <= 120; seed++)
             {
                 var left = new RunGenerator(seed);
@@ -34,9 +36,19 @@ namespace HRZeroDay.Tests
                         True(a[i].id == b[i].id && a[i].applicationUrl == b[i].applicationUrl && a[i].officialDomain == b[i].officialDomain,
                              "link assignment changed on replay seed " + seed + " day " + day + " index " + i);
                         bool mismatch = ApplicationLinkRules.IsDomainMismatch(a[i].applicationUrl, a[i].officialDomain);
+                        if (!string.IsNullOrEmpty(a[i].applicationUrl))
+                        {
+                            var uri = new Uri(a[i].applicationUrl);
+                            paths.Add(uri.AbsolutePath + uri.Query);
+                            True(uri.Scheme == Uri.UriSchemeHttps && uri.AbsolutePath.Split('/').Length >= 4,
+                                 "application link lacked a plausible HTTPS careers path");
+                            True(ApplicationLinkRules.HostFor(a[i].applicationUrl) == uri.Host.ToLowerInvariant(),
+                                 "host parser did not return the normalized link host");
+                        }
                         if (a[i].Truth == GroundTruth.Synthetic && !string.IsNullOrEmpty(a[i].applicationUrl))
                         {
                             linkedSynthetics++;
+                            syntheticHosts.Add(ApplicationLinkRules.HostFor(a[i].applicationUrl));
                             True(mismatch, "synthetic link did not use a visible mismatch host");
                         }
                         else if (a[i].Truth != GroundTruth.Synthetic && !string.IsNullOrEmpty(a[i].applicationUrl))
@@ -53,6 +65,8 @@ namespace HRZeroDay.Tests
                              "the applicant did not see a comparison domain on their own letter");
                         if (!string.IsNullOrEmpty(a[i].applicationUrl))
                         {
+                            True(paper.body.Contains("LINK HOST: " + ApplicationLinkRules.HostFor(a[i].applicationUrl)),
+                                 "the letter did not print the parsed link host as its own comparison row");
                             True(paper.body.Contains("APPLICATION LINK: " + a[i].applicationUrl),
                                  "the complete application URL is missing from the letter");
                             var lines = LetterLayout.Wrap(paper.body, LetterLayout.Cols);
@@ -73,6 +87,8 @@ namespace HRZeroDay.Tests
             }
             True(linkedHumans > 100 && linkedSynthetics > 20,
                  "paired human/synthetic link examples were too sparse: humans=" + linkedHumans + " synthetics=" + linkedSynthetics);
+            True(paths.Count >= 3, "the application links did not exercise distinct realistic route shapes: " + paths.Count);
+            True(syntheticHosts.Count >= 2, "synthetic hostname examples did not vary across inspectable patterns: " + syntheticHosts.Count);
         }
 
         private static void SyntheticMismatchIsInspectable()
