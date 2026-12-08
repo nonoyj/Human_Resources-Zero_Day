@@ -1,4 +1,4 @@
-# P6 screen-shape, safe-area and touch QA — v162 applied baseline
+# P6 screen-shape, safe-area and touch QA -- v162 applied baseline
 
 **Status:** The user's HANDOVER confirms v162 is applied to the original `C:\Users\User\HR-ZeroDay` project: 1,926 files match the bundle manifest, HEAD is `f86bdf8` on `main`, BuildVersion is 162, the tree is clean, the build has 0 warnings/errors, and CoreTests report `ALL TESTS PASSED`. Document gates passed except `check_menu_copy`, which was explicitly **UNCHECKED**. No Unity Play clip or physical-device evidence was included in that HANDOVER. Treat source/test success separately from runtime and device proof.
 
