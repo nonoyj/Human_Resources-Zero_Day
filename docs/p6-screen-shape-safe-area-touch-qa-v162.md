@@ -1,0 +1,42 @@
+# P6 screen-shape, safe-area and touch QA — v162 applied baseline
+
+**Status:** The user's HANDOVER confirms v162 is applied to the original `C:\Users\User\HR-ZeroDay` project: 1,926 files match the bundle manifest, HEAD is `f86bdf8` on `main`, BuildVersion is 162, the tree is clean, the build has 0 warnings/errors, and CoreTests report `ALL TESTS PASSED`. Document gates passed except `check_menu_copy`, which was explicitly **UNCHECKED**. No Unity Play clip or physical-device evidence was included in that HANDOVER. Treat source/test success separately from runtime and device proof.
+
+**User's selected next batch:** P6 screen-shape / safe-area / touch QA. This is an evidence-gathering pass, not permission to change gameplay or enlarge/reposition approved hit regions without measured results. No new APK is produced by this QA plan.
+
+## Automated baseline already present
+
+The v162 HANDOVER ran the suite containing `p6_reference_viewport_profiles_round_trip`, `hit_test_safe_area_and_overlap`, canvas/pointer conversion corner tests, and the new clipboard-flip / walk-label rendered-pixel regressions. Those are logical/source tests; they do not emulate Unity Play, a physical cutout, device density, or real touch accuracy.
+
+## Aspect-ratio profiles
+
+Use Unity Editor Game view in landscape for an initial visual pass. These exact resolutions preserve the 480x270 design canvas and centered contain mapping:
+
+| Profile | Test window | Ratio | Expected canvas rectangle (bottom-left origin) |
+|---|---:|---:|---:|
+| 16:9 | 1920x1080 | 16:9 | `(0, 0, 1920, 1080)` |
+| 20:9 | 2000x900 | 20:9 | `(200, 0, 1600, 900)` |
+| 4:3 | 1600x1200 | 4:3 | `(0, 150, 1600, 900)` |
+
+For each profile, capture the full Unity Game view at native scale. Inspect clipping and overlap on the clipboard sheet, its turn/close controls, CLOCK OUT, CHECK BOARD, INTERACT, status strip, and existing walk controls. Try the action target center and near its edges, then an outside point. Record misses, accidental neighboring actions, clipped text, or controls touching the letterbox.
+
+## Safe-area and real-touch run
+
+A Game-view aspect ratio is not a device safe-area test. For actual safe-area and touch findings, record the device/emulator model, OS/API level, physical resolution, `Screen.dpi`, `Screen.safeArea` rectangle, and cutout/gesture-bar locations. Measure interactive targets in Android dp on the device; logical 480x270 pixels are not dp. Do not report a safe-area or dp pass if the values/screenshots were not collected.
+
+Check the applied clipboard turn forward/backward and close action, CLOCK OUT and CHECK BOARD action routing, and unchanged INTERACT behavior. For both labeled circles, capture at least one successful press and any observed overlap or near-edge miss. Do not change the current hit geometry during this QA pass; log concrete measurements for a separately approved fix if a target is too small or obscured.
+
+## Evidence to return
+
+1. Three Game-view screenshots (16:9, 20:9 and 4:3), each labeled with its test resolution.
+2. A short Play-mode clip of a clipboard turn forward and backward, plus a walk-HUD view showing the labels.
+3. If a device/emulator is available: model, OS/API, resolution, DPI, safe-area rectangle, and screenshots showing cutout/gesture regions.
+4. A compact result table for each profile: canvas visible, labels/text readable, each named control responds, no accidental adjacent action, and any clipping/overlap. Mark unavailable device checks **NOT RUN**.
+5. The full v162 HANDOVER log is already supplied; do not repeat v162 apply/build/tests. Keep `check_menu_copy` **UNCHECKED** unless a subsequent HANDOVER explicitly reports a pass.
+
+## Research / constraints
+
+- `docs/p6-qa-matrix-v152.md` defines the original three-profile geometry and manual matrix; this v162 note updates its baseline after the user's apply.
+- Unity's `Screen.safeArea` documentation describes the safe rectangle in screen pixels with bottom-left origin: https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Screen-safeArea.html
+- Android accessibility guidance recommends touch targets of at least 48dp square; measure on the actual device before comparing with Unity logical pixels: https://developer.android.com/guide/topics/ui/accessibility/apps
+- Current automated profile coverage does not implement or prove safe-area handling. Report device evidence honestly; do not infer it from the viewport geometry test.
