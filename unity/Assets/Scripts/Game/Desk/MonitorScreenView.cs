@@ -595,7 +595,7 @@ namespace HRZeroDay.Game
             // signature is separate so that a person arriving mid-read does not force a mail repaint either.
             if (Mail != null)
                 sig = "mail|" + Mail.Day + "|" + Mail.Index + "|" + Mail.Sheet + "|" +
-                      Mail.AnswerAt(Mail.Index) + "|" + Mail.Count;
+                      Mail.AnswerAt(Mail.Index) + "|" + Mail.ReceiptView + "|" + Mail.Count;
             if (sig == _lastSignature) return;
             Repaint(force: false);
         }
@@ -625,7 +625,7 @@ namespace HRZeroDay.Game
                 _tex.SetPixels32(mailBuf);
                 _tex.Apply(false);
                 _lastSignature = "mail|" + Mail.Day + "|" + Mail.Index + "|" + Mail.Sheet + "|" +
-                                 Mail.AnswerAt(Mail.Index) + "|" + Mail.Count;
+                                 Mail.AnswerAt(Mail.Index) + "|" + Mail.ReceiptView + "|" + Mail.Count;
                 return;
             }
 

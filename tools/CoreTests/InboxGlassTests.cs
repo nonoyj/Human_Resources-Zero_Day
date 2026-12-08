@@ -17,6 +17,7 @@
 // the mail's day, email, sheet, verdict and count; the last gate reads the source and proves they are all there.
 using System.Collections.Generic;
 using HRZeroDay.Core.Rules;
+using HRZeroDay.Game;
 using HRZeroDay.Game.Desk;
 using UnityEngine;
 
@@ -35,6 +36,8 @@ namespace HRZeroDay.Tests
             yield return TheMailAndTheApplicantAreNeverBothOnTheGlass();
             yield return TheVerdictsNeverOverlapTheTurns();
             yield return EveryShippedEmailFitsTheGlass();
+            yield return FullReceiptViewShowsEveryShippedVerdictOnTheRaster();
+            yield return ReceiptViewUsesTheExistingMailTurns();
             yield return TheSwitchIsWiredInTheDesk();
             yield return TheMailIsNotAPageAnyMore();
         }
@@ -217,7 +220,7 @@ namespace HRZeroDay.Tests
             int at = src.IndexOf("public void Refresh()", System.StringComparison.Ordinal);
             if (at < 0) return "FAIL  inbox_glass_repaint  MonitorScreenView.Refresh is gone";
             string body = src.Substring(at, 1200);
-            foreach (var part in new[] { "Mail.Day", "Mail.Index", "Mail.Sheet", "Mail.AnswerAt", "Mail.Count" })
+            foreach (var part in new[] { "Mail.Day", "Mail.Index", "Mail.Sheet", "Mail.AnswerAt", "Mail.ReceiptView", "Mail.Count" })
                 if (body.IndexOf(part, System.StringComparison.Ordinal) < 0)
                     return $"FAIL  inbox_glass_signature_gap  the repaint signature does not carry {part}, so a "
                          + "change to it would not repaint the tube";
@@ -288,12 +291,129 @@ namespace HRZeroDay.Tests
 
         // ------------------------------------------------------------------ 5. the wiring
 
-        /// <summary>
-        /// THE SWITCH IS ACTUALLY WIRED. His idea, and the failure it prevents is the one this project has paid for
-        /// more than any other: a flag written by the desk and read by nothing. `ShowMail` exists on the view, so
-        /// the question is whether `DeskBootstrap` ever calls it -- on open, on close, on a turn, on an answer, and
-        /// on a new day. Five call sites, and the gate counts them rather than trusting prose.
-        /// </summary>
+        private static string FullReceiptViewShowsEveryShippedVerdictOnTheRaster()
+        {
+            string dir = System.IO.Path.Combine(HelpPageTests.RepoRoot(), "content/emails");
+            var files = System.IO.Directory.GetFiles(dir, "*.json");
+            if (files.Length == 0) return "FAIL  inbox_receipt_view_untestable  no shipped templates";
+
+            int w, h, firstRow, rows;
+            Glass(out w, out h, out firstRow, out rows);
+            var glyphs = HelpPageTests.RealAtlas();
+            var palette = HelpPageTests.RealPalette();
+            var bg = new Color32(0x0b, 0x0e, 0x13, 0xff);
+            int cases = 0;
+            foreach (var file in files)
+            {
+                InboxItem item;
+                try { item = System.Text.Json.JsonSerializer.Deserialize<InboxItem>(System.IO.File.ReadAllText(file),
+                        new System.Text.Json.JsonSerializerOptions { IncludeFields = true }); }
+                catch (System.Exception e)
+                {
+                    return $"FAIL  inbox_receipt_template_unreadable  {System.IO.Path.GetFileName(file)}: {e.Message}";
+                }
+                foreach (InboxVerdict said in new[] { InboxVerdict.Allow, InboxVerdict.Refuse, InboxVerdict.Report })
+                {
+                    var day = new InboxDay { Day = 3, ReceiptView = true };
+                    day.Items.Add(item);
+                    day.Answered.Add(said);
+                    string receipt = InboxRules.Judge(item, said).DebriefLine;
+                    var expected = TextWrap.WrapReceipt(receipt, InboxRules.GlassCols);
+                    if (expected.Exists(line => line.IndexOf(TextWrap.CutMark) >= 0) ||
+                        string.Concat(expected).Replace(" ", string.Empty) != receipt.Replace(" ", string.Empty))
+                        return $"FAIL  inbox_receipt_wrap_lost_copy  {item.id}/{said} cannot be reassembled without lost characters";
+                    var lines = InboxRules.MailLines(day, InboxRules.GlassCols, rows);
+                    if (lines.Count + firstRow > rows)
+                        return $"FAIL  inbox_receipt_overflow  {item.id}/{said} needs {lines.Count} rows of "
+                             + $"{rows - firstRow} available";
+                    if (lines.Count < 3 || lines[2].Text != "ANSWER  " + InboxRules.VerdictWord(said))
+                        return $"FAIL  inbox_receipt_verdict_missing  {item.id}/{said}";
+                    if (lines.Count - 3 != expected.Count)
+                        return $"FAIL  inbox_receipt_line_count  {item.id}/{said} prints {lines.Count - 3} of {expected.Count}";
+                    for (int i = 0; i < expected.Count; i++)
+                    {
+                        if (lines[i + 3].Text != expected[i])
+                            return $"FAIL  inbox_receipt_copy_dropped  {item.id}/{said} row {i}: "
+                                 + $"'{lines[i + 3].Text}' != '{expected[i]}'";
+                        if (lines[i + 3].Text.Length > InboxRules.GlassCols)
+                            return $"FAIL  inbox_receipt_line_too_wide  {item.id}/{said} '{lines[i + 3].Text}'";
+                    }
+
+                    var buffer = new Color32[w * h];
+                    if (InboxGlass.Draw(buffer, w, h, day, palette, glyphs, bg) <= 0)
+                        return $"FAIL  inbox_receipt_raster_blank  {item.id}/{said}";
+                    // Every row of the receipt must have actual atlas ink on its own raster row, not merely
+                    // exist in the rules' string list. This sweeps the full reason/tell through the shipped painter.
+                    for (int i = 2; i < lines.Count; i++)
+                    {
+                        int y0 = (firstRow + i) * (glyphs.CellH + MonitorScreen.LineGap);
+                        bool ink = false;
+                        for (int y = y0; y < y0 + glyphs.CellH && y < h && !ink; y++)
+                            for (int x = 0; x < w; x++)
+                            {
+                                var px = buffer[y * w + x];
+                                if (px.r != bg.r || px.g != bg.g || px.b != bg.b) { ink = true; break; }
+                            }
+                        if (!ink) return $"FAIL  inbox_receipt_raster_row_blank  {item.id}/{said} row {i}";
+                    }
+                    cases++;
+                }
+            }
+            return $"PASS  {cases} shipped email/verdict receipts retain every wrapped word and paint within the glass";
+        }
+
+        private static string ReceiptViewUsesTheExistingMailTurns()
+        {
+            var day = new InboxDay { Day = 3 };
+            day.Items.Add(Safe("receipt-safe", "A", "a@b.co", "S", "B"));
+            day.Items.Add(Hostile("receipt-hostile", "A", "a@b.co", "S", "B",
+                                  "receipt-safe", "the address is not the official one"));
+            day.Answered.Add(InboxVerdict.Allow);
+            day.Answered.Add(InboxVerdict.Refuse);
+            day.ReceiptView = true;
+            if (!InboxRules.Turn(day, -1) || day.ReceiptView || day.Index != 0)
+                return "FAIL  inbox_receipt_prev_did_not_return_to_mail";
+            if (!InboxRules.Turn(day, +1) || !day.ReceiptView || day.Index != 0)
+                return "FAIL  inbox_mail_next_did_not_reopen_receipt";
+            if (!InboxRules.Turn(day, +1) || day.ReceiptView || day.Index != 1 || day.Sheet != 0)
+                return "FAIL  inbox_receipt_next_did_not_advance_to_next_email";
+            if (!InboxRules.Turn(day, -1) || !day.ReceiptView || day.Index != 0)
+                return "FAIL  inbox_prev_did_not_land_on_prior_receipt";
+            if (!InboxRules.Turn(day, -1) || day.ReceiptView || day.Index != 0 || day.Sheet != 0)
+                return "FAIL  inbox_receipt_prev_did_not_return_to_prior_email_sheet";
+            var mailAnswer = InboxRules.AnswerLines(day);
+            if (mailAnswer.Count != 2 || mailAnswer[1] != "NEXT: RECEIPT")
+                return "FAIL  inbox_answer_mail_view_does_not_point_to_receipt";
+
+            var longMail = Safe("paged-mail", "OPERATIONS", "ops@company-hr.example", "Weekly reconciliation schedule",
+                "Monday starts with the regional reconciliation. Tuesday the finance group checks every outstanding entry. " +
+                "Wednesday the operations desk reviews the final list before Thursday delivery.");
+            var paged = new InboxDay { Day = 3 };
+            paged.Items.Add(longMail);
+            paged.Answered.Add(InboxVerdict.Allow);
+            int originalSheets = InboxRules.SheetCount(paged);
+            if (originalSheets < 2) return "FAIL  inbox_receipt_pagination_fixture_is_not_multi_sheet";
+            paged.Sheet = 0;                    // answering on an earlier page must return to that same page
+            paged.ReceiptView = true;
+            if (!InboxRules.Turn(paged, -1) || paged.ReceiptView || paged.Sheet != 0)
+                return "FAIL  inbox_receipt_prev_did_not_restore_answered_mail_sheet";
+            paged.ReceiptView = true;
+            if (!InboxRules.Turn(paged, +1) || paged.ReceiptView || paged.Sheet != 1)
+                return "FAIL  inbox_receipt_next_skipped_unread_mail_sheet";
+            if (!InboxRules.Turn(paged, -1) || paged.ReceiptView || paged.Sheet != 0)
+                return "FAIL  inbox_receipt_mail_sheet_backtrack_failed";
+            paged.ReceiptView = true;
+            for (int sheet = 1; sheet < originalSheets; sheet++)
+                if (!InboxRules.Turn(paged, +1) || paged.ReceiptView || paged.Sheet != sheet)
+                    return "FAIL  inbox_email_sheet_order_changed_before_receipt";
+            if (!InboxRules.Turn(paged, +1) || !paged.ReceiptView || InboxRules.SheetCount(paged) != originalSheets)
+                return "FAIL  inbox_receipt_navigation_changed_email_pagination";
+            if (!InboxRules.Turn(paged, -1) || paged.ReceiptView || paged.Sheet != originalSheets - 1)
+                return "FAIL  inbox_receipt_prev_did_not_restore_last_mail_sheet";
+            return "PASS  receipt view is one stop in the existing PREV/NEXT mail sequence without changing mail pagination";
+        }
+
+        /// <summary>The mail glass stays wired through open, close, turn, answer and day rebuild paths.</summary>
         private static string TheSwitchIsWiredInTheDesk()
         {
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
@@ -389,7 +509,8 @@ namespace HRZeroDay.Tests
             foreach (var file in files)
             {
                 InboxItem item;
-                try { item = System.Text.Json.JsonSerializer.Deserialize<InboxItem>(System.IO.File.ReadAllText(file)); }
+                try { item = System.Text.Json.JsonSerializer.Deserialize<InboxItem>(System.IO.File.ReadAllText(file),
+                        new System.Text.Json.JsonSerializerOptions { IncludeFields = true }); }
                 catch (System.Exception e)
                 {
                     return $"FAIL  inbox_glass_template_unreadable  {System.IO.Path.GetFileName(file)}: {e.Message}";

@@ -120,6 +120,36 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
+        /// Wrap a receipt without cutting a long identifier. Ordinary words wrap on spaces; an over-column token
+        /// uses the address-aware splitter, which retains every character and breaks at punctuation where possible.
+        /// Unlike `Wrap`, this must not replace an address tail with `~` because the tail is often the reason.
+        /// </summary>
+        public static List<string> WrapReceipt(string text, int columns)
+        {
+            var lines = new List<string>();
+            if (string.IsNullOrEmpty(text)) return lines;
+            if (columns < 2) columns = 2;
+
+            string line = string.Empty;
+            foreach (var word in text.Split(' '))
+            {
+                if (word.Length == 0) continue;
+                if (word.Length <= columns)
+                {
+                    if (line.Length == 0) line = word;
+                    else if (line.Length + 1 + word.Length <= columns) line += " " + word;
+                    else { lines.Add(line); line = word; }
+                    continue;
+                }
+
+                if (line.Length > 0) { lines.Add(line); line = string.Empty; }
+                lines.AddRange(WrapAddress(word, columns));
+            }
+            if (line.Length > 0) lines.Add(line);
+            return lines;
+        }
+
+        /// <summary>
         /// The address broken into the smallest runs that still read as one thing: after each `@`, and after each
         /// `.`, `-`, `_`. A `@` stays with the end of the local part, which is where a reader expects it.
         /// </summary>

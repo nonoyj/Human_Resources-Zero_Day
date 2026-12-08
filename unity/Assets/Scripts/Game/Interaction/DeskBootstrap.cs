@@ -472,6 +472,11 @@ namespace HRZeroDay.Game.Interaction
             get { var d = InboxToday; return d == null ? 0 : d.Sheet; }
         }
 
+        public bool InboxReceiptView
+        {
+            get { var d = InboxToday; return d != null && d.ReceiptView; }
+        }
+
         public bool InboxAnswered
         {
             get
@@ -543,6 +548,7 @@ namespace HRZeroDay.Game.Interaction
             var d = InboxToday;
             if (d == null || d.Count == 0) { DenyCue(); return; }
             _inboxOpen = true;
+            d.ReceiptView = false;                 // UI view state is transient; opening starts at the email
             d.Opened = true;
             PersistSave();
             // ---- THE TUBE SWITCHES, IT DOES NOT GET COVERED (v130.51). His words: "the monitor switch between
@@ -558,6 +564,8 @@ namespace HRZeroDay.Game.Interaction
         {
             if (!_inboxOpen) return;
             _inboxOpen = false;
+            var day = InboxToday;
+            if (day != null) day.ReceiptView = false;
             ShowMailOnGlass(null);              // the tube goes back to whoever is sitting in front of it
             Cue(Sfx.Page);
         }
@@ -577,10 +585,9 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>
         /// Turn the mail by one step. Refuses with the deny cue at either end.
         ///
-        /// ONE STEP IS ONE SHEET, THEN ONE EMAIL: `InboxRules.Turn` owns the order, so the pads, the arrow keys
-        /// and the printed "A PREV  D NEXT" all walk the same sequence, and an email too long for one sheet is
-        /// read rather than cut. Answering does not turn the page -- the player closes the receipt himself, the
-        /// same contract as the letter's.
+        /// ONE STEP IS ONE SHEET, THEN ITS FULL RECEIPT, THEN THE NEXT EMAIL: `InboxRules.Turn` owns the order,
+        /// so the pads and arrow keys walk one sequence. Answering opens the receipt view immediately; PREV returns
+        /// to the email and NEXT can reopen the receipt without changing the email's own sheet count.
         /// </summary>
         public void InboxTurn(int delta)
         {
@@ -624,6 +631,7 @@ namespace HRZeroDay.Game.Interaction
 
             int before = Session.CorruptionLevel;
             d.Answered[d.Index] = said;
+            d.ReceiptView = true;                 // show the complete result immediately, not a clipped fragment
             string line;
             Session.ApplyInboxVerdict(d.Current, said, out line);
             LastInboxLine = line;

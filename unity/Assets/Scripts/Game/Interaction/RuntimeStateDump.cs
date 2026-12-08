@@ -27,7 +27,7 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "174";
+        public const string BuildVersion = "175";
 
         /// <summary>After this many seconds with desk input ownership, the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;

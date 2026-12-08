@@ -111,9 +111,12 @@ namespace HRZeroDay.Core.Rules
         /// and a subject. It does not fit one sheet, and pretending it does means cutting the mail or shrinking
         /// the type, both of which this project has already been reported for. So an email pages, exactly as the
         /// letter and the help page already do, and PREV/NEXT walk one linear reading order: sheet by sheet,
-        /// email by email, day by day. Turning past an email's last sheet lands on the next email's first.
+        /// a completed email's receipt, then the next email. Turning back from a receipt returns to that email's last sheet;
+        /// the email's own sheet count never changes when it is answered.
         /// </summary>
         public int Sheet;
+        /// <summary>Transient full-receipt glass view. Not saved; re-opening returns to the email itself.</summary>
+        public bool ReceiptView;
         /// <summary>Has the player opened this day's inbox at all? The desk's INBOX plate lights when true.</summary>
         public bool Opened;
 
@@ -243,7 +246,7 @@ namespace HRZeroDay.Core.Rules
             }
         }
 
-        /// <summary>The word the page prints once the item is answered -- the receipt, never a second control.</summary>
+        /// <summary>The word the page prints once the item is answered -- the verdict, never a second control.</summary>
         public static string VerdictWord(InboxVerdict v)
         {
             switch (v)
@@ -642,8 +645,8 @@ namespace HRZeroDay.Core.Rules
         /// <summary>
         /// THE ANSWER BLOCK, IN AT MOST `AnswerRowsReserved` ROWS, because that is what every glass page reserves
         /// for it before the mail is placed. Unanswered it is the PRESS line, padded to two rows so the mail does
-        /// not shift under the player's eye when he answers; answered it is the verdict plus the first wrapped
-        /// row of the receipt that names the tell.
+        /// not shift under the player's eye when he answers; answered it is the verdict plus a clear instruction
+        /// to use NEXT for the complete receipt view.
         /// </summary>
         public const int AnswerRowsReserved = 2;
 
@@ -661,8 +664,9 @@ namespace HRZeroDay.Core.Rules
                 return lines;
             }
             lines.Add("ANSWER  " + VerdictWord(said));
-            var receipt = TextWrap.Wrap(Judge(day.Current, said).DebriefLine, GlassCols);
-            lines.Add(receipt.Count > 0 ? receipt[0] : string.Empty);
+            // The full receipt is now its own glass view. Never leave a fragment looking like the whole reason.
+            bool lastMailSheet = day.Sheet + 1 >= SheetCount(day);
+            lines.Add(lastMailSheet ? "NEXT: RECEIPT" : "NEXT: MAIL / RECEIPT");
             return lines;
         }
 
@@ -755,10 +759,9 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
-        /// HOW MANY GLASS PAGES THIS MAIL NEEDS. Settled while the email is UNANSWERED and never grows: answering
-        /// adds the receipt's rows to the answer block, and a sheet the player has never seen must not appear
-        /// behind him once he has dealt with the mail. (The gates caught that on the real content when the
-        /// surface was a sheet; the rule outlived the surface because it was never about the surface.)
+        /// HOW MANY GLASS PAGES THIS MAIL NEEDS. Settled from the email copy and independent of answer state.
+        /// The full receipt is a separate stop in the existing turn sequence, so answering never steals body rows
+        /// or changes an email's pagination behind the player's back.
         /// </summary>
         public static int SheetCount(InboxDay day)
         {
@@ -775,17 +778,48 @@ namespace HRZeroDay.Core.Rules
         /// <summary>The sheets the email now on the page needs, whatever its answer state.</summary>
         public static int SheetCountOf(InboxDay day) { return SheetCount(day); }
 
-        /// <summary>One step through the day's mail, in reading order: this email's next page, then the next
-        /// email's first. False, having changed nothing, at either end -- so the caller can answer with the deny
-        /// cue rather than a silent no-op. Backwards into an email lands on its LAST page.</summary>
+        /// <summary>One step through mail, optional full receipt, then the next email. False without mutation at
+        /// either end. Backwards from an email lands on the prior receipt if answered, otherwise its last sheet.</summary>
         public static bool Turn(InboxDay day, int delta)
         {
             if (day == null || day.Count == 0 || delta == 0) return false;
+
+            // Receipt is one extra stop in the existing PREV/NEXT sequence, after the email's last sheet.
+            // It does not change the email's sheet count or consume any of its body rows.
+            bool answered = day.Current != null && day.Current.requiresResponse &&
+                            day.AnswerAt(day.Index) != InboxVerdict.None;
+            if (day.ReceiptView && answered)
+            {
+                if (delta < 0)
+                {
+                    day.ReceiptView = false;
+                    return true;                 // answer-time entry returns to the exact mail sheet the player read
+                }
+                int nextSheet = day.Sheet + 1;
+                if (nextSheet < SheetCount(day))
+                {
+                    day.Sheet = nextSheet;
+                    day.ReceiptView = false;
+                    return true;
+                }
+                if (day.Index + 1 >= day.Count) return false;
+                day.Index++;
+                day.Sheet = 0;
+                day.ReceiptView = false;
+                return true;
+            }
+            day.ReceiptView = false;
+
             int sheets = SheetCount(day);
             int sheet = day.Sheet + delta;
             if (sheet >= 0 && sheet < sheets) { day.Sheet = sheet; return true; }
             if (delta > 0)
             {
+                if (answered)
+                {
+                    day.ReceiptView = true;
+                    return true;
+                }
                 if (day.Index + 1 >= day.Count) return false;
                 day.Index++;
                 day.Sheet = 0;
@@ -794,6 +828,8 @@ namespace HRZeroDay.Core.Rules
             if (day.Index - 1 < 0) return false;
             day.Index--;
             day.Sheet = SheetCount(day) - 1;
+            day.ReceiptView = day.Current != null && day.Current.requiresResponse &&
+                              day.AnswerAt(day.Index) != InboxVerdict.None;
             return true;
         }
 
@@ -924,6 +960,9 @@ namespace HRZeroDay.Core.Rules
             }
 
             var item = day.Current;
+            if (day.ReceiptView && item.requiresResponse && day.AnswerAt(day.Index) != InboxVerdict.None)
+                return ReceiptLines(day, cols, rows);
+
             int sheets = SheetCount(day);
             int sheet = day.Sheet < 0 ? 0 : (day.Sheet >= sheets ? sheets - 1 : day.Sheet);
 
@@ -982,14 +1021,36 @@ namespace HRZeroDay.Core.Rules
             }
 
             // THE ANSWER BLOCK, ALWAYS TWO ROWS, ALWAYS LAST. `AnswerLines` (not PaintedAnswerLines) is used on
-            // purpose: the unanswered block is ["PRESS REFUSE", ""] and the answered one is ["ANSWER ...", the
-            // receipt's first line]. Filtering the blank -- which is what the painter used to do -- made the
+            // purpose: the unanswered block is ["PRESS REFUSE", ""] and the answered one is ["ANSWER ...",
+            // "NEXT: RECEIPT" or "NEXT: MAIL / RECEIPT"]. Filtering the blank -- which is what the painter used to do -- made the
             // screen TEN rows when unanswered and ELEVEN when answered, so every email grew a row the instant the
             // player judged it. Measured while porting this layout; the block's own doc comment has warned about
             // the shift since v130.50 and nothing enforced it.
             var answer = AnswerLines(day);
             for (int i = 0; i < AnswerRowsReserved; i++)
                 lines.Add(new MailRow(Fit(i < answer.Count ? answer[i] : string.Empty, cols), RankAnswer));
+            return lines;
+        }
+
+        /// <summary>
+        /// The answered email's complete receipt on a separate glass view. It uses the full screen below the
+        /// normal heading/rule instead of taking rows away from email pagination. Shipped receipts fit in the
+        /// remaining eight rows; the generated raster gate sweeps every template and verdict to enforce that.
+        /// </summary>
+        public static List<MailRow> ReceiptLines(InboxDay day, int cols, int rows)
+        {
+            var lines = new List<MailRow>();
+            if (day == null || day.Current == null) return lines;
+            var said = day.AnswerAt(day.Index);
+            if (said == InboxVerdict.None) return lines;
+
+            string heading = PageTitle + " D" + day.Day.ToString() + " " +
+                             (day.Index + 1).ToString() + "/" + day.Count.ToString() + " RECEIPT";
+            lines.Add(new MailRow(Fit(heading, cols), RankHeading));
+            lines.Add(new MailRow(Fit(new string(RuleChar, cols), cols), RankRule));
+            lines.Add(new MailRow(Fit("ANSWER  " + VerdictWord(said), cols), RankAnswer));
+            foreach (var line in TextWrap.WrapReceipt(Judge(day.Current, said).DebriefLine, cols))
+                lines.Add(new MailRow(Fit(line, cols), RankBody));
             return lines;
         }
 

@@ -245,6 +245,7 @@ namespace HRZeroDay.Game.Interaction
             m.InboxPlateLabel = _game.InboxPlateLabel;
             m.InboxAnswered = _game.InboxAnswered;
             m.InboxLinkAvailable = _game.InboxLinkAvailable;
+            m.InboxReceiptView = _game.InboxReceiptView;
             m.InboxSheet = _game.InboxSheet;
             // the page count comes from the copy itself, so a third help page needs no edit here (v130.30)
             m.HelpPageCount = HelpCopy.PageCount;
@@ -356,7 +357,7 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.InboxOpen ? 'B' : '-').Append(m.InboxAvailable ? 'b' : '-')
               .Append(m.InboxAnswered ? 'k' : '-').Append(m.InboxLinkAvailable ? 'u' : '-').Append(m.InboxPlateLabel)
               .Append(HudRules.InboxIndexOf(m)).Append('/').Append(HudRules.InboxCountOf(m))
-              .Append('/').Append(m.InboxSheet)
+              .Append('/').Append(m.InboxSheet).Append(m.InboxReceiptView ? 'R' : '-')
               // A24's roster changes the full-screen ledger, not just the desk plate. Include every field it
               // paints so firing or moving between hires always repaints on the next frame.
               .Append(m.StaffOpen ? 'F' : '-').Append(m.StaffCanFire ? 'f' : '-')

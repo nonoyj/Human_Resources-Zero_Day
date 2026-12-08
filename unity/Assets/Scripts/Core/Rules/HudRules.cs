@@ -231,6 +231,8 @@ namespace HRZeroDay.Core.Rules
         /// <summary>Has the open email been answered? Then the page is a receipt and the pad is gone.</summary>
         public bool InboxAnswered;
         public bool InboxLinkAvailable;
+        /// <summary>The full-receipt subview is distinct even when the email sheet index stays unchanged.</summary>
+        public bool InboxReceiptView;
         /// <summary>Which sheet of the open email (v130.50). In the signature below, or the page does not repaint
         /// when the player turns it -- BUG-105's class, which is the one this project keeps re-learning.</summary>
         public int InboxSheet;
@@ -1357,7 +1359,7 @@ namespace HRZeroDay.Core.Rules
             var d = m == null ? null : m.InboxDay as InboxDay;
             if (d == null) return false;
             var probe = new InboxDay { Day = d.Day, Items = d.Items, Answered = new List<InboxVerdict>(d.Answered),
-                                       Index = d.Index, Sheet = d.Sheet, Opened = d.Opened };
+                                       Index = d.Index, Sheet = d.Sheet, ReceiptView = d.ReceiptView, Opened = d.Opened };
             return InboxRules.Turn(probe, delta);
         }
 
