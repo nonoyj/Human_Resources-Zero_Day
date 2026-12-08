@@ -54,6 +54,19 @@ namespace HRZeroDay.Core.Data
     }
 
     [Serializable]
+    public class InboxMessageSave
+    {
+        public string templateId;
+        public int snapshotDay;
+        public int arrivalDay;
+        public int deadlineDay;
+        public int answered;
+        public bool linkOpened;
+        public string linkReceipt = string.Empty;
+        public bool deadlinePenaltyApplied;
+    }
+
+    [Serializable]
     public class SaveData
     {
         public const int CurrentVersion = 1;
@@ -100,6 +113,8 @@ namespace HRZeroDay.Core.Data
         public List<string> approvedIds = new List<string>();
         public List<string> rejectedIds = new List<string>();
         public List<string> pendingApplicantIds = new List<string>();
+        /// <summary>Current actionable inbox plus unresolved carryover; replaced atomically with each save.</summary>
+        public List<InboxMessageSave> inboxMessages = new List<InboxMessageSave>();
         public List<DayRecord> days = new List<DayRecord>();
         public List<string> manualSeen = new List<string>();
         public List<string> unlockedSurfaces = new List<string>();

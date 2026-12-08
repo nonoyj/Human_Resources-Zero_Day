@@ -228,8 +228,10 @@ namespace HRZeroDay.Core.Data
             // run's own rng, so it is stable under I7 (same seed -> same run -> same faces) and different
             // from seed to seed.
             a.spriteKey = Appearances.Pick(archetype, rng);
-            a.officialDomain = ApplicationLinkRules.OfficialDomainFor(a);
-            a.applicationUrl = ApplicationLinkRules.ForApplicant(a, Seed);
+            // A22 link-training now belongs to staff-originated inbox mail, never applicant applications.
+            // Keep the optional legacy fields empty so old saved ApplicantRecord schemas remain readable.
+            a.officialDomain = string.Empty;
+            a.applicationUrl = string.Empty;
 
             ApplyArchetype(a, archetype, day, rng);
             return a;
@@ -295,14 +297,8 @@ namespace HRZeroDay.Core.Data
                 if (ApplyTell(a, contradiction.TellId, rng)) a.tellsPresent.Add(contradiction.TellId);
             }
 
-            bool linkMismatch = ApplicationLinkRules.IsDomainMismatch(a.applicationUrl, a.officialDomain);
-            if (linkMismatch)
-            {
-                // Domain evidence is guaranteed whenever a lookalike URL is printed. It consumes a slot in
-                // the archetype's existing 1..3 tell budget, rather than adding a fourth tell or changing RNG.
-                a.tellsPresent.Add(TellCatalog.ApplicationLinkMismatch);
-            }
-            int mandatory = (contradiction == null ? 0 : 1) + (linkMismatch ? 1 : 0);
+            // Link mismatch is not applicant evidence: the new A22 scenarios are staff-originated inbox mail.
+            int mandatory = contradiction == null ? 0 : 1;
             int remaining = Math.Max(0, want - mandatory);
             for (int i = 0; i < remaining && candidates.Count > 0; i++)
             {

@@ -2,14 +2,17 @@
   "id": "email_lookalike_it",
   "kind": "lookalike_domain",
   "from": "HR IT Support",
-  "fromAddress": "hr-it@company-hr-support.example",
-  "subject": "Your session credentials expire today",
-  "body": "Our records show your desk session credentials expire at 17:00 today. To avoid losing your review queue, confirm your username below and we will renew the session for you.",
+  "fromAddress": "hr-it@company-hr.example",
+  "subject": "Security desk: confirm framework access",
+  "body": "Your review queue will pause at 17:00 unless you verify desk access through the temporary reference below. No password or payment is requested.",
   "malicious": true,
   "earliestDay": 2,
   "tell": {
     "id": "domain_mismatch",
-    "textSurface": "The sender address is company-hr-support, not company-hr"
+    "textSurface": "The message claims a NIST destination, but nist-review.invalid is not www.nist.gov. HTTPS alone proves nothing."
   },
-  "twinOf": "email_legit_it"
+  "twinOf": "email_legit_it",
+  "linkUrl": "https://nist-review.invalid/v",
+  "expectedDomain": "www.nist.gov",
+  "requiresResponse": true
 }

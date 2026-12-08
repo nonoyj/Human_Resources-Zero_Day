@@ -260,39 +260,30 @@ namespace HRZeroDay.Tests
                 var m = new HudModel { InboxOpen = true, InboxAvailable = true, InboxDay = day,
                                        InboxAnswered = answered, InboxPlateLabel = "INBOX 1/3" };
                 var objs = HudRules.Objects(m);
-                var verdicts = new List<HudObject>();
-                var others = new List<HudObject>();
-                foreach (var o in objs)
-                    if (o.Id == HudId.InboxAllow || o.Id == HudId.InboxRefuse || o.Id == HudId.InboxReport)
-                        verdicts.Add(o);
-                    else others.Add(o);
-                if (verdicts.Count != 3)
-                    return $"FAIL  inbox_verdicts_missing  answered={answered}: {verdicts.Count} of 3 pads drawn";
-                if (others.Count != 3)
-                    return $"FAIL  inbox_controls_missing  answered={answered}: {others.Count} of 3 screen pads drawn";
-
-                int verdictsRight = 0;
-                foreach (var v in verdicts) if (v.X + v.W > verdictsRight) verdictsRight = v.X + v.W;
-                int othersLeft = int.MaxValue;
-                foreach (var o in others) if (o.X < othersLeft) othersLeft = o.X;
-                if (verdictsRight >= othersLeft)
-                    return $"FAIL  inbox_controls_overlap  the verdicts end at {verdictsRight}, the screen's own "
-                         + $"controls start at {othersLeft} (answered={answered})";
-
-                // and the verdicts must not overlap each other either
-                for (int i = 0; i < verdicts.Count; i++)
-                    for (int j = i + 1; j < verdicts.Count; j++)
-                    {
-                        var a = verdicts[i];
-                        var b = verdicts[j];
-                        if (a.X < b.X + b.W && b.X < a.X + a.W)
-                            return $"FAIL  inbox_verdicts_overlap  {a.Id} and {b.Id} share the row";
-                    }
+                var expectedOrder = new[] { HudId.InboxClose, HudId.InboxAllow, HudId.InboxRefuse,
+                                            HudId.InboxReport, HudId.InboxSimOpen, HudId.InboxPrev, HudId.InboxNext };
+                if (objs.Count != expectedOrder.Length)
+                    return $"FAIL  inbox_controls_missing  answered={answered}: {objs.Count} of {expectedOrder.Length} row objects drawn";
+                var ordered = new List<HudObject>(objs);
+                ordered.Sort((a, b) => a.X.CompareTo(b.X));
+                for (int i = 0; i < expectedOrder.Length; i++)
+                {
+                    if (ordered[i].Id != expectedOrder[i])
+                        return $"FAIL  inbox_control_order  expected {expectedOrder[i]} at position {i}, found {ordered[i].Id}";
+                    if (ordered[i].Y != HudRules.ControlRow.Y || ordered[i].H != HudRules.ControlRow.H)
+                        return $"FAIL  inbox_control_off_row  {ordered[i].Id} at y={ordered[i].Y}, h={ordered[i].H}";
+                    if (i > 0 && ordered[i - 1].X + ordered[i - 1].W > ordered[i].X)
+                        return $"FAIL  inbox_controls_overlap  {ordered[i - 1].Id} touches {ordered[i].Id}";
+                }
+                if (ordered[0].Id != HudId.InboxClose)
+                    return "FAIL  inbox_exit_not_leftmost  CLOSE is not the first control";
+                if (ordered[4].Clickable)
+                    return "FAIL  inbox_sim_open_enabled_without_link  a mail without a URL has a live simulation";
                 foreach (var o in objs)
                     if (o.X < 0 || o.X + o.W > HudRules.CanvasW)
                         return $"FAIL  inbox_control_off_frame  {o.Id} sits at {o.X}..{o.X + o.W}";
             }
-            return "PASS  the three verdicts and the screen's own controls never touch";
+            return "PASS  seven inbox controls share one row, CLOSE is left-most, labels are ordered and pads do not overlap";
         }
 
         // ------------------------------------------------------------------ 5. the wiring

@@ -622,14 +622,15 @@ namespace HRZeroDay.Tests
                 var items = screen == 0 ? MenuRules.Root(true, false)
                           : screen == 1 ? MenuRules.Settings(false)
                           : MenuRules.Consent(false, true);
+                int rowStep = MenuLayout.RowStep(items.Count);
                 for (int i = 0; i < items.Count; i++)
                 {
                     int cx = MenuLayout.PillX + MenuLayout.PillW / 2;
-                    int cy = MenuLayout.PillTop + i * MenuLayout.PillStep + MenuLayout.PillH / 2;
+                    int cy = MenuLayout.PillTop + i * rowStep + MenuLayout.PillH / 2;
                     True(MenuLayout.RowAt(cx, cy, items.Count) == i,
                          "the pointer does not land on row " + i + " of screen " + screen);
                     // the row's own bottom pixel must belong to it, and so must its top one
-                    True(MenuLayout.RowAt(cx, MenuLayout.PillTop + i * MenuLayout.PillStep + MenuLayout.PillH - 1,
+                    True(MenuLayout.RowAt(cx, MenuLayout.PillTop + i * rowStep + MenuLayout.PillH - 1,
                          items.Count) == i, "the last pixel of row " + i + " belongs to the row above it");
                 }
                 int mid = MenuLayout.PillX + MenuLayout.PillW / 2;
@@ -641,11 +642,12 @@ namespace HRZeroDay.Tests
                 // slop BOTH ways because RowAt used to clamp everything below the block onto the last row --
                 // that clamp is exactly BUG-086 ("clicking anywhere outside the monitor chooses whatever is
                 // highlighted"), so the assertion moves with the fix: 2 px belongs to the block, 3 px does not.
-                True(MenuLayout.RowAt(mid, MenuLayout.PillTop + items.Count * MenuLayout.PillStep + 1, items.Count)
+                int blockBottom = MenuLayout.PillTop + items.Count * rowStep;
+                True(MenuLayout.RowAt(mid, blockBottom + 1, items.Count)
                      == items.Count - 1, "a 1 px near-miss below the last row misses the block");
-                True(MenuLayout.RowAt(mid, MenuLayout.PillTop + items.Count * MenuLayout.PillStep + 3, items.Count)
+                True(MenuLayout.RowAt(mid, blockBottom + 3, items.Count)
                      == -1, "a 3 px near-miss below the last row still lands on it");
-                True(MenuLayout.RowAt(mid, MenuLayout.PillTop + items.Count * MenuLayout.PillStep + 4, items.Count) == -1,
+                True(MenuLayout.RowAt(mid, blockBottom + 4, items.Count) == -1,
                      "the tube below the last row resolves to a row");
             }
 

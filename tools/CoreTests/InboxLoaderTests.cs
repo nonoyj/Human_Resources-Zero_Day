@@ -30,6 +30,7 @@ namespace HRZeroDay.Tests
             yield return TheLoaderRefusesAHostileWithNoTell();
             yield return TheLoaderRefusesAnEmptyOrMangledFile();
             yield return TheMirrorIsInStepWithTheContent();
+            yield return TheLoaderRejectsNonHttpsAndUnauthorizedHostileDestinations();
         }
 
         private static List<InboxItem> Shipped()
@@ -85,6 +86,30 @@ namespace HRZeroDay.Tests
             // an address is not required by the schema, and a missing one is not a lie -- it prints as a blank
             // heading row. What IS refused is an email with nothing to read.
             return noAddr == null ? "FAIL  inbox_loader_accepts_null" : "PASS  an empty or half-written email is refused";
+        }
+
+        private static string TheLoaderRejectsNonHttpsAndUnauthorizedHostileDestinations()
+        {
+            var hostile = new InboxItem
+            {
+                id = "unsafe-link", kind = "lookalike_domain", from = "SECURITY", fromAddress = "security@corp.example",
+                subject = "Verify", body = "A sufficiently long training message.", malicious = true,
+                expectedDomain = "www.nist.gov", tell = new InboxTell { id = "host", textSurface = "The visible host differs." }
+            };
+            hostile.linkUrl = "http://training.invalid/verify";
+            if (InboxLoader.Reject(hostile).Length == 0) return "FAIL  inbox_loader_accepts_http_link";
+            hostile.linkUrl = "https://brand.example/verify";
+            if (InboxLoader.Reject(hostile).Length == 0) return "FAIL  inbox_loader_accepts_live_third_party_hostile_domain";
+            hostile.linkUrl = "https://user@training.invalid/verify";
+            if (InboxLoader.Reject(hostile).Length == 0) return "FAIL  inbox_loader_accepts_userinfo_in_link";
+            var unreviewedSafe = new InboxItem
+            {
+                id = "unreviewed-safe-link", kind = "legit", from = "SECURITY", fromAddress = "security@corp.example",
+                subject = "Reference", body = "A sufficiently long safe reference message.", malicious = false,
+                expectedDomain = "brand.example", linkUrl = "https://brand.example/reference"
+            };
+            if (InboxLoader.Reject(unreviewedSafe).Length == 0) return "FAIL  inbox_loader_accepts_unreviewed_safe_host";
+            return "PASS  hostile links use HTTPS and reserved .invalid hosts; safe live references are allow-listed";
         }
 
         /// <summary>

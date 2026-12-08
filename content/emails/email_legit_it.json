@@ -3,9 +3,12 @@
   "kind": "legit",
   "from": "HR IT Support",
   "fromAddress": "hr-it@company-hr.example",
-  "subject": "Planned maintenance Thursday 22:00",
-  "body": "The review console will be offline Thursday 22:00-23:00 for maintenance. You do not need to do anything; your open day is saved locally and resumes when the console returns.",
+  "subject": "Security desk reference: NIST framework",
+  "body": "For general awareness, use the public NIST Cybersecurity Framework reference. No sign-in or reply is requested. The visible official host is www.nist.gov; HTTPS alone is not a trust judgment.",
   "malicious": false,
   "earliestDay": 2,
-  "twinOf": "email_lookalike_it"
+  "twinOf": "email_lookalike_it",
+  "linkUrl": "https://www.nist.gov",
+  "expectedDomain": "www.nist.gov",
+  "requiresResponse": true
 }

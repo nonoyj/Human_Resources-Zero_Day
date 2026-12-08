@@ -1,0 +1,32 @@
+HR-ZeroDay v170 source-gate summary
+
+BuildVersion: 170
+Status: source candidate only; not applied to the user's original project; no Unity Editor/Play or device validation is claimed.
+
+Core and compilation
+- tools/CoreTests/CoreTests.csproj (Release): ALL TESTS PASSED, including TutorialRulesTests.
+- tools/UnityStubs/CompileCheck.csproj (Release): succeeded, 0 warnings, 0 errors.
+- tools/UnityStubs/CompileCheckPlayer.csproj (Release): succeeded, 0 warnings, 0 errors.
+- scripts/Test-ArtPipeline.ps1: ART PIPELINE OK.
+- scripts/Test-Scripts.ps1: All scripts healthy.
+- tools/check_apply_fresh_install.py: PASS.
+- tools/check_powershell_syntax.py: 22 PowerShell files parsed by pwsh.
+
+Source/document gates
+- BuildVersion/ledger, agent-side menu reproduction, ghosts, asks/evidence, phase board, orders: PASS.
+- asmdefs, scene bindings, project files, one-source, hash literals, C# locals, script copies, ASCII: PASS.
+- workspace budget: 18.3 MB / 1,953 files (budget 128 MB / 10,000), before final archive generation.
+- git diff --check: PASS.
+
+Offline render evidence (480x270 painter output, not Unity runtime screenshots)
+- letter.png, help.png, staff.png, inbox.png, tutorial.png.
+- Tutorial sample shows step 4/6 with REPORT selected for the reserved hostile-host mismatch.
+
+Security and validation limits
+- Link text is inert; SIM OPEN is a separate local simulation, with no navigation/network/download/execute/credential collection.
+- Hostile examples use reserved .invalid; www.nist.gov is the allow-listed safe reference.
+- User-side check_menu_copy remains UNCHECKED; the agent-side menu source reproduction passed.
+- No original-project apply, Unity runtime/device test, or first-player comprehension result is available.
+- Offline RenderDump reports ImageSharp 3.1.5 NuGet vulnerability advisories; this affects the isolated preview-tool dependency, not the clean Unity-stub compile checks.
+
+Bundle-specific archive/manifest/HANDOVER and Drive-upload verification are performed against the final committed ZIP and reported in the separate delivery receipt.

@@ -39,8 +39,11 @@ namespace HRZeroDay.Game.Interaction
         public IntroView Intro { get; private set; }
         public HRZeroDay.Game.Audio.GameAudio Sound { get; private set; }
         public MenuView Menu { get; private set; }
+        public TutorialView Tutorial { get; private set; }
         /// <summary>True while the front door is up. Input goes to it and nothing behind it moves.</summary>
         public bool ShowingMenu { get { return Menu != null && Menu.IsOpen; } }
+        /// <summary>The isolated practice modal owns all input and freezes the live shift.</summary>
+        public bool ShowingTutorial { get { return Tutorial != null && Tutorial.IsOpen; } }
 
         public bool LetterOpen { get { return Letter != null && Letter.gameObject.activeSelf; } }
         public bool StaffOpen { get { return _staffOpen; } }
@@ -60,6 +63,8 @@ namespace HRZeroDay.Game.Interaction
             if (LastDay != null) dayLine += "   " + LastDay.Approved + " IN   " + LastDay.Rejected + " OUT";
             if (LastDay != null && LastDay.EmployeesFired > 0) dayLine += "   " + LastDay.EmployeesFired + " FIRED";
             lines.Add(dayLine);
+            if (!string.IsNullOrEmpty(LastInboxLine) && LastInboxLine.StartsWith("MISSED ", System.StringComparison.Ordinal))
+                lines.Add(LastInboxLine);
             if (!string.IsNullOrEmpty(_sweepLine)) lines.Add(_sweepLine);
             var night = IncidentSummaryLine();
             if (!string.IsNullOrEmpty(night)) lines.Add(night);
@@ -289,7 +294,11 @@ namespace HRZeroDay.Game.Interaction
             // the way if there is nothing to show. It runs AFTER the desk is built and AFTER the room is
             // running, so the first thing behind the card is the room the player is about to work in --
             // not an empty screen, and not a silent one.
-            if (!atDoor) TryStartIntro();
+            if (!atDoor)
+            {
+                TryStartIntro();
+                if (!ShowingIntro) TryStartTutorial(false);
+            }
             if (ResumedFromSave)
                 watchCopy = "SHIFT RESUMED - DAY " + Session.Day + " / " + watchCopy;
             PersistSave();                  // a run that is quit on day 1 must still persist
@@ -338,7 +347,7 @@ namespace HRZeroDay.Game.Interaction
         public void ToggleClipboard()
         {
             ClipboardToggleCount++;
-            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen || ShowingSweep || ShowingMenu)
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen || ShowingSweep || ShowingMenu || ShowingTutorial)
             { DenyCue(); return; }
             if (_helpVisible || LetterOpen || _inboxOpen || _staffOpen || _alertsOpen) { DenyCue(); return; }
             if (_clipboardOpen) { CloseClipboard(); return; }
@@ -461,7 +470,36 @@ namespace HRZeroDay.Game.Interaction
 
         public bool InboxAnswered
         {
-            get { var d = InboxToday; return d != null && d.AnswerAt(d.Index) != InboxVerdict.None; }
+            get
+            {
+                var d = InboxToday;
+                return d != null && d.Current != null &&
+                       (!d.Current.requiresResponse || d.AnswerAt(d.Index) != InboxVerdict.None);
+            }
+        }
+
+        public bool InboxLinkAvailable
+        {
+            get
+            {
+                var d = InboxToday;
+                return d != null && d.Current != null && d.Current.requiresResponse &&
+                       !string.IsNullOrEmpty(d.Current.linkUrl) && d.AnswerAt(d.Index) == InboxVerdict.None &&
+                       (d.LinkOpened == null || d.Index >= d.LinkOpened.Count || !d.LinkOpened[d.Index]);
+            }
+        }
+
+        /// <summary>Charges actionable unanswered mail when the current shift closes, before its summary is recorded.</summary>
+        private void SettleInboxDeadlinesForDayClose(int nextDay)
+        {
+            var day = InboxToday;
+            if (day == null) return;
+            int delta = HRZeroDay.Core.Rules.InboxRules.ApplyMissedDeadlines(day, nextDay);
+            if (delta == 0) return;
+            int count = delta / HRZeroDay.Core.Rules.InboxRules.MissedDeadlineTrustCost;
+            Session.Shift.ApplyEmailTrust(delta, 0);
+            LastInboxLine = HRZeroDay.Core.Rules.InboxRules.DeadlineReceiptLine(count, delta);
+            PersistSave();
         }
 
         private void BuildInbox()
@@ -469,11 +507,20 @@ namespace HRZeroDay.Game.Interaction
             if (Session == null) { _inbox = null; _inboxDayOf = -1; return; }
             int day = Session.Day;
             var pool = InboxLoader.All();
-            _inbox = HRZeroDay.Core.Rules.InboxRules.Build(Session.Seed, day, pool);
+            int missedDeadlines;
+            _inbox = HRZeroDay.Core.Rules.InboxRules.BuildWithCarryover(
+                Session.Seed, day, pool, Save == null ? null : Save.inboxMessages, out missedDeadlines);
             _inboxDayOf = day;
             _inboxOpen = false;
-            // A NEW DAY IS NOT MAIL FROM YESTERDAY. The tube goes back to the applicant's card here, or a shift
-            // that began while the player was reading his mail would open on the previous day's letterhead.
+            if (missedDeadlines > 0)
+            {
+                int delta = missedDeadlines * HRZeroDay.Core.Rules.InboxRules.MissedDeadlineTrustCost;
+                Session.Shift.ApplyEmailTrust(delta, 0);
+                LastInboxLine = HRZeroDay.Core.Rules.InboxRules.DeadlineReceiptLine(missedDeadlines, delta);
+                PersistSave();
+            }
+            // A new day adds fresh mail without clearing unanswered actionable mail. The tube returns to the
+            // applicant card, and the backlog's original arrival/deadline and action state stay in the save.
             ShowMailOnGlass(null);
         }
 
@@ -492,6 +539,8 @@ namespace HRZeroDay.Game.Interaction
             var d = InboxToday;
             if (d == null || d.Count == 0) { DenyCue(); return; }
             _inboxOpen = true;
+            d.Opened = true;
+            PersistSave();
             // ---- THE TUBE SWITCHES, IT DOES NOT GET COVERED (v130.51). His words: "the monitor switch between
             // inbox and applicant details". So the mail is handed to the glass and the desk underneath is left
             // exactly as it was -- the applicant is still in the chair, the room still lit, and coming back is a
@@ -538,6 +587,21 @@ namespace HRZeroDay.Game.Interaction
             Cue(Sfx.Page);
         }
 
+        /// <summary>Runs a safe, local-only link simulation. The URL remains text; this method never opens a URI.</summary>
+        public void InboxSimulateOpen()
+        {
+            var d = InboxToday;
+            if (!_inboxOpen || d == null || !InboxLinkAvailable) { DenyCue(); return; }
+            var result = HRZeroDay.Core.Rules.InboxRules.SimulateLinkOpen(d, d.Index);
+            if (!result.Opened) { DenyCue(); return; }
+            if (result.TrustDelta != 0 || result.Breach > 0)
+                Session.Shift.ApplyEmailTrust(result.TrustDelta, result.Breach);
+            LastInboxLine = result.Receipt;
+            ShowMailOnGlass(d);
+            PersistSave();
+            Cue(result.Breach > 0 ? Sfx.Thud : Sfx.Key);
+        }
+
         /// <summary>
         /// THE PRESS THAT COUNTS. `said` is the PLAYER's verdict -- one of the three pads he chose -- and
         /// `InboxRules.Judge` prices it, names the tell if he was wrong, and decides whether it was a breach.
@@ -551,7 +615,7 @@ namespace HRZeroDay.Game.Interaction
         {
             var d = InboxToday;
             if (!_inboxOpen || d == null || d.Current == null) return;
-            if (said == InboxVerdict.None) return;
+            if (said == InboxVerdict.None || !d.Current.requiresResponse) return;
             if (d.AnswerAt(d.Index) != InboxVerdict.None) { DenyCue(); return; }
 
             int before = Session.CorruptionLevel;
@@ -564,6 +628,7 @@ namespace HRZeroDay.Game.Interaction
             // THE CUE IS THE VERDICT, NOT THE PRICE: the stamp for a commitment, the deny tone for a press the
             // page refused. A right answer clicks; a wrong one is silent, because the receipt is what tells him.
             ShowMailOnGlass(d);                  // the receipt is a new picture, not the old one with a caption
+            PersistSave();
             Cue(Sfx.Stamp);
             // the last email answered closes nothing by itself -- the page turns to a receipt, and the player
             // closes it. A page that slams shut on the last answer takes the receipt with it.
@@ -1231,6 +1296,7 @@ namespace HRZeroDay.Game.Interaction
                         Session.Shift.Today);
                     var closedDay = Session.LastClosedDay;
                     int corruptionBefore = Session.CorruptionLevel;
+                    SettleInboxDeadlinesForDayClose(Session.Day + 1);
                     LastDay = Session.CloseDay();
                     RecordDay(LastDay, closedDay);
                     if (Session.CorruptionLevel > corruptionBefore)
@@ -1275,6 +1341,8 @@ namespace HRZeroDay.Game.Interaction
             }
             if (_showingDaySummary)
             {
+                if (!string.IsNullOrEmpty(LastInboxLine) && LastInboxLine.StartsWith("MISSED ", System.StringComparison.Ordinal))
+                    LastInboxLine = string.Empty;
                 _showingDaySummary = false;
                 // the summary is done: a finished run hands over to the ending (ShowEnding is now true, so the
                 // NEXT press of this same button restarts), and a finished DAY opens the next morning.
@@ -1552,6 +1620,7 @@ namespace HRZeroDay.Game.Interaction
             for (int i = 0; i < actors.Length; i++)
                 if (actors[i] != null) actors[i].enabled = true;
             TryStartIntro();
+            if (!ShowingIntro) TryStartTutorial(false);
             if (Hud != null) Hud.RefreshNow();
             PersistSave();
         }
@@ -1676,6 +1745,9 @@ namespace HRZeroDay.Game.Interaction
                 case MenuAction.Continue:
                     // already resumed in Awake: the desk is behind the menu, so closing it IS continuing
                     AfterMenuClosed();
+                    break;
+                case MenuAction.ReplayTutorial:
+                    TryStartTutorial(true);
                     break;
             }
             return true;
@@ -1827,6 +1899,50 @@ namespace HRZeroDay.Game.Interaction
                 PersistSave();                  // a player who quits after the intro must not see it twice
             }
             if (Hud != null) Hud.RefreshNow();
+            TryStartTutorial(false);
+        }
+
+        /// <summary>Opens the separate onboarding practice, optionally bypassing the first-run profile gate.</summary>
+        private bool TryStartTutorial(bool replay)
+        {
+            if (!replay && Save != null && Save.profile != null && Save.profile.tutorialDone) return false;
+            try
+            {
+                if (Tutorial == null)
+                {
+                    Tutorial = TutorialView.Attach(this);
+                    if (!Tutorial.Build()) { Tutorial = null; return false; }
+                }
+                if (!Tutorial.Open()) return false;
+                Presenter.Hide();
+                if (Hud != null) Hud.RefreshNow();
+                var actors = GetComponentsInChildren<ApplicantView>(true);
+                for (int i = 0; i < actors.Length; i++)
+                    if (actors[i] != null) actors[i].enabled = false;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[HR//0D] tutorial unavailable: " + ex.Message + " -- starting at the desk.");
+                if (Tutorial != null) Tutorial.Close();
+                return false;
+            }
+        }
+
+        /// <summary>Called when the player completes or skips isolated practice; only profile state is changed.</summary>
+        public void OnTutorialFinished()
+        {
+            if (Save != null)
+            {
+                if (Save.profile == null) Save.profile = new PlayerProfile();
+                Save.profile.tutorialDone = true;
+                PersistSave();
+            }
+            Presenter.Hide();
+            var actors = GetComponentsInChildren<ApplicantView>(true);
+            for (int i = 0; i < actors.Length; i++)
+                if (actors[i] != null) actors[i].enabled = true;
+            if (Hud != null) Hud.RefreshNow();
         }
 
         /// <summary>SPACE/ENTER while the intro is up. Returns true when the press was consumed.</summary>
@@ -1946,7 +2062,7 @@ namespace HRZeroDay.Game.Interaction
             // menu was up, so the shift clock, the observation timer and the applicant's patience all ran
             // behind the door -- and a player who read the settings screen for a minute lost a minute of
             // their shift before they had even pressed START. A menu is a pause with furniture in it.
-            if (ShowingMenu || ShowingIntro) return;
+            if (ShowingMenu || ShowingIntro || ShowingTutorial) return;
 
             if (Session != null && !_showingDebrief && !_showingDaySummary && !ShowEnding && !IncidentOpen)
             {
@@ -1991,6 +2107,8 @@ namespace HRZeroDay.Game.Interaction
         {
             if (Session == null || Save == null) return;
             Session.WriteTo(Save);
+            if (_inbox != null)
+                Save.inboxMessages = HRZeroDay.Core.Rules.InboxRules.SaveState(_inbox);
             // The ending is stored so a resumed finished run shows the ending, not day 1.
             if (Session.Finished && Save.Outcome == RunOutcome.InProgress)
                 Save.Outcome = Session.Shift.Outcome;

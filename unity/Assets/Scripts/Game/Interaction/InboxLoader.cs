@@ -25,6 +25,13 @@ namespace HRZeroDay.Game.Interaction
         /// <summary>Resources folder, no trailing slash. Resources.LoadAll takes a folder, not a path.</summary>
         public const string ResourceFolder = "Content/emails";
 
+        // Safe live references are explicitly allow-listed. A matching but arbitrary host is not enough to
+        // present a third-party destination as official; add a host only after checking its actual ownership.
+        private static readonly HashSet<string> ApprovedSafeLinkHosts = new HashSet<string>(System.StringComparer.Ordinal)
+        {
+            "www.nist.gov"
+        };
+
         private static List<InboxItem> _cached;
         private static string _problem;
 
@@ -99,6 +106,25 @@ namespace HRZeroDay.Game.Interaction
             if (item.malicious && string.IsNullOrEmpty(item.TellText))
                 return "hostile with no tell -- it could not be caught by reading it";
             if (InboxRules.Vocabulary(item.kind) == InboxVerdict.None) return "unknown kind '" + item.kind + "'";
+            if (!string.IsNullOrEmpty(item.linkUrl))
+            {
+                System.Uri uri;
+                if (!System.Uri.TryCreate(item.linkUrl, System.UriKind.Absolute, out uri) ||
+                    !string.Equals(uri.Scheme, System.Uri.UriSchemeHttps, System.StringComparison.OrdinalIgnoreCase) ||
+                    !string.IsNullOrEmpty(uri.UserInfo) || string.IsNullOrEmpty(uri.Host))
+                    return "link must be an inert, inspectable HTTPS URL without user-info";
+                string host = uri.Host.ToLowerInvariant();
+                if (item.malicious && !host.EndsWith(".invalid", System.StringComparison.Ordinal))
+                    return "hostile simulation links must use the reserved .invalid suffix";
+                if (!item.malicious && !string.Equals(host, (item.expectedDomain ?? string.Empty).ToLowerInvariant(),
+                                                       System.StringComparison.Ordinal))
+                    return "safe link host does not equal its canonical expectedDomain";
+                if (!item.malicious && !ApprovedSafeLinkHosts.Contains(host))
+                    return "safe link host is not in the reviewed official-host allow-list";
+                if (item.malicious && (string.IsNullOrEmpty(item.expectedDomain) ||
+                    string.Equals(host, item.expectedDomain.ToLowerInvariant(), System.StringComparison.Ordinal)))
+                    return "hostile link needs a visible, different expectedDomain";
+            }
             return string.Empty;
         }
     }

@@ -244,6 +244,7 @@ namespace HRZeroDay.Game.Interaction
             m.InboxDay = _game.InboxToday;
             m.InboxPlateLabel = _game.InboxPlateLabel;
             m.InboxAnswered = _game.InboxAnswered;
+            m.InboxLinkAvailable = _game.InboxLinkAvailable;
             m.InboxSheet = _game.InboxSheet;
             // the page count comes from the copy itself, so a third help page needs no edit here (v130.30)
             m.HelpPageCount = HelpCopy.PageCount;
@@ -353,7 +354,7 @@ namespace HRZeroDay.Game.Interaction
               // answered, and what its pad is called -- and every one of them has to repaint. This is BUG-105's
               // class exactly (a state change nothing paints), so all four are in the signature.
               .Append(m.InboxOpen ? 'B' : '-').Append(m.InboxAvailable ? 'b' : '-')
-              .Append(m.InboxAnswered ? 'k' : '-').Append(m.InboxPlateLabel)
+              .Append(m.InboxAnswered ? 'k' : '-').Append(m.InboxLinkAvailable ? 'u' : '-').Append(m.InboxPlateLabel)
               .Append(HudRules.InboxIndexOf(m)).Append('/').Append(HudRules.InboxCountOf(m))
               .Append('/').Append(m.InboxSheet)
               // A24's roster changes the full-screen ledger, not just the desk plate. Include every field it
@@ -636,6 +637,7 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.InboxAllow: _game.InboxAnswer(InboxVerdict.Allow); break;
                 case HudId.InboxRefuse: _game.InboxAnswer(InboxVerdict.Refuse); break;
                 case HudId.InboxReport: _game.InboxAnswer(InboxVerdict.Report); break;
+                case HudId.InboxSimOpen: _game.InboxSimulateOpen(); break;
                 case HudId.HelpPage: _game.ToggleHelp(); break;   // v130.28: the page's own CLOSE
                 // v130.30 (BUG-116): the help page's turn pads. The page printed "A PREV  D NEXT" and a phone
                 // has neither key; these are the printed line's teeth.

@@ -85,6 +85,18 @@ public static class RenderDump
         var glyphs = HRZeroDay.Game.MonitorScreenView.Load("fonts/monitor_font_5x7", palette);
         if (palette == null || palette.Count == 0) { Console.WriteLine("no palette"); return 4; }
         if (glyphs == null) { Console.WriteLine("no glyphs"); return 5; }
+        if (mode == "hudtutorial")
+        {
+            var tutorialFrame = RoomBuffer(glyphs);
+            if (tutorialFrame == null) tutorialFrame = new Color32[480 * 270];
+            int tutorialPixels = TutorialView.DrawFrame(tutorialFrame, 480, 270, 3,
+                TutorialRules.ChoiceFirst, palette, glyphs);
+            Console.WriteLine("guided-practice sample, painted px: " + tutorialPixels +
+                              "; step 4 host mismatch with REPORT selected; no live actions routed");
+            Write(tutorialFrame, 480, 270, outPath);
+            Console.WriteLine("wrote " + outPath);
+            return 0;
+        }
 
         var m = new HudModel
         {
@@ -324,6 +336,17 @@ public static class RenderDump
             m.HelpPageIndex = 0;
             m.HelpPageCount = HelpCopy.PageCount;
         }
+        if (mode == "hudstaff")
+        {
+            m.StaffOpen = true;
+            m.StaffHasEmployees = true;
+            m.StaffCount = 2;
+            m.StaffCanFire = true;
+            m.StaffIndex = 0;
+            m.StaffName = "MIRA VOSS";
+            m.StaffRole = "DATA ENGINEER";
+            m.StaffReceipt = string.Empty;
+        }
         if (mode == "hudInbox")
         {
             m.InboxOpen = true;
@@ -332,13 +355,18 @@ public static class RenderDump
             var day = new InboxDay { Day = 3 };
             day.Items.Add(new InboxItem
             {
-                id = "regional-recruitment", kind = "real", from = "REGIONAL RECRUITMENT",
+                id = "regional-recruitment", kind = "real", from = "HR IT SUPPORT",
                 fromAddress = "recruitment-company-hr.example", subject = "QUOTA TRACKER - WEEK 47",
-                body = "PLEASE REVIEW THE UPDATED STAFFING PLAN."
+                body = "Your review queue will pause at 17:00 unless you verify desk access through the temporary reference below. No password or payment is requested.",
+                linkUrl = "https://nist-review.invalid/v",
+                expectedDomain = "www.nist.gov",
+                requiresResponse = true,
+                malicious = true
             });
             day.Answered.Add(InboxVerdict.None);
             m.InboxDay = day;
             m.InboxAnswered = false;
+            m.InboxLinkAvailable = true;
             m.InboxSheet = 0;
         }
         var objs = HudRules.Objects(m);
@@ -383,7 +411,7 @@ public static class RenderDump
             Console.WriteLine("mail glass painted px: " + mailPixels);
         }
 
-        int painted = mode == "hudletter" || mode.StartsWith("hudletterpress") || mode == "hudhelp"
+        int painted = mode == "hudletter" || mode.StartsWith("hudletterpress") || mode == "hudhelp" || mode == "hudstaff"
             ? GameHudObjects.PaintPage(buf, 480, 270, m, objs, palette, glyphs)
             : HRZeroDay.Game.Desk.ObjectPlate.DrawHud(buf, 480, 270, m, objs, palette, glyphs);
 

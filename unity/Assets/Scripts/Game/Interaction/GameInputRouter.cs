@@ -215,6 +215,27 @@ namespace HRZeroDay.Game.Interaction
             if (!game.ShowingSweep && (_walkPointerControl != WalkTouchLayout.None ||
                 _walkTouchA.Active || _walkTouchB.Active)) ResetWalkPointer();
 
+            // The separate guided-practice screen owns every tap before the door, intro, or live desk.
+            // Choices are authored tutorial-only state; the practice view never dispatches gameplay actions.
+            if (game.ShowingTutorial)
+            {
+                var tutorialMouse = Mouse.current;
+                var tutorialTouch = Touchscreen.current;
+                bool mouseTap = tutorialMouse != null && tutorialMouse.leftButton.wasPressedThisFrame;
+                bool fingerTap = tutorialTouch != null && tutorialTouch.primaryTouch.press.wasPressedThisFrame;
+                if (mouseTap)
+                {
+                    var p = ScreenToCanvasTopDown(tutorialMouse.position.ReadValue(), Screen.width, Screen.height);
+                    game.Tutorial.Pointer(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
+                }
+                else if (fingerTap)
+                {
+                    var p = ScreenToCanvasTopDown(tutorialTouch.primaryTouch.position.ReadValue(), Screen.width, Screen.height);
+                    game.Tutorial.Pointer(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
+                }
+                return;
+            }
+
             // THE FRONT DOOR OWNS EVERY KEY WHILE IT IS UP (v110). It comes before the intro and before the
             // desk: nothing behind the menu may move, and no key may stamp an applicant the player cannot see.
             if (game.ShowingMenu)

@@ -50,13 +50,17 @@ namespace HRZeroDay.Game.Desk
         // `HelpPageCount`, and the same answer -- the number the rules place things with belongs to the rules.
         // What stays here is the part that draws: the compositor and the hint row.
 
+        // One shared evidence-dock frame for Staff, Letter and Help. Its content is a nearest-neighbour
+        // reduction of each page's existing painter, not a second renderer; the room remains visible around it.
+        // The page-owned control rail stays at HudRules.ControlRow and is painted AFTER this frame.
+        public const int DockX = 40, DockY = 12, DockW = 400, DockH = 208;
+        public const int DockInset = 5;
+
         /// <summary>
-        /// COMPOSE A PAGE: its own surface first, then every control the rules answered for it.
-        ///
-        /// `content` paints the page and returns its glyph count (the letter returns -1 when it has no session,
-        /// which is a fault the caller handles by painting the desk instead -- see GameHudObjects).
-        /// This function does not care what the page is. It only guarantees the second half happens, which is
-        /// the whole point: the last three rounds each lost a page's controls to a `return` in a caller.
+        /// COMPOSE A PAGE: one compact in-world evidence dock, then every control the rules answered for it.
+        /// Staff, Letter and Help share this same frame and content transform; clipboard keeps its articulated
+        /// board painter. Existing page surfaces are reduced with nearest-neighbour sampling, so their font,
+        /// page ownership, and content logic stay single-source. The control row remains at full touch size.
         /// </summary>
         public static int Compose(Color32[] buffer, int w, int h, HudModel m, IList<HudObject> objects,
                                   IDictionary<string, Color32> palette, IGlyphSource glyphs, int contentPixels,
@@ -66,7 +70,54 @@ namespace HRZeroDay.Game.Desk
             // The clipboard controls are drawn by ObjectPlate into the paper before its pixel-accurate swing
             // transform, so its buttons remain part of the held object instead of floating over the room.
             if (controlsPaintedWithClipboard) return contentPixels;
-            return contentPixels + ObjectPlate.DrawObjects(buffer, w, h, m, objects, palette, glyphs);
+            int dockPixels = 0;
+            if (m.StaffOpen || m.LetterOpen || m.HelpVisible)
+                dockPixels = CompactPage(buffer, w, h, palette);
+            return contentPixels + dockPixels + ObjectPlate.DrawObjects(buffer, w, h, m, objects, palette, glyphs);
+        }
+
+        /// <summary>Shared compact shell + nearest-neighbour content transform. Public for the raster gate.</summary>
+        public static int CompactPage(Color32[] buffer, int w, int h, IDictionary<string, Color32> palette)
+        {
+            if (buffer == null || palette == null || w <= 0 || h <= 0 || buffer.Length < w * h) return 0;
+            var source = new Color32[w * h];
+            System.Array.Copy(buffer, source, source.Length);
+            var clear = new Color32(0, 0, 0, 0);
+            for (int i = 0; i < source.Length; i++) buffer[i] = clear;
+
+            Color32 bezel = ObjectPlate.Key(palette, "steel_0");
+            Color32 body = ObjectPlate.Key(palette, "steel_1");
+            Color32 edge = ObjectPlate.Key(palette, "teal_2");
+            Color32 warm = ObjectPlate.Key(palette, "amber_2");
+            int x0 = System.Math.Max(0, DockX), y0 = System.Math.Max(0, DockY);
+            int x1 = System.Math.Min(w, DockX + DockW), y1 = System.Math.Min(h, DockY + DockH);
+            int painted = 0;
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
+                {
+                    bool outer = x == DockX || x == DockX + DockW - 1 || y == DockY || y == DockY + DockH - 1;
+                    bool topSignal = y == DockY + 1 && x >= DockX + 12 && x < DockX + DockW - 12;
+                    bool warmIndex = x == DockX + 8 && y >= DockY + 12 && y < DockY + 30;
+                    Color32 shell = outer ? bezel : (topSignal ? edge : (warmIndex ? warm : body));
+                    buffer[y * w + x] = shell;
+                    painted++;
+                }
+
+            int ix0 = DockX + DockInset, iy0 = DockY + DockInset;
+            int iw = DockW - DockInset * 2, ih = DockH - DockInset * 2;
+            for (int dy = 0; dy < ih; dy++)
+                for (int dx = 0; dx < iw; dx++)
+                {
+                    int tx = ix0 + dx, ty = iy0 + dy;
+                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+                    int sx = System.Math.Min(w - 1, dx * w / iw);
+                    int sy = System.Math.Min(h - 1, dy * h / ih);
+                    Color32 pixel = source[sy * w + sx];
+                    if (pixel.a == 0) continue;
+                    buffer[ty * w + tx] = pixel;
+                    painted++;
+                }
+            return painted;
         }
 
         /// <summary>

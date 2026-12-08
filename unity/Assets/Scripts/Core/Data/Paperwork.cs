@@ -275,14 +275,8 @@ namespace HRZeroDay.Core.Data
             if (contradiction != null)
                 p.body += "\n\nIDENTIFICATION NOTE: " + contradiction.Claim;
             p.signature = Signature(a, fake, rng);
-            // A fair reference point is printed on every application, whether or not a link is present.
-            // The link itself is inert text; the player compares its complete host without leaving the game.
-            p.body += "\n\nOFFICIAL DOMAIN: " + ApplicationLinkRules.OfficialDomainFor(a);
-            if (!string.IsNullOrEmpty(a.applicationUrl))
-            {
-                p.body += "\nLINK HOST: " + ApplicationLinkRules.HostFor(a.applicationUrl);
-                p.body += "\nAPPLICATION LINK: " + a.applicationUrl;
-            }
+            // Link-security practice is delivered through staff mail, not an applicant's cover letter (A22).
+            // The legacy URL/domain fields remain blank on generated records for backwards-readable saves.
             // The signature is part of the letter the player reads, so it is part of the text the flags
             // are derived from. Passing the body alone made "NO SIGNATURE" true on EVERY letter --
             // caught by the 40-seed test, not by reading the code.

@@ -26,6 +26,7 @@
 //     (`every_synthetic_is_provable_on_its_day`), applied to the inbox.
 using System;
 using System.Collections.Generic;
+using HRZeroDay.Core.Data;
 
 namespace HRZeroDay.Core.Rules
 {
@@ -49,6 +50,12 @@ namespace HRZeroDay.Core.Rules
         public string attachment;
         public int earliestDay;
         public string twinOf;
+        /// <summary>Literal visible URL. It is never opened by a browser; only the local SIMULATE OPEN action reads it.</summary>
+        public string linkUrl;
+        /// <summary>The host the internal staff mail claims is expected. Safe references use their canonical host.</summary>
+        public string expectedDomain;
+        /// <summary>All current mail is triaged in-game; this field supports authored no-response notices without a penalty.</summary>
+        public bool requiresResponse = true;
 
         /// <summary>The reason this email is hostile, as a sentence a player could say out loud.</summary>
         public string TellText { get { return tell == null ? string.Empty : tell.textSurface; } }
@@ -90,6 +97,12 @@ namespace HRZeroDay.Core.Rules
         public List<InboxItem> Items = new List<InboxItem>();
         /// <summary>What the player said about each item, by index. Set once; a verdict is a commitment.</summary>
         public List<InboxVerdict> Answered = new List<InboxVerdict>();
+        /// <summary>Per-message arrival/due dates and one-shot outcomes; kept parallel to Items/Answered for JsonUtility-free core rules.</summary>
+        public List<int> ArrivalDays = new List<int>();
+        public List<int> DeadlineDays = new List<int>();
+        public List<bool> LinkOpened = new List<bool>();
+        public List<string> LinkReceipts = new List<string>();
+        public List<bool> DeadlinePenaltyApplied = new List<bool>();
         /// <summary>Which item is on the page. The page shows one email at a time, because it is a page.</summary>
         public int Index;
         /// <summary>
@@ -106,12 +119,27 @@ namespace HRZeroDay.Core.Rules
 
         public InboxItem Current { get { return Index >= 0 && Index < Items.Count ? Items[Index] : null; } }
         public int Count { get { return Items.Count; } }
-        public bool AllAnswered { get { return Answered.Count > 0 && Answered.TrueForAll(v => v != InboxVerdict.None); } }
+        public bool AllAnswered
+        {
+            get
+            {
+                if (Items == null || Items.Count == 0) return false;
+                for (int i = 0; i < Items.Count; i++)
+                    if (Items[i] != null && Items[i].requiresResponse && AnswerAt(i) == InboxVerdict.None) return false;
+                return true;
+            }
+        }
 
         public InboxVerdict AnswerAt(int i)
         {
             if (Answered == null || i < 0 || i >= Answered.Count) return InboxVerdict.None;
             return Answered[i];
+        }
+
+        public string LinkReceiptAt(int i)
+        {
+            return LinkReceipts != null && i >= 0 && i < LinkReceipts.Count
+                ? (LinkReceipts[i] ?? string.Empty) : string.Empty;
         }
 
         /// <summary>How many items the player has still to answer, in the day's own order.</summary>
@@ -120,7 +148,8 @@ namespace HRZeroDay.Core.Rules
             get
             {
                 int n = 0;
-                for (int i = 0; i < Items.Count; i++) if (AnswerAt(i) == InboxVerdict.None) n++;
+                for (int i = 0; i < Items.Count; i++)
+                    if (Items[i] != null && Items[i].requiresResponse && AnswerAt(i) == InboxVerdict.None) n++;
                 return n;
             }
         }
@@ -139,6 +168,16 @@ namespace HRZeroDay.Core.Rules
         public string DebriefLine = "";
     }
 
+    /// <summary>Outcome of an explicitly selected, local-only link simulation.</summary>
+    public sealed class InboxLinkResult
+    {
+        public bool Opened;
+        public bool WasBlocked;
+        public int TrustDelta;
+        public int Breach;
+        public string Receipt = string.Empty;
+    }
+
     public static class InboxRules
     {
         // ---- THE PRICES. Tuned against the letter's economy so the two habits teach the same lesson:
@@ -152,6 +191,8 @@ namespace HRZeroDay.Core.Rules
 
         /// <summary>How many emails one day carries. Three is the page's own budget: two reads and a decision.</summary>
         public const int PerDay = 3;
+        /// <summary>One modest trust cost on the first day after an actionable message's displayed deadline.</summary>
+        public const int MissedDeadlineTrustCost = -2;
 
         /// <summary>How many days can hold a hostile email. It never starts on day one, the same rule the
         /// night shift's incidents obey (`nothing before night 3`) -- the player is taught first.</summary>
@@ -303,8 +344,175 @@ namespace HRZeroDay.Core.Rules
             while (result.Items.Count > PerDay) result.Items.RemoveAt(result.Items.Count - 1);
             while (result.Items.Count < 1 && firstSafe != null) result.Items.Add(firstSafe);
 
-            foreach (var _ in result.Items) result.Answered.Add(InboxVerdict.None);
+            foreach (var item in result.Items)
+            {
+                result.Answered.Add(InboxVerdict.None);
+                result.ArrivalDays.Add(day);
+                result.DeadlineDays.Add(day);
+                result.LinkOpened.Add(false);
+                result.DeadlinePenaltyApplied.Add(false);
+            }
             return result;
+        }
+
+        /// <summary>
+        /// Rebuilds today's queue from deterministic content plus a saved prior queue. Existing unresolved mail is
+        /// carried first (oldest deadline first); new mail joins behind it. Answered mail is retained only when
+        /// restoring the same day. No identity or score is inferred from the template's host string.
+        /// </summary>
+        public static InboxDay BuildWithCarryover(int seed, int day, IList<InboxItem> pool,
+                                                   IList<InboxMessageSave> saved, out int missedDeadlineCount)
+        {
+            missedDeadlineCount = 0;
+            var result = new InboxDay { Day = day };
+            var lookup = new Dictionary<string, InboxItem>(StringComparer.Ordinal);
+            if (pool != null)
+                foreach (var item in pool)
+                    if (item != null && !string.IsNullOrEmpty(item.id) && !lookup.ContainsKey(item.id))
+                        lookup.Add(item.id, item);
+
+            bool restoringSameDay = false;
+            if (saved != null)
+                foreach (var state in saved)
+                    if (state != null && state.snapshotDay == day) { restoringSameDay = true; break; }
+
+            if (saved != null)
+            {
+                foreach (var state in saved)
+                {
+                    if (state == null || string.IsNullOrEmpty(state.templateId)) continue;
+                    if (restoringSameDay ? state.snapshotDay != day : state.answered != (int)InboxVerdict.None) continue;
+                    InboxItem item;
+                    if (!lookup.TryGetValue(state.templateId, out item)) continue;
+                    if (!restoringSameDay && !item.requiresResponse) continue;
+                    Append(result, item, state.arrivalDay, state.deadlineDay,
+                           (InboxVerdict)state.answered, state.linkOpened, state.deadlinePenaltyApplied);
+                    if (state.linkOpened && result.LinkReceipts.Count > 0)
+                        result.LinkReceipts[result.LinkReceipts.Count - 1] = state.linkReceipt ?? string.Empty;
+                }
+            }
+
+            if (!restoringSameDay)
+            {
+                var fresh = Build(seed, day, pool);
+                foreach (var item in fresh.Items)
+                {
+                    bool alreadyQueued = false;
+                    foreach (var existing in result.Items)
+                        if (existing != null && existing.id == item.id) { alreadyQueued = true; break; }
+                    if (!alreadyQueued) Append(result, item, day, day, InboxVerdict.None, false, false);
+                }
+                // Both values are negative trust deltas: dividing the applied delta by the per-message cost
+                // yields a positive count for the bootstrap's summary receipt.
+                missedDeadlineCount = ApplyMissedDeadlines(result, day) / MissedDeadlineTrustCost;
+            }
+            return result;
+        }
+
+        private static void Append(InboxDay day, InboxItem item, int arrivalDay, int deadlineDay,
+                                  InboxVerdict answered, bool linkOpened, bool deadlinePenaltyApplied)
+        {
+            day.Items.Add(item);
+            day.Answered.Add(answered);
+            day.ArrivalDays.Add(arrivalDay);
+            day.DeadlineDays.Add(deadlineDay);
+            day.LinkOpened.Add(linkOpened);
+            day.LinkReceipts.Add(string.Empty);
+            day.DeadlinePenaltyApplied.Add(deadlinePenaltyApplied);
+        }
+
+        /// <summary>Apply the bounded missed-deadline consequence once per actionable unanswered message.</summary>
+        public static int ApplyMissedDeadlines(InboxDay day, int currentDay)
+        {
+            if (day == null) return 0;
+            int delta = 0;
+            int count = Math.Min(day.Items == null ? 0 : day.Items.Count,
+                                 Math.Min(day.DeadlineDays == null ? 0 : day.DeadlineDays.Count,
+                                          day.DeadlinePenaltyApplied == null ? 0 : day.DeadlinePenaltyApplied.Count));
+            for (int i = 0; i < count; i++)
+            {
+                var item = day.Items[i];
+                if (item == null || !item.requiresResponse || day.AnswerAt(i) != InboxVerdict.None ||
+                    day.DeadlinePenaltyApplied[i] || currentDay <= day.DeadlineDays[i]) continue;
+                day.DeadlinePenaltyApplied[i] = true;
+                delta += MissedDeadlineTrustCost;
+            }
+            return delta;
+        }
+
+        public static string DeadlineReceiptLine(int missedCount, int trustDelta)
+        {
+            if (missedCount <= 0) return string.Empty;
+            return "MISSED " + missedCount + " DEADLINES. TRUST " + trustDelta + " (ONCE).";
+        }
+
+        public static string DeadlineLine(InboxDay day, int index, int currentDay)
+        {
+            if (day == null || index < 0 || index >= day.Count) return string.Empty;
+            if (!day.Items[index].requiresResponse) return "FYI - NO REPLY REQUIRED";
+            if (day.AnswerAt(index) != InboxVerdict.None) return "CLOSED - " + VerdictWord(day.AnswerAt(index));
+            if (index < day.DeadlineDays.Count && currentDay > day.DeadlineDays[index])
+                return index < day.DeadlinePenaltyApplied.Count && day.DeadlinePenaltyApplied[index]
+                    ? "OVERDUE -2 TRUST (ONCE)"
+                    : "OVERDUE - RESOLVE NOW";
+            int due = index < day.DeadlineDays.Count ? day.DeadlineDays[index] : currentDay;
+            return "DUE D" + due;
+        }
+
+        /// <summary>Runs an explicitly requested local simulation. No URL is ever resolved or launched.</summary>
+        public static InboxLinkResult SimulateLinkOpen(InboxDay day, int index)
+        {
+            var result = new InboxLinkResult();
+            if (day == null || index < 0 || index >= day.Count || day.Items[index] == null ||
+                !day.Items[index].requiresResponse || string.IsNullOrEmpty(day.Items[index].linkUrl) ||
+                day.AnswerAt(index) != InboxVerdict.None)
+            {
+                result.WasBlocked = true;
+                result.Receipt = "NO LIVE LINK ACTION. REPORT OR REFUSE FIRST TO BLOCK IT.";
+                return result;
+            }
+            while (day.LinkOpened.Count <= index) day.LinkOpened.Add(false);
+            if (day.LinkOpened[index])
+            {
+                result.WasBlocked = true;
+                result.Receipt = "SIMULATION ALREADY RUN. NO SECOND EFFECT.";
+                return result;
+            }
+            day.LinkOpened[index] = true;
+            result.Opened = true;
+            if (day.Items[index].malicious)
+            {
+                result.TrustDelta = -10;
+                result.Breach = 1;
+                result.Receipt = "SIMULATED INCIDENT: HOST MISMATCH. NO SITE WAS OPENED.";
+            }
+            else result.Receipt = "SAFE REFERENCE. EXTERNAL NAVIGATION SUPPRESSED.";
+            while (day.LinkReceipts.Count <= index) day.LinkReceipts.Add(string.Empty);
+            day.LinkReceipts[index] = result.Receipt;
+            return result;
+        }
+
+        public static List<InboxMessageSave> SaveState(InboxDay day)
+        {
+            var saved = new List<InboxMessageSave>();
+            if (day == null) return saved;
+            for (int i = 0; i < day.Count; i++)
+            {
+                var item = day.Items[i];
+                if (item == null) continue;
+                saved.Add(new InboxMessageSave
+                {
+                    templateId = item.id,
+                    snapshotDay = day.Day,
+                    arrivalDay = i < day.ArrivalDays.Count ? day.ArrivalDays[i] : day.Day,
+                    deadlineDay = i < day.DeadlineDays.Count ? day.DeadlineDays[i] : day.Day,
+                    answered = (int)day.AnswerAt(i),
+                    linkOpened = i < day.LinkOpened.Count && day.LinkOpened[i],
+                    linkReceipt = i < day.LinkOpened.Count && day.LinkOpened[i] ? day.LinkReceiptAt(i) : string.Empty,
+                    deadlinePenaltyApplied = i < day.DeadlinePenaltyApplied.Count && day.DeadlinePenaltyApplied[i]
+                });
+            }
+            return saved;
         }
 
         private static bool Contains(List<InboxItem> list, string id)
@@ -390,18 +598,33 @@ namespace HRZeroDay.Core.Rules
             var lines = new List<string>();
             if (item == null) return lines;
             AddHeader(lines, "FROM  ", item.from, 2, GlassCols);
+            if (!string.IsNullOrEmpty(item.linkUrl))
+            {
+                // A player must see the comparison before deciding, not turn past sender boilerplate to find it.
+                // Put the expected host and full literal URL immediately after the sender; ADDR/SUBJ follow.
+                if (!string.IsNullOrEmpty(item.expectedDomain))
+                    AddHeader(lines, "EXPECT ", item.expectedDomain, 2, GlassCols);
+                AddHeader(lines, "HOST  ", LinkHost(item.linkUrl), 3, GlassCols);
+                AddHeader(lines, "LINK  ", item.linkUrl, 4, GlassCols);
+            }
             AddHeader(lines, "ADDR  ", item.fromAddress, 2, GlassCols);
             AddHeader(lines, "SUBJ  ", item.subject, 2, GlassCols);
             return lines;
         }
 
+        public static string LinkHost(string linkUrl)
+        {
+            Uri uri;
+            return Uri.TryCreate(linkUrl, UriKind.Absolute, out uri) ? uri.Host.ToLowerInvariant() : string.Empty;
+        }
+
         private static void AddHeader(List<string> lines, string label, string value, int maxRows, int cols)
         {
-            var wrapped = label.TrimEnd() == "ADDR"
-                // AN ADDRESS IS NOT PROSE (v130.56, BUG-204). `TextWrap.Wrap` breaks on spaces, and an address has
-                // none: the whole thing was one unbreakable word, so `recruitment@company-hr.example` hit case 3
-                // and was chopped to `recruitment@company-hr.examp~`. On a lookalike mail the domain tail IS the
-                // tell -- his screenshot shows this exact cut. Break at `@ . - _` instead; see TextWrap.WrapAddress.
+            string key = (label ?? string.Empty).Trim();
+            bool addressLike = key == "ADDR" || key == "HOST" || key == "EXPECT" || key == "LINK";
+            var wrapped = addressLike
+                // A host/URL is not prose. Break only at URL delimiters and retain every character, because the
+                // last host label is the tell. The address-aware wrapper is shared with the letter and tests.
                 ? TextWrap.WrapAddress((value ?? string.Empty).Trim(), cols - label.Length)
                 : TextWrap.Wrap((value ?? string.Empty).Trim(), cols - label.Length);
             if (wrapped.Count == 0) { lines.Add(label.TrimEnd()); return; }
@@ -431,8 +654,10 @@ namespace HRZeroDay.Core.Rules
             var said = day.AnswerAt(day.Index);
             if (said == InboxVerdict.None)
             {
-                lines.Add("PRESS " + VerdictLabel(day.Current.kind));
-                lines.Add(string.Empty);
+                bool opened = day.LinkOpened != null && day.Index < day.LinkOpened.Count && day.LinkOpened[day.Index];
+                lines.Add(opened ? "SIMULATION RAN" : "PRESS " + VerdictLabel(day.Current.kind));
+                var linkReceipt = opened ? TextWrap.Wrap(day.LinkReceiptAt(day.Index), GlassCols) : new List<string>();
+                lines.Add(linkReceipt.Count > 0 ? linkReceipt[0] : string.Empty);
                 return lines;
             }
             lines.Add("ANSWER  " + VerdictWord(said));
@@ -539,7 +764,7 @@ namespace HRZeroDay.Core.Rules
         {
             if (day == null || day.Current == null) return 1;
             int cols = GlassCols, firstRow = GlassFirstRow, rows = GlassRows;
-            int content = GlassContent(day.Current, cols).Count;
+            int content = GlassContent(day.Current, cols).Count + 1; // one explicit DUE/OVERDUE/FYI row
             int room = GlassContentRows(firstRow, rows);
             int sheets = (content + room - 1) / room;
             if (sheets < 1) sheets = 1;
@@ -702,7 +927,7 @@ namespace HRZeroDay.Core.Rules
             int sheets = SheetCount(day);
             int sheet = day.Sheet < 0 ? 0 : (day.Sheet >= sheets ? sheets - 1 : day.Sheet);
 
-            string heading = PageTitle + " " + (day.Index + 1).ToString() + "/" + day.Count.ToString();
+            string heading = PageTitle + " D" + day.Day.ToString() + " " + (day.Index + 1).ToString() + "/" + day.Count.ToString();
             if (sheets > 1) heading += " " + (sheet + 1).ToString() + "/" + sheets.ToString();
             lines.Add(new MailRow(Fit(heading, cols), RankHeading));
             lines.Add(new MailRow(Fit(new string(RuleChar, cols), cols), RankRule));
@@ -713,6 +938,7 @@ namespace HRZeroDay.Core.Rules
             int start = 0;
             for (int i = 0; i < sheet; i++) start += room;
             var content = RankedContent(item, cols);
+            content.Insert(0, new MailRow(Fit(DeadlineLine(day, day.Index, day.Day), cols), RankAnswer));
             int printed = 0;
             for (int i = start; i < content.Count && printed < room; i++, printed++)
                 lines.Add(content[i]);
@@ -777,10 +1003,12 @@ namespace HRZeroDay.Core.Rules
             var rows = new List<MailRow>();
             if (item == null) return rows;
             var heads = HeaderLines(item);
-            var ranks = new[] { RankName, RankAddress, RankSubject };
             for (int i = 0; i < heads.Count; i++)
+            {
+                int rank = i == 0 ? RankName : (i == 2 ? RankSubject : (i >= 1 ? RankAddress : RankBody));
                 foreach (var w in TextWrap.Wrap(heads[i], cols))
-                    rows.Add(new MailRow(Fit(w, cols), i < ranks.Length ? ranks[i] : RankBody));
+                    rows.Add(new MailRow(Fit(w, cols), rank));
+            }
             rows.Add(new MailRow(string.Empty, RankBody));
             foreach (var b in BodyLines(item))
                 rows.Add(new MailRow(Fit(b, cols), RankBody));
@@ -852,6 +1080,18 @@ namespace HRZeroDay.Core.Rules
             if (string.IsNullOrEmpty(hostile.TellText))
                 return hostile.id + " is hostile and carries no tell, so it cannot be caught by reading it";
             if (twin == null) return string.Empty;             // nothing to confuse it with
+
+            if (!string.IsNullOrEmpty(hostile.linkUrl))
+            {
+                if (string.IsNullOrEmpty(twin.linkUrl))
+                    return hostile.id + " has a link but its safe twin has no comparable link";
+                if (!string.Equals(hostile.expectedDomain, twin.expectedDomain, StringComparison.OrdinalIgnoreCase))
+                    return hostile.id + " and its twin disagree about the expected official host";
+                if (string.Equals(LinkHost(hostile.linkUrl), LinkHost(twin.linkUrl), StringComparison.OrdinalIgnoreCase))
+                    return hostile.id + " and its twin have the same visible link host";
+                if (!string.Equals(LinkHost(twin.linkUrl), twin.expectedDomain, StringComparison.OrdinalIgnoreCase))
+                    return twin.id + " does not use its stated canonical host";
+            }
 
             if (!string.IsNullOrEmpty(twin.tell == null ? null : twin.tell.id) &&
                 twin.tell.id == hostile.tell.id)

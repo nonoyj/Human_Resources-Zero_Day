@@ -180,8 +180,11 @@ namespace HRZeroDay.Core.Rules
         public const int PillX = GlassX + 40;
         public const int PillW = 148;
         public const int PillH = 13;
-        public const int PillStep = 14;            // v119.4: 14, not 13 -- one pixel of air between rows
+        public const int PillStep = 14;            // root rows keep one pixel of air between targets
+        public const int SettingsPillStep = 13;    // six settings targets tile at full 13 px touch height
         public const int PillTop = GlassY + 70;    // v119.4: 70, not 72 -- the block sits a row higher so
+        public static int RowStep(int count) { return count == 6 ? SettingsPillStep : PillStep; }
+        public static int SettingsFooterTop { get { return RuleTop - 7; } }
                                                    // the footer has room below it instead of sitting on the
                                                    // tube's bottom lip (BUG-085)
         // Explicit end zones on the two settings volume rows. Their painted -/+ marks are also the touch routes;
@@ -599,7 +602,8 @@ namespace HRZeroDay.Core.Rules
             // the room does nothing (see DeskBootstrap.MenuClick -- it no longer falls back to Choose).
             if (!InGlass(x, y)) return -1;
             if (x < PillX - 2 || x >= PillX + PillW + 2) return -1;
-            int top = PillTop, bottom = PillTop + count * PillStep;
+            int step = RowStep(count);
+            int top = PillTop, bottom = PillTop + count * step;
             // The 2 px slop is OUTSIDE the block only, and it is TWO pixels -- not the whole tube. Inside
             // the block the bands tile exactly, so borders belong to a row; below the block the last row
             // owns exactly its 2 px of slop and nothing further. The old code clamped EVERY y below the block
@@ -607,7 +611,7 @@ namespace HRZeroDay.Core.Rules
             // CREDITS (BUG-086).
             if (y < top - 2 || y >= bottom + 2) return -1;
             if (y >= bottom) return count - 1;            // the 2 px slop under the block belongs to the last row
-            int i = (y - top) / PillStep;                 // exact band, no rounding, no overlap
+            int i = (y - top) / step;                    // exact band, no rounding, no overlap
             if (i < 0) i = 0;
             if (i >= count) return -1;                    // unreachable by construction; kept as a guard
             return i;
@@ -628,7 +632,7 @@ namespace HRZeroDay.Core.Rules
             if (count <= 0) return false;
             if (!InGlass(x, y)) return false;
             return x >= PillX - 2 && x < PillX + PillW + 2 &&
-                   y >= PillTop - 2 && y < PillTop + count * PillStep + 2;
+                   y >= PillTop - 2 && y < PillTop + count * RowStep(count) + 2;
         }
 
         /// <summary>Which tube of the monitor cluster the pointer is over, or -1. Uses StackCells.</summary>
@@ -678,11 +682,14 @@ namespace HRZeroDay.Core.Rules
         }
 
         public static Pill Row(int index, string fill, string ink)
+        { return Row(index, fill, ink, 0); }
+
+        public static Pill Row(int index, string fill, string ink, int count)
         {
             return new Pill
             {
                 X = PillX,
-                Y = PillTop + index * PillStep,
+                Y = PillTop + index * RowStep(count),
                 W = PillW,
                 H = PillH,
                 Fill = fill,
@@ -743,7 +750,8 @@ namespace HRZeroDay.Core.Rules
             rows.Add(Row(MenuAction.None, Volume("SOUND", sfx), index == 1));
             rows.Add(Row(MenuAction.None, muted ? "SOUND: OFF" : "SOUND: ON", index == 2));
             rows.Add(Row(MenuAction.OpenConsent, "DATA & CONSENT", index == 3));
-            rows.Add(Row(MenuAction.Back, "BACK", index == 4));
+            rows.Add(Row(MenuAction.ReplayTutorial, "PRACTICE AGAIN", index == 4));
+            rows.Add(Row(MenuAction.Back, "BACK", index == 5));
             return rows;
         }
 

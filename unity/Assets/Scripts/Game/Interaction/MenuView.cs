@@ -1246,6 +1246,9 @@ namespace HRZeroDay.Game.Interaction
                     if (_screen == MenuScreen.Manual) SetManualPage(_manualPage + 1);
                     return false;
 
+                case MenuAction.ReplayTutorial:
+                    return true;         // bootstrap closes the door and opens isolated guided practice
+
                 case MenuAction.Back:
                     _screen = MenuScreen.Root;
                     _items = MenuRules.Root(_hasSave, _runInProgress);
@@ -1528,7 +1531,7 @@ namespace HRZeroDay.Game.Interaction
                 if (armed) { fill = "cyan_2"; ink = "void"; }
                 else if (rows[i].Selected) { fill = "void"; ink = "white"; }
                 else { fill = "void"; ink = hovered ? "white" : "paper_2"; }
-                var pill = MenuLayout.Row(i, fill, ink);
+                var pill = MenuLayout.Row(i, fill, ink, rows.Count);
                 DrawPill(buf, pill, rows[i].Selected || armed);
                 // the hover case: draw the row's edge in the tube's cyan, one pixel, no fill. A hovered row
                 // is a PREVIEW of the selection, so it gets the selection's colour and none of its weight.
@@ -1547,7 +1550,10 @@ namespace HRZeroDay.Game.Interaction
             // the keyboard's text window, over the tube, above the footer
             if (TypeWindowOpen) TextWindow(buf);
 
-            Centre(buf, Footer_(), MenuLayout.FooterTop, "paper_2", 1);
+            if (Screen == MenuScreen.Settings)
+                Centre(buf, Footer_(), MenuLayout.SettingsFooterTop, "paper_2", 1);
+            else
+                Centre(buf, Footer_(), MenuLayout.FooterTop, "paper_2", 1);
         }
 
         /// <summary>

@@ -1,9 +1,10 @@
 # Drive round index
 
-Authorized parent: `v130.203-original-project-review` (`1fny-poVYyAEJV-DL7Yzn8pRJB5ozjfsZ`), within Drive `HR-ZeroDay` (`1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`). The v134 folder remains the last release delivery. v138 is a separate, explicitly authorized **TEST ONLY / NOT RELEASE** validation candidate; it is not production approval. Use only the ZIP in `v138-test-only`; entries in the superseded folder are audit-only and must not be applied. The current reply/ledger carries the final bundle ID, SHA-256, MD5 and byte size. Drive MD5/size is not by itself a Drive-side SHA-256 calculation. Workspace size is round-specific; do not reuse measurements from older entries.
+Authorized parent: `v130.203-original-project-review` (`1fny-poVYyAEJV-DL7Yzn8pRJB5ozjfsZ`), within Drive `HR-ZeroDay` (`1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`). The v134 folder remains the last approved release delivery. v138 and v170 are separate test-only/source candidates, not production approval. The v170 archive folder is `v170-test-only` (`1u73MWllI1ixlV-vOg9Dy-kAvKPN91yXT`); the associated handover records the exact bundle/evidence IDs, hashes and sizes. Do not infer Unity runtime verification or apply authorization from Drive archival. Drive MD5/size is not by itself a Drive-side SHA-256 calculation. Workspace size is round-specific; do not reuse measurements from older entries.
 
 | Round folder | Drive ID | Contents/status |
 |---|---|---|
+| `v170-test-only` | `1u73MWllI1ixlV-vOg9Dy-kAvKPN91yXT` | v170 source candidate and supporting research/offline practice renders; use for read-only inspection only. Handover contains exact file identities and verification. Original-project apply and Unity runtime/device validation remain pending. |
 | `v138-test-only` | `1ojoFKiZej20o19JnTTNZQytaxMkQQBQp` | One final corrected v138 TEST-ONLY bundle, current A16 research note, and offline preview. Use only for original-project Unity/Android/player validation; not a release. |
 | `superseded-builds-and-notes` | `1F4JoC3koCPAqiDYc5TWRywz2rdb1h14-` | Earlier v138 uploads retained for audit; explicitly named superseded; never apply. |
 | `v134-current-delivery` | `17O4kzGmVIxEKK5voWPS_1TisPRCmLhc8` | Exactly one official v134 bundle; Field Manual research and page previews; archive policy and this index. |

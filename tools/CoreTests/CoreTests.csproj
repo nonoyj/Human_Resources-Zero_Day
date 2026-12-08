@@ -48,6 +48,7 @@
     <Compile Include="NightCardTests.cs" />
     <Compile Include="AudioTests.cs" />
     <Compile Include="MenuTests.cs" />
+    <Compile Include="TutorialRulesTests.cs" />
     <Compile Include="LightingTests.cs" />
     <Compile Include="LightRigTests.cs" />
     <Compile Include="HudTests.cs" />

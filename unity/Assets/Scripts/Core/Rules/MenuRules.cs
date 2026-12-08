@@ -29,6 +29,7 @@ namespace HRZeroDay.Core.Rules
         OpenManual,      // FIELD MANUAL: the nine inspection observations
         ManualPrev,
         ManualNext,
+        ReplayTutorial,
         Back,
         QuitApp
     }
@@ -98,6 +99,7 @@ namespace HRZeroDay.Core.Rules
                 new MenuItem(MenuAction.None, "SOUND VOLUME", true),
                 new MenuItem(MenuAction.None, muted ? "SOUND: OFF" : "SOUND: ON", true),
                 new MenuItem(MenuAction.OpenConsent, "DATA & CONSENT", true),
+                new MenuItem(MenuAction.ReplayTutorial, "PRACTICE AGAIN", true),
                 new MenuItem(MenuAction.Back, "BACK", true)
             };
         }

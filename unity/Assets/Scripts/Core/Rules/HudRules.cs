@@ -92,7 +92,9 @@ namespace HRZeroDay.Core.Rules
         // v161: page tab on the physical clipboard, appended to preserve serialized HudId values.
         ClipboardFlip,
         // v168 staff roster controls. Appended to preserve serialized HudId values.
-        Staff, StaffClose, StaffPrev, StaffNext, StaffFire
+        Staff, StaffClose, StaffPrev, StaffNext, StaffFire,
+        // v170: explicit local-only in-game link simulation; appended to preserve serialized HudId values.
+        InboxSimOpen
     }
 
     public enum MonitorTapAction { None, TogglePower, ReturnToApplicant, Swallow }
@@ -226,6 +228,7 @@ namespace HRZeroDay.Core.Rules
         public string InboxPlateLabel = "INBOX";
         /// <summary>Has the open email been answered? Then the page is a receipt and the pad is gone.</summary>
         public bool InboxAnswered;
+        public bool InboxLinkAvailable;
         /// <summary>Which sheet of the open email (v130.50). In the signature below, or the page does not repaint
         /// when the player turns it -- BUG-105's class, which is the one this project keeps re-learning.</summary>
         public int InboxSheet;
@@ -423,7 +426,9 @@ namespace HRZeroDay.Core.Rules
         // So: 24 px wide (a TAP_MIN-sized target), one per flag, in a gutter of their own at x 14..38, starting
         // at the first prose row (y 46) so a tab lines up with the line it flags. The prose starts at canvas
         // x 55 (LetterLayout.PROSE_LEFT), so there are 17 px of clear paper between the widest tab and the pen.
-        public const int FlagX = 14, FlagY0 = 46, FlagW = 24, FlagH = 20, FlagGap = 4;
+        // Compact letter folio maps its content into PageSurface's dock. Keep these 24x20 targets in the
+        // transformed left gutter, four pixels clear of the first scaled prose column.
+        public const int FlagX = 48, FlagY0 = 51, FlagW = 24, FlagH = 20, FlagGap = 4;
         /// <summary>The spine's own bottom (5 tabs): 46 + 5*20 + 4*4 = 162, well clear of the prompt row.</summary>
         public const int FlagBottom = FlagY0 + 5 * FlagH + 4 * FlagGap;
         /// <summary>Every target in this game is at least this big on both axes -- a thumb, not a cursor.</summary>
@@ -924,16 +929,24 @@ namespace HRZeroDay.Core.Rules
             if (m.InboxOpen && !m.HelpVisible)
             {
                 bool answered = m.InboxAnswered;
-                int padX = InboxPageX + InboxPagePad;
+                // One shared row, ordered by job: leave first, then judge, optional safe simulation, then turn.
+                // Every plate is independently sized from its label and separated by the standard 4 px gap.
+                int x = 60;
+                list.Add(Make(HudId.InboxClose, x, ControlRow.Y, 40, ControlRow.H, "CLOSE", m));
+                x += 40 + ControlRow.Gap;
                 string[] verdicts = { "ALLOW", "REFUSE", "REPORT" };
                 HudId[] ids = { HudId.InboxAllow, HudId.InboxRefuse, HudId.InboxReport };
                 for (int i = 0; i < verdicts.Length; i++)
                 {
                     int w = ControlRow.BandFor(verdicts[i]);
-                    list.Add(VerdictPad(ids[i], padX, verdicts[i], answered, m));
-                    padX += w + ControlRow.Gap;
+                    list.Add(VerdictPad(ids[i], x, verdicts[i], answered, m));
+                    x += w + ControlRow.Gap;
                 }
-                AddPageNavigation(list, m, HudId.InboxClose, HudId.InboxPrev, HudId.InboxNext, "CLOSE");
+                list.Add(Make(HudId.InboxSimOpen, x, ControlRow.Y, 60, ControlRow.H, "SIM OPEN", m));
+                x += 60 + ControlRow.Gap;
+                list.Add(Make(HudId.InboxPrev, x, ControlRow.Y, 74, ControlRow.H, "PREV", m));
+                x += 74 + ControlRow.Gap;
+                list.Add(Make(HudId.InboxNext, x, ControlRow.Y, 74, ControlRow.H, "NEXT", m));
                 return list;
             }
 
@@ -1195,6 +1208,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Inbox: case HudId.InboxClose:    // v130.50: the day's mail
                 case HudId.InboxPrev: case HudId.InboxNext:
                 case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
+                case HudId.InboxSimOpen:
                 case HudId.Clipboard: case HudId.ClipboardClose: case HudId.ClipboardFace:
                 case HudId.ClipboardLower: case HudId.ClipboardFlip:
                 case HudId.Staff: case HudId.StaffClose: case HudId.StaffPrev: case HudId.StaffNext: case HudId.StaffFire:
@@ -1303,6 +1317,8 @@ namespace HRZeroDay.Core.Rules
                     // one verdict, once. After the press the page is a receipt and all three pads are grey --
                     // "grey means dead" is the standing rule, and pressing again cannot re-price a decision.
                     return m.InboxOpen && !m.InboxAnswered && InboxCountOf(m) > 0;
+                case HudId.InboxSimOpen:
+                    return m.InboxOpen && m.InboxLinkAvailable && !m.InboxAnswered;
                 default:
                     return false;
             }
@@ -1420,7 +1436,7 @@ namespace HRZeroDay.Core.Rules
                 o.Id == HudId.Hint || o.Id == HudId.Incident || o.Id == HudId.Continue ||
                 o.Id == HudId.InboxAllow || o.Id == HudId.InboxRefuse || o.Id == HudId.InboxReport ||
                 o.Id == HudId.InboxPrev || o.Id == HudId.InboxNext || o.Id == HudId.InboxClose ||
-                o.Id == HudId.Clipboard || o.Id == HudId.ClipboardFace ||
+                o.Id == HudId.InboxSimOpen || o.Id == HudId.Clipboard || o.Id == HudId.ClipboardFace ||
                 o.Id == HudId.ClipboardLower || o.Id == HudId.ClipboardClose)
                 return true;
             bool inBand = o.X < MiddleX1 && o.X + o.W > MiddleX0 && o.Y < MiddleY1 && o.Y + o.H > MiddleY0;

@@ -195,19 +195,34 @@ namespace HRZeroDay.Tests
                 True(close.Clickable, c.Close + ": Close must remain the active exit for its owning page");
                 True(close.Label == c.CloseLabel && prev.Label == "PREV" && next.Label == "NEXT",
                      c.Close + ": established control labels changed");
-                True(close.X == expectedPrevX - HudRules.ControlRow.Gap - HudRules.ControlRow.BandFor(c.CloseLabel) &&
-                     close.Y == HudRules.ControlRow.Y && close.W == HudRules.ControlRow.BandFor(c.CloseLabel) &&
-                     close.H == HudRules.ControlRow.H,
-                     c.Close + ": Close bounds changed from its existing label-fit band");
+                if (c.Close == HudId.InboxClose)
+                {
+                    var sim = Find(objects, HudId.InboxSimOpen);
+                    var allow = Find(objects, HudId.InboxAllow);
+                    var refuse = Find(objects, HudId.InboxRefuse);
+                    var report = Find(objects, HudId.InboxReport);
+                    True(close.X == 60 && close.Y == HudRules.ControlRow.Y && close.W == 40 && close.H == HudRules.ControlRow.H,
+                         "InboxClose must be the left-most object on its standardized row");
+                    True(allow != null && refuse != null && report != null && sim != null && sim.X == 248 && sim.W == 60,
+                         "Inbox row's verdict/simulation controls changed their measured positions");
+                }
+                else
+                {
+                    True(close.X == expectedPrevX - HudRules.ControlRow.Gap - HudRules.ControlRow.BandFor(c.CloseLabel) &&
+                         close.Y == HudRules.ControlRow.Y && close.W == HudRules.ControlRow.BandFor(c.CloseLabel) &&
+                         close.H == HudRules.ControlRow.H,
+                         c.Close + ": Close bounds changed from its existing label-fit band");
+                    True(close.X + close.W + HudRules.ControlRow.Gap == prev.X,
+                         c.Close + ": page exit is not left-most in its control group");
+                }
                 True(prev.X == expectedPrevX && prev.Y == HudRules.ControlRow.Y &&
                      prev.W == HudRules.TurnW && prev.H == HudRules.TurnH,
                      c.Prev + ": Prev target bounds changed");
                 True(next.X == expectedNextX && next.Y == HudRules.ControlRow.Y &&
                      next.W == HudRules.TurnW && next.H == HudRules.TurnH,
                      c.Next + ": Next target bounds changed");
-                True(close.X + close.W + HudRules.ControlRow.Gap == prev.X &&
-                     prev.X + prev.W + HudRules.ControlRow.Gap == next.X,
-                     c.Close + ": page controls overlap or lose their established 4 px spacing");
+                True(prev.X + prev.W + HudRules.ControlRow.Gap == next.X,
+                     c.Close + ": page turn controls overlap or lose their established 4 px spacing");
                 checkedControls += 3;
             }
             return "PASS  " + checkedControls + " Close/Prev/Next controls across Letter, Inbox and Field Manual " +

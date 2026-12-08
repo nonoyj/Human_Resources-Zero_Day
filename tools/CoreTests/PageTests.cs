@@ -455,7 +455,7 @@ namespace HRZeroDay.Tests
                     m = new HudModel { HelpVisible = true, HelpPageCount = HelpCopy.PageCount, HelpPageIndex = 0 };
                 else m = LetterModel(Letter());
                 var objects = HudRules.Objects(m);
-                var buf = new Color32[W * H];                       // cleared: nothing behind the page
+                var buf = new Color32[W * H];
                 int painted = GameHudObjects.PaintPage(buf, W, H, m, objects,
                                                        HelpPageTests.RealPalette(), HelpPageTests.RealAtlas());
                 if (painted <= 0) return $"FAIL  {page}_page_painted_nothing  {painted}";
@@ -471,14 +471,21 @@ namespace HRZeroDay.Tests
                         if (x > maxX) maxX = x;
                         if (y > maxY) maxY = y;
                     }
-                var sheet = LetterLayout.PaperRect();
-                if (minX != sheet.x || minY != sheet.y || maxX != sheet.x + sheet.w - 1 ||
-                    maxY != sheet.y + sheet.h - 1)
-                    return $"FAIL  page_covers_the_whole_screen  {page} page paints {minX}..{maxX} x {minY}..{maxY}; " +
-                           $"its sheet is {sheet.x}..{sheet.x + sheet.w - 1} x {sheet.y}..{sheet.y + sheet.h - 1} " +
-                           "(the desk around a page must still be the desk)";
+                int expectedRight = PageSurface.DockX + PageSurface.DockW - 1;
+                foreach (var o in objects)
+                    if (o != null && o.X + o.W - 1 > expectedRight) expectedRight = o.X + o.W - 1;
+                int expectedBottom = HudRules.ControlRow.Y + HudRules.ControlRow.H - 1;
+                if (minX != PageSurface.DockX || minY != PageSurface.DockY ||
+                    maxX >= expectedRight || maxY >= expectedBottom || maxX < PageSurface.DockX + PageSurface.DockW - 8 ||
+                    maxY < HudRules.ControlRow.Y + HudRules.ControlRow.H - 8)
+                    return $"FAIL  compact_page_bounds  {page} paints {minX}..{maxX} x {minY}..{maxY}; " +
+                           $"expected a dock plus visible controls within {PageSurface.DockX}..{expectedRight} x " +
+                           $"{PageSurface.DockY}..{expectedBottom}";
+                if (buf[0].a != 0 || buf[W - 1].a != 0 || buf[(H - 1) * W].a != 0 || buf[H * W - 1].a != 0)
+                    return $"FAIL  {page}_covers_room_margin  corner pixel is not clear around the compact dock";
             }
-            return "PASS  both pages paint exactly their own 456x246 sheet at 12,12 and leave the desk around it";
+            return $"PASS  Staff/Letter/Help dock is {PageSurface.DockW}x{PageSurface.DockH} at " +
+                   $"{PageSurface.DockX},{PageSurface.DockY}; control rail follows and room remains visible";
         }
 
         // ------------------------------------------------------------------ 7. the page number
