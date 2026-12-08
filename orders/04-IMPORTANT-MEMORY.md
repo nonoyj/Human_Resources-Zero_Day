@@ -1,3 +1,24 @@
+# ACTIVE MOBILE-POLISH RESEARCH MAP -- CONTINUE, DO NOT RESTART
+
+The bounded issue map and evidence-backed research for the requested Human Resources: Zero Day mobile-polish batch live at `docs/mobile-polish-batch-map-research.md`; the subordinate MP-01..MP-09 worklist is linked from A16 in `docs/95-THE-ASKED-FOR-LIST.md`. Read and extend those records before creating a second backlog or making implementation claims.
+
+# NEWEST USER INSTRUCTION -- ACCURACY, TO-DO HYGIENE, AND GIT IDENTITY
+
+The user said: **"We'll be quick and increase accuracy this time and always update and read to do list to finish them quickly"** and supplied the Git author identity: **name `June0904`; email `ilczar9@gmail.com`**. Read `docs/95-THE-ASKED-FOR-LIST.md` and the current to-do/phase trackers before each work batch; update touched states and the next action as evidence changes. Work efficiently by batching compatible tasks, but never skip a gate or claim an unverified result for speed. Configure this identity repo-locally only (`git config --local`), never globally, and do not treat it as an app account, sharing identity, or game-visible name.
+
+# CURRENT USER SELECTION -- MP-08 SECURITY PARITY (v171 SOURCE CANDIDATE)
+
+- User selected **"Security-rating parity (recommended)"**. Scope: one narrow BUG-283 correction; keep inbox/credits, joystick-device measurement, and intro/outro work separate.
+- v171 source now routes HUD and Alerts through shared `SecurityRules.AfterHumanRuin`; Alerts prints a signed `HUMAN RUIN` row. Existing penalty amount, zero floor, bands and scoring remain unchanged. Regression source covers 880 combinations.
+- **Source gates now pass; delivery/runtime remain pending:** .NET 8.0.428 and PowerShell 7.4.6 were installed outside the repo at `/home/user/.cache/hr0d-tools`; CoreTests (including 880-state accounting and save/resume), Editor/Player stub compiles, Test-ArtPipeline, publish/twin, document/source gates, fresh-install simulation, and PowerShell parser have passed. No official ZIP has been built, no original-project apply or Unity Play review occurred. Do not call it fixed in the game or advise manual source copying. Repo-local Git author is configured as `June0904 <ilczar9@gmail.com>`.
+- The local report has been updated after the original Drive upload, so the earlier Drive copy ID `1Fs7EEsgOv8AZ1drTvbd_EiUfNJjre6gq` is now a stale content revision until the updated report is uploaded and verified. Preserve the local tracked report and all source/proof; no ZIP exists yet. Keep check_menu_copy UNCHECKED unless the user's own HANDOVER reports otherwise.
+
+- This pass reviewed 27 rotated samples of the supplied 60,434,888-byte MP4; it was not continuous/audio review or latency testing. The exact-matching local MP4 duplicate was removed after verifying name, size and MD5 against untrashed Drive file [Record_2026-12-08-17-38-04.mp4](https://drive.google.com/file/d/1M5rA0H-Okqp5ThVleOuhxaBwjw2OgIRc/view?usp=drivesdk), ID `1M5rA0H-Okqp5ThVleOuhxaBwjw2OgIRc`, 60,434,888 bytes, MD5 `3567e29553de85306632e6350d411559`. Android launch is user-reported; landscape orientation remains unverified.
+- Source inspection confirmed the touch-axis route and a conditional security-rating inconsistency, recorded as **BUG-283**. The user subsequently selected the parity batch; see the v171 status above. The touch route is source evidence only, not device latency measurement.
+- Exact credits copy must remain **"Assisted by Arena AI Agent"**; preserve names exactly: **Madredano, Ilczar June; Amarante, John Kyle; Arabaca, Monica Sophia; Dela Cruz, Jrome.** Current code tagline differs. Do not normalize spellings/punctuation.
+- Preserve the six existing reason categories; `MON / PRE / TEM / REF / SIG` are letter-flag tab labels, not extra categories. A23 Help/mismatch work remains deferred. Keep `check_menu_copy` **UNCHECKED** unless the user's full check passes.
+- No source implementation, safe cleanup, versioned bundle, or Drive upload was completed in this planning continuation. Do not promise all polish and physical-device validation tonight. Use the original Unity project only; no separate test project/copy.
+
 # NEWEST USER HANDOVER (2026-12-08): v165 PASS / EDITOR DUMP / v166 DIAGNOSTIC FOLLOW-UP
 
 - User applied v165 to the original `C:\Users\User\HR-ZeroDay`: 1,930 manifest-exact files, clean HEAD `d555b15`, 676 commits, BuildVersion 165. The .NET build and full CoreTests passed. All listed document gates passed except `check_menu_copy`, which explicitly remains **UNCHECKED**.

@@ -687,15 +687,11 @@ namespace HRZeroDay.Game.Interaction
             get
             {
                 if (Session == null) return SecurityRules.Start;
-                // v130.17 (the player: "I want to put consequences that will affect the game if the player
-                // compromised a real human"). The RUN's human cost lands on the number the HUD shows, as a
-                // floor penalty: one contained person is -3 on the rating, and it is on top of the -10 charged
-                // at the stamp and the -6 charged at the day summary. Three effects, one mistake, and the pip
-                // bar moves -- which is the only reason a punishment is not decoration.
-                int rating = SecurityRules.Compute(Session.Trust, Session.CorruptionLevel,
-                                                   Session.Shift.SyntheticsHired);
-                int ruin = Session.HumanRuin;
-                return ruin <= 0 ? rating : SecurityRules.Clamp(rating - ruin);
+                // v130.17: retain the existing persistent human-cost rule. The HUD and Alerts panel share the
+                // same finalization helper so the loss cannot appear on one surface but not the other.
+                int baseRating = SecurityRules.Compute(Session.Trust, Session.CorruptionLevel,
+                                                       Session.Shift.SyntheticsHired);
+                return SecurityRules.AfterHumanRuin(baseRating, Session.HumanRuin);
             }
         }
 
@@ -704,7 +700,7 @@ namespace HRZeroDay.Game.Interaction
         {
             if (Session == null) return SecurityPanel.Build(SecurityRules.Start, 0, 0, _alerts);
             return SecurityPanel.Build(Session.Trust, Session.CorruptionLevel,
-                                       Session.Shift.SyntheticsHired, _alerts);
+                                       Session.Shift.SyntheticsHired, _alerts, Session.HumanRuin);
         }
 
         /// <summary>The hires count for the HUD's live line, and the day's own quota progress.</summary>

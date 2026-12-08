@@ -1,4 +1,4 @@
-# v170 test-only source archive — verification record
+# v170 test-only source archive -- verification record
 
 **Classification:** source-validation candidate, not production approval, an applied build, or Unity runtime evidence.
 

@@ -25,6 +25,7 @@ namespace HRZeroDay.Tests
             yield return CheckAlertsAreTheDecidedKinds();
             yield return CheckCorrectCallsGiveSomethingBack();
             yield return CheckThePanelAlwaysAddsUp();
+            yield return CheckHumanRuinIsSharedAndExplained();
             yield return CheckThePanelNeverInventsAPart();
             yield return CheckThePanelPrintsItsAlertsLoudestFirst();
         }
@@ -60,6 +61,49 @@ namespace HRZeroDay.Tests
                 }
             }
             return "PASS  the panel's three parts add up to its headline in all " + checkedStates + " reachable states";
+        }
+
+        /// <summary>
+        /// The live HUD and Alerts panel must share the same finalization rule. The panel's base components
+        /// plus its explicit HumanRuin row must reconcile to the displayed number, including the zero-floor.
+        /// </summary>
+        private static string CheckHumanRuinIsSharedAndExplained()
+        {
+            True(SecurityRules.AfterHumanRuin(70, 0) == 70, "zero HumanRuin changed the base rating");
+            True(SecurityRules.AfterHumanRuin(70, 3) == 67, "one existing 3-point HumanRuin loss was not applied");
+            True(SecurityRules.AfterHumanRuin(70, -3) == 70, "a negative HumanRuin input increased the rating");
+            True(SecurityRules.AfterHumanRuin(2, 10) == 0, "HumanRuin did not preserve the zero floor");
+
+            string bootstrap = System.IO.File.ReadAllText("unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs");
+            True(bootstrap.Contains("return SecurityRules.AfterHumanRuin(baseRating, Session.HumanRuin);"),
+                 "DeskBootstrap.SecurityNow no longer uses the shared HumanRuin finalizer");
+            True(bootstrap.Contains("Session.Shift.SyntheticsHired, _alerts, Session.HumanRuin);"),
+                 "the Alerts model no longer receives the same session HumanRuin value");
+
+            int checkedStates = 0;
+            int[] losses = { 0, 3, 12, 100 };
+            for (int trust = 0; trust <= 100; trust += 10)
+                for (int corruption = 0; corruption <= 3; corruption++)
+                    for (int hires = 0; hires <= 4; hires++)
+                        for (int l = 0; l < losses.Length; l++)
+                        {
+                            int baseRating = SecurityRules.Compute(trust, corruption, hires);
+                            var m = SecurityPanel.Build(trust, corruption, hires, null, losses[l]);
+                            int total = m.TrustPoints + m.CorruptionPoints + m.HiresPoints + m.HumanRuinPoints;
+                            True(m.Rating == SecurityRules.AfterHumanRuin(baseRating, losses[l]),
+                                 "panel does not use the shared HumanRuin finalizer");
+                            True(total == m.Rating, "base parts plus HumanRuin " + m.HumanRuinPoints +
+                                 " sum to " + total + ", not displayed rating " + m.Rating);
+                            True(m.Headline == SecurityRules.HudLine(m.Rating), "headline differs from final rating");
+                            True(m.BarFilled == (int)Math.Round(m.Rating / 100.0 * SecurityPanelModel.BarCells),
+                                 "bar differs from final rating");
+                            True(m.Lines()[5] == "HUMAN RUIN " + (m.HumanRuinPoints < 0 ? m.HumanRuinPoints.ToString() : "  " + m.HumanRuinPoints),
+                                 "panel does not print the applied loss as an explicit row: " + m.Lines()[5]);
+                            True(m.Lines()[5].Length <= AlertsPanel.Cells, "HumanRuin row would be cut in the panel");
+                            checkedStates++;
+                        }
+            return "PASS  shared HUD/panel HumanRuin arithmetic, visible additive row and clamped bar/headline across " +
+                   checkedStates + " states";
         }
 
         /// <summary>

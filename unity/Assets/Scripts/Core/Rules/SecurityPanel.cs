@@ -7,17 +7,18 @@
 //   owns EVERY cell the panel prints -- the headline, the three weighted parts, the meeting point where they
 //   add up, and the alert rows -- and the HUD only draws what it is handed. Two consequences that matter:
 //
-//     * the three parts can never fail to add up, because EnsureAddsUp() repairs the rounding BEFORE anyone
-//       sees the panel, and a unit test asserts the sum for every reachable state;
+//     * the three base parts plus the separately shown HumanRuin loss equal the final rating; rounding repair
+//       happens before the shared loss rule, and a unit test asserts the complete sum across reachable states;
 //     * the panel is testable headlessly, in a project that has no Unity in it.
 //
 // WHAT IT SHOWS, from top to bottom:
 //
 //     SECURITY 62 SHAKY
 //     [###############.......]         a bar, filled to the rating
-//     TRUST        44   (44)           the parts, in points, anchored the same way the headline is
+//     TRUST        44   (44)           the base parts, anchored the same way the headline is
 //     CORRUPT      12   (12)
 //     HIRES         6    (6)
+//     HUMAN RUIN   -3                 the explicit run-loss contribution
 //     --------------------------------
 //     A SYNTHETIC WAS HIRED.            one row per alert, loudest first, with its own delta
 //     TWO MISMATCHES ON ONE FILE.
@@ -47,11 +48,14 @@ namespace HRZeroDay.Core.Rules
         public string Band = "STABLE";
         public string Headline = "SECURITY 70 STABLE";
 
-        /// <summary>The three parts, in POINTS of the final rating. They sum to Rating (see EnsureAddsUp).</summary>
+        /// <summary>The base rating's three weighted parts, before the separately shown HumanRuin loss.</summary>
         public int TrustPoints, CorruptionPoints, HiresPoints;
 
+        /// <summary>The applied HumanRuin contribution; zero or negative, so all visible parts sum to Rating.</summary>
+        public int HumanRuinPoints;
+
         /// <summary>The raw inputs, so the panel can say WHERE a part came from without recomputing anything.</summary>
-        public int Trust, CorruptionLevel, SyntheticsHired;
+        public int Trust, CorruptionLevel, SyntheticsHired, HumanRuin;
 
         /// <summary>The bar, 0..BarCells. Filled cells are printed as a solid block, the rest as dots.</summary>
         public const int BarCells = 24;
@@ -73,6 +77,7 @@ namespace HRZeroDay.Core.Rules
             lines.Add("TRUST      " + Pad(TrustPoints) + "  (" + Trust + ")");
             lines.Add("CORRUPT    " + Pad(CorruptionPoints) + "  (" + CorruptionLevel + "/3)");
             lines.Add("HIRES      " + Pad(HiresPoints) + "  (" + SyntheticsHired + ")");
+            lines.Add("HUMAN RUIN " + Pad(HumanRuinPoints));
             lines.Add("------------------------------");
             if (Alerts.Count == 0)
             {
@@ -100,26 +105,31 @@ namespace HRZeroDay.Core.Rules
     {
         /// <summary>
         /// Builds the panel. `alerts` is the day's alert list, newest last, as the game recorded them; they are
-        /// printed loudest first (severity, then recency, then the bigger hit) and cut to MaxAlerts.
+        /// printed loudest first (severity, then recency, then the bigger hit) and cut to MaxAlerts. HumanRuin is
+        /// the additional, already-derived run loss applied after the three base inputs.
         /// </summary>
         public static SecurityPanelModel Build(int trust, int corruptionLevel, int syntheticsHired,
-                                               IList<SecurityAlert> alerts)
+                                               IList<SecurityAlert> alerts, int humanRuin = 0)
         {
             var model = new SecurityPanelModel();
             model.Trust = trust;
             model.CorruptionLevel = corruptionLevel < 0 ? 0 : (corruptionLevel > 3 ? 3 : corruptionLevel);
             model.SyntheticsHired = syntheticsHired < 0 ? 0 : syntheticsHired;
+            model.HumanRuin = humanRuin < 0 ? 0 : humanRuin;
 
-            model.Rating = SecurityRules.Compute(model.Trust, model.CorruptionLevel, model.SyntheticsHired);
-            model.Band = SecurityRules.BandWord(model.Rating);
-            model.Headline = SecurityRules.HudLine(model.Rating);
-
+            int baseRating = SecurityRules.Compute(model.Trust, model.CorruptionLevel, model.SyntheticsHired);
+            model.Rating = baseRating;
             int t, c, h;
             SecurityRules.Breakdown(model.Trust, model.CorruptionLevel, model.SyntheticsHired, out t, out c, out h);
             model.TrustPoints = t;
             model.CorruptionPoints = c;
             model.HiresPoints = h;
-            EnsureAddsUp(model);
+            EnsureBaseAddsUp(model, baseRating);
+
+            model.Rating = SecurityRules.AfterHumanRuin(baseRating, model.HumanRuin);
+            model.HumanRuinPoints = model.Rating - baseRating;
+            model.Band = SecurityRules.BandWord(model.Rating);
+            model.Headline = SecurityRules.HudLine(model.Rating);
 
             model.BarFilled = (int)Math.Round(model.Rating / 100.0 * SecurityPanelModel.BarCells);
             if (model.BarFilled < 0) model.BarFilled = 0;
@@ -156,15 +166,14 @@ namespace HRZeroDay.Core.Rules
         }
 
         /// <summary>
-        /// THE MEETING POINT. The three rounded parts must equal the headline, because the panel prints all
-        /// four numbers on one screen and a breakdown that does not add up is worse than no breakdown
-        /// (SecurityRating's own words). Rounding is repaired by giving the remainder to the biggest part, which
-        /// is trust by construction -- so the repair is invisible and always lands where the eye expects it.
+        /// THE MEETING POINT. Repair rounding in the three base parts so they equal the base rating. The
+        /// separately printed HumanRuinPoints is then added to those parts to equal the final displayed rating.
+        /// Rounding is repaired by giving the remainder to the largest part, as before.
         /// </summary>
-        private static void EnsureAddsUp(SecurityPanelModel m)
+        private static void EnsureBaseAddsUp(SecurityPanelModel m, int baseRating)
         {
             int sum = m.TrustPoints + m.CorruptionPoints + m.HiresPoints;
-            int diff = m.Rating - sum;
+            int diff = baseRating - sum;
             if (diff == 0) return;
             // give it to whichever part is largest, so the visible error looks like the shape of the sum
             int biggest = 0;

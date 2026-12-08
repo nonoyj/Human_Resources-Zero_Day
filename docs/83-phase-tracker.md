@@ -1,5 +1,7 @@
 # 83 -- PHASE TRACKER
 
+> **Current-state warning (mobile-polish continuation):** this page is a historical six-phase snapshot and conflicts with the standing eight-phase board in `orders/05-phases.md`. For current phase status use `orders/05-phases.md`; for active request state use `docs/95-THE-ASKED-FOR-LIST.md` and the user's latest HANDOVER. Current source/work evidence and open MP-01..MP-09 items are in `docs/mobile-polish-batch-map-research.md`. The user selected MP-08; v171 BUG-283 code is an uncompiled source candidate documented in `docs/v171-security-rating-parity.md`. Do not copy this page's v166/v167 state forward as current.
+
 **One page that answers "where are we, what is left, how close is the end".** Updated 2026-12-08.
 `.\scripts\Where-Am-I.ps1` prints the live state; this page is the plan that state sits in.
 

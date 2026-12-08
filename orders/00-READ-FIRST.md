@@ -2,6 +2,8 @@
 
 **Latest standing user correction -- every response:** upload the official ZIP and round report/research notes to the approved Google Drive delivery folder, verify them, then remove only local duplicate delivery artifacts. Preserve the active source project, `.git`, actual edits, uploads and unrelated proof. The visible response must provide the Drive link/identity/hash and explicitly distinguish a real ZIP + exact PowerShell command from direction-only. Do not claim upload or delete the only copy if a gate or verification is blocked. The exact user request and enforcement steps are on the first page of `04-IMPORTANT-MEMORY.md`, `CHECKLIST.md`, and `02-report-format.md`.
 
+**Newest user correction:** "We'll be quick and increase accuracy this time and always update and read to do list to finish them quickly". Read and update `docs/95-THE-ASKED-FOR-LIST.md` and `TO-DO-BOARD.md` each round; batch compatible work efficiently without skipping gates. Authorized repo-local Git author: `June0904 <ilczar9@gmail.com>`; do not set global config.
+
 **The user's latest direction supersedes the older one-time TEST-ONLY wording:** deliver A16 into the original Unity repository, `C:\Users\User\HR-ZeroDay` (project `unity\`); do not create/use a separate test project and do not call the integration a one-time test candidate. This does not itself mean release approval. Keep the apply preflight read-only first, then apply only after the player reviews it.
 
 **Drive-first hygiene:** once a round artifact/report is complete, upload it to the HR-ZeroDay Drive `bundles/` or `living-docs/` folder, verify the upload (name, size, and SHA-256 where available), then remove the finished duplicate from the workspace. Do not delete the source repo, `.git`, user uploads, or unrelated proof.
@@ -34,6 +36,7 @@ The other files in this folder are one subject each, and `CHECKLIST.md` indexes 
 | `10-interface-standard.md` | **the interface standard** (v130.31): one control row, one exit, labels that fit, the contrast floor |
 | `09-what-we-learned.md` | **the ledger of every bug, as a rule, sorted by the symptom you would see.** Read this first when something breaks |
 | `../docs/21-agent-handover.md` | **the handover for a NEW agent or a new backend model**: what the game is, the ten rules, what is built, what is not, what to do next |
+| `../docs/mobile-polish-batch-map-research.md` | Current bounded mobile-polish issue map, research, evidence limits, acceptance criteria, and open tests; extend it rather than creating a parallel backlog |
 | `RUN-v130.51.ps1` | the one-paste handover for this round (verifies the bundle, applies it, runs every gate into `gate-v130.51.log`, merges to main) |
 | `PASTE-v130.51.ps1` | the short paste: extract, delete the retired sheet by hand, commit, push, merge |
 

@@ -990,6 +990,13 @@ namespace HRZeroDay.Tests
             True(shift.PeopleContainedPenalty == 6, "the rebuilt shift's floor penalty is " + shift.PeopleContainedPenalty + ", not 6");
             True(shift.IncidentCorruption == 1, "the rebuilt shift forgot the night's corruption");
             True(shift.CorruptionLevel >= 1, "a saved corruption of 1 rebuilt as level " + shift.CorruptionLevel);
+            var panel = SecurityPanel.Build(shift.Trust, shift.CorruptionLevel, shift.SyntheticsHired,
+                                            null, shift.PeopleContainedPenalty);
+            True(panel.Rating == SecurityRules.AfterHumanRuin(
+                     SecurityRules.Compute(shift.Trust, shift.CorruptionLevel, shift.SyntheticsHired), 6),
+                 "the resumed Alerts model does not preserve and apply the saved HumanRuin loss");
+            True(panel.TrustPoints + panel.CorruptionPoints + panel.HiresPoints + panel.HumanRuinPoints == panel.Rating,
+                 "the resumed security breakdown does not reconcile to its final rating");
 
             // a save with nothing in it must not invent a cost
             var clean = ShiftController.FromSave(new SaveData());

@@ -96,6 +96,18 @@ namespace HRZeroDay.Core.Rules
             return value < Min ? Min : (value > Max ? Max : value);
         }
 
+        /// <summary>
+        /// Applies the run's already-derived HumanRuin loss to the base security rating. HUD and explanatory
+        /// panels must use this same finalization rule so the displayed number cannot diverge by surface.
+        /// Negative loss inputs are ignored; the final rating remains on the established 0..100 scale.
+        /// </summary>
+        public static int AfterHumanRuin(int baseRating, int humanRuin)
+        {
+            int rating = Clamp(baseRating);
+            int loss = humanRuin < 0 ? 0 : humanRuin;
+            return Clamp(rating - loss);
+        }
+
         public static SecurityBand BandOf(int rating)
         {
             if (rating >= StableAt) return SecurityBand.Stable;

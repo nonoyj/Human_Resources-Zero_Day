@@ -42,9 +42,13 @@ The user explicitly corrected the missed delivery: *"you did not send the worksp
 
 Before every deliverable response, upload the official versioned project ZIP plus the round's report/research notes to the approved Drive folder, verify parent/name/size and hashes/bytes where available, and only then delete local duplicate delivery artifacts. Keep the active source repo, `.git`, actual source edits, user uploads and unrelated proof. The visible report must give the Drive link, exact name, size, SHA-256 and deleted duplicate paths. It must explicitly say whether a ZIP and exact PowerShell command are included, or this is direction-only. If bundling/upload/verification is blocked, be direct and preserve the only copy; do not pretend delivery happened.
 
-## Batch execution (newest user correction)
+## Batch execution, speed and accuracy (newest user correction)
 
-Complete compatible, sufficiently specified work and its checks before replying. Do not pause after each tool call or intermediate checkpoint to ask whether to continue. Pause only for a genuine ambiguity, safety boundary, or missing authorization; report the batch boundary and any unresolved item in the final response.
+The user said: **"We'll be quick and increase accuracy this time and always update and read to do list to finish them quickly"**. Read `docs/95-THE-ASKED-FOR-LIST.md`, `TO-DO-BOARD.md`, and `orders/05-phases.md` at the start of each batch; update affected states/evidence/next actions before replying. Complete compatible, sufficiently specified work and its checks in one pass; stay concise and efficient without skipping gates or accuracy checks. Do not pause after intermediate tool calls. Pause only for genuine ambiguity, safety boundary, or missing authorization.
+
+## Git author identity supplied by user
+
+For commits in this repository, the user explicitly supplied `June0904 <ilczar9@gmail.com>`. Set with `git config --local user.name 'June0904'` and `git config --local user.email 'ilczar9@gmail.com'` only when needed; never configure globally or use it for unrelated accounts.
 
 ## Required content in every response (user instruction, 2026-11-25)
 

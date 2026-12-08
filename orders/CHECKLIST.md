@@ -8,12 +8,13 @@ Tick each line. If one cannot be ticked, the reply is not ready.
 - [ ] `orders/02-report-format.md` open while writing the reply.
 - [ ] `orders/03-unity-and-bundle.md` open if a bundle is being handed over.
 - [ ] `orders/04-IMPORTANT-MEMORY.md` -- the player's own words, verbatim, this turn's instructions included.
+- [ ] `docs/mobile-polish-batch-map-research.md` whenever the A16/mobile-polish batch is active; update its existing MP rows and evidence instead of restarting or duplicating the research.
 - [ ] `orders/10-interface-standard.md` re-read before touching ANY screen: one control row, the exit left-most on it,
       labels that fit their plates, every printed pair above the 3.0 contrast floor.
 - [ ] `orders/05-phases.md` -- know the phase, the phases left, and this phase's remaining steps.
-- [ ] **`docs/95-THE-ASKED-FOR-LIST.md` re-read, and every row touched this round has its state moved.**
-      It is the player's own list of what he asked for; four of its rows went missing from a handover once.
-      `python tools/check_asks.py` must print PASS before the reply.
+- [ ] **Read `docs/95-THE-ASKED-FOR-LIST.md` AND `TO-DO-BOARD.md` before work; update every touched item, current state, evidence path, and next action as work progresses.** The A-list is authoritative; the old board is historical/secondary and must link back to `docs/95` and `orders/05` rather than override them. `python tools/check_asks.py` must print PASS before the reply.
+- [ ] **Efficiency + accuracy (user direction):** batch compatible work and finish promptly, while preserving all verification gates; speed is never a reason to skip evidence or overstate completion.
+- [ ] Git author identity supplied by the user is `June0904 <ilczar9@gmail.com>`; if needed, set it repo-locally only. Never silently choose or configure a global identity.
 - [ ] The workspace is clean: no stale bundles, no scratch PNGs, no tool caches.
 - [ ] **DRIVE-FIRST DELIVERY, EVERY RESPONSE (user's latest correction):** upload the official versioned ZIP and
       round report/research notes to Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw`; verify the exact parent,

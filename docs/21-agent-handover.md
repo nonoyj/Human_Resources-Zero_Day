@@ -1,9 +1,10 @@
-# 21 -- AGENT HANDOVER: HR//0D, state at v130.51
+# 21 -- AGENT HANDOVER: HR//0D (historical baseline; current continuation linked below)
 
-**Read this file first, then `docs/95-THE-ASKED-FOR-LIST.md`.** This file says what the CODE is; that file says
-what the PLAYER ASKED FOR, one row per request, with a state and an evidence path. On 2026-11-30 he read this
-file and found four of his own requests missing from it (BUG-177), because a handover written from the code
-cannot contain a feature the code does not have. **If the two files disagree, the list wins.**
+**Read this file, then `docs/95-THE-ASKED-FOR-LIST.md`.** This document contains substantial historical handover
+material and must not be treated as a live build/install report merely because an old section says "current".
+The A-list is the authoritative user-request ledger; the latest user HANDOVER is the authority for what is on the
+player's machine. On 2026-11-30 he found four requests missing from a handover (BUG-177); preserve each request
+and evidence path rather than summarizing it away.
 
 **It is written so a new agent, or a new model on the same repo, can pick the work up without repeating six
 rounds of mistakes.** It is deliberately blunt about what is broken, because the failures
@@ -16,7 +17,13 @@ in this project have all been *confident wrong answers*, never silence.
 
 ---
 
-## Current continuation state -- v160 walk-control clarity
+## Current continuation -- v171 BUG-283 parity source candidate (not installed build)
+
+The user selected **Security-rating parity (recommended)**. Workspace repository is `main` at observed base commit `cae2486`; local source/docs now have uncommitted v171 candidate edits. `RuntimeStateDump.BuildVersion` is set to 171, but there is no committed v171 build or ZIP. `SecurityRules.AfterHumanRuin` is shared by HUD and Alerts-model routes, and Alerts adds a signed HumanRuin component row. Regression source covers 880 combinations. **Not executed:** `dotnet` and `pwsh` are unavailable; no C# suite/compile, official bundle build, original-project apply, or Unity Play review. Do not infer the player's installed build or claim the defect fixed in-game. The previous docs remain staged; Git author identity is invalid and was not changed. Report/research: `docs/v171-security-rating-parity.md`; extend the active map `docs/mobile-polish-batch-map-research.md` and A16 row in `docs/95`, do not fork another backlog. The sparse recording and unmeasured device latency caveats remain. User-side `check_menu_copy` stays UNCHECKED.
+
+The prior bounded issue map remains in `docs/mobile-polish-batch-map-research.md`; it records MP-01..MP-09, source/research, acceptance proposals and evidence limits. Android launch is user-reported; orientation remains unverified. Credits must preserve exact wording/names in `orders/04`. This is a source patch awaiting tooling and gates, not applied/runtime verification.
+
+## Historical continuation state -- v160 walk-control clarity (do not treat as current)
 
 The player applied v159 to the original Windows project and reported all listed handover tests passed; `check_menu_copy` remains explicitly UNCHECKED. Their supplied walk screenshot shows right-side CHECK BOARD / CLOCK OUT / INTERACT controls, but the user says their purpose is unclear. v160 source now adds a status-strip effect key mapping CLOCK OUT to END WALK and CHECK BOARD to READ STATUS, clearer contextual status when there is or is not an in-reach action, and a readable disabled INTERACT label. No action method, movement speed, reach, timing, rule, scoring, target geometry, or page ownership changes. See `docs/v160-walk-control-clarity-research.md`. The user must apply v160 to the original project and inspect in desktop Unity Play; no Unity/device or first-time-player acceptance is established here.
 

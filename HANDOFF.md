@@ -1,5 +1,7 @@
 # HR//0D -- working state
 
+> **Historical handoff warning:** this file is a v130.29-era snapshot, not the current installed-project state. Use `docs/95-THE-ASKED-FOR-LIST.md` for requested work, `orders/05-phases.md` for the standing eight-phase plan, and `docs/mobile-polish-batch-map-research.md` for current mobile-polish evidence. Reconcile runtime/apply status only against the latest user HANDOVER; never assume the code/build described below is current.
+
 **One page. If you read only one file, read this one.** Updated 2026-11-25 (bundle **v130.29**,
 `main` = `front-end` = this round's commit).
 

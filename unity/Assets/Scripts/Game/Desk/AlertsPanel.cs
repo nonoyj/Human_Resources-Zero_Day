@@ -117,8 +117,8 @@ namespace HRZeroDay.Game.Desk
             }
             top += cellH + 6;
 
-            // ---- the three parts, then the alerts: the model's own lines, from the top, skipping the headline
-            // and the bar text (both of which are drawn above as pixels rather than as characters)
+            // ---- the four accounting rows (three base parts + HumanRuin), then alerts: the model's own lines,
+            // from the top, skipping the headline and bar text drawn above as pixels rather than characters.
             var lines = model.Lines();
             for (int i = 2; i < lines.Length; i++)
             {

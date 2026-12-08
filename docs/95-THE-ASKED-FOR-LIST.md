@@ -45,6 +45,23 @@ The user has narrowed the active backlog:
 - **A23 Help/mismatch feedback: not a priority.** Defer further Help-quality and mismatch-feedback work unless re-prioritized. This does **not** mean the user-side check_menu_copy gate passed; keep it **UNCHECKED** unless their HANDOVER explicitly reports otherwise.
 - **Still active:** the user's explicit readability request under A16, clearer action/press/result cues, consistent buttons, real object-based openables, the investigation-first/pacing work under A31, and the walk joystick plus contextual TALK/WATCH controls. Final removal of keyboard hints/desktop leftovers and the broad text-readability cleanup remain an end-stage pass.
 - **Current validation mode:** the user confirms Landscape Left and `Assets/Scenes/Desk.unity` are in Android Build Profiles, but wants desktop Unity Editor Play testing for now and no phone build. Editor evidence must not be described as physical-device/touch QA.
+- **Current bounded mobile-polish map:** see `docs/mobile-polish-batch-map-research.md`. It decomposes the supplied issues under A13/A16/A07/A08/A31/A40 and records BUG-283 for the source-confirmed security-panel/HumanRuin parity gap. No gameplay/UI implementation was made in that research pass; user-side `check_menu_copy` remains **UNCHECKED**.
+
+### A16 subordinate worklist -- mobile-polish batch (research / reproduction status)
+
+These MP keys are work items under existing A-IDs, not new user requests or mechanics. Keep their independent scope and update the map with evidence before implementation.
+
+| Key | Work item | Current state | Next evidence step |
+|---|---|---|---|
+| MP-01 | Intro and ending animation | **MAPPED / PARTLY EXISTING** -- A13 and P4; intro has a fade, not a complete animated sequence; reachable endings lack proven motion. | Specify separate storyboards and transitions; Unity Play motion proof. |
+| MP-02 | Mobile text readability | **MAPPED / OPEN** -- A16/P6, with existing per-surface fit/contrast rules. | Audit full surfaces and physical projected text scale; no phone claim from Editor. |
+| MP-03 | Investigation found / no usable evidence acknowledgment | **MAPPED / OPEN** -- A16/A08/A31; do not reopen deferred A23. | Verify existing routes and propose copy that confirms observation without revealing identity. |
+| MP-04 | Touch joystick latency / hesitation | **SOURCE PATH MAPPED / DEVICE LATENCY UNMEASURED** -- A16/A40. | Timestamp real touch input, axis, and player motion on target hardware before tuning. |
+| MP-05 | AI-vs-human NPC cues | **MAPPED / OPEN** -- A08/A31; existing identity investigation rules constrain reveal timing. | Cue-to-rule fairness tests; no color-only or direct identity announcement. |
+| MP-06 | Inbox verdict text clipping/readability | **MAPPED / REPRODUCTION PENDING** -- A07/A16; two-row receipt reservation identified. | Test longest actual receipts and inspect Unity raster; do not assume source proves a live clip. |
+| MP-07 | Exact credits wording and developer names | **SOURCE MISMATCH CONFIRMED / NOT FIXED** -- A16; current tagline differs from required copy. | Exact-string and fit gate using the canonical wording in `orders/04-IMPORTANT-MEMORY.md`. |
+| MP-08 | Security rating/loss accounting parity | **SOURCE PATCH + SOURCE GATES PASS / ORIGINAL-PROJECT RUNTIME PENDING** -- BUG-283, v171 candidate. CoreTests (including 880 accounting combinations) and Editor/Player Unity-stub compiles pass; source does not yet constitute an applied Unity runtime fix. | Complete remaining bundle gates, commit and official ZIP/Drive verification, then original-project HUD/Alerts + save/resume comparison. |
+| MP-09 | Stronger player-action/decision feedback | **MAPPED / PARTLY EXISTING** -- A16/BUG-281 and separate stamp feedback history. | Inventory every route and verify actual Unity transient feedback before adding effects. |
 
 ## THE LIST
 
