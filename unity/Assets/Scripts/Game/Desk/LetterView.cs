@@ -120,7 +120,21 @@ namespace HRZeroDay.Game
         /// </summary>
         public static List<string> Wrap(string text, int cols)
         {
-            return HRZeroDay.Core.Rules.TextWrap.WrapParagraphs(text, cols);
+            if (cols <= 0) cols = Cols;
+            var output = new List<string>();
+            foreach (var paragraph in (text ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
+            {
+                if (paragraph.Length == 0) { output.Add(string.Empty); continue; }
+                const string linkPrefix = "APPLICATION LINK: ";
+                if (paragraph.StartsWith(linkPrefix, StringComparison.Ordinal))
+                {
+                    output.AddRange(HRZeroDay.Core.Rules.TextWrap.Wrap("APPLICATION LINK:", cols));
+                    string address = paragraph.Substring(linkPrefix.Length);
+                    output.AddRange(HRZeroDay.Core.Rules.TextWrap.WrapAddress(address, cols));
+                }
+                else output.AddRange(HRZeroDay.Core.Rules.TextWrap.Wrap(paragraph, cols));
+            }
+            return output;
         }
 
         /// <summary>

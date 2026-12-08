@@ -90,8 +90,12 @@ namespace HRZeroDay.Core.Rules
         // v159 mobile parity: six individually tappable reason selectors, appended to preserve saved HudId values.
         Reason1, Reason2, Reason3, Reason4, Reason5, Reason6,
         // v161: page tab on the physical clipboard, appended to preserve serialized HudId values.
-        ClipboardFlip
+        ClipboardFlip,
+        // v168 staff roster controls. Appended to preserve serialized HudId values.
+        Staff, StaffClose, StaffPrev, StaffNext, StaffFire
     }
+
+    public enum MonitorTapAction { None, TogglePower, ReturnToApplicant, Swallow }
 
     public enum HudState
     {
@@ -147,6 +151,9 @@ namespace HRZeroDay.Core.Rules
         public int Trust = 50, Security = 50;
         public int Hired, HireLimit = 3;
         public bool LetterOpen, LetterAvailable, StampedToday;
+        public bool StaffOpen, StaffCanFire, StaffHasEmployees;
+        public int StaffIndex, StaffCount, StaffTrustCost = 4;
+        public string StaffName = "", StaffRole = "", StaffReceipt = "";
         /// <summary>APPROVE/REJECT transfer mark for the still-visible, just-decided applicant during debrief.</summary>
         public bool StampImpressionVisible, StampImpressionApproved;
         /// <summary>
@@ -743,6 +750,15 @@ namespace HRZeroDay.Core.Rules
         /// THE OBJECT LIST for this frame. Order is draw order (later on top). Resting positions depend only
         /// on the VIEW, never on the numbers: rule 3.
         /// </summary>
+        /// <summary>Monitor glass never opens the cover letter. A modal owns misses; open inbox returns to card.</summary>
+        public static MonitorTapAction ResolveMonitorTap(bool insideGlass, bool inboxOpen, bool modalOpen)
+        {
+            if (!insideGlass) return MonitorTapAction.None;
+            if (modalOpen) return MonitorTapAction.Swallow;
+            if (inboxOpen) return MonitorTapAction.ReturnToApplicant;
+            return MonitorTapAction.TogglePower;
+        }
+
         public static List<HudObject> Objects(HudModel m)
         {
             if (m == null) return new List<HudObject>();
@@ -809,6 +825,16 @@ namespace HRZeroDay.Core.Rules
                 // landed on the panel's own headline -- the number the player opened the panel to read -- which
                 // is the same pile-up this round exists to remove. The panel has nothing to teach and nowhere to
                 // go: CLOSE is the whole of its interaction.
+                return list;
+            }
+
+            // ---- PERSONNEL LEDGER (v168, A24). The roster owns the frame while selecting a prior hire.
+            if (m.StaffOpen)
+            {
+                list.Add(Make(HudId.StaffClose, 258, ControlRow.Y, 52, ControlRow.H, "CLOSE", m));
+                list.Add(Make(HudId.StaffFire, 314, ControlRow.Y, 48, ControlRow.H, "FIRE", m));
+                list.Add(Make(HudId.StaffPrev, 366, ControlRow.Y, 48, ControlRow.H, "PREV", m));
+                list.Add(Make(HudId.StaffNext, 418, ControlRow.Y, 48, ControlRow.H, "NEXT", m));
                 return list;
             }
 
@@ -971,6 +997,9 @@ namespace HRZeroDay.Core.Rules
             }
 
             // ---- the desk, idle.
+            // Staff management lives in the unused upper-left margin, clear of the glass/play band and all existing
+            // targets. It is a labeled in-world desk plate; the roster itself uses the shared page compositor.
+            list.Add(Make(HudId.Staff, 8, 28, 74, 20, "STAFF", m));
             // The letter tray is DISABLED (not hidden) once the stamp has landed: the letter is read once
             // and committed, and Rule 4 says a target that has become unavailable says so by going grey.
             // Vanishing would leave the player hunting for the thing they used a moment ago.
@@ -1166,6 +1195,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.InboxAllow: case HudId.InboxRefuse: case HudId.InboxReport:
                 case HudId.Clipboard: case HudId.ClipboardClose: case HudId.ClipboardFace:
                 case HudId.ClipboardLower: case HudId.ClipboardFlip:
+                case HudId.Staff: case HudId.StaffClose: case HudId.StaffPrev: case HudId.StaffNext: case HudId.StaffFire:
                 case HudId.Reason1: case HudId.Reason2: case HudId.Reason3:
                 case HudId.Reason4: case HudId.Reason5: case HudId.Reason6:
                     return true;
@@ -1179,6 +1209,13 @@ namespace HRZeroDay.Core.Rules
         {
             switch (id)
             {
+                case HudId.Staff: return !m.StaffOpen && m.StaffHasEmployees && !m.LetterOpen && !m.HelpVisible &&
+                                         !m.ClipboardOpen && !m.InboxOpen && !m.AlertsOpen && !m.IncidentOpen &&
+                                         !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding && !m.ShowingWalk;
+                case HudId.StaffClose: return m.StaffOpen;
+                case HudId.StaffPrev: return m.StaffOpen && m.StaffCount > 1 && m.StaffIndex > 0;
+                case HudId.StaffNext: return m.StaffOpen && m.StaffCount > 1 && m.StaffIndex + 1 < m.StaffCount;
+                case HudId.StaffFire: return m.StaffOpen && m.StaffCanFire && m.StaffHasEmployees;
                 case HudId.Clipboard: return m.ClipboardApplicant != null && !m.StampedToday && !m.LetterOpen && !m.ClipboardOpen;
                 case HudId.ClipboardClose: return m.ClipboardOpen;
                 case HudId.ClipboardFace: return m.ClipboardOpen && m.ClipboardPageIndex == 0 &&

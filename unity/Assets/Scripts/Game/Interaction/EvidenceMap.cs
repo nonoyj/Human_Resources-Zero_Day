@@ -99,6 +99,7 @@ namespace HRZeroDay.Game.Interaction
                 case TellCatalog.PortraitNeckShadow: return new RevealTarget("shadow", tellId,
                                                         RevealStyle.MagnifierRing, surface);
                 case TellCatalog.VoiceFlatMetrics:
+                case TellCatalog.ApplicationLinkMismatch:
                 case TellCatalog.BaitScript:
                 case TellCatalog.BaitPressure:
                     return new RevealTarget("cover_letter", tellId, RevealStyle.Callout, surface);

@@ -1,4 +1,4 @@
-// HR//0D -- the nine-artifact Field Manual, in short, player-readable observations.
+// HR//0D -- the artifact-and-link Field Manual, in short, player-readable observations.
 using System;
 using System.Collections.Generic;
 
@@ -18,7 +18,7 @@ namespace HRZeroDay.Core.Rules
     }
 
     /// <summary>
-    /// The nine inspection regions in desk_layout.json, taught as things to look at rather than verdicts.
+    /// The nine inspection regions plus the link-domain check, taught as observations rather than verdicts.
     /// Two entries fit on one menu page; navigation remains ordinary, tappable menu rows.
     /// </summary>
     public static class ManualRules
@@ -34,7 +34,8 @@ namespace HRZeroDay.Core.Rules
             new ManualEntry("shadow", "SHADOW: CHECK JAW JOIN"),
             new ManualEntry("glasses_merge", "GLASSES: CHECK JOIN"),
             new ManualEntry("skin_band", "SKIN BAND: CHECK EDGE"),
-            new ManualEntry("no_blink", "NO BLINK: WATCH 6 SEC")
+            new ManualEntry("no_blink", "NO BLINK: WATCH 6 SEC"),
+            new ManualEntry("application_link", "LINK: CHECK COMPANY HOST")
         };
 
         public static int PageCount

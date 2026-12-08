@@ -63,6 +63,71 @@ namespace HRZeroDay.Core.Data
         }
     }
 
+    /// <summary>Deterministic, offline-safe application links used to teach visible domain comparison.</summary>
+    public static class ApplicationLinkRules
+    {
+        public const string DomainSuffix = ".example";
+
+        public static string OfficialDomainFor(ApplicantRecord applicant)
+        {
+            string employer = applicant == null ? string.Empty : applicant.employer ?? string.Empty;
+            switch (employer)
+            {
+                case "Northwind Logistics": return "northwind.example";
+                case "Cebu Pacific Data Services": return "cebupacific.example";
+                case "Meridian Bank": return "meridian.example";
+                case "Pacific Ridge Health": return "pacificridge.example";
+                case "Ayala Systems Group": return "ayala.example";
+                case "Kalayaan Telecom": return "kalayaan.example";
+                case "Veritas Compliance": return "veritas.example";
+                case "Sampaguita Foods": return "sampaguita.example";
+                case "Bisaya Freight": return "bisayafreight.example";
+                case "Tala Insurance": return "talainsurance.example";
+                default: return "employer.example";
+            }
+        }
+
+        private static string LookalikeDomain(string domain)
+        {
+            // One obvious, inspectable character substitution. The stated official domain remains unchanged.
+            int at = domain.IndexOf('i');
+            if (at >= 0) return domain.Substring(0, at) + "1" + domain.Substring(at + 1);
+            at = domain.IndexOf('o');
+            if (at >= 0) return domain.Substring(0, at) + "0" + domain.Substring(at + 1);
+            return "secure-" + domain;
+        }
+
+        /// <summary>
+        /// Give one applicant in three a link, using a separate stable hash so the established generation RNG
+        /// stream for names, identities and existing tells is not shifted by this feature. Human/bait links are
+        /// legitimate; synthetic links use a visible one-character lookalike hostname.
+        /// </summary>
+        public static string ForApplicant(ApplicantRecord applicant, int seed)
+        {
+            if (applicant == null) return string.Empty;
+            unchecked
+            {
+                uint hash = 2166136261;
+                hash = (hash ^ (uint)seed) * 16777619;
+                string id = applicant.id ?? string.Empty;
+                for (int i = 0; i < id.Length; i++) hash = (hash ^ id[i]) * 16777619;
+                if (hash % 3u != 0u) return string.Empty;
+            }
+            string official = OfficialDomainFor(applicant);
+            string host = applicant.Truth == GroundTruth.Synthetic ? LookalikeDomain(official) : official;
+            return "https://" + host + "/careers/apply";
+        }
+
+        public static bool IsDomainMismatch(string url, string officialDomain)
+        {
+            Uri parsed;
+            return !string.IsNullOrEmpty(url) && !string.IsNullOrEmpty(officialDomain) &&
+                   Uri.TryCreate(url, UriKind.Absolute, out parsed) &&
+                   string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+                   !string.Equals(parsed.Host, officialDomain, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     public sealed class Paperwork
     {
         /// <summary>Name of the company the player works for. Fixed, because it is on every wall.</summary>
@@ -151,6 +216,11 @@ namespace HRZeroDay.Core.Data
             if (contradiction != null)
                 p.body += "\n\nIDENTIFICATION NOTE: " + contradiction.Claim;
             p.signature = Signature(a, fake, rng);
+            // A fair reference point is printed on every application, whether or not a link is present.
+            // The link itself is inert text; the player compares its complete host without leaving the game.
+            p.body += "\n\nOFFICIAL DOMAIN: " + ApplicationLinkRules.OfficialDomainFor(a);
+            if (!string.IsNullOrEmpty(a.applicationUrl))
+                p.body += "\nAPPLICATION LINK: " + a.applicationUrl;
             // The signature is part of the letter the player reads, so it is part of the text the flags
             // are derived from. Passing the body alone made "NO SIGNATURE" true on EVERY letter --
             // caught by the 40-seed test, not by reading the code.

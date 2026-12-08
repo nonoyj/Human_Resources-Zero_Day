@@ -44,6 +44,7 @@ namespace HRZeroDay.Core.Data
         public const string BaitScript       = "bait_script";
         public const string BaitPressure     = "bait_pressure";
         public const string GoldenFastTrack  = "golden_fast_track";
+        public const string ApplicationLinkMismatch = "application_link_domain_mismatch";
 
         private static readonly Dictionary<string, Tell> Map = new Dictionary<string, Tell>
         {
@@ -94,7 +95,10 @@ namespace HRZeroDay.Core.Data
                 "letter demands a false deadline", 2, false) },
             { GoldenFastTrack, new Tell(GoldenFastTrack, EvidenceCategory.SocialEngineering, RevealSurface.ResumeRow,
                 "A director fast-track referral with no requisition number.",
-                "fast-track lacks requisition #", 2, false) }
+                "fast-track lacks requisition #", 2, false) },
+            { ApplicationLinkMismatch, new Tell(ApplicationLinkMismatch, EvidenceCategory.Impersonation, RevealSurface.CoverLetter,
+                "The displayed application link host does not match the company's printed official domain.",
+                "link host mismatches stated domain", 2, false) }
         };
 
         public static Tell Get(string id) { return Map[id]; }

@@ -848,6 +848,20 @@ namespace HRZeroDay.Game.Interaction
             if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty && bootstrap.HudObjects.Click(hx, hy))
                 return;
 
+            // The monitor is a power/card switch, never an implicit cover-letter shortcut. Resolve modal
+            // ownership BEFORE the room fallback: inbox glass returns to the applicant card; every other owned
+            // surface swallows the miss. The HUD's own controls above still win first.
+            bool insideMonitor = hx >= DeskBootstrap.MonitorGlassL && hx <= DeskBootstrap.MonitorGlassR &&
+                                 hy >= DeskBootstrap.MonitorGlassT && hy <= DeskBootstrap.MonitorGlassB;
+            bool modalOwnsGlass = bootstrap.HelpVisible || bootstrap.LetterOpen || bootstrap.ClipboardOpen ||
+                                  bootstrap.StaffOpen || bootstrap.AlertsOpen || bootstrap.ShowDebrief ||
+                                  bootstrap.ShowDaySummary || bootstrap.ShowEnding || bootstrap.IncidentOpen ||
+                                  bootstrap.ShowingSweep || bootstrap.ShowingMenu || bootstrap.ShowingIntro;
+            var monitorAction = HudRules.ResolveMonitorTap(insideMonitor, bootstrap.InboxOpen, modalOwnsGlass);
+            if (monitorAction == MonitorTapAction.ReturnToApplicant) { bootstrap.CloseInbox(); return; }
+            if (monitorAction == MonitorTapAction.Swallow) return;
+            if (monitorAction == MonitorTapAction.TogglePower) { bootstrap.ToggleMonitor(); return; }
+
             // ---- A FULL-SCREEN PAGE SWALLOWS THE PRESSES IT DOES NOT TAKE (v130.32, BUG-130).
             //
             // The help page has had this since BUG-112. The LETTER had not, and the comment that used to sit
@@ -865,29 +879,10 @@ namespace HRZeroDay.Game.Interaction
             // the help page the two plates whose words are "CLOSE FILE" and "CLOSE PAGE" could arm on the way
             // down and then have their release eaten by this line, leaving the page up and the player pressing
             // harder. The page still owns the screen; it just gets its own controls back first.
-            if (bootstrap.HelpVisible || bootstrap.LetterOpen || bootstrap.ClipboardOpen)
+            if (bootstrap.HelpVisible || bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.StaffOpen ||
+                bootstrap.AlertsOpen || bootstrap.InboxOpen)
             {
                 if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty) bootstrap.HudObjects.Click(hx, hy);
-                return;
-            }
-
-            // A TAP ON THE MONITOR IS ITS POWER BUTTON (v130.4). The glass is the one object on the desk that
-            // the brief says the player must be able to switch, and a key alone is not discoverable on a
-            // touchscreen. It comes after the HUD so a stamp pad over the glass still wins.
-            if (hx >= DeskBootstrap.MonitorGlassL && hx <= DeskBootstrap.MonitorGlassR &&
-                hy >= DeskBootstrap.MonitorGlassT && hy <= DeskBootstrap.MonitorGlassB)
-            {
-                // ---- THE GLASS DOES WHAT ITS OWN BOTTOM ROW SAYS (v130.28, BUG-113).
-                //
-                // The tube's last row is the prompt "> READ LETTER" (now "L OR LETTER PLATE"). A tap used to
-                // switch the tube off, so the one line that told the player to read the letter was the one
-                // control that hid it: his report was "I can't click read letter". While the tube is LIT and
-                // there is a letter he can still open, the glass opens it; the power switch keeps F, and it
-                // gets the tap whenever the letter is not openable (already read, already stamped, another
-                // screen up). Both behaviours are named in the help page.
-                bool litAndReadable = bootstrap.MonitorLit && bootstrap.LetterReadable;
-                if (litAndReadable) bootstrap.ToggleLetter();
-                else bootstrap.ToggleMonitor();
                 return;
             }
 
@@ -904,7 +899,8 @@ namespace HRZeroDay.Game.Interaction
             // the rest of the screen, and the desk behind them is inert. This used to be one long `return`
             // that also turned off the hotspots; it is now after the objects, so a flag tab and a stamp pad
             // still work while the page is open -- which is the whole gesture of the letter.
-            if (bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.ShowDebrief ||
+            if (bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.StaffOpen || bootstrap.InboxOpen ||
+                bootstrap.HelpVisible || bootstrap.AlertsOpen || bootstrap.ShowDebrief ||
                 bootstrap.ShowDaySummary || bootstrap.ShowEnding) return;
 
             if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty) bootstrap.HudObjects.Hover(hx, hy);

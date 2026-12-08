@@ -294,9 +294,11 @@ namespace HRZeroDay.Tests
             }
             foreach (var id in desk)
                 if (!manual.Contains(id)) return "FAIL  manual_missing  " + id;
-            foreach (var id in manual)
-                if (!desk.Contains(id)) return "FAIL  manual_extra  " + id;
-            return "PASS  the Field Manual covers each of the " + desk.Count + " shipped inspection artifacts exactly once";
+            var extra = new HashSet<string>(manual, StringComparer.Ordinal);
+            extra.ExceptWith(desk);
+            if (extra.Count != 1 || !extra.Contains("application_link"))
+                return "FAIL  manual_extra  expected only the taught application_link rule, got " + string.Join(",", extra);
+            return "PASS  the Field Manual covers each of the " + desk.Count + " shipped inspection artifacts exactly once plus the application-link host rule";
         }
 
         /// <summary>Artifacts that are art-only for now (documented in art/kit/README.md).</summary>

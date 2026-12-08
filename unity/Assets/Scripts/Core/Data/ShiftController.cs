@@ -15,6 +15,7 @@ namespace HRZeroDay.Core.Data
         public int WrongfulRejections;
         public int SyntheticsHired;
         public int SyntheticsCaught;
+        public int EmployeesFired;
         public bool QuotaMet;
         public int TrustAfter;
         public string HintLine;                 // diegetic hint, never a confession
@@ -41,6 +42,8 @@ namespace HRZeroDay.Core.Data
         /// when the day closes -- which is the only place a day ever ends.
         /// </summary>
         public const int HireLimitPerDay = 3;
+        /// <summary>Dismissal is a costly management choice, separate from the applicant verdict economy.</summary>
+        public const int FireEmployeeTrustCost = 4;
 
         /// <summary>The run-wide tally, kept for the ending and the save. It no longer decides defeat.</summary>
         public const int HireLimitForDefeat = HireLimitPerDay;
@@ -94,6 +97,11 @@ namespace HRZeroDay.Core.Data
         public int DayWrongful { get; private set; }
         public int DaySyntheticHired { get; private set; }
         public int DaySyntheticCaught { get; private set; }
+        public int DayEmployeesFired { get; private set; }
+        public int EmployeesFired { get; private set; }
+        private readonly List<string> _hiredEmployeeIds = new List<string>();
+        public IList<string> HiredEmployeeIds { get { return _hiredEmployeeIds.AsReadOnly(); } }
+
 
         // Separate skill-to-access chain. It never changes ScoringService verdicts or trust prices.
         public bool CriticalGapDataAccessHireSeen { get; private set; }
@@ -193,6 +201,9 @@ namespace HRZeroDay.Core.Data
             if (input.Decision == Decision.Approve)
             {
                 DayApproved++;
+                if (input.Applicant != null && !string.IsNullOrEmpty(input.Applicant.id) &&
+                    !_hiredEmployeeIds.Contains(input.Applicant.id))
+                    _hiredEmployeeIds.Add(input.Applicant.id);
                 if (input.Applicant.IsSynthetic) { DaySyntheticHired++; SyntheticsHired++; }
                 if (input.Applicant.RoleSkillRating == RoleSkillRating.CriticalGap &&
                     RoleSkillRules.IsDataAccessRole(input.Applicant.role))
@@ -213,6 +224,34 @@ namespace HRZeroDay.Core.Data
             CurrentIndex++;
             CheckDefeat();
             return result;
+        }
+
+        /// <summary>
+        /// Dismiss one already-hired employee. This is not a retroactive applicant verdict: it removes only the
+        /// roster entry, costs four trust, and is limited to one per workday. It never changes truth, hiring,
+        /// synthetic-caught, or wrongful-rejection counters.
+        /// </summary>
+        public bool FireEmployee(string applicantId)
+        {
+            if (RunFinished || DayFinished || DayEmployeesFired >= 1 || string.IsNullOrEmpty(applicantId)) return false;
+            int index = _hiredEmployeeIds.IndexOf(applicantId);
+            if (index < 0) return false;
+            _hiredEmployeeIds.RemoveAt(index);
+            DayEmployeesFired++;
+            EmployeesFired++;
+            Trust = Math.Max(0, Trust - FireEmployeeTrustCost);
+            CheckDefeat();
+            return true;
+        }
+
+        public ApplicantRecord HiredEmployeeAt(int index)
+        {
+            if (index < 0 || index >= _hiredEmployeeIds.Count) return null;
+            string id = _hiredEmployeeIds[index];
+            foreach (var day in _days.Values)
+                for (int i = 0; i < day.Count; i++)
+                    if (string.Equals(day[i].id, id, StringComparison.Ordinal)) return day[i];
+            return null;
         }
 
         /// <summary>
@@ -291,6 +330,7 @@ namespace HRZeroDay.Core.Data
             r.WrongfulRejections = DayWrongful;
             r.SyntheticsHired = DaySyntheticHired;
             r.SyntheticsCaught = DaySyntheticCaught;
+            r.EmployeesFired = DayEmployeesFired;
             r.QuotaMet = DayApproved >= QuotaPerDay;
             if (!r.QuotaMet) Trust = Math.Max(0, Trust - 6);
             r.TrustAfter = Trust;
@@ -305,7 +345,7 @@ namespace HRZeroDay.Core.Data
                 {
                     Day++;
                     CurrentIndex = 0;
-                    DayApproved = DayRejected = DayWrongful = DaySyntheticHired = DaySyntheticCaught = 0;
+                    DayApproved = DayRejected = DayWrongful = DaySyntheticHired = DaySyntheticCaught = DayEmployeesFired = 0;
                 }
             }
             return r;
@@ -345,6 +385,13 @@ namespace HRZeroDay.Core.Data
             c.GrantDatabaseAccessBreachSeen = save.grantDatabaseAccessBreachSeen;
             c.DataExfilTriggerPending = save.dataExfilTriggerPending;
             c.DataExfilTriggerUsed = save.dataExfilTriggerUsed;
+            c.EmployeesFired = Math.Max(0, save.employeesFired);
+            c.DayEmployeesFired = Math.Max(0, Math.Min(1, save.dayEmployeesFired));
+            c._hiredEmployeeIds.Clear();
+            if (save.hiredEmployeeIds != null)
+                for (int i = 0; i < save.hiredEmployeeIds.Count; i++)
+                    if (!string.IsNullOrEmpty(save.hiredEmployeeIds[i]) && !c._hiredEmployeeIds.Contains(save.hiredEmployeeIds[i]))
+                        c._hiredEmployeeIds.Add(save.hiredEmployeeIds[i]);
             return c;
         }
 
@@ -370,6 +417,9 @@ namespace HRZeroDay.Core.Data
             save.grantDatabaseAccessBreachSeen = GrantDatabaseAccessBreachSeen;
             save.dataExfilTriggerPending = DataExfilTriggerPending;
             save.dataExfilTriggerUsed = DataExfilTriggerUsed;
+            save.employeesFired = EmployeesFired;
+            save.dayEmployeesFired = DayEmployeesFired;
+            save.hiredEmployeeIds = new List<string>(_hiredEmployeeIds);
         }
     }
 }

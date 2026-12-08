@@ -75,6 +75,9 @@ namespace HRZeroDay.Core.Data
         public int dayWrongful;                    // day-scoped counters, so a resumed day
         public int daySyntheticHired;              // reports the same summary it would have
         public int daySyntheticCaught;
+        public int employeesFired;
+        public int dayEmployeesFired;
+        public List<string> hiredEmployeeIds = new List<string>();
 
         // ---- v130.18: THE RUN'S HUMAN COST AND ITS CORRUPTION MUST SURVIVE A RESUME.
         //   Both are DERIVED from these two counters (RunLedger.TrustRuin and ShiftController.CorruptionLevel),

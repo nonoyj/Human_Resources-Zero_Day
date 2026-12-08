@@ -112,7 +112,8 @@ namespace HRZeroDay.Tests
         public static void HumansNeverCarryHardTells()
         {
             var hardTells = new[] { TellCatalog.PortraitAsymmetry, TellCatalog.PortraitBlendSeam,
-                                    TellCatalog.IdentityClone, TellCatalog.IdChecksum };
+                                    TellCatalog.IdentityClone, TellCatalog.IdChecksum,
+                                    TellCatalog.ApplicationLinkMismatch };
             for (int seed = 1; seed <= 100; seed++)
             {
                 var c = new ShiftController(seed);
@@ -299,9 +300,8 @@ namespace HRZeroDay.Tests
         ///   * it is reset by the only thing that ends a day (`EndDay`);
         ///   * the run counter still adds up, because the ending and the save read it.
         ///
-        /// AND THE THING THIS TEST FOUND, WHICH IS A DESIGN FACT AND NOT A BUG (see the note below): today's day
-        /// plans never put more than two synthetics in a day, so the per-day budget cannot be spent. Written as
-        /// an assertion on purpose -- if a future round changes the content, this flips and says so.
+        /// Today's later-day plans include three synthetics, so a run that approves everybody can end at the
+        /// daily budget. The counter resets only when EndDay advances, while the run tally remains cumulative.
         /// </summary>
         public static void DefeatAtThreeHires()
         {
@@ -326,11 +326,12 @@ namespace HRZeroDay.Tests
                 Assert(c.SyntheticsHired == hiredRun,
                     "the run's hire tally disagrees with the stamps: " + c.SyntheticsHired + " vs " + hiredRun);
             }
-            Assert(busiestDay < ShiftController.HireLimitPerDay,
-                "a day can now spend the whole hire budget (" + busiestDay + " of " +
-                ShiftController.HireLimitPerDay + ") -- the per-day limit CAN fire, so the ending below is " +
-                "reachable and this note is out of date");
-            Assert(c.Outcome == RunOutcome.Survived || c.Outcome == RunOutcome.DefeatedGhostQuota,
+            Assert(busiestDay <= ShiftController.HireLimitPerDay,
+                "a day exceeded its stated hire budget: " + busiestDay + " of " + ShiftController.HireLimitPerDay);
+            Assert(busiestDay < ShiftController.HireLimitPerDay || c.Outcome == RunOutcome.DefeatedPerfectEmployee,
+                "spending the full daily synthetic-hire budget did not produce its established ending: " + c.Outcome);
+            Assert(c.Outcome == RunOutcome.Survived || c.Outcome == RunOutcome.DefeatedGhostQuota ||
+                   c.Outcome == RunOutcome.DefeatedPerfectEmployee,
                 "approving everyone on the per-day rule ended the run with " + c.Outcome);
         }
 

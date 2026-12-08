@@ -212,7 +212,11 @@ namespace HRZeroDay.Core.Data
             a.role = GenerationConfig.Roles[rng.Next(GenerationConfig.Roles.Length)];
             a.referral = GenerationConfig.Referrals[rng.Next(GenerationConfig.Referrals.Length)];
             a.coverLetterId = "letter_" + archetype.ToString().ToLowerInvariant() + "_" + rng.Next(1, 4);
-            a.portraitId = "portrait_" + (_idCounter++).ToString("D3");
+            int applicantOrdinal = _idCounter++;
+            // Public stable key used by paperwork, links, saves and A24's active employee roster. The previous
+            // generator populated portraitId but left ApplicantRecord.id null, collapsing every record identity.
+            a.id = "applicant_" + day.ToString("D2") + "_" + applicantOrdinal.ToString("D3");
+            a.portraitId = "portrait_" + applicantOrdinal.ToString("D3");
             // Derive the work-sample tier from a separate stable hash keyed by the newly generated random record
             // identifier (before synthetic checksum edits). Do not use portraitId: its counter follows construction
             // order, which groups archetypes. The existing seeded RNG stream and I1-I8 identity/tell path are unchanged.
@@ -224,6 +228,8 @@ namespace HRZeroDay.Core.Data
             // run's own rng, so it is stable under I7 (same seed -> same run -> same faces) and different
             // from seed to seed.
             a.spriteKey = Appearances.Pick(archetype, rng);
+            a.officialDomain = ApplicationLinkRules.OfficialDomainFor(a);
+            a.applicationUrl = ApplicationLinkRules.ForApplicant(a, Seed);
 
             ApplyArchetype(a, archetype, day, rng);
             return a;
@@ -289,7 +295,15 @@ namespace HRZeroDay.Core.Data
                 if (ApplyTell(a, contradiction.TellId, rng)) a.tellsPresent.Add(contradiction.TellId);
             }
 
-            int remaining = Math.Max(0, want - (contradiction == null ? 0 : 1));
+            bool linkMismatch = ApplicationLinkRules.IsDomainMismatch(a.applicationUrl, a.officialDomain);
+            if (linkMismatch)
+            {
+                // Domain evidence is guaranteed whenever a lookalike URL is printed. It consumes a slot in
+                // the archetype's existing 1..3 tell budget, rather than adding a fourth tell or changing RNG.
+                a.tellsPresent.Add(TellCatalog.ApplicationLinkMismatch);
+            }
+            int mandatory = (contradiction == null ? 0 : 1) + (linkMismatch ? 1 : 0);
+            int remaining = Math.Max(0, want - mandatory);
             for (int i = 0; i < remaining && candidates.Count > 0; i++)
             {
                 int idx = rng.Next(candidates.Count);

@@ -81,6 +81,9 @@ internal static class Program
         Run(lines, ref failed, () => MenuTests.RunAll());
         Run(lines, ref failed, () => HudTests.RunAll());
         Run(lines, ref failed, () => ClipboardTests.RunAll());
+        Run(lines, ref failed, () => LinkTellTests.RunAll());
+        Run(lines, ref failed, () => StaffTests.RunAll());
+        Run(lines, ref failed, () => MonitorRoutingTests.RunAll());
         Run(lines, ref failed, () => RoleSkillTests.RunAll());
         Run(lines, ref failed, () => DeskReadTests.RunAll());
         Run(lines, ref failed, () => ControlAffordanceTests.RunAll());

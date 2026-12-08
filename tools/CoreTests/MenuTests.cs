@@ -117,8 +117,10 @@ namespace HRZeroDay.Tests
         /// <summary>The nine-artifact manual is paged, readable, and only its navigation rows act.</summary>
         private static string CheckManualPagesAndNavigation()
         {
-            True(ManualRules.Entries.Length == 9, "the manual teaches " + ManualRules.Entries.Length + " entries, expected nine");
-            True(ManualRules.PageCount == 5, "nine entries at two per page should make five pages");
+            True(ManualRules.Entries.Length == 10, "the manual teaches " + ManualRules.Entries.Length + " entries, expected nine artifacts plus the link rule");
+            True(ManualRules.PageCount == 5, "ten entries at two per page should make five pages");
+            True(ManualRules.Entry("application_link") != null && ManualRules.Entry("application_link").Label == "LINK: CHECK COMPANY HOST",
+                 "the new visible link-host tell is not taught in the manual");
             True(MenuRules.LabelIsPaintable("ONE DETAIL NEVER DECIDES"), "the manual's fairness line does not fit");
             string timedPrompt = "NO BLINK: WATCH " + ((int)EvidenceMap.NoBlinkObserveSeconds).ToString() + " SEC";
             True(ManualRules.Entry(EvidenceMap.NoBlinkArtifact).Label == timedPrompt,
@@ -139,7 +141,7 @@ namespace HRZeroDay.Tests
             }
             True(ManualRules.ClampPage(-1) == 0 && ManualRules.ClampPage(99) == 4,
                  "manual page selection can leave the page range");
-            return "PASS  FIELD MANUAL: nine observations across five readable pages; only PREV/NEXT/BACK act";
+            return "PASS  FIELD MANUAL: 9 artifacts + link-host rule across five readable pages; only PREV/NEXT/BACK act";
         }
 
         /// <summary>A menu that can park the cursor on a dead row is a menu that looks broken.</summary>

@@ -43,6 +43,11 @@ namespace HRZeroDay.Game.Interaction
         public bool ShowingMenu { get { return Menu != null && Menu.IsOpen; } }
 
         public bool LetterOpen { get { return Letter != null && Letter.gameObject.activeSelf; } }
+        public bool StaffOpen { get { return _staffOpen; } }
+        private bool _staffOpen;
+        private int _staffIndex;
+        private string _staffReceipt = string.Empty;
+        public int StaffToggleCount { get; private set; }
         public bool ShowDebrief { get { return _showingDebrief; } }
         public bool ShowDaySummary { get { return _showingDaySummary; } }
         /// <summary>Seconds since the day summary opened -- the transition reads it, nothing else may.</summary>
@@ -53,6 +58,7 @@ namespace HRZeroDay.Game.Interaction
             int day = LastDay != null ? LastDay.Day : (Session == null ? 1 : Math.Max(1, Session.LastClosedDay));
             string dayLine = "DAY " + day + " CLOSED";
             if (LastDay != null) dayLine += "   " + LastDay.Approved + " IN   " + LastDay.Rejected + " OUT";
+            if (LastDay != null && LastDay.EmployeesFired > 0) dayLine += "   " + LastDay.EmployeesFired + " FIRED";
             lines.Add(dayLine);
             if (!string.IsNullOrEmpty(_sweepLine)) lines.Add(_sweepLine);
             var night = IncidentSummaryLine();
@@ -137,7 +143,7 @@ namespace HRZeroDay.Game.Interaction
             {
                 if (Session == null || Session.Paperwork == null) return false;
                 if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) return false;
-                if (_helpVisible) return false;
+                if (_helpVisible || _inboxOpen || _alertsOpen || _clipboardOpen || _staffOpen) return false;
                 return Session.Paperwork.CanOpen;
             }
         }
@@ -323,6 +329,7 @@ namespace HRZeroDay.Game.Interaction
             {
                 CloseLetter();
                 CloseClipboard();
+                CloseStaff();
                 if (_alertsOpen) _alertsOpen = false;
             }
         }
@@ -333,7 +340,7 @@ namespace HRZeroDay.Game.Interaction
             ClipboardToggleCount++;
             if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen || ShowingSweep || ShowingMenu)
             { DenyCue(); return; }
-            if (_helpVisible || LetterOpen || _inboxOpen) { DenyCue(); return; }
+            if (_helpVisible || LetterOpen || _inboxOpen || _staffOpen || _alertsOpen) { DenyCue(); return; }
             if (_clipboardOpen) { CloseClipboard(); return; }
             if (ClipboardApplicant == null || StampedToday) { DenyCue(); return; }
             _clipboardObservation = string.Empty;
@@ -480,7 +487,7 @@ namespace HRZeroDay.Game.Interaction
             InboxToggleCount++;
             if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) { DenyCue(); return; }
             if (_helpVisible) { DenyCue(); return; }
-            if (LetterOpen || _clipboardOpen) { DenyCue(); return; }
+            if (LetterOpen || _clipboardOpen || _staffOpen || _alertsOpen || _helpVisible) { DenyCue(); return; }
             if (_inboxOpen) { CloseInbox(); return; }
             var d = InboxToday;
             if (d == null || d.Count == 0) { DenyCue(); return; }
@@ -583,6 +590,9 @@ namespace HRZeroDay.Game.Interaction
 
         public void ToggleAlerts()
         {
+            if (!_alertsOpen && (_helpVisible || LetterOpen || _clipboardOpen || _inboxOpen || _staffOpen ||
+                                 _showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen))
+            { DenyCue(); return; }
             _alertsOpen = !_alertsOpen;
             if (_alertsOpen) Cue(Sfx.Drawer);
             if (Hud != null) Hud.RefreshNow();
@@ -861,11 +871,63 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
+        public void ToggleStaff()
+        {
+            StaffToggleCount++;
+            if (_staffOpen) { CloseStaff(); return; }
+            if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen || ShowingSweep || ShowingMenu ||
+                _helpVisible || LetterOpen || _clipboardOpen || _inboxOpen || _alertsOpen || Session == null ||
+                Session.Shift == null || Session.Shift.HiredEmployeeIds.Count == 0)
+            { DenyCue(); return; }
+            _staffIndex = Math.Max(0, Math.Min(_staffIndex, Session.Shift.HiredEmployeeIds.Count - 1));
+            _staffReceipt = string.Empty;
+            _staffOpen = true;
+            Cue(Sfx.Page);
+            if (Hud != null) Hud.RefreshNow();
+        }
+
+        public void CloseStaff()
+        {
+            if (!_staffOpen) return;
+            _staffOpen = false;
+            _staffReceipt = string.Empty;
+            Cue(Sfx.Page);
+            if (Hud != null) Hud.RefreshNow();
+        }
+
+        public void TurnStaff(int delta)
+        {
+            if (!_staffOpen || Session == null || Session.Shift == null) return;
+            int count = Session.Shift.HiredEmployeeIds.Count;
+            int next = _staffIndex + delta;
+            if (next < 0 || next >= count) { DenyCue(); return; }
+            _staffIndex = next;
+            _staffReceipt = string.Empty;
+            if (Hud != null) Hud.RefreshNow();
+        }
+
+        public void FireSelectedEmployee()
+        {
+            if (!_staffOpen || Session == null || Session.Shift == null) { DenyCue(); return; }
+            var shift = Session.Shift;
+            var employee = shift.HiredEmployeeAt(_staffIndex);
+            if (employee == null || !shift.FireEmployee(employee.id)) { DenyCue(); return; }
+            _staffReceipt = "EMPLOYEE DISMISSED. TRUST -" + ShiftController.FireEmployeeTrustCost.ToString();
+            if (shift.RunFinished) _staffOpen = false;
+            else if (shift.HiredEmployeeIds.Count == 0) _staffIndex = 0;
+            else if (_staffIndex >= shift.HiredEmployeeIds.Count) _staffIndex = shift.HiredEmployeeIds.Count - 1;
+            PersistSave();
+            if (Hud != null) Hud.RefreshNow();
+        }
+
+        public string StaffPageReceipt { get { return _staffReceipt; } }
+        public int StaffSelectionIndex { get { return _staffIndex; } }
+
         public void ToggleLetter()
         {
             LetterToggleCount++;
             if (_showingDebrief || _showingDaySummary || ShowEnding || IncidentOpen) return;
-            if (_helpVisible) return;                    // the help page owns the screen (v130.28)
+            if (_helpVisible || _inboxOpen || _alertsOpen || _staffOpen) return;                    // the help page owns the screen (v130.28)
             if (_clipboardOpen) { DenyCue(); return; }
             if (LetterOpen) { CloseLetter(); return; }
             if (Letter == null || Session == null || Session.Paperwork == null) return;
@@ -1397,6 +1459,9 @@ namespace HRZeroDay.Game.Interaction
             _sweepLine = null;
             _showingDebrief = false;
             _showingDaySummary = false;
+            _staffOpen = false;
+            _staffIndex = 0;
+            _staffReceipt = string.Empty;
             // A NEW RUN HAS NO YESTERDAY (v130.19). An alarm raised by the run that just ended must not still be
             // on the screen of the one that is starting, and its answer must not leak into the new ledger.
             IncidentOpen = false;

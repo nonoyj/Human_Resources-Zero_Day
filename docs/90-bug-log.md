@@ -6992,3 +6992,12 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Fix:** pass the same clamped 120 ms progress to every enabled HUD object; shift its word/object immediately and inset the plate rim at midpoint. No hit rectangle, route, label, game rule, timer, score or owner changes.
 - **Regression:** `ControlAffordanceTests.EveryActionPlateAcknowledgesPointerDownWithoutMovingItsTarget` compares idle and first-down rasters, checks paint stays inside each authored target, and verifies live HudRules -> DrawObjects routing for CONTAIN, Answer1 and CONTINUE. RenderDump proofs are in `proof/v167-control-press/`.
 - **Prevention:** all enabled action objects receive the common transient press state; object-specific painters may refine appearance but cannot opt out without a documented reason/test.
+
+
+## BUG-282 -- tapping the CRT opened a cover letter behind other screens
+
+- **Found:** 2026-11-25, player Unity screenshot/report. Tapping the monitor opened the COVER LETTER, and the same route could still fire while another tab was open.
+- **Root cause:** the glass pointer branch treated `MonitorLit && LetterReadable` as an implicit Letter-open action. `LetterReadable` did not include inbox/alert/clipboard/staff ownership, so the input router could stack a page over the current screen.
+- **Fix in v168:** monitor glass now only toggles power when the desk owns input; with inbox open, the glass returns to the applicant card; with any other modal/popup it swallows the miss. The LETTER object is the sole path to cover-letter mode. Page/miss routing now treats inbox, alerts, clipboard, help and staff consistently.
+- **Regression:** `HudRules.ResolveMonitorTap` is tested for no-glass, normal-glass, inbox return and modal swallow. In addition, the router uses this exact helper.
+- **Prevention:** screen ownership is resolved before the room/monitor fallback; a monitor action must never open a second page.

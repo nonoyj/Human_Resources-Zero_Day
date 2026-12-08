@@ -38,6 +38,10 @@ namespace HRZeroDay.Core.Data
         public string role;
         public int roleSkillRatingRaw;       // assessor-rated, role-specific work sample; independent of identity truth
         public string referral;
+        /// <summary>Safe, inert application URL shown in the cover letter; never opened by the client.</summary>
+        public string applicationUrl;
+        /// <summary>Printed, employer-specific comparison domain; synthetic mismatch URLs never alter this reference.</summary>
+        public string officialDomain;
         public string coverLetterId;
         public string portraitId;
 

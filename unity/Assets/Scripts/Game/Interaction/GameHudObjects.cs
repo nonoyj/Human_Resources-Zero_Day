@@ -204,6 +204,22 @@ namespace HRZeroDay.Game.Interaction
                 m.IncidentAnswer3 = IncidentCard.ResponseLabel(_game.IncidentPlan.Options[2]);
             }
             m.AlertsOpen = _game.AlertsOpen;
+            m.StaffOpen = _game.StaffOpen;
+            m.StaffReceipt = _game.StaffPageReceipt;
+            m.StaffIndex = _game.StaffSelectionIndex;
+            if (_game.Session != null && _game.Session.Shift != null)
+            {
+                var shift = _game.Session.Shift;
+                m.StaffCount = shift.HiredEmployeeIds.Count;
+                m.StaffHasEmployees = m.StaffCount > 0;
+                m.StaffCanFire = !shift.RunFinished && !shift.DayFinished && shift.DayEmployeesFired < 1;
+                var employee = shift.HiredEmployeeAt(m.StaffIndex);
+                if (employee != null)
+                {
+                    m.StaffName = employee.fullName ?? "EMPLOYEE";
+                    m.StaffRole = employee.role ?? "ROLE NOT LISTED";
+                }
+            }
             // v130.25: the panel's numbers, built by the rules, carried to the painter
             m.SecurityPanel = _game.AlertsOpen ? _game.SecurityPanelModel() : null;
             m.HelpVisible = _game.HelpVisible;
@@ -340,6 +356,11 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.InboxAnswered ? 'k' : '-').Append(m.InboxPlateLabel)
               .Append(HudRules.InboxIndexOf(m)).Append('/').Append(HudRules.InboxCountOf(m))
               .Append('/').Append(m.InboxSheet)
+              // A24's roster changes the full-screen ledger, not just the desk plate. Include every field it
+              // paints so firing or moving between hires always repaints on the next frame.
+              .Append(m.StaffOpen ? 'F' : '-').Append(m.StaffCanFire ? 'f' : '-')
+              .Append(m.StaffHasEmployees ? 'e' : '-').Append(m.StaffIndex).Append('/').Append(m.StaffCount)
+              .Append(m.StaffTrustCost).Append(m.StaffName).Append(m.StaffRole).Append(m.StaffReceipt)
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
               .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
               .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
@@ -397,6 +418,14 @@ namespace HRZeroDay.Game.Interaction
             // comes from `HudRules.Objects(m)` below like every other pad.
             //
             // This deletion is the whole point of the round: a second surface for the same mail was the bug.
+
+            // ---- THE PERSONNEL LEDGER (v168): a page, composed with the same page control band as every other sheet.
+            if (m.StaffOpen)
+            {
+                var staffLines = StaffPage.Lines(m);
+                int painted = HelpPage.Draw(buffer, w, h, palette, glyphs, staffLines);
+                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
+            }
 
             // ---- THE CLIPBOARD (v132): one composition, with close, selectable photo quadrants and a hold control.
             if (m.ClipboardOpen)
@@ -570,6 +599,11 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.ClipboardFace: _game.InspectSelectedClipboardRegion(); break;
                 case HudId.ClipboardFlip: _game.ToggleClipboardPage(); break;
                 case HudId.ClipboardLower: break; // hold state is read continuously; release raises the page
+                case HudId.Staff: _game.ToggleStaff(); break;
+                case HudId.StaffClose: _game.CloseStaff(); break;
+                case HudId.StaffPrev: _game.TurnStaff(-1); break;
+                case HudId.StaffNext: _game.TurnStaff(+1); break;
+                case HudId.StaffFire: _game.FireSelectedEmployee(); break;
                 case HudId.Flag1: _game.NumberKey(1); break;
                 case HudId.Flag2: _game.NumberKey(2); break;
                 case HudId.Flag3: _game.NumberKey(3); break;
