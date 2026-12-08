@@ -1,3 +1,11 @@
+# NEWEST USER DIRECTION (2026-11-25 continuation): A46 CLIPBOARD FLIP + WALK CONTROL LABELS
+
+- The user supplied Unity screenshots of the role-skill clipboard page and walk HUD, then said everything was approved and to proceed with the next batch. Exact additional request: **"Btw just an update about the clipboard turning, can we give it a flip animation rather than a slide, the right side button texts missing during walk. If possible fix these and also include the next bundle"**. Batch these two related, specified UI fixes in v162.
+- Replace the clipboard's slide/reveal with a binding-side page flip; keep existing route, 0.42s timer, lockout and close action. Restore visible CLOCK OUT and CHECK BOARD on attached plates under the existing right-side controls; keep the INTERACT plate, routes, touch geometry and status effects.
+- User screenshots evidence only the static in-Unity clipboard/HUD as shown; they do not show the page turn in motion or device behavior. Do not claim either. Keep user-side `check_menu_copy` **UNCHECKED** unless HANDOVER explicitly passes it.
+- Include research notes, complete official v162 ZIP, Drive identity/hash, and the exact HANDOVER/PowerShell command. Apply only to the original `C:\Users\User\HR-ZeroDay` project; do not ask the user to repeat the v161 apply/build/tests. After a read-only `HANDOVER.ps1 -Check`, ask them to apply v162 and return the complete log plus Unity Play motion/HUD evidence.
+- User also requested future batch options. Suggest distinct choices, not extra implementation: the requested original-project proof for v162; next P6 desktop/device QA when authorized; P1 audio hooks; or the Android build handoff, which is separately pending and not implied by this visual batch.
+
 # NEWEST USER DIRECTION (2026-11-25 continuation): DRIVE, ORIGINAL-PROJECT WALK REVIEW, AND CONTROL CLARITY
 
 - Consult the approved project Drive folder `1M9chjpPJMvtnMpyEoFEf3esqMC75T7xw` before relying on project archives, screenshots, reports, or instructional snapshots. Verify metadata and distinguish dated/historical items from the active repository. The current source of truth is `/home/user/HR-ZeroDay-work`; the user-side v159 apply is established only by their supplied HANDOVER, not by Drive metadata.

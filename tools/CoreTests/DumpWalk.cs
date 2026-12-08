@@ -11,6 +11,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game.Interaction;
 using HRZeroDay.Tests;
@@ -130,7 +131,7 @@ internal static class DumpWalk
                                              SweepScript.StripTop, glyphs, voidCol, lineCol);
         string verb = walk.InReach != null ? walk.InReach.Verb : null;
         // WalkState.Floor is zero-based already; KeyLine adds one for the displayed ordinal, like the live view.
-        var rows = SweepScript.StripRows(SweepScript.KeyLine(walk.Floor, walk.FloorCount, verb), SweepScript.HintLine());
+        var rows = SweepScript.StripRows(string.Empty, string.Empty);
         SweepPageComposer.ComposeStrip(page, W, H, rows, glyphs, voidCol, lineCol, SweepScript.StripTop);
 
         // The SpriteRenderer sits over the composed room page. Read frame 0 from the exact Resources path the
@@ -167,6 +168,17 @@ internal static class DumpWalk
                     : SweepLighting.ShadeRgb(packed, wx, wy, 0);
                 page[dy * W + dx] = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, c.a);
             }
+
+        // Add the actual runtime touch-control painters (not the Python mockup) to this deterministic raster.
+        // This keeps the walk capture useful for checking both labels and the unchanged 48px hit geometry.
+        var view = new SweepView();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(SweepView).GetField("_glyphs", flags).SetValue(view, glyphs);
+        typeof(SweepView).GetField("_place", flags).SetValue(view, walk);
+        typeof(SweepView).GetMethod("PaintTouchControls", flags).Invoke(view,
+            new object[] { page, W, H, 0f });
+        typeof(SweepView).GetMethod("PaintControlStrip", flags).Invoke(view,
+            new object[] { page, W, H, verb });
 
         WritePng(outPath, page, W, H);
         Console.WriteLine("wrote " + outPath + "  floor=" + floorKey + "  camera=" + camX + "," + camY +

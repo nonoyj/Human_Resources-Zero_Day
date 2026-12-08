@@ -216,15 +216,27 @@ namespace HRZeroDay.Tests
                 YearsExperience = 8, Referral = "PUBLIC POSTING", SpriteKey = "human_solid_a"
             };
             var controls = HudRules.Objects(new HudModel { ClipboardOpen = true, ClipboardApplicant = person });
+            var start = new Color32[480 * 270];
             var quarter = new Color32[480 * 270];
             var middle = new Color32[480 * 270];
             var threeQuarter = new Color32[480 * 270];
+            var finish = new Color32[480 * 270];
+            var targetRest = new Color32[480 * 270];
+            var startRest = new Color32[480 * 270];
+            ClipboardPage.Draw(start, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 0f);
+            ClipboardPage.Draw(startRest, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0);
             ClipboardPage.Draw(quarter, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 0.25f);
             ClipboardPage.Draw(middle, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 0.50f);
             ClipboardPage.Draw(threeQuarter, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 0.75f);
+            ClipboardPage.Draw(finish, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 0, 1, 1f);
+            ClipboardPage.Draw(targetRest, 480, 270, palette, glyphs, person, "", 0f, 0, controls, 1);
             if (!PixelsDiffer(quarter, middle) || !PixelsDiffer(middle, threeQuarter) ||
-                !PixelsDiffer(quarter, threeQuarter))
-                return "FAIL  clipboard page-turn phases do not render distinct outgoing, hinge, and incoming frames";
+                !PixelsDiffer(quarter, threeQuarter) || !PixelsEqual(start, startRest) ||
+                !PixelsEqual(middle, targetRest) || !PixelsEqual(finish, targetRest))
+                return "FAIL  clipboard flip does not show the outgoing sheet, edge-on destination, incoming face, and settled target consistently";
+            string pageSource = File.ReadAllText("unity/Assets/Scripts/Game/Desk/ClipboardPage.cs");
+            if (!pageSource.Contains("Math.Cos(Math.PI * turn)") || pageSource.Contains("revealWidth"))
+                return "FAIL  clipboard page turn is still a horizontal reveal instead of a cosine-projected binding flip";
 
             var during = HudRules.Objects(new HudModel
             {
@@ -243,7 +255,15 @@ namespace HRZeroDay.Tests
                 !bootstrap.Contains("_clipboardPageTurnProgress + Time.unscaledDeltaTime / PageTurnSeconds") ||
                 !bootstrap.Contains("_clipboardPageTurnProgress < 1f) { DenyCue(); return; }"))
                 return "FAIL  the 0.42-second unscaled turn clock or repeat-turn guard is not wired to the live clipboard action";
-            return "PASS  page-turn render contracts the old face, reveals the new face from the hinge, and disables repeat turns until settled";
+            return "PASS  cosine binding flip contracts to edge-on, reveals the reverse face at mid-turn, settles on the target, and locks repeat turns";
+        }
+
+        private static bool PixelsEqual(Color32[] a, Color32[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i].r != b[i].r || a[i].g != b[i].g || a[i].b != b[i].b || a[i].a != b[i].a) return false;
+            return true;
         }
 
         private static bool PixelsDiffer(Color32[] a, Color32[] b)

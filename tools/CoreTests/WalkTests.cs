@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Reflection;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game.Interaction;
 
@@ -46,6 +47,7 @@ namespace HRZeroDay.Tests
             r.Add(TheWalkHasNoKeyboardOnlyLiveControls());
             r.Add(FixedTouchControlsAreVisibleAndDistinct());
             r.Add(WalkTouchLabelsExplainTheirEffects());
+            r.Add(RightSideWalkControlsPrintTheirNames());
             r.Add(PointerInputRemainsLiveWithAKeyboardDevice());
             r.Add(BackwardStepsCueOnlyWhenTheWalkerMoves());
             r.Add(SomebodyIsStandingOnTheFloor());
@@ -1525,14 +1527,45 @@ namespace HRZeroDay.Tests
                  view.Contains("Colour(\"textdim\", new Color32(169, 199, 228, 255))"),
                  "the runtime view does not paint readable action-effect captions / the disabled INTERACT label");
             True(!view.Contains("\"MOVE\"") &&
-                 view.Contains("WalkTouchLayout.ClockOutRadius, string.Empty, string.Empty") &&
-                 view.Contains("WalkTouchLayout.CheckRadius, string.Empty, string.Empty"),
-                 "walk joystick or non-action control text returned to the HUD");
+                 view.Contains("WalkTouchLayout.ClockOutCenterY, \"CLOCK OUT\"") &&
+                 view.Contains("WalkTouchLayout.CheckCenterY, \"CHECK BOARD\""),
+                 "the right-side walk actions no longer receive their visible names");
             True(view.Contains("DrawText(pixels, width, height, cx - 24, labelY + 1, \"INTERACT\"") &&
                  view.Contains("WalkTouchLayout.StickRadius") && view.Contains("WalkTouchLayout.ClockOutRadius") &&
                  view.Contains("WalkTouchLayout.CheckRadius"),
                  "INTERACT nameplate or existing hit-control geometry was removed");
             return "PASS  walk controls are text-light; status retains effects and INTERACT keeps its nameplate";
+        }
+
+        private static string RightSideWalkControlsPrintTheirNames()
+        {
+            var view = new SweepView();
+            var glyphs = HelpPageTests.RealAtlas();
+            typeof(SweepView).GetField("_glyphs", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(view, glyphs);
+            var pixels = new UnityEngine.Color32[WalkTouchLayout.PageWidth * WalkTouchLayout.PageHeight];
+            MethodInfo paint = typeof(SweepView).GetMethod("PaintControlStrip", BindingFlags.Instance | BindingFlags.NonPublic);
+            True(paint != null, "the walk's control-strip painter was not found");
+            paint.Invoke(view, new object[] { pixels, WalkTouchLayout.PageWidth, WalkTouchLayout.PageHeight, null });
+
+            var paper = HelpPageTests.RealPalette()["paper"];
+            int clockInk = CountColour(pixels, WalkTouchLayout.PageWidth, 348, 179, 381, 195, paper);
+            int checkInk = CountColour(pixels, WalkTouchLayout.PageWidth, 425, 87, 458, 103, paper);
+            True(clockInk > 0, "CLOCK OUT has no printed pixels on its attached nameplate");
+            True(checkInk > 0, "CHECK BOARD has no printed pixels on its attached nameplate");
+            return "PASS  CLOCK OUT and CHECK BOARD glyphs render on their attached right-side plates; INTERACT and hit geometry are unchanged";
+        }
+
+        private static int CountColour(UnityEngine.Color32[] pixels, int width,
+                                       int x0, int y0, int x1, int y1, UnityEngine.Color32 color)
+        {
+            int count = 0;
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
+                {
+                    var c = pixels[y * width + x];
+                    if (c.r == color.r && c.g == color.g && c.b == color.b && c.a == 255) count++;
+                }
+            return count;
         }
 
         private static string PointerInputRemainsLiveWithAKeyboardDevice()

@@ -12,6 +12,7 @@ namespace HRZeroDay.Game.Desk
         private static readonly Dictionary<string, Texture2D> Portraits = new Dictionary<string, Texture2D>();
         private static Color32[] SwingScratch;
         private static Color32[] SheetScratch;
+        private static Color32[] TurnScratch;
 
         public static int Draw(Color32[] pixels, int w, int h, IDictionary<string, Color32> palette,
                               IGlyphSource glyphs, ApplicantViewData applicant, string observation)
@@ -102,81 +103,67 @@ namespace HRZeroDay.Game.Desk
             Fill(pixels, w, h, 263, 21, 3, 3, steelHighlight);
 
             float turn = Mathf.Clamp01(pageTurnProgress);
-            float easedTurn = turn * turn * (3f - 2f * turn);
-            int visiblePageIndex = turn < 0.5f ? pageFromIndex : pageTargetIndex;
-            float reveal = turn < 0.5f ? 1f - 2f * easedTurn : 2f * easedTurn - 1f;
-            int revealWidth = Mathf.RoundToInt(pw * Mathf.Clamp01(reveal));
-            if (SheetScratch == null || SheetScratch.Length != pixels.Length)
-                SheetScratch = new Color32[pixels.Length];
+            if (SheetScratch == null || SheetScratch.Length != pixels.Length) SheetScratch = new Color32[pixels.Length];
             else Array.Clear(SheetScratch, 0, SheetScratch.Length);
-            var sheet = SheetScratch;
-            if (visiblePageIndex == 0)
+            int settledPageIndex = turn >= 1f ? pageTargetIndex : pageFromIndex;
+            if (turn > 0f && turn < 1f)
             {
-                Text(sheet, w, h, glyphs, "APPLICANT RECORD", 160, 42, "ink");
-                Text(sheet, w, h, glyphs, "IDENTITY AND HISTORY", 160, 53, "ink");
+                if (TurnScratch == null || TurnScratch.Length != pixels.Length) TurnScratch = new Color32[pixels.Length];
+                else Array.Clear(TurnScratch, 0, TurnScratch.Length);
 
-                // Existing nearest-neighbour portrait, inset as a photo clipped to paper (not a second screen).
-                int photoX = HudRules.ClipboardPhotoX, photoY = HudRules.ClipboardPhotoY;
-                int photoSize = HudRules.ClipboardPhotoSize;
-                Fill(sheet, w, h, photoX - 3, photoY - 3, photoSize + 6, photoSize + 6, wood0);
-                Fill(sheet, w, h, photoX - 1, photoY - 1, photoSize + 2, photoSize + 2, ink);
-                var portrait = Portrait(applicant.SpriteKey);
-                if (portrait != null && portrait.isReadable)
+                // The destination face is underneath the turning leaf. Its paper stays opaque so the
+                // outgoing copy cannot ghost through as the page narrows toward its binding.
+                Fill(TurnScratch, w, h, px + 2, py + 2, pw - 4, ph - 4, paper);
+                DrawFace(TurnScratch, w, h, palette, glyphs, applicant, observation, selectedRegion, pageTargetIndex);
+                for (int y = py + 2; y < py + ph - 2; y++)
+                    for (int x = px + 2; x < px + pw - 2; x++)
+                    {
+                        int i = y * w + x;
+                        pixels[i] = TurnScratch[i];
+                    }
+
+                bool showingFront = turn < 0.5f;
+                Color32[] flap = showingFront ? SheetScratch : TurnScratch;
+                Fill(flap, w, h, px + 2, py + 2, pw - 4, ph - 4, paper);
+                DrawFace(flap, w, h, palette, glyphs, applicant, observation,
+                         selectedRegion, showingFront ? pageFromIndex : pageTargetIndex);
+
+                // A cosine projection models a leaf rotating around the left-side binding: full width at
+                // either settled pose, edge-on at half-turn. The fixed hinge avoids the old left-to-right wipe.
+                float projection = Mathf.Abs((float)Math.Cos(Math.PI * turn));
+                int leafWidth = Math.Max(0, Math.Min(pw - 4, Mathf.RoundToInt((pw - 4) * projection)));
+                if (leafWidth > 0)
                 {
-                    var src = portrait.GetPixels32();
-                    int sw = portrait.width, sh = portrait.height;
-                    for (int sy = 0; sy < photoSize; sy++)
-                        for (int sx = 0; sx < photoSize; sx++)
+                    float sourcePerDest = (pw - 4) / (float)leafWidth;
+                    for (int y = py + 2; y < py + ph - 2; y++)
+                        for (int x = px + 2; x < px + 2 + leafWidth; x++)
                         {
-                            int tx = photoX + sx, ty = photoY + (photoSize - 1 - sy);
-                            if (tx < 0 || tx >= w || ty < 0 || ty >= h) continue;
-                            Color32 c = src[(sy * sh / photoSize) * sw + sx * sw / photoSize];
-                            if (c.a != 0) sheet[ty * w + tx] = c;
+                            int sx = px + 2 + Math.Max(0, Math.Min(pw - 5,
+                                Mathf.FloorToInt((x - (px + 2)) * sourcePerDest)));
+                            pixels[y * w + x] = flap[y * w + sx];
                         }
+
+                    // A narrow moving fold highlight and inner shadow give the flat leaf a readable hinge.
+                    int foldX = px + 2 + leafWidth;
+                    Fill(pixels, w, h, Math.Max(px + 2, foldX - 2), py + 4, 1, ph - 8,
+                         Colour(palette, "wood0"));
+                    Fill(pixels, w, h, Math.Max(px + 2, foldX - 1), py + 4, 1, ph - 8,
+                         Colour(palette, "paper_0"));
+                    if (foldX < px + pw - 2)
+                        Fill(pixels, w, h, foldX, py + 4, 1, ph - 8, Colour(palette, "paper_3"));
                 }
-                else Text(sheet, w, h, glyphs, "PHOTO", photoX + 24, photoY + 34, "ink");
-                FrameRegion(sheet, w, h, selectedRegion, cyan);
-
-                // Record facts remain on the front face; they are not used to infer skill readiness.
-                var rows = new List<string>();
-                AddWrapped(rows, "NAME " + Safe(applicant.FullName), 24);
-                AddWrapped(rows, "ID " + Safe(applicant.IdNumber), 24);
-                AddWrapped(rows, "AGE " + applicant.Age + " / " + Safe(applicant.Role), 24);
-                AddWrapped(rows, "SCHOOL " + Safe(applicant.University) + " " + applicant.GraduationYear, 24);
-                AddWrapped(rows, "WORK " + Safe(applicant.Employer), 24);
-                AddWrapped(rows, "START " + applicant.EmploymentStartYear + " EXP " + applicant.YearsExperience, 24);
-                AddWrapped(rows, "REF " + Safe(applicant.Referral), 24);
-                int rowY = 128;
-                for (int i = 0; i < rows.Count && i < 9; i++, rowY += 8)
-                    Text(sheet, w, h, glyphs, rows[i], 160, rowY, "ink");
-
-                Fill(sheet, w, h, 158, 201, 174, 1, Colour(palette, "line"));
-                Text(sheet, w, h, glyphs, "FACE NOTE", 160, 203, "ink");
-                Text(sheet, w, h, glyphs,
-                     string.IsNullOrEmpty(observation) ? "SELECT A FACE REGION." : Fit(observation, 24),
-                     160, 211, "ink");
-                Text(sheet, w, h, glyphs, "TAP A PHOTO REGION.", 160, 220, "ink");
-
             }
             else
             {
-                DrawSkillAssessment(sheet, w, h, palette, glyphs, applicant);
-            }
-
-            // The page face turns around the clipboard's left binding. Its printed face contracts to the spine,
-            // then the other face expands from the same edge; a narrow shadow tracks the folding page edge.
-            int visibleRight = px + revealWidth;
-            for (int y = py + 2; y < py + ph - 2; y++)
-                for (int x = px + 2; x < visibleRight && x < px + pw - 2; x++)
-                {
-                    int i = y * w + x;
-                    if (sheet[i].a != 0) pixels[i] = sheet[i];
-                }
-            if (turn > 0f && turn < 1f)
-            {
-                int edgeX = px + Math.Max(2, Math.Min(pw - 4, revealWidth));
-                Fill(pixels, w, h, edgeX - 1, py + 4, 1, ph - 8, Colour(palette, "paper_0"));
-                Fill(pixels, w, h, edgeX, py + 4, 1, ph - 8, Colour(palette, "paper_3"));
+                Fill(SheetScratch, w, h, px + 2, py + 2, pw - 4, ph - 4, paper);
+                DrawFace(SheetScratch, w, h, palette, glyphs, applicant, observation,
+                         selectedRegion, settledPageIndex);
+                for (int y = py + 2; y < py + ph - 2; y++)
+                    for (int x = px + 2; x < px + pw - 2; x++)
+                    {
+                        int i = y * w + x;
+                        pixels[i] = SheetScratch[i];
+                    }
             }
 
             // The only visible buttons are the page's own lower and close controls. Paint them with the same
@@ -192,6 +179,69 @@ namespace HRZeroDay.Game.Desk
 
             Swing(pixels, w, h, lowerProgress);
             return 1;
+        }
+
+
+        private static void DrawFace(Color32[] pixels, int w, int h,
+                                     IDictionary<string, Color32> palette, IGlyphSource glyphs,
+                                     ApplicantViewData applicant, string observation,
+                                     int selectedRegion, int pageIndex)
+        {
+            var wood0 = Colour(palette, "wood_0");
+            var ink = Colour(palette, "ink");
+            var cyan = Colour(palette, "cyan_2");
+            if (pageIndex == 0)
+            {
+                Text(pixels, w, h, glyphs, "APPLICANT RECORD", 160, 42, "ink");
+                Text(pixels, w, h, glyphs, "IDENTITY AND HISTORY", 160, 53, "ink");
+
+                // Existing nearest-neighbour portrait, inset as a photo clipped to paper (not a second screen).
+                int photoX = HudRules.ClipboardPhotoX, photoY = HudRules.ClipboardPhotoY;
+                int photoSize = HudRules.ClipboardPhotoSize;
+                Fill(pixels, w, h, photoX - 3, photoY - 3, photoSize + 6, photoSize + 6, wood0);
+                Fill(pixels, w, h, photoX - 1, photoY - 1, photoSize + 2, photoSize + 2, ink);
+                var portrait = Portrait(applicant.SpriteKey);
+                if (portrait != null && portrait.isReadable)
+                {
+                    var src = portrait.GetPixels32();
+                    int sw = portrait.width, sh = portrait.height;
+                    for (int sy = 0; sy < photoSize; sy++)
+                        for (int sx = 0; sx < photoSize; sx++)
+                        {
+                            int tx = photoX + sx, ty = photoY + (photoSize - 1 - sy);
+                            if (tx < 0 || tx >= w || ty < 0 || ty >= h) continue;
+                            Color32 c = src[(sy * sh / photoSize) * sw + sx * sw / photoSize];
+                            if (c.a != 0) pixels[ty * w + tx] = c;
+                        }
+                }
+                else Text(pixels, w, h, glyphs, "PHOTO", photoX + 24, photoY + 34, "ink");
+                FrameRegion(pixels, w, h, selectedRegion, cyan);
+
+                // Record facts remain on the front face; they are not used to infer skill readiness.
+                var rows = new List<string>();
+                AddWrapped(rows, "NAME " + Safe(applicant.FullName), 24);
+                AddWrapped(rows, "ID " + Safe(applicant.IdNumber), 24);
+                AddWrapped(rows, "AGE " + applicant.Age + " / " + Safe(applicant.Role), 24);
+                AddWrapped(rows, "SCHOOL " + Safe(applicant.University) + " " + applicant.GraduationYear, 24);
+                AddWrapped(rows, "WORK " + Safe(applicant.Employer), 24);
+                AddWrapped(rows, "START " + applicant.EmploymentStartYear + " EXP " + applicant.YearsExperience, 24);
+                AddWrapped(rows, "REF " + Safe(applicant.Referral), 24);
+                int rowY = 128;
+                for (int i = 0; i < rows.Count && i < 9; i++, rowY += 8)
+                    Text(pixels, w, h, glyphs, rows[i], 160, rowY, "ink");
+
+                Fill(pixels, w, h, 158, 201, 174, 1, Colour(palette, "line"));
+                Text(pixels, w, h, glyphs, "FACE NOTE", 160, 203, "ink");
+                Text(pixels, w, h, glyphs,
+                     string.IsNullOrEmpty(observation) ? "SELECT A FACE REGION." : Fit(observation, 24),
+                     160, 211, "ink");
+                Text(pixels, w, h, glyphs, "TAP A PHOTO REGION.", 160, 220, "ink");
+
+            }
+            else
+            {
+                DrawSkillAssessment(pixels, w, h, palette, glyphs, applicant);
+            }
         }
 
         private static void DrawSkillAssessment(Color32[] pixels, int w, int h,

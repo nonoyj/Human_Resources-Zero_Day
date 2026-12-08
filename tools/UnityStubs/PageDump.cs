@@ -218,15 +218,31 @@ public static class PageDump
         };
         var model = new HudModel { ClipboardOpen = true, ClipboardApplicant = applicant };
         var controls = HudRules.Objects(model);
-        float progress = mode == "clipboard-down" ? 1f : (mode == "clipboard-mid" ? 0.5f : 0f);
+        bool pageFlip = mode.StartsWith("clipboard-flip-", StringComparison.OrdinalIgnoreCase);
+        float swing = mode == "clipboard-down" ? 1f : (mode == "clipboard-mid" ? 0.5f : 0f);
+        float turn = 0f;
+        if (pageFlip)
+        {
+            int percent;
+            if (!int.TryParse(mode.Substring("clipboard-flip-".Length), out percent) || percent < 0 || percent > 100)
+            {
+                Console.WriteLine("flip mode must be clipboard-flip-<0..100>");
+                return 3;
+            }
+            turn = percent / 100f;
+        }
         var overlay = new Color32[480 * 270];
-        int painted = ClipboardPage.Draw(overlay, 480, 270, palette, glyphs, applicant,
-                                         "BROW: SHORT DARK ARCH.", progress, 0, controls);
+        int painted = pageFlip
+            ? ClipboardPage.Draw(overlay, 480, 270, palette, glyphs, applicant,
+                                 "BROW: SHORT DARK ARCH.", 0f, 0, controls, 0, 1, turn)
+            : ClipboardPage.Draw(overlay, 480, 270, palette, glyphs, applicant,
+                                 "BROW: SHORT DARK ARCH.", swing, 0, controls);
         var frame = RoomBuffer(glyphs);
         if (frame == null) { Console.WriteLine("no room buffer"); return 6; }
         for (int i = 0; i < frame.Length; i++) if (overlay[i].a != 0) frame[i] = overlay[i];
         Write(frame, 480, 270, outPath);
-        Console.WriteLine("wrote " + outPath + " (clipboard overlay pixels=" + painted + ", swing=" + progress + ")");
+        Console.WriteLine("wrote " + outPath + " (clipboard overlay pixels=" + painted +
+                          (pageFlip ? ", page-turn=" + turn : ", swing=" + swing) + ")");
         return 0;
     }
 

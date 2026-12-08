@@ -578,13 +578,19 @@ namespace HRZeroDay.Game.Interaction
                      Core.Rules.SweepScript.TouchEffectsLine,
                      Colour("textdim", new Color32(169, 199, 228, 255)));
 
+            Color32 clockAccent = Colour("linehi", new Color32(63, 85, 112, 255));
             PaintRoundControl(pixels, width, height, WalkTouchLayout.ClockOutCenterX,
                 WalkTouchLayout.ClockOutCenterY, WalkTouchLayout.ClockOutRadius, string.Empty, string.Empty,
-                Colour("linehi", new Color32(63, 85, 112, 255)), false);
+                clockAccent, false);
+            PaintActionNameplate(pixels, width, height, WalkTouchLayout.ClockOutCenterX,
+                WalkTouchLayout.ClockOutCenterY, "CLOCK OUT", clockAccent);
             PaintInteractControl(pixels, width, height, string.IsNullOrEmpty(contextualVerb));
+            Color32 checkAccent = Colour("cyan_2", new Color32(101, 194, 194, 255));
             PaintRoundControl(pixels, width, height, WalkTouchLayout.CheckCenterX,
                 WalkTouchLayout.CheckCenterY, WalkTouchLayout.CheckRadius, string.Empty, string.Empty,
-                Colour("cyan_2", new Color32(101, 194, 194, 255)), false);
+                checkAccent, false);
+            PaintActionNameplate(pixels, width, height, WalkTouchLayout.CheckCenterX,
+                WalkTouchLayout.CheckCenterY, "CHECK BOARD", checkAccent);
         }
 
         private void PaintRoundControl(Color32[] pixels, int width, int height, float centerX, float centerY,
@@ -607,6 +613,28 @@ namespace HRZeroDay.Game.Interaction
                 DrawText(pixels, width, height, cx - (line1.Length * pitch - 1) / 2, cy - 8, line1, ink);
             if (!string.IsNullOrEmpty(line2))
                 DrawText(pixels, width, height, cx - (line2.Length * pitch - 1) / 2, cy + 2, line2, ink);
+        }
+
+        private void PaintActionNameplate(Color32[] pixels, int width, int height,
+                                          float centerX, float centerY, string label, Color32 accent)
+        {
+            // Two complete, 5x7 atlas rows stay within the original circular hit region; pressing the
+            // name still presses the original control. Labels occupy its lower half without changing target size.
+            string[] words = (label ?? string.Empty).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            const int plateWidth = 33, plateHeight = 16, linePitch = 8;
+            int x = Mathf.RoundToInt(centerX) - plateWidth / 2;
+            int y = Mathf.RoundToInt(centerY) - 7;
+            DrawRect(pixels, width, height, x, y, plateWidth, plateHeight,
+                     WithAlpha(Colour("teal_0", new Color32(5, 9, 13, 255)), 230));
+            DrawRect(pixels, width, height, x, y, plateWidth, 1, accent);
+            Color32 ink = Colour("paper", new Color32(242, 232, 213, 255));
+            int pitch = _glyphs == null ? MonitorScreen.GlyphW + 1 : Mathf.Max(1, _glyphs.Pitch);
+            for (int row = 0; row < words.Length && row < 2; row++)
+            {
+                int textWidth = words[row].Length * pitch - 1;
+                int textX = Mathf.RoundToInt(centerX) - textWidth / 2;
+                DrawText(pixels, width, height, textX, y + 1 + row * linePitch, words[row], ink);
+            }
         }
 
         private void PaintInteractControl(Color32[] pixels, int width, int height, bool disabled)
