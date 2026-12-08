@@ -19,6 +19,7 @@ namespace HRZeroDay.Tests
         public static IEnumerable<string> RunAll()
         {
             yield return GlassMatchesJsonAndSprite();
+            yield return GlassRendererAlignsToAuthoredRect();
             yield return GlassFitsTheStandardFontGrid();
             yield return LinesNeverExceedGlassWidth();
             yield return StackFitsVerticallyAndStopsAtTheBottom();
@@ -136,6 +137,20 @@ namespace HRZeroDay.Tests
                        $"({derived.x},{derived.y},{derived.w},{derived.h}) -- the monitor was redrawn " +
                        "without updating desk_layout.json 'screen'";
             return "PASS  monitor glass rect agrees with the sprite and the json";
+        }
+
+        private static string GlassRendererAlignsToAuthoredRect()
+        {
+            var (sw, sh) = MonitorSpriteSize();
+            var g = MonitorScreen.GlassForSprite(sw, sh);
+            var offset = MonitorScreenView.GlassLocalOffset(sw, sh, g.x, g.y, g.w, g.h, 16);
+            var placedX = (sw * 0.5f + offset.x * 16f) - g.w * 0.5f;
+            var placedY = (sh * 0.5f + offset.y * 16f) - g.h * 0.5f;
+            if (Math.Abs(placedX - g.x) > 0.001f || Math.Abs(placedY - g.y) > 0.001f)
+                return $"FAIL  glass_sprite_misses_authored_rect expected=({g.x},{g.y}) actual=({placedX},{placedY})";
+            if (Math.Abs(offset.x) < 0.001f && Math.Abs(offset.y) < 0.001f)
+                return "FAIL  glass_sprite_is_still_at_monitor_origin";
+            return $"PASS  centre-pivot glass is offset ({offset.x:0.###},{offset.y:0.###}) units to the authored rect";
         }
 
         private static string GlassFitsTheStandardFontGrid()

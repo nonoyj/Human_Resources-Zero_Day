@@ -176,6 +176,13 @@ namespace HRZeroDay.Core.Rules
         public const int TaglineTop = GlassY + 52;
         public const int RuleTop = GlassY + 66;
 
+        // The Credits page has the same title/tagline, then four exact contributor lines. Keep each line
+        // inside the tube and reserve the bottom band for the existing single BACK control and footer.
+        public const int CreditsNamesTop = GlassY + 61;
+        public const int CreditsNameStep = 9;
+        public const int CreditsRuleTop = GlassY + 100;
+        public const int CreditsPillTop = GlassY + 104;
+
         // ---- the option rows: 5 rows, 1 px of air, anchored under the rule
         public const int PillX = GlassX + 40;
         public const int PillW = 148;
@@ -232,6 +239,13 @@ namespace HRZeroDay.Core.Rules
             if (string.IsNullOrEmpty(text)) return 0;
             int cell = (GlyphW + TitleGap) * scale;
             return text.Length * cell - TitleGap * scale + TitleBleed;
+        }
+
+        /// <summary>Body-text width shared by the painter's centering and its fit gates.</summary>
+        public static int BodyLineWidth(string text, int scale)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            return text.Length * (GlyphW + LetterGap) * scale - LetterGap * scale;
         }
 
         // ------------------------------------------------------------------ light
@@ -739,6 +753,14 @@ namespace HRZeroDay.Core.Rules
         public const string Title = "HUMAN RESOURCES";
         public const string Subtitle = "ZERO DAY";
         public const string Tagline = "NOT EVERY APPLICANT IS A PERSON";
+        public const string CreditsTagline = "Assisted by Arena AI Agent";
+        public static readonly string[] CreditsNames =
+        {
+            "Madredano, Ilczar June;",
+            "Amarante, John Kyle;",
+            "Arabaca, Monica Sophia;",
+            "Dela Cruz, Jrome."
+        };
 
         /// <summary>
         /// THE ROOT SCREEN, IN THE ORDER IT IS PAINTED AND PRESSED (v130.5, BUG-042).

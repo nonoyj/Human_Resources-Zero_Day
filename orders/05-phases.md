@@ -138,6 +138,7 @@ is the open one:
 
 **Scope correction:** A25 player cosmetics are superseded by the user's 2026-11-25 decision to keep one character; do not schedule customization. The historical row remains in `docs/95`.
 
+**Active user-selected MP-07 + MP-09 slice (v176, 2026-11-25):** MP-07 Credits source/layout plus BUG-284 CRT-bottom source fix are implemented; the live center-pivot glass is offset to the authored rectangle, with a bounds regression and offline structure preview. CoreTests, CompileCheck (0 warnings/errors), Art Pipeline, publish/twin, fresh-install, ask/evidence/phase/order, ghosts, C# source and agent-side menu-copy gates pass. Official ZIP/Drive copy and original-project apply/build + Credits/monitor runtime capture remain pending until delivery. MP-09 source route inventory is complete at `docs/mp07-mp09-source-audit.md`; no new effect is implemented. The touch-hotspot acknowledgement gap remains source-identified and awaits original-project route recording before any proposal. User-side `check_menu_copy` remains UNCHECKED.
 
 1. [x] live hires + security in the HUD
 2. [x] ALERTS popup explains the rating

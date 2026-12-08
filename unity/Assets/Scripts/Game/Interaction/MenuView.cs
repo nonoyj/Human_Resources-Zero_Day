@@ -1050,7 +1050,7 @@ namespace HRZeroDay.Game.Interaction
         public void SetPointer(int x, int y, int rowCount)
         {
             if (!_open) return;
-            int rowTop = _screen == MenuScreen.Pause ? MenuLayout.PausePillTop : MenuLayout.PillTop;
+            int rowTop = RowTop_();
             int row = MenuLayout.RowAt(x, y, rowCount, rowTop);
             // A printed manual note is information, not a row-shaped control. Disabled rows neither select nor
             // catch a tap, so the description cannot accidentally choose the previously armed action.
@@ -1549,9 +1549,19 @@ namespace HRZeroDay.Game.Interaction
             int taglineTop = _screen == MenuScreen.Pause ? MenuLayout.PauseTaglineTop : MenuLayout.TaglineTop;
             if (!string.IsNullOrEmpty(tag)) Centre(buf, tag, taglineTop, "amber_3", 1);
 
+            // Credits uses four authored name lines between its tagline and the existing BACK control.
+            // The source copy remains exact; the monitor atlas deliberately renders its established all-caps face.
+            if (_screen == MenuScreen.Credits)
+            {
+                for (int i = 0; i < MenuScreenText.CreditsNames.Length; i++)
+                    Centre(buf, MenuScreenText.CreditsNames[i],
+                           MenuLayout.CreditsNamesTop + i * MenuLayout.CreditsNameStep, "paper_2", 1);
+            }
+
             // a rule between the title block and the rows: the concept has one and it is what stops the
-            // header reading as a fourth row
-            Rule(buf, _screen == MenuScreen.Pause ? MenuLayout.PauseRuleTop : MenuLayout.RuleTop);
+            // header reading as a fourth row. Credits needs a lower divider to make room for all four names.
+            Rule(buf, _screen == MenuScreen.Pause ? MenuLayout.PauseRuleTop :
+                    _screen == MenuScreen.Credits ? MenuLayout.CreditsRuleTop : MenuLayout.RuleTop);
 
             // THE BOOT REVEAL (v119). The rows do not pop in: the tube warms up, then each row types itself
             // in 90 ms apart. It is 0.5 s of ceremony that makes the front door feel like a machine waking
@@ -1588,8 +1598,7 @@ namespace HRZeroDay.Game.Interaction
                 if (armed) { fill = "cyan_2"; ink = "void"; }
                 else if (rows[i].Selected) { fill = "void"; ink = "white"; }
                 else { fill = "void"; ink = hovered ? "white" : "paper_2"; }
-                var pill = MenuLayout.Row(i, fill, ink, rows.Count,
-                    _screen == MenuScreen.Pause ? MenuLayout.PausePillTop : MenuLayout.PillTop);
+                var pill = MenuLayout.Row(i, fill, ink, rows.Count, RowTop_());
                 DrawPill(buf, pill, rows[i].Selected || armed);
                 // the hover case: draw the row's edge in the tube's cyan, one pixel, no fill. A hovered row
                 // is a PREVIEW of the selection, so it gets the selection's colour and none of its weight.
@@ -2048,8 +2057,7 @@ namespace HRZeroDay.Game.Interaction
 
         private void Centre(Color32[] buf, string text, int top, string ink, int scale)
         {
-            int cell = (MenuLayout.GlyphW + MenuLayout.LetterGap) * scale;
-            int width = text.Length * cell - MenuLayout.LetterGap * scale;
+            int width = MenuLayout.BodyLineWidth(text, scale);
             int left = MenuLayout.TextX + (MenuLayout.TextW - width) / 2;
             top = ClampIntoGlass(top, MenuLayout.GlyphH * scale);
             DrawScaled(buf, text, left, top, ink, scale, MenuLayout.LetterGap, 0);
@@ -2138,7 +2146,9 @@ namespace HRZeroDay.Game.Interaction
                         // THE ATLAS IS INDEXED FROM THE TOP. A glyph source that answers bottom-up draws every
                         // letter upside down -- and a mirrored glyph at 1x still reads as "a letter", which is
                         // why this survived: at 2x it reads as noise. One place decides, so nobody else has to.
-                        if (!InkTopDown(ch, srcX, gy / scale)) continue;
+                        // The shipped monitor atlas is uppercase. Normalize for its established face while
+                        // preserving the canonical mixed-case source strings for exact-copy tests.
+                        if (!InkTopDown(char.ToUpperInvariant(ch), srcX, gy / scale)) continue;
                         buf[ty * W + tx] = colour;
                     }
                 }
@@ -2193,6 +2203,13 @@ namespace HRZeroDay.Game.Interaction
             return "";
         }
 
+        private int RowTop_()
+        {
+            if (_screen == MenuScreen.Pause) return MenuLayout.PausePillTop;
+            if (_screen == MenuScreen.Credits) return MenuLayout.CreditsPillTop;
+            return MenuLayout.PillTop;
+        }
+
         private string Tagline_()
         {
             if (_screen == MenuScreen.Root) return MenuScreenText.Tagline;
@@ -2200,7 +2217,7 @@ namespace HRZeroDay.Game.Interaction
             if (_screen == MenuScreen.Manual) return "ONE DETAIL NEVER DECIDES";
             if (_screen == MenuScreen.Pause) return "SAVE BEFORE LEAVING THE DESK";
             if (_screen == MenuScreen.SurrenderConfirm) return "THE RUN ENDS AS A LOSS";
-            if (_screen == MenuScreen.Credits) return "MADE WITH THE ARENA AGENT";
+            if (_screen == MenuScreen.Credits) return MenuScreenText.CreditsTagline;
             return "";
         }
 

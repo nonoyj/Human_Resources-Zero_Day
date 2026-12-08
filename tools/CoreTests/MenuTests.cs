@@ -7,6 +7,7 @@
 // and "can the player get stuck on a row they cannot choose".
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HRZeroDay.Core.Rules;
 using HRZeroDay.Game;
 using HRZeroDay.Game.Desk;
@@ -33,6 +34,7 @@ namespace HRZeroDay.Tests
             yield return CheckTheConceptRowsExistAndFitTheGlass();
             yield return CheckTheRoomHasEveryPieceFromTheBrief();
             yield return CheckEveryLineFitsTheTube();
+            yield return CreditsCopyAndEveryPaintedLineFitTheTube();
             yield return CheckTheMaterialsAreRampsNotColours();
             yield return CheckThePointerCanLandOnEveryRow();
             yield return CheckTheGlowOnlyEverAddsLight();
@@ -676,6 +678,109 @@ namespace HRZeroDay.Tests
             True(MenuLayout.DustCount > 0 && MenuLayout.DustCount <= 60,
                  "the dust is " + MenuLayout.DustCount + " motes: the player asked for LESS dust, not more");
             return "PASS  every line, row and footer sits inside the tube, and the breach is rationed";
+        }
+
+        private static string CreditsCopyAndEveryPaintedLineFitTheTube()
+        {
+            True(MenuScreenText.CreditsTagline == "Assisted by Arena AI Agent",
+                 "credits assistance wording or capitalization drifted from the supplied canonical copy");
+            string[] expected =
+            {
+                "Madredano, Ilczar June;",
+                "Amarante, John Kyle;",
+                "Arabaca, Monica Sophia;",
+                "Dela Cruz, Jrome."
+            };
+            True(MenuScreenText.CreditsNames.Length == expected.Length,
+                 "credits must show all four contributor lines");
+            int textLeft = MenuLayout.TextX;
+            int textRight = textLeft + MenuLayout.TextW;
+            var painter = new MenuView();
+            var glyphField = typeof(MenuView).GetField("_glyphs", BindingFlags.Instance | BindingFlags.NonPublic);
+            var screenField = typeof(MenuView).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic);
+            var taglineMethod = typeof(MenuView).GetMethod("Tagline_", BindingFlags.Instance | BindingFlags.NonPublic);
+            var centreLine = typeof(MenuView).GetMethod("Centre", BindingFlags.Instance | BindingFlags.NonPublic);
+            True(glyphField != null && screenField != null && taglineMethod != null && centreLine != null,
+                 "credits raster test cannot reach the live MenuView tagline/centering/raster path");
+            glyphField.SetValue(painter, HelpPageTests.RealAtlas());
+            screenField.SetValue(painter, MenuScreen.Credits);
+            True((string)taglineMethod.Invoke(painter, null) == MenuScreenText.CreditsTagline,
+                 "Credits screen does not expose the canonical tagline through MenuView");
+            for (int i = 0; i < expected.Length; i++)
+            {
+                string line = MenuScreenText.CreditsNames[i];
+                True(line == expected[i], "credits name/punctuation differs at line " + i +
+                     ": expected [" + expected[i] + "] got [" + line + "]");
+                int width = MenuLayout.BodyLineWidth(line, 1);
+                True(width <= MenuLayout.TextW,
+                     "credits line " + i + " is " + width + " px; tube text area is " + MenuLayout.TextW);
+                int left = textLeft + (MenuLayout.TextW - width) / 2;
+                True(left >= textLeft && left + width <= textRight,
+                     "centered credits line " + i + " exceeds the actual tube text rectangle");
+                int top = MenuLayout.CreditsNamesTop + i * MenuLayout.CreditsNameStep;
+                var pixels = new Color32[MenuLayout.W * MenuLayout.H];
+                centreLine.Invoke(painter, new object[] { pixels, line, top, "paper_2", 1 });
+                int painted = 0;
+                for (int y = 0; y < MenuLayout.H; y++)
+                    for (int x = 0; x < MenuLayout.W; x++)
+                    {
+                        if (pixels[y * MenuLayout.W + x].a == 0) continue;
+                        painted++;
+                        True(x >= left && x < left + width && y >= top && y < top + MenuLayout.GlyphH,
+                             "live credits raster drew outside the measured text line bounds");
+                        True(x >= textLeft && x < textRight && y >= MenuLayout.TextY &&
+                             y < MenuLayout.TextY + MenuLayout.TextH,
+                             "live credits raster escaped the tube text rectangle");
+                    }
+                True(painted > 0, "live MenuView raster painted no pixels for credits line " + i);
+                True(top >= MenuLayout.TextY && top + MenuLayout.GlyphH <= MenuLayout.TextY + MenuLayout.TextH,
+                     "credits line " + i + " falls outside the tube's vertical text rectangle");
+                var atlas = HelpPageTests.RealAtlas();
+                for (int c = 0; c < line.Length; c++)
+                {
+                    char ch = char.ToUpperInvariant(line[c]);
+                    if (ch == ' ') continue;
+                    bool hasInk = false;
+                    for (int gy = 0; gy < MenuLayout.GlyphH && !hasInk; gy++)
+                        for (int gx = 0; gx < MenuLayout.GlyphW && !hasInk; gx++)
+                            hasInk = atlas.InkAt(ch, gx, gy);
+                    True(hasInk, "credits character has no visible glyph in the shipped monitor atlas: " + ch);
+                }
+            }
+            int tagWidth = MenuLayout.BodyLineWidth(MenuScreenText.CreditsTagline, 1);
+            True(tagWidth <= MenuLayout.TextW,
+                 "credits tagline is " + tagWidth + " px; tube text area is " + MenuLayout.TextW);
+            int tagLeft = textLeft + (MenuLayout.TextW - tagWidth) / 2;
+            var tagPixels = new Color32[MenuLayout.W * MenuLayout.H];
+            centreLine.Invoke(painter, new object[] { tagPixels, MenuScreenText.CreditsTagline,
+                                                      MenuLayout.TaglineTop, "amber_3", 1 });
+            int tagInk = 0;
+            for (int y = 0; y < MenuLayout.H; y++)
+                for (int x = 0; x < MenuLayout.W; x++)
+                {
+                    if (tagPixels[y * MenuLayout.W + x].a == 0) continue;
+                    tagInk++;
+                    True(x >= tagLeft && x < tagLeft + tagWidth && y >= MenuLayout.TaglineTop &&
+                         y < MenuLayout.TaglineTop + MenuLayout.GlyphH,
+                         "live credits tagline raster escaped its measured line bounds");
+                    True(x >= textLeft && x < textRight && y >= MenuLayout.TextY &&
+                         y < MenuLayout.TextY + MenuLayout.TextH,
+                         "live credits tagline raster escaped the tube text rectangle");
+                }
+            True(tagInk > 0, "live MenuView raster painted no pixels for the credits tagline");
+            int namesBottom = MenuLayout.CreditsNamesTop + (expected.Length - 1) * MenuLayout.CreditsNameStep +
+                              MenuLayout.GlyphH;
+            True(namesBottom <= MenuLayout.CreditsRuleTop,
+                 "the last credits name collides with its divider");
+            True(MenuLayout.CreditsRuleTop < MenuLayout.CreditsPillTop,
+                 "credits divider collides with BACK row");
+            var back = MenuLayout.Row(0, "void", "white", 1, MenuLayout.CreditsPillTop);
+            True(MenuLayout.RowAt(back.X + back.W / 2, back.Y + back.H / 2, 1,
+                                  MenuLayout.CreditsPillTop) == 0,
+                 "credits BACK paint and hit-test positions disagree");
+            True(back.Y + back.H <= MenuLayout.FooterTop,
+                 "credits BACK row collides with the existing footer");
+            return "PASS  canonical credits copy and glyph-measured lines fit the rendered tube layout";
         }
 
         /// <summary>

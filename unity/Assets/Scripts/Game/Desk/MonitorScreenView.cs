@@ -472,6 +472,7 @@ namespace HRZeroDay.Game
             _sr.sprite = Sprite.Create(_tex, new Rect(0, 0, _glass.w, _glass.h),
                                        new Vector2(0.5f, 0.5f), layout.canvas.pixelsPerUnit);
             _sr.sortingOrder = monitorLayerData.sortingOrder + 1;
+            PositionGlass(layout, monitorLayerData);
             _sr.enabled = true;
         }
 
@@ -481,6 +482,28 @@ namespace HRZeroDay.Game
         {
             if (_glyphs != null) return;
             _glyphs = Load("fonts/monitor_font_5x7", Palette.FromResources());
+        }
+
+        /// <summary>
+        /// The SpriteRenderer's sprite uses a centre pivot, while desk_layout.json measures the glass from
+        /// the monitor art's bottom-left. Keep the generated glass aligned to that authored rect; leaving
+        /// this child at local zero shifts it left/down and covers the lower bezel lip.
+        /// </summary>
+        private void PositionGlass(DeskLayout layout, DeskLayer monitorLayerData)
+        {
+            if (transform.parent == null || layout == null || monitorLayerData == null || layout.canvas == null)
+                return;
+            var art = SpriteManifest.Load().Find(monitorLayerData.sprite);
+            transform.localPosition = GlassLocalOffset(art.width, art.height,
+                _glass.x, _glass.y, _glass.w, _glass.h, layout.canvas.pixelsPerUnit);
+        }
+
+        /// <summary>Centre-pivot sprite offset for a glass rect measured from art bottom-left, in y-up units.</summary>
+        public static Vector3 GlassLocalOffset(int artW, int artH, int x, int y, int w, int h, int ppu)
+        {
+            if (ppu <= 0) throw new ArgumentOutOfRangeException("ppu", "pixels-per-unit must be positive");
+            return new Vector3((x + w * 0.5f - artW * 0.5f) / ppu,
+                               (y + h * 0.5f - artH * 0.5f) / ppu, 0f);
         }
 
         /// <summary>Wired once, after the desk is built. Returns false (and logs) if art is missing.</summary>
@@ -550,6 +573,7 @@ namespace HRZeroDay.Game
             _sr.sprite = Sprite.Create(_tex, new Rect(0, 0, _glass.w, _glass.h),
                                        new Vector2(0.5f, 0.5f), layout.canvas.pixelsPerUnit);
             _sr.sortingOrder = monitorLayerData.sortingOrder + 1;   // directly above the bezel
+            PositionGlass(layout, monitorLayerData);
 
             Repaint(force: true);
             return true;
