@@ -134,7 +134,7 @@ Amarante, John Kyle
 Sound Design:
 Dela Cruz, Jrome
 
-Data Analyst:
+Data Analyst/VA:
 Malan, Carl Luis
 
 Art Director:
