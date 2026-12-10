@@ -11,6 +11,16 @@ namespace HRZeroDay.Core.Data
         /// <summary>Validates a full run. Empty result means every invariant holds.</summary>
         public static List<Violation> ValidateRun(Dictionary<int, List<ApplicantRecord>> days)
         {
+            return ValidateRunInternal(days, null);
+        }
+
+        public static List<Violation> ValidateRun(Dictionary<int, List<ApplicantRecord>> days, int seed)
+        {
+            return ValidateRunInternal(days, seed);
+        }
+
+        private static List<Violation> ValidateRunInternal(Dictionary<int, List<ApplicantRecord>> days, int? seed)
+        {
             var violations = new List<Violation>();
             var seenNames = new HashSet<string>();
             var seenIds = new HashSet<string>();
@@ -21,14 +31,41 @@ namespace HRZeroDay.Core.Data
                 var apps = kv.Value;
                 var plan = new GenerationConfig().Days[day];
 
-                int synthetics = 0;
-                foreach (var a in apps) if (a.IsSynthetic) synthetics++;
-
-                if (synthetics != plan.Synthetics)                       // I4
-                    violations.Add(new Violation("I4", "day " + day + ": " + synthetics +
-                        " synthetics, expected " + plan.Synthetics));
-                if (apps.Count - synthetics < 4 - plan.Synthetics)
-                    violations.Add(new Violation("I4", "day " + day + ": human quota unreachable"));
+                int ai = 0, bait = 0, ordinaryHumans = 0;
+                foreach (var a in apps)
+                {
+                    if (a.Archetype == Archetype.SyntheticPolished || a.Archetype == Archetype.SyntheticCloned ||
+                        a.Archetype == Archetype.SyntheticCollusion)
+                    {
+                        ai++;
+                        if (a.Truth != GroundTruth.Synthetic)
+                            violations.Add(new Violation("I4", "AI archetype has non-AI truth", a.id));
+                    }
+                    else if (a.Archetype == Archetype.HumanBait)
+                    {
+                        bait++;
+                        if (a.Truth != GroundTruth.HumanBait)
+                            violations.Add(new Violation("I4", "HumanBait archetype has mismatched truth", a.id));
+                    }
+                    else if (a.Archetype == Archetype.HumanSolid || a.Archetype == Archetype.HumanNervous)
+                    {
+                        ordinaryHumans++;
+                        if (a.Truth != GroundTruth.Human)
+                            violations.Add(new Violation("I4", "ordinary-human archetype has non-human truth", a.id));
+                    }
+                }
+                var expected = ApplicantCompositionSchedule.ForDay(seed ?? 0, plan);
+                if (ai < plan.Synthetics - 1 || ai > plan.Synthetics + 1 ||
+                    (seed.HasValue && ai != expected.Ai))
+                    violations.Add(new Violation("I4", "day " + day + ": AI archetypes " + ai +
+                        ", target " + plan.Synthetics + " +/- 1" + (seed.HasValue ? ", seeded expectation " + expected.Ai : "")));
+                if (bait < plan.HumanBait - 1 || bait > plan.HumanBait + 1 ||
+                    (seed.HasValue && bait != expected.HumanBait))
+                    violations.Add(new Violation("I4", "day " + day + ": HumanBait " + bait +
+                        ", target " + plan.HumanBait + " +/- 1" + (seed.HasValue ? ", seeded expectation " + expected.HumanBait : "")));
+                if (apps.Count != plan.Applicants || ordinaryHumans != plan.Applicants - ai - bait)
+                    violations.Add(new Violation("I4", "day " + day + ": roster composition does not fill " +
+                        plan.Applicants + " seats with ordinary humans in the remainder"));
 
                 foreach (var a in apps)
                 {

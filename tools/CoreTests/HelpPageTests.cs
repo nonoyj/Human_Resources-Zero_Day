@@ -33,6 +33,7 @@ namespace HRZeroDay.Tests
             yield return EveryStateWithAPageHasAPaintedExit();
             yield return CopyNeverDeniesAFeatureThatExists();
             yield return ReasonKeyListsAllSixChoices();
+            yield return SecurityGuideExplainsExistingRulesWithoutChangingThem();
         }
 
         /// <summary>
@@ -792,7 +793,7 @@ namespace HRZeroDay.Tests
         private static string ReasonKeyListsAllSixChoices()
         {
             var pages = HelpCopy.Pages();
-            if (pages.Count != 4) return "FAIL  help_page_count  expected four pages, got " + pages.Count;
+            if (pages.Count != 6) return "FAIL  help_page_count  expected six pages, got " + pages.Count;
             string page = string.Join(" ", pages[2].ToArray());
             if (!page.Contains("MATCH A REASON") || !page.Contains("REJECT OR CONTAIN"))
                 return "FAIL  reason_choice_not_visible  page 3 must explain matching a reason to evidence before a decision";
@@ -816,6 +817,32 @@ namespace HRZeroDay.Tests
                     return "FAIL  reason_chip_has_no_touch_label  " + category;
             }
             return "PASS  help page 3 explains the touch-first reason flow and all six existing reason chips remain named";
+        }
+
+        private static string SecurityGuideExplainsExistingRulesWithoutChangingThem()
+        {
+            var pages = HelpCopy.Pages();
+            if (pages.Count != 6) return "FAIL  security_guide_page_count  expected six total Field Manual pages";
+            string rating = string.Join(" ", pages[4].ToArray());
+            if (!HelpPage.IsHeading(pages[4][0]) || !HelpPage.IsHeading(pages[5][0]))
+                return "FAIL  security_guide_page_indicator  both guide pages must use the existing titled-page treatment";
+            foreach (string cue in new[] { "HEALTHY START: 70", "60% TRUST", "30% INVERSE CORRUPTION",
+                                           "10% HIRES", "STABLE 70+", "SHAKY 40-69",
+                                           "BREACHED <40", "HUMAN RUIN", "AFTER THE BASE RATING" })
+                if (!rating.Contains(cue)) return "FAIL  security_rating_guide_missing  " + cue;
+
+            string practice = string.Join(" ", pages[5].ToArray());
+            foreach (string cue in new[] { "READ EVIDENCE", "MATCH REASON", "ONLY AFTER A SCAN",
+                                           "REQUIRE EVIDENCE", "VISIBLE LOG", "ALLOW REAL MAIL",
+                                           "REFUSE OR REPORT HOSTILE MAIL", "ACTIONABLE DEADLINES" })
+                if (!practice.Contains(cue)) return "FAIL  security_loss_guide_missing  " + cue;
+
+            // The guide is observational copy: it must name existing UI/rules and may not add a new action path.
+            if (pages[5].Count > HelpPage.Rows)
+                return "FAIL  security_guide_overflows_page  " + pages[5].Count + " lines > " + HelpPage.Rows;
+            if (pages[5].Contains("CHANGE SCORE") || pages[5].Contains("NEW VERDICT"))
+                return "FAIL  security_guide_claims_new_mechanics";
+            return "PASS  Security guide pages 5-6 explain the current rating and evidence-led loss avoidance within existing Help-page bounds";
         }
 
 }

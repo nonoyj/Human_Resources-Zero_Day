@@ -5,8 +5,9 @@ attack events are all drawn per run -- **while guaranteeing every AI is catchabl
 evidence.** Randomness must never manufacture an unfair loss.
 
 **Reference implementation (port this, don't reinvent):** `prototype/generator_sim.py`
-**Current proof:** 1,000 runs - 23,000 applicants - **0 invariant violations** - deterministic -
-0.72 ms per run generation time (C# will be faster).
+**Historical reference proof:** the original prototype covered 23 applicants per run. The current Unity roster contract below was revised by the user-approved A09 schedule (2026-11-25); do not use the historical 23-applicant counts or exact-synthetic invariant as current acceptance.
+
+**Current A09 source candidate (BuildVersion 180; local CoreTests and Editor/Player Unity-stub builds pass, original Unity/runtime verification remains open):** 15 applicants per day; base AI/HumanBait targets D1-D5 = 5/5, 7/3, 6/4, 6/5, 8/3, each independently varied by seeded +/-1; ordinary humans fill the remainder. AI means only `SyntheticPolished`, `SyntheticCloned`, and `SyntheticCollusion`; `HumanBait` is separate. The current report and acceptance checklist are `docs/v180-a09-applicant-a10-rotation.md`.
 
 ```
 python prototype/generator_sim.py --runs 1000
@@ -31,7 +32,7 @@ python prototype/generator_sim.py --runs 1000
 | **I1b** | That tell's reveal surface is **unlocked on that day** | `SurfaceUnlock[day]` table; generator filters candidate tells |
 | **I2** | No duplicate name or ID within a run | `NameRegistry` (HashSet) per run, shared across days |
 | **I3** | Every arithmetic contradiction is really contradictory | `Applicant.RecomputeContradictions()` is the source of truth; validator compares claimed vs actual |
-| **I4** | Exact synthetic count per day; human quota reachable | Synthetics are drawn **first**, then humans fill to `applicantsPerDay` |
+| **I4 (current A09)** | 15 applicants/day; seeded AI and HumanBait counts independently vary by +/-1 around the approved day targets; ordinary humans fill the remainder | `ApplicantCompositionSchedule` uses independent stable seed/day salts; `RunValidator` checks bounds and seeded counts; `HumanBait` never enters the AI archetype count |
 | **I5** | Humans never carry a hard tell | `human_bait` is the only human archetype allowed compromised documents, and its tells are *soft* (coercion) |
 | **I6** | Every distractor has a resolving field/tool | `Distractors` dict maps each distractor to its resolution source |
 | **I7** | Determinism from seed | Same seed -> identical applicant list (test asserts equality of IDs) |
@@ -39,18 +40,19 @@ python prototype/generator_sim.py --runs 1000
 
 ## 3. Day plan (difficulty is *categories*, not timers)
 
-| Day | Applicants | Synthetics | Tells/synthetic | New category taught | New surface unlocked |
-|---|---|---|---|---|---|
-| 1 | 4 | 1 | 2 | `SYNTHETIC_MEDIA` | applicant stage, cover letter |
-| 2 | 4 | 1 | 2-3 | `DOC_INCONSISTENCY` | resume rows, **ID Registry** |
-| 3 | 5 | 2 | 2-3 | `COERCION` (human bait) | -- |
-| 4 | 5 | 2 | 2-3 | `SOCIAL_ENGINEERING` | **Reference Call**, inbox attack |
-| 5 | 5 | 2 | 3 | `IMPERSONATION` (composite) | -- |
+| Day | Applicants | AI base target +/-1 | HumanBait base target +/-1 | Ordinary humans | New category taught |
+|---|---:|---:|---:|---|---|
+| 1 | 15 | 5 | 5 | exact remainder after independent rolls | `SYNTHETIC_MEDIA` |
+| 2 | 15 | 7 | 3 | exact remainder after independent rolls | `DOC_INCONSISTENCY` |
+| 3 | 15 | 6 | 4 | exact remainder after independent rolls | `COERCION` |
+| 4 | 15 | 6 | 5 | exact remainder after independent rolls | `SOCIAL_ENGINEERING` |
+| 5 | 15 | 8 | 3 | exact remainder after independent rolls | `IMPERSONATION` |
 
-Total ~ 23 applicants per run. Difficulty rises by **overlapping tells and noisier distractors** --
-never by hiding facts, and never by a hard timer.
+Total 75 applicants per run. AI archetypes alone count as AI; `HumanBait` remains separately counted even though it is not an ordinary human. The current v180 report records source/test limits.
 
-## 4. Archetypes (weights are the tuning knobs)
+## 4. Archetypes (historical prototype weights; not current Unity roster quotas)
+
+The table's prototype weights are historical; current Unity daily AI/HumanBait counts are specified by the A09 schedule above. The weights below must not be used to infer current day composition.
 
 | Archetype | Is synthetic | Tells | Distractors | Weight | Purpose |
 |---|---|---|---|---|---|
@@ -61,8 +63,7 @@ never by hiding facts, and never by a hard timer.
 | `synthetic_cloned` | yes | 1-2 | 1 | 6 | identity clone: ID belongs to a real person; referee denies knowing them |
 | `synthetic_collusion` | yes | 2-3 | 0 | 6 | needs a human insider: fast-track referral, requisition number missing |
 
-`human_bait` cannot appear before day 3. `synthetic_collusion` cannot appear before day 4.
-Day 1 uses only `synthetic_polished` (no tools are unlocked yet).
+**Historical prototype restriction only:** `human_bait` was not allowed before day 3. Current A09 composition includes HumanBait on all five days. `synthetic_collusion` remains gated to day 4+; day 1 AI uses only `synthetic_polished`, and day 2+ may also use `synthetic_cloned`.
 
 ## 5. Tell catalogue (v1 -- extend via content, not code)
 

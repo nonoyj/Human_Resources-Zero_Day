@@ -30,6 +30,7 @@ namespace HRZeroDay.Tests
             yield return AnIgnoredAlarmIsWorse();
             yield return NoIncidentBeforeTheThirdNight();
             yield return EveryKindTeaches();
+            yield return SeededAnswerPositionRotationPreservesRules();
         }
 
         private static void True(bool condition, string message)
@@ -42,6 +43,50 @@ namespace HRZeroDay.Tests
             IncidentKind.Ransomware, IncidentKind.PasswordSpray, IncidentKind.Phishing,
             IncidentKind.UsbDrop, IncidentKind.MfaFatigue, IncidentKind.DataExfil
         };
+
+        private static string SeededAnswerPositionRotationPreservesRules()
+        {
+            var seenRightSlots = new HashSet<int>();
+            for (int seed = 1; seed <= 120; seed++)
+            foreach (var kind in Kinds)
+            {
+                const int day = 4;
+                var baseline = IncidentRules.Plan(kind);
+                var rotated = IncidentRules.Plan(kind, false, seed, day);
+                var repeated = IncidentRules.Plan(kind, false, seed, day);
+                True(string.Join(",", rotated.Options) == string.Join(",", repeated.Options),
+                     kind + " answer order changed on same-seed/day replay");
+                True(new HashSet<IncidentResponse>(baseline.Options).SetEquals(rotated.Options),
+                     kind + " seeded variant changed the three response choices");
+                True(rotated.Right >= 0 && rotated.Right < 3 && rotated.Half >= 0 && rotated.Half < 3 &&
+                     rotated.Wrong >= 0 && rotated.Wrong < 3 && rotated.Right != rotated.Half &&
+                     rotated.Right != rotated.Wrong && rotated.Half != rotated.Wrong,
+                     kind + " did not map each semantic outcome to one distinct displayed slot");
+                seenRightSlots.Add(rotated.Right);
+                for (int slot = 0; slot < 3; slot++)
+                {
+                    var response = rotated.Options[slot];
+                    var actual = IncidentRules.Answer(rotated, response, response.ToString());
+                    var expected = IncidentRules.Answer(baseline, response, response.ToString());
+                    True(actual.Correct == expected.Correct && actual.DamageSuffered == expected.DamageSuffered &&
+                         actual.DamagePrevented == expected.DamagePrevented && actual.TrustDelta == expected.TrustDelta &&
+                         actual.CorruptionGained == expected.CorruptionGained && actual.DebriefLine == expected.DebriefLine,
+                         kind + " / " + response + " changed its existing result or price after rotation");
+                }
+            }
+            True(seenRightSlots.SetEquals(new[] { 0, 1, 2 }), "correct answer did not rotate across all three positions");
+
+            string bootstrap = System.IO.File.ReadAllText("unity/Assets/Scripts/Game/Interaction/DeskBootstrap.cs");
+            string hud = System.IO.File.ReadAllText("unity/Assets/Scripts/Game/Interaction/GameHudObjects.cs");
+            True(bootstrap.Contains("IncidentRules.Plan(kind, skillTriggeredDataExfil,") &&
+                 bootstrap.Contains("_incidentPlan.Options[slot - 1]"),
+                 "live night does not build its seeded plan and answer the selected displayed slot");
+            True(hud.Contains("IncidentCard.ResponseLabel(_game.IncidentPlan.Options[0])") &&
+                 hud.Contains("IncidentCard.ResponseLabel(_game.IncidentPlan.Options[1])") &&
+                 hud.Contains("IncidentCard.ResponseLabel(_game.IncidentPlan.Options[2])"),
+                 "HUD labels are not painted from the actual rotated plan order");
+            return "PASS  seeded answer positions rotate across all three slots; choices and all response prices/outcomes remain unchanged";
+        }
 
         // ------------------------------------------------------------------ 1. three answers, one of them right
         /// <summary>

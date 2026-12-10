@@ -22,7 +22,7 @@ namespace HRZeroDay.Tests
             yield return Test("I1_I8_hold_for_200_seeds", InvariantsHoldFor200Seeds);
             yield return Test("I7_same_seed_same_run", SameSeedSameRun);
             yield return Test("I7_different_seed_different_run", DifferentSeedDifferentRun);
-            yield return Test("I4_exact_synthetic_count_per_day", ExactSyntheticCounts);
+            yield return Test("A09_seeded_ai_and_humanbait_composition_is_independent_and_fair", SeededApplicantComposition);
             yield return Test("I1_synthetic_always_has_reachable_tell", SyntheticAlwaysHasTell);
             yield return Test("I5_humans_never_carry_hard_tells", HumansNeverCarryHardTells);
             yield return Test("I3_factual_tells_are_actually_true", FactualTellsAreTrue);
@@ -81,20 +81,55 @@ namespace HRZeroDay.Tests
             Assert(a != b, "two different seeds produced an identical run");
         }
 
-        public static void ExactSyntheticCounts()
+        public static void SeededApplicantComposition()
         {
-            var plan = new GenerationConfig().Days;
-            for (int seed = 1; seed <= 50; seed++)
+            var plans = new GenerationConfig().Days;
+            var aiVariations = new HashSet<int>();
+            var baitVariations = new HashSet<int>();
+            var pairedVariations = new HashSet<string>();
+            for (int seed = 1; seed <= 200; seed++)
             {
                 var c = new ShiftController(seed);
-                foreach (var kv in plan)
+                foreach (var kv in plans)
                 {
-                    int synth = 0;
-                    foreach (var a in c.AllDays[kv.Key]) if (a.IsSynthetic) synth++;
-                    Assert(synth == kv.Value.Synthetics,
-                        "seed " + seed + " day " + kv.Key + ": " + synth + " synthetics, expected " + kv.Value.Synthetics);
+                    int ai = 0, bait = 0, ordinary = 0;
+                    foreach (var a in c.AllDays[kv.Key])
+                    {
+                        if (a.Archetype == Archetype.SyntheticPolished || a.Archetype == Archetype.SyntheticCloned ||
+                            a.Archetype == Archetype.SyntheticCollusion)
+                        {
+                            ai++;
+                            Assert(a.Truth == GroundTruth.Synthetic, "AI archetype is not AI ground truth");
+                        }
+                        else if (a.Archetype == Archetype.HumanBait)
+                        {
+                            bait++;
+                            Assert(a.Truth == GroundTruth.HumanBait, "bait archetype was counted as ordinary human");
+                        }
+                        else if (a.Archetype == Archetype.HumanSolid || a.Archetype == Archetype.HumanNervous)
+                        {
+                            ordinary++;
+                            Assert(a.Truth == GroundTruth.Human, "ordinary-human archetype has non-human ground truth");
+                        }
+                        else throw new Exception("unexpected applicant archetype in generated roster: " + a.Archetype);
+                    }
+                    var expected = ApplicantCompositionSchedule.ForDay(seed, kv.Value);
+                    Assert(c.AllDays[kv.Key].Count == 15, "day " + kv.Key + " is not 15 applicants");
+                    Assert(ai == expected.Ai && bait == expected.HumanBait && ordinary == expected.OrdinaryHumans,
+                        "seed " + seed + " day " + kv.Key + " composition differs from its seeded targets");
+                    Assert(Math.Abs(ai - kv.Value.Synthetics) <= 1 && Math.Abs(bait - kv.Value.HumanBait) <= 1,
+                        "AI or HumanBait exceeds its independent +/-1 target range");
+                    aiVariations.Add(ai - kv.Value.Synthetics);
+                    baitVariations.Add(bait - kv.Value.HumanBait);
+                    pairedVariations.Add((ai - kv.Value.Synthetics) + "/" + (bait - kv.Value.HumanBait));
                 }
+                string first = RunValidator.Fingerprint(seed);
+                string second = RunValidator.Fingerprint(seed);
+                Assert(first == second, "seed " + seed + " changed roster composition/order on replay");
             }
+            Assert(aiVariations.SetEquals(new[] { -1, 0, 1 }), "AI target variation did not independently cover -1/0/+1");
+            Assert(baitVariations.SetEquals(new[] { -1, 0, 1 }), "HumanBait target variation did not independently cover -1/0/+1");
+            Assert(pairedVariations.Count == 9, "AI and HumanBait variations did not exercise all independent target pairs");
         }
 
         public static void SyntheticAlwaysHasTell()
@@ -343,7 +378,7 @@ namespace HRZeroDay.Tests
 
             var save = new SaveData();
             c.WriteTo(save);
-            var errors = RunValidator.ValidateRun(c.AllDays);
+            var errors = RunValidator.ValidateRun(c.AllDays, c.Seed);
             Assert(errors.Count == 0, "generated run invalid");
 
             var restored = ShiftController.FromSave(save);

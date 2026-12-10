@@ -63,6 +63,13 @@ namespace HRZeroDay.Game.Interaction
         private Paperwork _paperwork;
         private float _observationSeconds;
         private double _applicantSecondsRemaining = ShiftClock.SecondsPerApplicant;
+        private int _shiftMinutesRemaining = SideWorkRules.MinutesPerDay;
+        private bool _sideWorkForkOpen;
+        private bool _sideWorkUsedThisFork;
+        private int _sideWorkForkApplicantIndex = -1;
+        private readonly System.Collections.Generic.HashSet<string> _claimedSideWorkEvidenceIds =
+            new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+        private string _latestSideWorkEvidenceText = string.Empty;
 
         public event Action<ApplicantViewData> ApplicantChanged;
         public event Action<DecisionResult, ApplicantViewData> DecisionCommitted;
@@ -79,6 +86,19 @@ namespace HRZeroDay.Game.Interaction
         public DeskSession(SaveData save)
         {
             _shift = ShiftController.FromSave(save);
+            if (save != null)
+            {
+                _shiftMinutesRemaining = save.sideWorkBudgetInitialized
+                    ? Math.Max(0, Math.Min(SideWorkRules.MinutesPerDay, save.shiftMinutesRemaining))
+                    : SideWorkRules.MinutesPerDay;
+                _sideWorkForkOpen = save.sideWorkForkOpen;
+                _sideWorkUsedThisFork = save.sideWorkUsedThisFork;
+                _sideWorkForkApplicantIndex = save.sideWorkForkApplicantIndex;
+                if (save.claimedSideWorkEvidenceIds != null)
+                    foreach (string id in save.claimedSideWorkEvidenceIds)
+                        if (!string.IsNullOrEmpty(id)) _claimedSideWorkEvidenceIds.Add(id);
+                _latestSideWorkEvidenceText = save.latestSideWorkEvidenceText ?? string.Empty;
+            }
             _tools.AdvanceToDay(_shift.Day);
             BeginCurrent();
             _observationSeconds = 0f;
@@ -94,6 +114,13 @@ namespace HRZeroDay.Game.Interaction
             save.applicantIndex = _shift.CurrentIndex;
             save.trust = _shift.Trust;
             save.corruptionLevel = _shift.CorruptionLevel;
+            save.sideWorkBudgetInitialized = true;
+            save.shiftMinutesRemaining = _shiftMinutesRemaining;
+            save.sideWorkForkOpen = _sideWorkForkOpen;
+            save.sideWorkUsedThisFork = _sideWorkUsedThisFork;
+            save.sideWorkForkApplicantIndex = _sideWorkForkApplicantIndex;
+            save.claimedSideWorkEvidenceIds = new System.Collections.Generic.List<string>(_claimedSideWorkEvidenceIds);
+            save.latestSideWorkEvidenceText = _latestSideWorkEvidenceText;
             if (save.days == null) save.days = new System.Collections.Generic.List<DayRecord>();
         }
 
@@ -108,6 +135,33 @@ namespace HRZeroDay.Game.Interaction
         public int Day { get { return _shift.Day; } }
         public int Trust { get { return _shift.Trust; } }
         public int CorruptionLevel { get { return _shift.CorruptionLevel; } }
+        public int ShiftMinutesRemaining { get { return _shiftMinutesRemaining; } }
+        public bool SideWorkForkOpen { get { return _sideWorkForkOpen; } }
+        public bool SideWorkUsedThisFork { get { return _sideWorkUsedThisFork; } }
+        public string LatestSideWorkEvidenceText { get { return _latestSideWorkEvidenceText; } }
+        public bool CanStepOut { get { return SideWorkRules.CanStepOut(_sideWorkForkOpen, _sideWorkUsedThisFork, _shiftMinutesRemaining); } }
+
+        public void OpenSideWorkFork(bool mayFork, int applicantIndex)
+        {
+            _sideWorkForkOpen = mayFork;
+            _sideWorkUsedThisFork = false;
+            _sideWorkForkApplicantIndex = mayFork ? applicantIndex : -1;
+        }
+
+        /// <summary>Spend once in the open fork and claim one clue from the committed applicant's visible record.</summary>
+        public SideWorkEvidence StepOutForEvidence()
+        {
+            if (!CanStepOut || _sideWorkForkApplicantIndex < 0 || _sideWorkForkApplicantIndex >= _shift.Today.Count) return null;
+            var clue = SideWorkRules.EvidenceFromApplicant(_shift.Today[_sideWorkForkApplicantIndex]);
+            if (clue == null || _claimedSideWorkEvidenceIds.Contains(clue.Id)) return null;
+            _shiftMinutesRemaining -= SideWorkRules.StepOutCostMinutes;
+            _sideWorkUsedThisFork = true;
+            _claimedSideWorkEvidenceIds.Add(clue.Id);
+            _latestSideWorkEvidenceText = clue.Source + ": " + clue.Text;
+            return clue;
+        }
+
+        public void CloseSideWorkFork() { _sideWorkForkOpen = false; _sideWorkUsedThisFork = false; _sideWorkForkApplicantIndex = -1; }
 
         /// <summary>
         /// v130.17 (the player's ask): how much a wrongful containment is still costing the run AFTER the
@@ -218,6 +272,9 @@ namespace HRZeroDay.Game.Interaction
             if (Finished) return null;
             LastClosedDay = _shift.Day;
             var day = _shift.EndDay();
+            _shiftMinutesRemaining = SideWorkRules.MinutesPerDay;
+            _sideWorkForkOpen = false;
+            _sideWorkUsedThisFork = false;
             if (DayClosed != null) DayClosed(day);
             return day;
         }

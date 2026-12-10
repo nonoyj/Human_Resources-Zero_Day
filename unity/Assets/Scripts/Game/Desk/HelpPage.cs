@@ -32,17 +32,17 @@ using UnityEngine;
 namespace HRZeroDay.Game.Desk
 {
     /// <summary>
-    /// The controls page: what each key does, and where the desk's three screens are. Pure data, so the gate
-    /// can read every line without a scene and without an atlas.
+    /// The in-game Field Manual: controls, existing investigation vocabulary, and the read-only Security guide.
+    /// Pure data, so the gate can read every line without a scene and without an atlas.
     /// </summary>
     public static class HelpCopy
     {
         public const string Title = "THE DESK, AND WHAT PRESSES IT";
 
         /// <summary>
-        /// THE PAGE, as pages -- two for desk controls, one for the six existing decision reasons, and one for
-        /// the five existing letter-flag tabs. A and D turn them, exactly as they turn the letter's sheets, and every page carries the same
-        /// keys line so the way out never depends on which page you are on.
+        /// THE PAGES, in a discovery order: desk controls, existing investigation reasons and letter flags, then
+        /// a two-page read-only Security guide. A and D turn them, exactly as they turn the letter's sheets, and
+        /// every page carries the same keys line so the way out never depends on which page you are on.
         ///
         /// ORDER IS THE PLAYER'S ORDER, not the keyboard's. The things he could not find come first -- the
         /// letter, the alerts board (his "emails"), this page -- and the verdicts come last, where a reader who
@@ -101,6 +101,31 @@ namespace HRZeroDay.Game.Desk
                     "FLAG A SIGN YOU CAN POINT TO.",
                     "FLAGS HELP REVIEW; NOT PROOF.",
                     "USE REASON + EVIDENCE TOGETHER."
+                },
+                new List<string>
+                {
+                    "SECURITY SCORE",
+                    "",
+                    "HEALTHY START: 70.",
+                    "60% TRUST;",
+                    "30% INVERSE CORRUPTION;",
+                    "10% HIRES. STABLE 70+;",
+                    "SHAKY 40-69; BREACHED <40.",
+                    "HUMAN RUIN IS DEDUCTED",
+                    "AFTER THE BASE RATING."
+                },
+                new List<string>
+                {
+                    "PROTECT SECURITY",
+                    "",
+                    "READ EVIDENCE BEFORE A VERDICT.",
+                    "MATCH REASON TO THE TELL.",
+                    "CONTAIN ONLY AFTER A SCAN;",
+                    "REQUIRE EVIDENCE; NEVER GUESS.",
+                    "INCIDENTS: USE THE VISIBLE LOG.",
+                    "ALLOW REAL MAIL; REFUSE OR",
+                    "REPORT HOSTILE MAIL.",
+                    "CHECK ACTIONABLE DEADLINES."
                 }
             };
         }
@@ -307,6 +332,9 @@ namespace HRZeroDay.Game.Desk
                 case "THE DESK":
                 case "THE REASON KEY":
                 case "LETTER FLAG KEY":
+                case "SECURITY SCORE":
+                case "PROTECT SECURITY":
+                case "APPLICANT INTERVIEW":
                 case "READING THE PERSON":
                 case "LEAVING":
                     return true;

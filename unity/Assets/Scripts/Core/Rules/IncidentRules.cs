@@ -220,6 +220,45 @@ namespace HRZeroDay.Core.Rules
             return p;
         }
 
+        /// <summary>Seeded answer-order variant. Only the three existing choices move; rules and prices do not.</summary>
+        public static IncidentPlan Plan(IncidentKind kind, bool triggeredBySkillGap, int runSeed, int day)
+        {
+            var plan = Plan(kind, triggeredBySkillGap);
+            if (kind == IncidentKind.None) return plan;
+
+            // Select one of the six permutations from a stable seed/day/kind hash. This does not use or perturb
+            // System.Random, and replaying/resuming the same night gives the same visible order.
+            int permutation = AnswerOrderHash(runSeed, day, kind) % 6;
+            int[][] slots =
+            {
+                new[] { 0, 1, 2 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 },
+                new[] { 1, 2, 0 }, new[] { 2, 0, 1 }, new[] { 2, 1, 0 }
+            };
+            var original = (IncidentResponse[])plan.Options.Clone();
+            for (int slot = 0; slot < 3; slot++) plan.Options[slot] = original[slots[permutation][slot]];
+            plan.Right = SlotOf(plan, original[0]);
+            plan.Half = SlotOf(plan, original[1]);
+            plan.Wrong = SlotOf(plan, original[2]);
+            return plan;
+        }
+
+        public static IncidentPlan Plan(IncidentKind kind, int runSeed, int day)
+        {
+            return Plan(kind, false, runSeed, day);
+        }
+
+        private static int AnswerOrderHash(int seed, int day, IncidentKind kind)
+        {
+            unchecked
+            {
+                uint x = (uint)seed ^ ((uint)day * 0x9E3779B9u) ^ ((uint)kind * 0x85EBCA6Bu);
+                x ^= x >> 16; x *= 0x7FEB352Du;
+                x ^= x >> 15; x *= 0x846CA68Bu;
+                x ^= x >> 16;
+                return (int)(x % 6u);
+            }
+        }
+
         /// <summary>Where a response sits among the three offered answers: 0 right, 1 half, 2 wrong, -1 absent.</summary>
         public static int SlotOf(IncidentPlan plan, IncidentResponse r)
         {
@@ -238,7 +277,7 @@ namespace HRZeroDay.Core.Rules
             o.MaxDamage = plan.MaxDamage;
             int slot = SlotOf(plan, answer);
 
-            if (slot == 0)
+            if (slot == plan.Right)
             {
                 o.Correct = true;
                 o.DamagePrevented = plan.MaxDamage;
@@ -250,7 +289,7 @@ namespace HRZeroDay.Core.Rules
                 return o;
             }
 
-            if (slot == 1)
+            if (slot == plan.Half)
             {
                 // The half answer contains the damage without ending the cause: the alarm stops, the reason
                 // does not. A third of it gets through, and that is what makes it not-right rather than wrong.

@@ -1,0 +1,47 @@
+{
+  "art/kit/audio/crt.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "0e553b482f8856a1",
+    "sha256_16": "42eb05899b70b073"
+  },
+  "art/kit/audio/drawer.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "ab702af4b46e4d9d",
+    "sha256_16": "36026f242b8b5dd6"
+  },
+  "art/kit/audio/key.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "3305b1a18270fe55",
+    "sha256_16": "fb465f82e8dc6489"
+  },
+  "art/kit/audio/page.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "67953c6f67ca6220",
+    "sha256_16": "22abc905ad9957b9"
+  },
+  "art/kit/audio/phone.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "a558d9df4db888fa",
+    "sha256_16": "0b1dbef460d185cd"
+  },
+  "art/kit/audio/room.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "11a81a0141ecd803",
+    "sha256_16": "9b4f89562c02a05b"
+  },
+  "art/kit/audio/stamp.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "c1b99c7ada8fc02c",
+    "sha256_16": "9d8cdf98a1111db1"
+  },
+  "art/kit/audio/step.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "8d9b7a46e900d1e7",
+    "sha256_16": "6331dc317cc6c3da"
+  },
+  "art/kit/audio/thud.wav": {
+    "pin": "do not regenerate",
+    "replacedFrom": "e6d0a5aaa7509468",
+    "sha256_16": "bd07d7553eee33b2"
+  }
+}

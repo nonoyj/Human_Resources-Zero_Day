@@ -1,5 +1,7 @@
 # 21 -- AGENT HANDOVER: HR//0D (historical baseline; current continuation linked below)
 
+**Current continuation note (updated after user HANDOVER):** v181 implements A48's approved applicant interview and the user-supplied PowerShell output confirms application to the original project: 2,016 manifest-matched files, clean HEAD `c026bbd`, BuildVersion 181, successful build, and CoreTests `ALL TESTS PASSED`. Document gates passed except user-side `check_menu_copy`, explicitly **UNCHECKED**. The dedicated desk INTERVIEW action uses only clipboard-front-visible `Employer` and `YearsExperience`; the reply is labeled APPLICANT STATEMENT. Hidden truth/archetype/tells/distractors, unverified `EmployerFounded`, letter classifications, after-hours speech, and A39 remain excluded. No Unity Play screenshots/device evidence were supplied; exact next checks and requested filenames are in `docs/v181-handover-review.md`. The handover reports a verified pre-apply snapshot at `C:\Users\User\HR-ZeroDay.preapply-20261209-221201-111` (483 local files plus `.git`).
+
 **Read this file, then `docs/95-THE-ASKED-FOR-LIST.md`.** This document contains substantial historical handover
 material and must not be treated as a live build/install report merely because an old section says "current".
 The A-list is the authoritative user-request ledger; the latest user HANDOVER is the authority for what is on the

@@ -23,6 +23,7 @@ namespace HRZeroDay.Tests
             yield return CheckEveryPuzzleExplainsItsOwnWords();
             yield return CheckMeaningsArePaintable();
             yield return CheckDayOneIsQuieterAndStillReal();
+            yield return CheckEveryIncidentHasPriorEvidenceQuestionAndGlossary();
         }
 
         /// <summary>His words: "a random amount from 6 to 10 puzzles per day."</summary>
@@ -294,6 +295,28 @@ namespace HRZeroDay.Tests
             if (PuzzleRules.ForDay(3, 7, 0).Count != 0)
                 throw new System.Exception("a day with no applicants scheduled puzzles");
             return "PASS  day one owes 4..6 and says why; a day with no applicants owes none";
+        }
+
+        /// <summary>A night puzzle may start only after its evidence note was actually put on screen.</summary>
+        private static string CheckEveryIncidentHasPriorEvidenceQuestionAndGlossary()
+        {
+            foreach (IncidentKind kind in System.Enum.GetValues(typeof(IncidentKind)))
+            {
+                if (kind == IncidentKind.None) continue;
+                string evidence = PuzzleRules.EvidenceBrief(kind);
+                string question = PuzzleRules.Question(kind);
+                var glossary = PuzzleRules.BriefGlossary(kind);
+                if (string.IsNullOrEmpty(evidence) || string.IsNullOrEmpty(question) || glossary == null)
+                    throw new System.Exception(kind + " is missing an earlier clue, question, or glossary entry");
+                if (!evidence.Equals(evidence.ToUpperInvariant()) || !question.Equals(question.ToUpperInvariant()))
+                    throw new System.Exception(kind + " puzzle copy is not upper case");
+                foreach (char c in evidence + question + glossary.Term + glossary.Meaning)
+                    if (c < 32 || c > 126) throw new System.Exception(kind + " puzzle copy contains an unsupported glyph");
+                var plan = IncidentRules.Plan(kind);
+                if (plan.Kind != kind || plan.Options.Length != 3 || plan.MaxDamage <= 0)
+                    throw new System.Exception(kind + " lost its existing three response choices or incident pricing data");
+            }
+            return "PASS  all 6 incidents have a prior evidence note, inferential question and relevant glossary; plans stay intact";
         }
     }
 }

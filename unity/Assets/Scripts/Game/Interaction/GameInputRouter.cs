@@ -875,7 +875,7 @@ namespace HRZeroDay.Game.Interaction
             bool insideMonitor = hx >= DeskBootstrap.MonitorGlassL && hx <= DeskBootstrap.MonitorGlassR &&
                                  hy >= DeskBootstrap.MonitorGlassT && hy <= DeskBootstrap.MonitorGlassB;
             bool modalOwnsGlass = bootstrap.HelpVisible || bootstrap.LetterOpen || bootstrap.ClipboardOpen ||
-                                  bootstrap.StaffOpen || bootstrap.AlertsOpen || bootstrap.ShowDebrief ||
+                                  bootstrap.InterviewOpen || bootstrap.StaffOpen || bootstrap.AlertsOpen || bootstrap.ShowDebrief ||
                                   bootstrap.ShowDaySummary || bootstrap.ShowEnding || bootstrap.IncidentOpen ||
                                   bootstrap.ShowingSweep || bootstrap.ShowingMenu || bootstrap.ShowingIntro;
             var monitorAction = HudRules.ResolveMonitorTap(insideMonitor, bootstrap.InboxOpen, modalOwnsGlass);
@@ -900,8 +900,8 @@ namespace HRZeroDay.Game.Interaction
             // the help page the two plates whose words are "CLOSE FILE" and "CLOSE PAGE" could arm on the way
             // down and then have their release eaten by this line, leaving the page up and the player pressing
             // harder. The page still owns the screen; it just gets its own controls back first.
-            if (bootstrap.HelpVisible || bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.StaffOpen ||
-                bootstrap.AlertsOpen || bootstrap.InboxOpen)
+            if (bootstrap.HelpVisible || bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.InterviewOpen ||
+                bootstrap.StaffOpen || bootstrap.AlertsOpen || bootstrap.InboxOpen)
             {
                 if (bootstrap.HudObjects != null && !bootstrap.HudObjects.IsEmpty) bootstrap.HudObjects.Click(hx, hy);
                 return;
@@ -920,7 +920,7 @@ namespace HRZeroDay.Game.Interaction
             // the rest of the screen, and the desk behind them is inert. This used to be one long `return`
             // that also turned off the hotspots; it is now after the objects, so a flag tab and a stamp pad
             // still work while the page is open -- which is the whole gesture of the letter.
-            if (bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.StaffOpen || bootstrap.InboxOpen ||
+            if (bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.InterviewOpen || bootstrap.StaffOpen || bootstrap.InboxOpen ||
                 bootstrap.HelpVisible || bootstrap.AlertsOpen || bootstrap.ShowDebrief ||
                 bootstrap.ShowDaySummary || bootstrap.ShowEnding) return;
 
@@ -994,7 +994,7 @@ namespace HRZeroDay.Game.Interaction
                 bootstrap.HudObjects.Hover(Mathf.RoundToInt(point.X), Mathf.RoundToInt(point.Y));
             }
 
-            if (bootstrap == null || bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.ShowDebrief ||
+            if (bootstrap == null || bootstrap.LetterOpen || bootstrap.ClipboardOpen || bootstrap.InterviewOpen || bootstrap.ShowDebrief ||
                 bootstrap.ShowDaySummary || bootstrap.ShowEnding || bootstrap.ShowingSweep)
             {
                 SetHovered(null);

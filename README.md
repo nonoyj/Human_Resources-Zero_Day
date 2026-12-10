@@ -111,6 +111,7 @@ Do not commit APKs, AABs, keystores, signing passwords, Unity `Library/` output,
 
 ## Where to find more
 
+- [`HANDOFF.md`](HANDOFF.md) -- current source snapshot and QA boundaries.
 - [`docs/README.md`](docs/README.md) -- documentation index.
 - [`docs/95-THE-ASKED-FOR-LIST.md`](docs/95-THE-ASKED-FOR-LIST.md) -- authoritative requested-work and evidence ledger.
 - [`orders/05-phases.md`](orders/05-phases.md) -- eight-phase progress board.

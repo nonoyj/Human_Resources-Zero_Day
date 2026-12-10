@@ -7013,6 +7013,14 @@ suit what our needs want because this is becoming bad and we'll get stuck here i
 - **Regression test (source gate passed):** `SecurityTests.CheckHumanRuinIsSharedAndExplained` covers zero, positive, negative-input control and zero-floor clamping, then reconciles all component rows/headline/bar over 880 trust/corruption/hire/loss combinations. CoreTests reports `ALL TESTS PASSED`; both Editor/Player Unity-stub compile projects build with 0 warnings/errors; Art Pipeline, PowerShell parsing, publish/twin and source/document gates pass. Required next: complete clean-commit fresh-clone and official bundle/HANDOVER gates, then check saved/resumed positive-ruin state and inspect the actual Unity Alerts panel. No Unity runtime reproduction/fix is claimed yet.
 - **Prevention rule:** every display of a derived score must consume the same final value, and its visible components must add to that value; test conditional penalties through every presentation surface.
 
+## BUG-285 -- replacement WAV measurements invalidated the static mix baseline
+
+- **Found:** 2026-11-25 during the explicitly directed Drive SFX integration. The old `AudioTests` literals described the generated WAVs, not the nine supplied replacements; those stale values would keep testing a mix the game no longer loads.
+- **Measured input:** the replaced room is -17.2 dBFS RMS (old test baseline -32.1), CRT -12.3 (old -34.5), and individual cue measurements are recorded in `art/kit/audio/audio_manifest.json` and `docs/audio-app-icon-followup-2026-11-25.md`. All source WAV bytes are SHA-256-identical across Drive, staging, kit, and Unity mirror.
+- **Fix candidate:** preserve the supplied files byte-for-byte. Add per-cue runtime trims and lower room/CRT runtime levels in `AudioRules`; apply per-cue gain in `GameAudio.Play`; rewrite `AudioTests` around the measured replacement RMS plus those runtime gains, asserting prior effective mix targets and exact mute behavior. No audio sample is normalized, trimmed, resampled, or otherwise processed.
+- **Executed checks:** replacement pipeline completed; `tools/check_audio_dropbox.py` passes all nine source files; Unity asset publish verification and `git diff --check` pass. On the isolated v182 candidate, CoreTests reports `ALL TESTS PASSED`; Editor/Player CompileChecks build with 0 warnings/errors; Art Pipeline and Test-Scripts pass. No Unity listening/runtime check is claimed.
+- **Prevention rule:** *after replacing an audio asset, mix assertions must describe the asset actually shipped and the runtime gain applied to it; never allow stale raw-file measurements to masquerade as a verified effective mix.*
+
 ## BUG-284 -- the live CRT glass covered the lower bezel
 
 - **Reported:** the monitor in the supplied desk screenshot looked as if it "doesnt have a bottom part." The screenshot shows the live display nearly reaching the monitor's lower edge; no Unity runtime capture/log was supplied.

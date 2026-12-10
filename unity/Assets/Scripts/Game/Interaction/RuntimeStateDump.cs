@@ -27,7 +27,7 @@ namespace HRZeroDay.Game.Interaction
         /// behaviour, because the dump is evidence and evidence that misstates its own provenance is worse than
         /// no evidence. If this is wrong, every line under it is suspect.
         /// </summary>
-        public const string BuildVersion = "177";
+        public const string BuildVersion = "184";
 
         /// <summary>After this many seconds with desk input ownership, the dump is written once and never again.</summary>
         public const float DumpAfterSeconds = 4f;
@@ -120,6 +120,8 @@ namespace HRZeroDay.Game.Interaction
                               " displayed=" + (shown == null ? "none" : shown.FullName + " [" + shown.Id + "]") +
                               " debrief=" + game.ShowDebrief + " stamped=" + game.StampedToday);
             }
+            sb.AppendLine("Incident card   open=" + game.IncidentOpen + " brief=" + game.IncidentBriefOpen +
+                          " settled=" + game.IncidentSettled + " seconds=" + game.IncidentSecondsLeft);
             sb.AppendLine("LetterOpen      " + game.LetterOpen);
             sb.AppendLine("ClipboardOpen   " + game.ClipboardOpen + "   observation: " + game.ClipboardObservation);
             sb.AppendLine("Clipboard page  " + (game.ClipboardPageIndex + 1) + " / 2   turning=" +

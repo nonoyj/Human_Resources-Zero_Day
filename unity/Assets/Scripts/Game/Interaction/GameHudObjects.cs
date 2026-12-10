@@ -193,6 +193,7 @@ namespace HRZeroDay.Game.Interaction
             // v130.18: the night. Read from the bootstrap's own live state so the card, the click and the
             // clock cannot disagree -- the same rule the CONTAIN pad already obeys.
             m.IncidentOpen = _game.IncidentOpen;
+            m.IncidentBriefOpen = _game.IncidentBriefOpen;
             m.IncidentSettled = _game.IncidentSettled;              // v130.23: the card is a receipt now
             m.IncidentReceipt = _game.IncidentReceiptLine();
             m.IncidentSecondsLeft = _game.IncidentSecondsLeft;
@@ -232,6 +233,13 @@ namespace HRZeroDay.Game.Interaction
             m.ClipboardPhotoRegion = _game.ClipboardPhotoRegion;
             m.ClipboardApplicant = _game.ClipboardApplicant;
             m.ClipboardObservation = _game.ClipboardObservation;
+            m.InterviewOpen = _game.InterviewOpen;
+            m.InterviewAnswered = _game.InterviewAnswered;
+            var interviewApplicant = _game.Session == null ? null : _game.Session.Current;
+            m.InterviewApplicant = interviewApplicant;
+            m.InterviewTopicAvailable = interviewApplicant != null &&
+                HRZeroDay.Core.Rules.ApplicantInterviewRules.HasExperienceEntry(interviewApplicant.Employer,
+                    interviewApplicant.YearsExperience);
             // v130.29: the letter is a PAGE THE HUD DRAWS, not a sprite beside it (BUG-111).
             m.LetterPage = _game.LetterOpen && _game.Letter != null ? _game.Letter : null;
             m.LetterPageIndex = _game.LetterPageIndex;
@@ -253,6 +261,9 @@ namespace HRZeroDay.Game.Interaction
             m.ShowingSummary = _game.ShowDaySummary;
             m.ShowingEnding = _game.ShowEnding;
             m.ShowingWalk = _game.ShowingSweep || _game.ShowingMenu || _game.ShowingIntro;
+            m.SideWorkForkOpen = s.SideWorkForkOpen;
+            m.CanStepOut = s.CanStepOut;
+            m.SideWorkMinutesRemaining = s.ShiftMinutesRemaining;
             m.Hovered = _hovered;
             m.KeyboardArmed = _armed;
             // v130.25: a hold is drawn as a hold. The seconds are measured HERE, from the moment the button went
@@ -332,6 +343,7 @@ namespace HRZeroDay.Game.Interaction
               // and neither was in the signature, so a subject that ran out, or a third hire, could leave the
               // previous frame's numbers on the plate.
               .Append(m.Hired).Append('/').Append(m.HireLimit)
+              .Append(m.SideWorkForkOpen ? 'F' : '-').Append(m.CanStepOut ? 'S' : '-').Append(m.SideWorkMinutesRemaining)
               .Append(m.SelectedReason)
               .Append(m.LetterAvailable ? 'a' : '-').Append(m.EvidenceOpen ? 'e' : '-')
               .Append(m.IncidentSettled ? 'r' : '-').Append(m.IncidentReceipt)
@@ -351,6 +363,10 @@ namespace HRZeroDay.Game.Interaction
               .Append((int)(m.ClipboardPageTurnProgress * 12f)).Append((int)(m.ClipboardLowerProgress * 120f))
               .Append(m.ClipboardPhotoRegion).Append(m.ClipboardObservation)
               .Append(m.ClipboardApplicant == null ? "-" : ((ApplicantViewData)m.ClipboardApplicant).Id)
+              .Append(m.InterviewOpen ? 'V' : '-').Append(m.InterviewAnswered ? 'Q' : '-')
+              .Append(m.InterviewTopicAvailable ? 'T' : '-')
+              .Append(m.InterviewApplicant == null ? "-" : ((ApplicantViewData)m.InterviewApplicant).FullName +
+                      ((ApplicantViewData)m.InterviewApplicant).Employer + ((ApplicantViewData)m.InterviewApplicant).YearsExperience)
               // v130.50: the inbox changes the screen in four ways at once -- open, which email, whether it is
               // answered, and what its pad is called -- and every one of them has to repaint. This is BUG-105's
               // class exactly (a state change nothing paints), so all four are in the signature.
@@ -365,7 +381,8 @@ namespace HRZeroDay.Game.Interaction
               .Append(m.StaffTrustCost).Append(m.StaffName).Append(m.StaffRole).Append(m.StaffReceipt)
               .Append(m.ShowingDebrief ? 'D' : '-').Append(m.ShowingSummary ? 'Y' : '-')
               .Append(m.ShowingEnding ? 'E' : '-').Append(m.ShowingWalk ? 'W' : '-')
-              .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentSecondsLeft).Append(',')
+              .Append(m.IncidentOpen ? 'I' : '-').Append(m.IncidentBriefOpen ? 'b' : '-')
+              .Append(m.IncidentSecondsLeft).Append(',')
               // the panel's own headline and rating, so a new alert repaints the panel instead of leaving the
               // previous frame's numbers on the glass
               .Append(m.SecurityPanel == null ? "-" : m.SecurityPanel.Headline + m.SecurityPanel.BarFilled)
@@ -420,6 +437,18 @@ namespace HRZeroDay.Game.Interaction
             // comes from `HudRules.Objects(m)` below like every other pad.
             //
             // This deletion is the whole point of the round: a second surface for the same mail was the bug.
+
+            // ---- A48 applicant interview: distinct screen/presentation; no after-hours speech or verdict data.
+            if (m.InterviewOpen)
+            {
+                var applicant = m.InterviewApplicant as ApplicantViewData;
+                int painted = ApplicantInterviewPage.Draw(buffer, w, h, palette, glyphs,
+                                                          applicant, m.InterviewAnswered);
+                if (painted == 0)
+                    painted = HelpPage.Draw(buffer, w, h, palette, glyphs,
+                        new List<string> { "APPLICANT INTERVIEW", "", "NO VISIBLE APPLICANT RECORD." });
+                return PageSurface.Compose(buffer, w, h, m, list, palette, glyphs, painted);
+            }
 
             // ---- THE PERSONNEL LEDGER (v168): a page, composed with the same page control band as every other sheet.
             if (m.StaffOpen)
@@ -603,6 +632,9 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.ClipboardFlip: _game.ToggleClipboardPage(); break;
                 case HudId.ClipboardLower: break; // hold state is read continuously; release raises the page
                 case HudId.Staff: _game.ToggleStaff(); break;
+                case HudId.Interview: _game.OpenInterview(); break;
+                case HudId.InterviewAsk: _game.AskInterviewExperience(); break;
+                case HudId.InterviewClose: _game.CloseInterview(); break;
                 case HudId.StaffClose: _game.CloseStaff(); break;
                 case HudId.StaffPrev: _game.TurnStaff(-1); break;
                 case HudId.StaffNext: _game.TurnStaff(+1); break;
@@ -646,6 +678,8 @@ namespace HRZeroDay.Game.Interaction
                 case HudId.HelpPrev: _game.HelpPageTurn(-1); break;
                 case HudId.HelpNext: _game.HelpPageTurn(+1); break;
                 case HudId.Continue: _game.Continue(); break;
+                // A09: keep the visible STEP OUT plate on the same live action table as every keyboard/touch action.
+                case HudId.StepOut: _game.StepOut(); break;
                 // v130.29: the letter's own turn pads. On a phone there is no A or D, and the page prints
                 // "A PREV  D NEXT" -- words with no control under them. These give the printed line teeth.
                 case HudId.PrevPage: _game.LetterTurn(-1); break;

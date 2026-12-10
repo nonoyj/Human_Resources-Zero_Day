@@ -48,7 +48,37 @@ The user said: **"We'll be quick and increase accuracy this time and always upda
 
 ## Git author identity supplied by user
 
-For commits in this repository, the user explicitly supplied `June0904 <ilczar9@gmail.com>`. Set with `git config --local user.name 'June0904'` and `git config --local user.email 'ilczar9@gmail.com'` only when needed; never configure globally or use it for unrelated accounts.
+For commits in this repository, the user explicitly supplied `June0904 <<YOUR_GITHUB_NOREPLY_ADDRESS>>`. Set with `git config --local user.name 'June0904'` and `git config --local user.email '<YOUR_GITHUB_NOREPLY_ADDRESS>'` only when needed; never configure globally or use it for unrelated accounts.
+
+## Git push troubleshooting: check root and local ref first
+
+The v180 push incident established two distinct errors. `main has no upstream` means the current local branch lacks an upstream configuration; it is normally fixed by `git push --set-upstream origin <local-branch>`. `src refspec main does not match any` means the selected repository context has no local ref named `main` (for example, the command ran from the wrong checkout, the branch has a different name, or HEAD is detached/has no commit). It is not an authentication error.
+
+Before prescribing a push command, confirm the user's actual project root, branch, HEAD and remote with read-only commands:
+
+```powershell
+Set-Location 'C:\Users\User\HR-ZeroDay'
+git rev-parse --show-toplevel
+git status --short --branch
+git branch --show-current
+git branch --list
+git log -1 --oneline --decorate
+git remote -v
+```
+
+For the confirmed v180 checkout, these returned root `C:/Users/User/HR-ZeroDay`, branch `main`, and HEAD `17782d8`. The correct upstream-setting command from that root is `git push --set-upstream origin main`. A later attempt reached GitHub but was rejected with `GH007: Your push would publish a private email address`. This is distinct from the earlier local-ref error and confirms the push reached the remote; the branch update was rejected, so no successful push is established. The rejected commit `17782d8` is authored and committed as `June0904 <<YOUR_GITHUB_NOREPLY_ADDRESS>>`; the repo's single local commit is one ahead of the observed remote `d61f01d`.
+
+For a private-email-safe correction, do not disable privacy or publish the personal address. The user should copy their account-specific GitHub noreply address from GitHub Settings > Emails, set it **locally in this repo**, and amend only the unpublished commit metadata (the tree/code stays unchanged):
+
+```powershell
+git config --local user.name 'June0904'
+git config --local user.email '<YOUR_GITHUB_NOREPLY_ADDRESS>'
+git commit --amend --no-edit --reset-author
+git show -s --format='commit=%h%nsubject=%s%nauthor=%an <%ae>%ncommitter=%cn <%ce>' HEAD
+git push --set-upstream origin main
+```
+
+Replace the placeholder locally; do not send the address in chat. Confirm the shown author/committer are `June0904` plus the noreply address before pushing. This rewrites the unpublished commit hash but not its tree. If the amended push is rejected because the remote moved, stop and share the full output; never force-push. Keep all identity configuration repo-local, never global.
 
 ## Required content in every response (user instruction, 2026-11-25)
 

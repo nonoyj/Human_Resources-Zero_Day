@@ -24,10 +24,10 @@ namespace HRZeroDay.Core.Rules
         public static IList<string> KnownIds { get { return Ids; } }
 
         /// <summary>
-        /// Resolve the three legacy outcome cases with explicit authored counterparts. The current roster plans
-        /// make the hire-limit case unreachable (A03), so only survival and trust defeat are currently playable;
-        /// keep its direct mapping ready without claiming that the player can trigger it. The remaining authored
-        /// documents stay loadable by ID, but are not attached to unrelated enum values without a specified cause.
+        /// Resolve the three active run outcomes to their authored counterparts. The existing daily roster has
+        /// at least four AI applicants and the hire limit is three per day, so the capture outcome is reachable;
+        /// survival and trust defeat are reachable as well. The remaining authored documents stay loadable by ID,
+        /// but are not attached to unrelated enum values without a specified cause.
         /// </summary>
         public static string IdForOutcome(RunOutcome outcome)
         {

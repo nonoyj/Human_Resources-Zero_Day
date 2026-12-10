@@ -204,31 +204,44 @@ namespace HRZeroDay.Game.Desk
 
         public static List<string> Lines(IncidentPlan plan, int secondsLeft, bool hintOpen)
         {
+            return Lines(plan, secondsLeft, hintOpen, false);
+        }
+
+        /// <summary>The same card's first, untimed screen: a visible evidence note and one glossary definition.</summary>
+        public static List<string> Lines(IncidentPlan plan, int secondsLeft, bool hintOpen, bool evidenceBrief)
+        {
             var lines = new List<string>();
             if (plan == null) return lines;
+            if (evidenceBrief)
+            {
+                foreach (var l in Wrap(PuzzleRules.EvidenceBrief(plan.Kind), Columns)) lines.Add(l);
+                foreach (var l in Wrap("SOURCE: " + PuzzleRules.EvidenceSource(plan.Kind), Columns)) lines.Add(l);
+                var entry = PuzzleRules.BriefGlossary(plan.Kind);
+                if (entry != null)
+                {
+                    foreach (var l in Wrap("TERM: " + entry.Term, Columns)) lines.Add(l);
+                    foreach (var l in Wrap("MEANING: " + entry.Meaning, Columns)) lines.Add(l);
+                }
+                lines.Add("TAP START ALARM WHEN READY.");
+                return lines;
+            }
+
             lines.Add(ClockLine(secondsLeft));
-            // nothing else: Lines() is the ALARM. The receipt has its own copy (ReceiptLines) so a screen that
-            // is showing a result can never look like a screen that is still asking.
+            // The first part of the puzzle is the evidence on the alarm itself; the question makes the inference
+            // explicit. No prices, answer order, or incident outcomes are decided by this presentation layer.
             foreach (var l in Wrap(plan.Alarm, Columns)) lines.Add(l);
-            lines.Add("");
             if (hintOpen)
             {
-                lines.Add("MANUAL");
+                lines.Add("FIELD MANUAL");
                 foreach (var l in Wrap(IncidentRules.TeachingOf(plan.Kind), Columns)) lines.Add(l);
+                var entry = PuzzleRules.BriefGlossary(plan.Kind);
+                if (entry != null)
+                    foreach (var l in Wrap(entry.Term + ": " + entry.Meaning, Columns)) lines.Add(l);
             }
             else
             {
                 foreach (var l in Wrap(plan.Detail, Columns)) lines.Add(l);
-            }
-            // ...and how to answer. Last, under the reading, where the eye lands before the rows.
-            // v130.25 (UI pass): THE INSTRUCTION IS NOT WITH THE MANUAL OPEN. It printed on the very row the
-            // manual's own key prints on, and the player's render showed the two strings crossed through each
-            // other ("MANUAL OPEN - TAB CLOSES IT" over "PRESS 1, 2 OR 3 ..."), which is worse than printing
-            // nothing: two half-legible lines read as a broken screen. The manual replaces the card's copy -- it
-            // does not get added to it -- so the prompt goes with the copy and comes back when the page closes.
-            if (!hintOpen)
-            {
-                lines.Add("");
+                foreach (var l in Wrap("QUESTION: " + PuzzleRules.Question(plan.Kind), Columns)) lines.Add(l);
                 lines.Add(AnswerPrompt);
             }
             return lines;
@@ -277,13 +290,21 @@ namespace HRZeroDay.Game.Desk
         public static int Draw(Color32[] buffer, int w, int h, IncidentPlan plan, int secondsLeft, bool hintOpen,
                                IDictionary<string, Color32> palette, IGlyphSource glyphs)
         {
-            return Draw(buffer, w, h, plan, secondsLeft, hintOpen, palette, glyphs, false, null);
+            return Draw(buffer, w, h, plan, secondsLeft, hintOpen, palette, glyphs, false, null, false);
         }
 
         /// <summary>The card, with or without its receipt (v130.23, BUG-102). One painter, two screens.</summary>
         public static int Draw(Color32[] buffer, int w, int h, IncidentPlan plan, int secondsLeft, bool hintOpen,
                                IDictionary<string, Color32> palette, IGlyphSource glyphs,
                                bool receiptSettled, string receiptText)
+        {
+            return Draw(buffer, w, h, plan, secondsLeft, hintOpen, palette, glyphs, receiptSettled, receiptText, false);
+        }
+
+        /// <summary>The card's untimed evidence brief precedes the alarm; the answer clock starts only afterward.</summary>
+        public static int Draw(Color32[] buffer, int w, int h, IncidentPlan plan, int secondsLeft, bool hintOpen,
+                               IDictionary<string, Color32> palette, IGlyphSource glyphs,
+                               bool receiptSettled, string receiptText, bool evidenceBrief)
         {
             if (buffer == null || plan == null || palette == null || glyphs == null) return 0;
             int painted = 0;
@@ -343,17 +364,18 @@ namespace HRZeroDay.Game.Desk
                 return painted;
             }
 
-            // ---- the clock, big, in the top-left of the page: it is the one number that is running
-            painted += Text(buffer, w, h, HudRules.TextX, HudRules.TextY, ClockLine(secondsLeft), glyphs, clockInk,
-                            HeadScale);
+            // The pre-alarm evidence brief is untimed. Its title replaces the clock; the incident clock starts
+            // only after the player presses START ALARM on the card.
+            string head = evidenceBrief ? "SHIFT BRIEF" : ClockLine(secondsLeft);
+            painted += Text(buffer, w, h, HudRules.TextX, HudRules.TextY, head, glyphs, clockInk, HeadScale);
 
-            // ---- the alarm and the log, at 1x, under the clock
-            var lines = Lines(plan, secondsLeft, hintOpen);
+            // The clue/source/glossary or alarm/detail/question sits under the header on the same measured grid.
+            var lines = Lines(plan, secondsLeft, hintOpen, evidenceBrief);
             int cap = MaxLines;
-            // the alarm line first, at 1x but on the page; then the log under it
             int top = HudRules.LogY - LinePitch;
-            for (int i = 1; i < lines.Count && i <= cap; i++)     // i = 1: the clock is already drawn
-                painted += Text(buffer, w, h, HudRules.TextX, top + (i - 1) * LinePitch, lines[i], glyphs, ink, BodyScale);
+            int first = evidenceBrief ? 0 : 1;     // normal screen line 0 is its clock, already drawn above
+            for (int i = first; i < lines.Count && i - first < cap; i++)
+                painted += Text(buffer, w, h, HudRules.TextX, top + (i - first) * LinePitch, lines[i], glyphs, ink, BodyScale);
 
             // ---- a hairline over the manual key, so the key reads as its own control and not as more log
             for (int x = HudRules.HintX; x < HudRules.HintX + HudRules.HintW; x++)
@@ -406,7 +428,7 @@ namespace HRZeroDay.Game.Desk
         {
             if (buffer == null || m == null || plan == null) return 0;
             int painted = Draw(buffer, w, h, plan, m.IncidentSecondsLeft, m.HintOpen, palette, glyphs,
-                               m.IncidentSettled, m.IncidentReceipt);
+                               m.IncidentSettled, m.IncidentReceipt, m.IncidentBriefOpen);
             // ...and the controls on top of the page: the three rows and the manual's key, from the ONE list
             // the router hit-tests (`HudRules.Objects`).
             painted += ObjectPlate.DrawHud(buffer, w, h, m, HudRules.Objects(m), palette, glyphs);

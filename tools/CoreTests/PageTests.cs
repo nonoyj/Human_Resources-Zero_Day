@@ -520,7 +520,7 @@ namespace HRZeroDay.Tests
                 if (!lines[0].Contains((p + 1).ToString() + "/" + HelpCopy.PageCount))
                     return $"FAIL  help_sheet_number_missing  page {p + 1}: '{lines[0]}'";
             }
-            return $"PASS  both pages print their sheet number on their heading row ('{head.Trim()}', and " +
+            return $"PASS  every help page prints its sheet number on the heading row ('{head.Trim()}', and " +
                    $"{HelpCopy.PageCount} help pages)";
         }
     }

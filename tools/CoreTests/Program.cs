@@ -37,6 +37,7 @@ internal static class Program
         // A suite that throws now reports itself as one FAIL line and the run continues. The exit code is
         // unchanged: any FAIL is still a failed run.
         Run(lines, ref failed, () => GeneratorInvariantTests.RunAll());
+        Run(lines, ref failed, () => DemoModeTests.RunAll());
         Run(lines, ref failed, () => GameDataTests.RunAll());
         Run(lines, ref failed, () => InteractionTests.RunAll());
         Run(lines, ref failed, () => InputPathTests.RunAll());
@@ -58,6 +59,7 @@ internal static class Program
         Run(lines, ref failed, () => InteractionTests.RunAll());
         Run(lines, ref failed, () => SweepTests.RunAll());
         Run(lines, ref failed, () => PuzzleTests.RunAll());
+        Run(lines, ref failed, () => SideWorkTests.RunAll());
         Run(lines, ref failed, () => WalkTests.RunAll());
         Run(lines, ref failed, () => SweepScriptTests.RunAll());
         Run(lines, ref failed, () => PageTransformTests.RunAll());
@@ -88,6 +90,7 @@ internal static class Program
         Run(lines, ref failed, () => RoleSkillTests.RunAll());
         Run(lines, ref failed, () => DeskReadTests.RunAll());
         Run(lines, ref failed, () => ControlAffordanceTests.RunAll());
+        Run(lines, ref failed, () => ApplicantInterviewTests.RunAll());
         Run(lines, ref failed, () => LightRigTests.RunAll());
 
         foreach (var line in lines)
@@ -132,9 +135,9 @@ internal static class Program
     /// <summary>Soak test: mirrors prototype/generator_sim.py but against the shipping C# code.</summary>
     private static int Soak(int seedCount)
     {
-        Console.WriteLine("Soak: " + seedCount + " seeds (5 days each = " + (seedCount * 23) + " applicants)");
+        Console.WriteLine("Soak: " + seedCount + " seeds (5 days each = " + (seedCount * 75) + " applicants)");
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        int violations = 0, synthetics = 0, humans = 0;
+        int violations = 0, synthetics = 0, humanBait = 0, ordinaryHumans = 0;
         var syntheticTells = new Dictionary<int, int>();
         string firstViolation = null;
 
@@ -150,20 +153,23 @@ internal static class Program
             foreach (var day in c.AllDays.Keys)
                 foreach (var a in c.AllDays[day])
                 {
-                    if (a.IsSynthetic)
+                    if (a.Archetype == Archetype.SyntheticPolished || a.Archetype == Archetype.SyntheticCloned ||
+                        a.Archetype == Archetype.SyntheticCollusion)
                     {
                         synthetics++;
                         int n = a.tellsPresent.Count;
                         syntheticTells[n] = syntheticTells.TryGetValue(n, out int cur) ? cur + 1 : 1;
                     }
-                    else humans++;
+                    else if (a.Archetype == Archetype.HumanBait) humanBait++;
+                    else ordinaryHumans++;
                 }
         }
         sw.Stop();
 
-        Console.WriteLine("applicants        : " + (synthetics + humans));
-        Console.WriteLine("synthetic / human : " + synthetics + " / " + humans +
-                          "  (" + Math.Round(100.0 * synthetics / (synthetics + humans), 1) + "% synthetic)");
+        int applicants = synthetics + humanBait + ordinaryHumans;
+        Console.WriteLine("applicants                 : " + applicants);
+        Console.WriteLine("AI / HumanBait / ordinary  : " + synthetics + " / " + humanBait + " / " + ordinaryHumans +
+                          "  (" + Math.Round(100.0 * synthetics / applicants, 1) + "% AI)");
         Console.Write("tells per synthetic: ");
         foreach (var kv in syntheticTells) Console.Write("[" + kv.Key + "]->" + kv.Value + " ");
         Console.WriteLine();

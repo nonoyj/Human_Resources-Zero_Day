@@ -96,7 +96,9 @@ namespace HRZeroDay.Core.Rules
         // v170: explicit local-only in-game link simulation; appended to preserve serialized HudId values.
         InboxSimOpen,
         // v172: explicit live-shift route into the pause menu; appended to preserve serialized IDs.
-        PauseMenu
+        PauseMenu,
+        StepOut,                // v178 A09: appended to preserve serialized HudId values
+        Interview, InterviewAsk, InterviewClose // v181 A48: appended; applicant interview is informational and separate
     }
 
     public enum MonitorTapAction { None, TogglePower, ReturnToApplicant, Swallow }
@@ -172,6 +174,8 @@ namespace HRZeroDay.Core.Rules
         /// a price, so the object is ALWAYS pressable -- unlike the contain pad, there is no rule refusing it.
         /// </summary>
         public bool IncidentOpen;
+        /// <summary>The untimed, source-backed evidence brief shown before the night clock starts.</summary>
+        public bool IncidentBriefOpen;
         /// <summary>
         /// Has tonight's alarm been answered, and is the card still showing what that cost? (v130.23,
         /// BUG-102.) While it is true the card prints the receipt instead of the alarm, and the one press it
@@ -250,6 +254,11 @@ namespace HRZeroDay.Core.Rules
         /// </summary>
         public SecurityPanelModel SecurityPanel;
         public bool ShowingDebrief, ShowingSummary, ShowingEnding, ShowingWalk;
+        public bool SideWorkForkOpen, CanStepOut;
+        public int SideWorkMinutesRemaining;
+        /// <summary>Separate applicant-interview panel; statement text uses only visible clipboard fields.</summary>
+        public bool InterviewOpen, InterviewAnswered, InterviewTopicAvailable;
+        public object InterviewApplicant;
         // v130.30: `AutoAdvance` was here, assigned every frame from DeskBootstrap and read by NOTHING -- not the
         // rules, not a painter, not a gate. A field that nothing reads is a promise the code does not keep; it is
         // removed rather than left to look like a feature. (BUG-113's class, caught by the audit instead of by
@@ -275,7 +284,7 @@ namespace HRZeroDay.Core.Rules
         /// the chair is empty and the glass is off. Everything that asks "is a full-screen moment on?" must
         /// include it, or the HUD keeps drawing a desk under a panel that covers it (v130.19).
         /// </summary>
-        public bool AnyOverlay { get { return LetterOpen || AlertsOpen || ShowingDebrief || ShowingSummary || ShowingEnding || IncidentOpen || ClipboardOpen; } }
+        public bool AnyOverlay { get { return LetterOpen || AlertsOpen || ShowingDebrief || ShowingSummary || ShowingEnding || IncidentOpen || ClipboardOpen || InterviewOpen; } }
     }
 
     public static class HudRules
@@ -680,6 +689,10 @@ namespace HRZeroDay.Core.Rules
         // v130.19: the night's card owns the whole frame, so the arrow that dismisses it is drawn ON the card,
         // above the page's bottom edge (PageY+PageH = 250) instead of hanging off it. Same size, same corner.
         public const int ContinueX = PageX + 6, ContinueY = PageY + PageH - 30, ContinueW = 88, ContinueH = 24;
+        public const int ForkContinueW = 118;
+        public const int StepOutX = ContinueX + ForkContinueW + 12, StepOutY = ContinueY, StepOutW = 150, StepOutH = ContinueH;
+        // A48/v181: a distinct neutral action in the left gutter, below MENU and STAFF and outside the applicant play band.
+        public const int InterviewX = 8, InterviewY = 78, InterviewW = 74, InterviewH = 20;
 
         /// <summary>
         /// DOES THE ENDING OWN THE SCREEN? One rule, called by the bootstrap and by the gate, so a screen that
@@ -786,8 +799,17 @@ namespace HRZeroDay.Core.Rules
             {
                 // The ending restarts; the debrief is read before the day closes. The summary itself advances
                 // automatically after its final card fades, so it deliberately has no desk object here.
-                list.Add(Make(HudId.Continue, ContinueX, ContinueY, ContinueW, ContinueH,
-                              m.ShowingEnding ? "NEW RUN" : "CONTINUE", m));
+                bool hasFork = m.ShowingDebrief && m.SideWorkForkOpen;
+                list.Add(Make(HudId.Continue, ContinueX, ContinueY,
+                              hasFork ? ForkContinueW : ContinueW, ContinueH,
+                              m.ShowingEnding ? "NEW RUN" : (hasFork ? "NEXT APPLICANT" : "CONTINUE"), m));
+                if (hasFork)
+                {
+                    var stepOut = Make(HudId.StepOut, StepOutX, StepOutY, StepOutW, StepOutH,
+                                       "STEP OUT -15M / LEFT " + m.SideWorkMinutesRemaining + "M", m);
+                    if (!m.CanStepOut) stepOut.State = HudState.Disabled;
+                    list.Add(stepOut);
+                }
                 return list;
             }
 
@@ -798,6 +820,13 @@ namespace HRZeroDay.Core.Rules
             // "answer the alarm later", and there is no later.
             if (m.IncidentOpen)
             {
+                // The source-backed clue is a separate, untimed first screen. It has one real action and no
+                // answer rows or manual key; the alarm clock starts only after that action.
+                if (m.IncidentBriefOpen)
+                {
+                    list.Add(Make(HudId.Continue, AnswerX, AnswerY0, AnswerW, AnswerH, "START ALARM", m));
+                    return list;
+                }
                 // ANSWERED IS NOT ANSWERABLE (v130.23, BUG-102). Once the night is settled the card is a
                 // receipt: there are no rows, nothing on it can be pressed but the press that dismisses it, and
                 // the alarm cannot be answered twice. Returning here (rather than greying the rows) is the same
@@ -850,6 +879,19 @@ namespace HRZeroDay.Core.Rules
                 list.Add(Make(HudId.StaffFire, 314, ControlRow.Y, 48, ControlRow.H, "FIRE-4", m));
                 list.Add(Make(HudId.StaffPrev, 366, ControlRow.Y, 48, ControlRow.H, "PREV", m));
                 list.Add(Make(HudId.StaffNext, 418, ControlRow.Y, 48, ControlRow.H, "NEXT", m));
+                return list;
+            }
+
+            // ---- APPLICANT INTERVIEW (A48/v181). This is a separate informational page, not a letter flag, walk speech or verdict.
+            if (m.InterviewOpen)
+            {
+                int closeW = ControlRow.BandFor("CLOSE");
+                int askW = ControlRow.BandFor("ASK");
+                int askX = ControlRow.Right - askW;
+                int closeX = askX - ControlRow.Gap - closeW;
+                list.Add(Make(HudId.InterviewClose, closeX, ControlRow.Y, closeW, ControlRow.H, "CLOSE", m));
+                if (!m.InterviewAnswered)
+                    list.Add(Make(HudId.InterviewAsk, askX, ControlRow.Y, askW, ControlRow.H, "ASK", m));
                 return list;
             }
 
@@ -1028,6 +1070,8 @@ namespace HRZeroDay.Core.Rules
             // Staff management remains in the upper-left margin, clear of the status band and play area.
             // It is a labeled in-world desk plate; the roster itself uses the shared page compositor.
             list.Add(Make(HudId.Staff, 8, 28, 74, 20, "STAFF", m));
+            if (Available(HudId.Interview, m))
+                list.Add(Make(HudId.Interview, InterviewX, InterviewY, InterviewW, InterviewH, "INTERVIEW", m));
             // The letter tray is DISABLED (not hidden) once the stamp has landed: the letter is read once
             // and committed, and Rule 4 says a target that has become unavailable says so by going grey.
             // Vanishing would leave the player hunting for the thing they used a moment ago.
@@ -1213,8 +1257,9 @@ namespace HRZeroDay.Core.Rules
             {
                 case HudId.Letter: case HudId.Flag1: case HudId.Flag2: case HudId.Flag3: case HudId.Flag4:
                 case HudId.Flag5: case HudId.Approve: case HudId.Reject: case HudId.Contain:
+                case HudId.Interview: case HudId.InterviewAsk: case HudId.InterviewClose:
                 case HudId.Answer1: case HudId.Answer2: case HudId.Answer3: case HudId.Hint:
-                case HudId.Alerts: case HudId.Help: case HudId.Continue: case HudId.PauseMenu:
+                case HudId.Alerts: case HudId.Help: case HudId.Continue: case HudId.PauseMenu: case HudId.StepOut:
                 case HudId.HelpPage:          // v130.28: the help page's own CLOSE
                 case HudId.PrevPage: case HudId.NextPage:   // v130.29: the letter's turn pads
                 case HudId.HelpPrev: case HudId.HelpNext:   // v130.30: the help page's own turn pads
@@ -1238,6 +1283,12 @@ namespace HRZeroDay.Core.Rules
         {
             switch (id)
             {
+                case HudId.Interview: return m.InterviewApplicant != null && m.InterviewTopicAvailable && !m.InterviewOpen && !m.StampedToday &&
+                                             !m.LetterOpen && !m.HelpVisible && !m.ClipboardOpen && !m.InboxOpen &&
+                                             !m.AlertsOpen && !m.IncidentOpen && !m.ShowingDebrief &&
+                                             !m.ShowingSummary && !m.ShowingEnding && !m.ShowingWalk;
+                case HudId.InterviewAsk: return m.InterviewOpen && !m.InterviewAnswered && m.InterviewApplicant != null;
+                case HudId.InterviewClose: return m.InterviewOpen;
                 case HudId.Staff: return !m.StaffOpen && m.StaffHasEmployees && !m.LetterOpen && !m.HelpVisible &&
                                          !m.ClipboardOpen && !m.InboxOpen && !m.AlertsOpen && !m.IncidentOpen &&
                                          !m.ShowingDebrief && !m.ShowingSummary && !m.ShowingEnding && !m.ShowingWalk;
@@ -1300,6 +1351,8 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Continue:
                 case HudId.PauseMenu:
                     return true;
+                case HudId.StepOut:
+                    return m.ShowingDebrief && m.SideWorkForkOpen && m.CanStepOut;
                 case HudId.PrevPage:  return m.LetterOpen && m.LetterPageIndex > 0;
                 case HudId.NextPage:  return m.LetterOpen && m.LetterPageIndex + 1 < Math.Max(1, m.LetterPageCount);
                 case HudId.HelpPage:
@@ -1705,6 +1758,7 @@ namespace HRZeroDay.Core.Rules
                 case HudId.Answer3: return "steel_3";
                 case HudId.Hint: return "steel_3";
                 case HudId.Continue: return "cyan_3";     // hover: 0.80, one step over its idle cyan_2 (v130.25)
+                case HudId.StepOut: return "amber_4";
                 case HudId.Letter: return "steel_2";
                 // v130.25 (UI pass): HOVER MUST LIFT, NOT SINK. These three fell through to `paper_0` (luma 0.108),
                 // which is DARKER than the plates' idle steel_2 (0.204) -- so hovering ALERTS, HELP or a flag tab
@@ -1741,6 +1795,7 @@ namespace HRZeroDay.Core.Rules
                 // chosen CONTINUE goes to the palette's top step. It is a bright pad with void ink in every state
                 // (see InkKey), so white is the one step that is unmistakably "this is the one".
                 case HudId.Continue: return "white";
+                case HudId.StepOut: return "white";
                 // v130.16: CONTAIN, chosen. 'signal' is the alarm's bright step (luma 0.698, against void
                 // ink at 0.019 -- a 0.68 gap), so a pad that has been picked is the brightest thing on the
                 // rack without ever becoming a third cyan.
@@ -1774,6 +1829,7 @@ namespace HRZeroDay.Core.Rules
                 // bar; still warm, still never red-on-red, and still the quieter of the two pads.
                 case HudId.Reject: return "amber_3";      // the NO pad is already dark-inked; see InkKey
                 case HudId.Continue: return "cyan_2";     // the same ladder as its hover/armed steps (v130.25)
+                case HudId.StepOut: return "amber_3";
                 // v130.16: the CONTAIN pad's body is the PALETTE'S OWN violet (synth / synthdim). It is the
                 // only pad that is neither cyan (yes) nor amber (no) -- and it is the game's synthetic colour,
                 // which is exactly right for a pad that says "this one is a machine". Measured: synth luma
@@ -1803,7 +1859,7 @@ namespace HRZeroDay.Core.Rules
             // signal 0.698 (white manages only 0.24 -- under the bar), and ink must go the opposite way from
             // the fill, not "bright pads get dark ink": see the note below.
             bool bright = id == HudId.Approve || id == HudId.Reject || id == HudId.Continue ||
-                          id == HudId.Contain || id == HudId.Incident;
+                          id == HudId.StepOut || id == HudId.Contain || id == HudId.Incident;
             return bright ? "void" : "white";
         }
 

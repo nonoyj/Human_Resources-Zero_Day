@@ -1,5 +1,7 @@
 # Content pack format -- v1
 
+**Current Unity schedule note (2026-11-25):** the backend/content-pack I4 wording below is historical. The approved A09 runtime composition is now 15 applicants/day with independently seeded +/-1 AI/HumanBait counts around D1-D5 targets 5/5, 7/3, 6/4, 6/5, 8/3; ordinary humans fill the remainder. Count AI archetypes only (`SyntheticPolished`, `SyntheticCloned`, `SyntheticCollusion`); `HumanBait` is separate. Current implementation status and gate limits: `docs/v180-a09-applicant-a10-rotation.md`.
+
 The game's words live here, not in C#. A pack is JSON, validated on publish by
 `backend/validate_pack.py` (invariants I1-I8 from `docs/07-randomization-spec.md`).
 

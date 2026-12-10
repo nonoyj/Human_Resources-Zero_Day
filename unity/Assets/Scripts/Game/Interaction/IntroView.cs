@@ -13,8 +13,8 @@
 // THE THREE RULES IT MUST NEVER BREAK
 //   1. It can never block the desk. If the script is missing, empty or unusable, Open() returns false and
 //      the game boots straight to the desk -- a player must never see an error for a missing story file.
-//   2. It is shown ONCE per profile (SaveData.profile.introSeen). A player replaying a run does not sit
-//      through it again unless they asked for a new run.
+//   2. It is shown once per run (SaveData.profile.introSeen). Resume keeps the saved run; a new run resets
+//      the run-scoped flag while preserving the player's consent/audio/tutorial choices.
 //   3. It is drawn with the same 5x7 atlas as everything else, on the same 480x270 canvas, in one texture,
 //      so it cannot be the thing that breaks the pixel grid (see docs/15-art-bible, BUG-055..058).
 using System.Collections.Generic;

@@ -29,4 +29,7 @@
     <Compile Include="../../unity/Assets/Scripts/Game/**/*.cs" />
     <Compile Include="../../unity/Assets/Scripts/Editor/**/*.cs" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(BuildDemoMode)' == 'true'">
+    <DefineConstants>$(DefineConstants);HR0D_DEMO_MODE</DefineConstants>
+  </PropertyGroup>
 </Project>

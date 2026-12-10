@@ -34,33 +34,42 @@ namespace HRZeroDay.Tests
         }
 
         /// <summary>
-        /// THE MIX RULE. Measured levels from art/kit/audio/audio_manifest.json: stamp -21.5 dBFS rms, phone
-        /// -23.2, drawer -25.2, page -25.2, step -27.9, key -26.9, thud -21.1; room -32.1, crt -34.5.
-        /// A cue must be at least MinCueOverBed louder than the bed, or it is wallpaper.
+        /// Drive WAV levels from audio_manifest.json are used without rewriting the samples. Runtime trims in
+        /// AudioRules restore the former mix targets; the assertions below use the supplied-file RMS plus those
+        /// playback gains, so the test covers what GameAudio actually emits rather than stale asset values.
         /// </summary>
         private static string CheckTheBedIsBelowEveryCue()
         {
-            float bedRms = -32.1f;              // room.wav, measured
+            float roomOutputRms = -17.2f + AudioRules.BedDb; // supplied room.wav, measured
+            float crtOutputRms = -12.3f + AudioRules.BedDb + AudioRules.CrtDb;
+            Near(roomOutputRms, -38.1f, 0.11f, "room runtime level drifted from its designed target");
+            Near(crtOutputRms, -49.5f, 0.11f, "CRT runtime level drifted from its designed target");
+            True(crtOutputRms < roomOutputRms, "the CRT hum is louder than the room bed");
+
             var cues = new Dictionary<Sfx, float>
+            {
+                { Sfx.Stamp, -14.7f }, { Sfx.Phone, -12.4f }, { Sfx.Drawer, -18.1f },
+                { Sfx.Page, -26.2f }, { Sfx.Step, -23.9f }, { Sfx.Key, -17.1f }, { Sfx.Thud, -13.1f }
+            };
+            var targets = new Dictionary<Sfx, float>
             {
                 { Sfx.Stamp, -21.5f }, { Sfx.Phone, -23.2f }, { Sfx.Drawer, -25.2f },
                 { Sfx.Page, -25.2f }, { Sfx.Step, -27.9f }, { Sfx.Key, -26.9f }, { Sfx.Thud, -21.1f }
             };
             foreach (var kv in cues)
             {
-                float over = kv.Value - bedRms;
+                float output = kv.Value + AudioRules.CueDb + AudioRules.CueTrimDb(kv.Key);
+                Near(output, targets[kv.Key], 0.11f, "runtime cue level drifted for " + kv.Key);
+                float over = output - roomOutputRms;
                 float floor = AudioRules.MinOverBed(kv.Key);
                 True(over >= floor,
                      "cue " + kv.Key + " is only " + over + " dB over the bed (needs " + floor +
                      (AudioRules.IsTexture(kv.Key) ? ", texture floor" : ", event floor") +
                      ") -- it would disappear into the room");
             }
-            // and the two classes must actually differ: a footstep quieter than a stamp, by design
             True(AudioRules.MinOverBed(Sfx.Step) < AudioRules.MinOverBed(Sfx.Stamp),
                  "texture cues have the same floor as event cues -- a footstep as loud as a stamp");
-            // the crt whine is the quietest thing in the game on purpose, and must stay under the room
-            True(-34.5f < bedRms, "the crt whine is louder than the room bed -- it would become the subject");
-            return "PASS  every cue is >= 6 dB over the bed; the crt whine stays the quietest thing (7 cues)";
+            return "PASS  supplied WAVs retain their bytes; runtime trims preserve all 7 cue targets and room/CRT levels";
         }
 
         /// <summary>Muted means zero. Not quiet: zero. A player who muted the game must not get bytes.</summary>
@@ -68,7 +77,9 @@ namespace HRZeroDay.Tests
         {
             True(AudioRules.BusGain(1f, true) == 0f, "full volume + muted is not silence");
             True(AudioRules.BusGain(0.5f, true) == 0f, "half volume + muted is not silence");
-            True(AudioRules.CueGain(1f, true) == 0f, "a muted cue still has gain");
+            True(AudioRules.CueGain(1f, true) == 0f, "a muted narration bus still has gain");
+            True(AudioRules.CueGain(Sfx.Stamp, 1f, true) == 0f, "a muted trimmed stamp still has gain");
+            True(AudioRules.CueGain(Sfx.Deny, 1f, true) == 0f, "a muted trimmed deny still has gain");
 
             // volume 0 is also exactly silent, with or without the mute switch
             True(AudioRules.BusGain(0f, false) == 0f, "volume 0 is not silence");

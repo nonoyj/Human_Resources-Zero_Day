@@ -55,6 +55,8 @@ namespace HRZeroDay.Tests
             yield return Check("the_alarm_cards_rows_are_wide_targets", TheRowsAreWideTargets);
             yield return Check("every_answer_is_painted_inside_the_page_it_belongs_to", AnswersStayOnThePage);
             yield return Check("the_night_says_where_to_press_the_three_answers", TheNightSaysWhereToPress);
+            yield return Check("six_earlier_evidence_briefs_fit_and_name_their_source_and_glossary", EvidenceBriefFits);
+            yield return Check("brief_mode_has_one_start_action_and_no_live_answers_or_clock", BriefModeHasSingleStartAction);
             yield return Check("an_answered_night_is_a_receipt_and_has_nothing_to_press", AnsweredNightIsAReceipt);
             yield return Check("the_press_after_an_answer_never_reaches_the_day", TheAnswerDoesNotAdvanceTheDay);
         }
@@ -297,7 +299,7 @@ namespace HRZeroDay.Tests
         // its label twice passed every round. The gates below paint the card into a buffer with the shipping
         // glyph atlas and read the ink back.
         private static Color32[] PaintCard(IncidentPlan plan, out int painted, int secondsLeft = 75,
-                                           bool hintOpen = false)
+                                           bool hintOpen = false, bool evidenceBrief = false)
         {
             var buffer = new Color32[480 * 270];            // the card's own canvas, one pixel each
             for (int i = 0; i < buffer.Length; i++) buffer[i] = new Color32(0, 0, 0, 255);
@@ -306,7 +308,8 @@ namespace HRZeroDay.Tests
             // paints only one of the two is how BUG-102 survived -- it was measuring a frame nobody sees.
             var m = new HudModel
             {
-                IncidentOpen = true, IncidentSecondsLeft = secondsLeft, HintOpen = hintOpen,
+                IncidentOpen = true, IncidentBriefOpen = evidenceBrief,
+                IncidentSecondsLeft = secondsLeft, HintOpen = hintOpen,
                 IncidentAnswer1 = IncidentCard.ResponseLabel(plan.Options[0]),
                 IncidentAnswer2 = IncidentCard.ResponseLabel(plan.Options[1]),
                 IncidentAnswer3 = IncidentCard.ResponseLabel(plan.Options[2])
@@ -528,6 +531,8 @@ namespace HRZeroDay.Tests
             True(copy.Count > 0, "the card prints no copy at all");
             True(copy.Any(l => l.Trim() == IncidentCard.AnswerPrompt.Trim()),
                  "the card never tells the player that the three rows are answers: '" + IncidentCard.AnswerPrompt + "' is not printed");
+            True(copy.Any(l => l.StartsWith("QUESTION: ", System.StringComparison.Ordinal)),
+                 "the card has no explicit inference question for the evidence");
             True(IncidentCard.AnswerPrompt.Length <= HudRules.TextCols,
                  "the answer prompt is " + IncidentCard.AnswerPrompt.Length + " chars on an " +
                  HudRules.TextCols + "-column card");
@@ -804,6 +809,47 @@ namespace HRZeroDay.Tests
                     }
                 }
             }
+        }
+
+        private static void EvidenceBriefFits()
+        {
+            foreach (var kind in Kinds)
+            {
+                var plan = IncidentRules.Plan(kind);
+                var lines = IncidentCard.Lines(plan, IncidentRules.NightSeconds, false, true);
+                True(lines.Count <= IncidentCard.MaxLines,
+                     kind + " brief uses " + lines.Count + " lines but the card holds " + IncidentCard.MaxLines);
+                True(lines.Any(l => l.StartsWith("SOURCE: ", System.StringComparison.Ordinal) &&
+                                    l.Contains(PuzzleRules.EvidenceSource(kind))),
+                     kind + " brief does not name the in-world evidence source");
+                True(lines.Any(l => l.StartsWith("TERM: ", System.StringComparison.Ordinal)),
+                     kind + " brief has no glossary term");
+                True(lines.Any(l => l.StartsWith("MEANING: ", System.StringComparison.Ordinal)),
+                     kind + " brief has no glossary meaning");
+                True(lines.Any(l => l == "TAP START ALARM WHEN READY."),
+                     kind + " brief does not tell the player how to continue");
+                foreach (var line in lines)
+                {
+                    True(line.Length <= IncidentCard.Columns, kind + " brief line exceeds the measured columns: " + line);
+                    Paintable(line, kind + " evidence brief");
+                }
+                int painted;
+                PaintCard(plan, out painted, IncidentRules.NightSeconds, false, true);
+                True(painted > 0, kind + " evidence brief painter returned a blank card");
+            }
+        }
+
+        private static void BriefModeHasSingleStartAction()
+        {
+            var m = new HudModel { IncidentOpen = true, IncidentBriefOpen = true, IncidentSecondsLeft = 75 };
+            var objects = HudRules.Objects(m);
+            True(objects.Count == 1 && objects[0].Id == HudId.Continue,
+                 "brief mode must offer only its single START ALARM action");
+            True(HudRules.HasAction(HudId.Continue) && objects[0].Clickable,
+                 "START ALARM is not a live action");
+            True(objects[0].Label == "START ALARM", "the touch action label is " + objects[0].Label);
+            True(HudRules.Objects(new HudModel { IncidentOpen = true, IncidentSecondsLeft = 75 }).Count == 4,
+                 "the ordinary alarm no longer has its three answer rows and manual");
         }
 
         // ------------------------------------------------------------------ 5. the clock

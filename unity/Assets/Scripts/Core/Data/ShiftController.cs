@@ -178,7 +178,7 @@ namespace HRZeroDay.Core.Data
         /// <summary>The whole run's invariants -- call once at start-up in debug, and in tests.</summary>
         public List<Violation> Validate()
         {
-            return RunValidator.ValidateRun(_days);
+            return RunValidator.ValidateRun(_days, Seed);
         }
 
         public DecisionResult Submit(DecisionInput input)
