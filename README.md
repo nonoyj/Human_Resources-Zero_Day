@@ -122,3 +122,23 @@ Do not commit APKs, AABs, keystores, signing passwords, Unity `Library/` output,
 ## Contributing
 
 Start from a clean, up-to-date branch and review the current decisions and asked-for list before changing behavior. Keep gameplay rules in the Core layer where practical, add or update regression tests with behavior changes, run the relevant gates, and describe any Unity/device checks separately from source-test results. Never include signing secrets or generated build artifacts in a commit.
+
+## Dev Team
+
+Full Stack:
+Madredano, Ilczar June
+
+Technical Game Designer:
+Amarante, John Kyle
+
+Sound Design:
+Dela Cruz, Jrome
+
+Data Analyst:
+Malan, Carl Luis
+
+Art Director:
+Arabaca, Monica Sophia
+
+## AI Assistant
+Arena.ai
