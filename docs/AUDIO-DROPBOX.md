@@ -59,15 +59,15 @@ shipped file, seconds, mono 24 kHz). This is the "proper label and time length" 
 
 | file | label (what the sound IS) | when it plays | kind | mode | measured | budget | sha16 |
 |---|---|---|---|---|---|---|---|
-| `stamp.wav` | the stamp landing on a verdict | InputDispatcher -> DeskStack -> verdict stamp | Event | one-shot | 0.55 s | <= 0.80 s | `c1b99c7ada8fc02c` |
-| `phone.wav` | the desk phone, one ring | IncidentSystem -> desk phone ring | Event | one-shot | 1.25 s | <= 1.60 s | `a558d9df4db888fa` |
-| `drawer.wav` | a desk drawer pulled open | DeskDrawer -> open/close | Event | one-shot | 1.30 s | <= 1.60 s | `ab702af4b46e4d9d` |
-| `page.wav` | a page turned -- letter, card or walk | Letter/Email -> page turn, WalkLog -> page flip | Event | one-shot | 0.45 s | <= 0.70 s | `67953c6f67ca6220` |
-| `step.wav` | one footstep on the walk | WalkRules -> each footstep on the walk | Texture | one-shot | 0.18 s | <= 0.35 s | `8d9b7a46e900d1e7` |
-| `key.wav` | a key click, and the denial (pitched) | Menu / DeskInput -> key click; Sfx.Deny is this pitched to 0.667 _(Deny = same file @0.667x pitch)_ | Texture | one-shot | 0.05 s | <= 0.15 s | `3305b1a18270fe55` |
-| `thud.wav` | something heavy set down | Heavy object -> letter bundle / incident file landing | Event | one-shot | 0.90 s | <= 1.20 s | `e6d0a5aaa7509468` |
-| `room.wav` | the office at night, one loop | GameAudio._bed -> looping room bed (always on) | Bed | loop | 7.88 s | >= 6.00 s loop | `11a81a0141ecd803` |
-| `crt.wav` | the monitor's hum, one loop | GameAudio._crt -> looping CRT hum (desk scenes) | Bed | loop | 3.88 s | >= 2.00 s loop | `0e553b482f8856a1` |
+| `stamp.wav` | the stamp landing on a verdict | InputDispatcher -> DeskStack -> verdict stamp | Event | one-shot | 0.76 s | <= 0.80 s | `9d8cdf98a1111db1` |
+| `phone.wav` | the desk phone, one ring | IncidentSystem -> desk phone ring | Event | one-shot | 1.55 s | <= 1.60 s | `0b1dbef460d185cd` |
+| `drawer.wav` | a desk drawer pulled open | DeskDrawer -> open/close | Event | one-shot | 1.56 s | <= 1.60 s | `36026f242b8b5dd6` |
+| `page.wav` | a page turned -- letter, card or walk | Letter/Email -> page turn, WalkLog -> page flip | Event | one-shot | 0.62 s | <= 0.70 s | `22abc905ad9957b9` |
+| `step.wav` | one footstep on the walk | WalkRules -> each footstep on the walk | Texture | one-shot | 0.28 s | <= 0.35 s | `6331dc317cc6c3da` |
+| `key.wav` | a key click, and the denial (pitched) | Menu / DeskInput -> key click; Sfx.Deny is this pitched to 0.667 _(Deny = same file @0.667x pitch)_ | Texture | one-shot | 0.11 s | <= 0.15 s | `fb465f82e8dc6489` |
+| `thud.wav` | something heavy set down | Heavy object -> letter bundle / incident file landing | Event | one-shot | 1.18 s | <= 1.20 s | `bd07d7553eee33b2` |
+| `room.wav` | the office at night, one loop | GameAudio._bed -> looping room bed (always on) | Bed | loop | 12.00 s | >= 6.00 s loop | `9b4f89562c02a05b` |
+| `crt.wav` | the monitor's hum, one loop | GameAudio._crt -> looping CRT hum (desk scenes) | Bed | loop | 4.00 s | >= 2.00 s loop | `42eb05899b70b073` |
 
 **Looping vs one-shot matters:** a file marked `loop` is played on a loop and its length is not a budget -- it is a
 texture. A file marked `one-shot` is played once and its length is a *gameplay* number: a 3-second stamp sound makes
@@ -160,7 +160,8 @@ orphan file is a file nobody will ever hear).
 
 - **No music folder, no music tracks, no crossfade.** (#4)
 - **No voice folder, no recordings, no voice table.** (#5.3)
-- The nine SFX that exist are **placeholder synthesis**, good enough to mix against, not final sound design.
-- Nothing here changes the game's sound in this round. This round ships the CONTRACT, so the team can start.
+- The nine SFX are the team's supplied Drive files, integrated by name with byte-exact WAV contents; their measured source levels are in `audio_manifest.json`.
+- Runtime `AudioRules` trims compensate for the supplied source levels; this changes playback gain only, not the WAV bytes. CoreTests and Unity audible/runtime verification are separate required checks.
+- No music folder/tracks/crossfade or general voice route is added by the SFX replacement.
 
 *This document is generated and checked. Do not hand-edit the tables -- change the code and regenerate.*

@@ -28,7 +28,7 @@ namespace HRZeroDay.Tests
             yield return Check("hud objects never overlap or touch", NoOverlap);
             yield return Check("hud resting positions do not move with the numbers", PositionsAreStable);
             yield return Check("a click on a disabled object does nothing", DisabledIsNotClickable);
-            yield return Check("every hud action is reachable by pointer and by keyboard", BothInputsReachEverything);
+            yield return Check("every desk control has an action and touch-first exceptions are explicit", BothInputsReachEverything);
             yield return Check("no object without an action, no action without an object", ObjectsMatchActions);
             yield return Check("the security board is a shape before a number", BoardIsAShape);
             yield return Check("the hud never prints a key legend", NoKeyLegendInTheObjects);
@@ -91,6 +91,12 @@ namespace HRZeroDay.Tests
                                     InboxDay = InboxFixture(), KeyboardArmed = HudId.InboxReport });
             // v131: clipboard page owns the screen, with its photo hit area and one way out.
             list.Add(new HudModel { ClipboardOpen = true, ClipboardApplicant = new object() });
+            // v181 A48: dedicated desk interview control and its exclusive ask/close page.
+            list.Add(new HudModel { InterviewTopicAvailable = true, InterviewApplicant = new object() });
+            list.Add(new HudModel { InterviewOpen = true, InterviewTopicAvailable = true,
+                                    InterviewApplicant = new object() });
+            list.Add(new HudModel { InterviewOpen = true, InterviewAnswered = true,
+                                    InterviewTopicAvailable = true, InterviewApplicant = new object() });
             return list;
         }
 
@@ -293,11 +299,12 @@ namespace HRZeroDay.Tests
                     // the keyboard's list is every id with an action; the pointer's list is the same ids
                     True(HudRules.Available(o.Id, m), o.Id + " is clickable but unavailable");
                     var keyboard = ActionFor(o.Id);
-                    // The new MENU plate is intentionally touch-first like the other visible HUD objects; the
-                    // existing Input System keyboard bindings remain unchanged and no keyboard-only path returns.
-                    if (o.Id == HudId.PauseMenu)
+                    // MENU and the new interview action/page controls are touch-first object controls. The
+                    // separate ESC route still closes the interview; no new gameplay key semantics are implied.
+                    if (o.Id == HudId.PauseMenu || o.Id == HudId.Interview ||
+                        o.Id == HudId.InterviewAsk || o.Id == HudId.InterviewClose)
                     {
-                        True(HudRules.HasAction(o.Id), "the touch-first MENU plate has no pointer action");
+                        True(HudRules.HasAction(o.Id), "the touch-first " + o.Label + " plate has no pointer action");
                         continue;
                     }
                     True(!string.IsNullOrEmpty(keyboard), o.Id + " has no keyboard action -- a pointer-only button");
@@ -308,7 +315,7 @@ namespace HRZeroDay.Tests
                             True(other.X == o.X && other.Y == o.Y, o.Id + " is in two places in one frame");
                 }
             }
-            return "PASS  every clickable object has a key, and every key's object is clickable";
+            return "PASS  every clickable object has an action; established keyboard controls remain mapped and new interview controls are explicitly touch-first";
         }
 
         /// <summary>

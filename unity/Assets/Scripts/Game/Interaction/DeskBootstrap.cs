@@ -13,6 +13,11 @@ namespace HRZeroDay.Game.Interaction
     public sealed class DeskBootstrap : MonoBehaviour
     {
         public int seed = 1000;
+#if HR0D_DEMO_MODE
+        public bool deterministicDemoMode = true;
+#else
+        public bool deterministicDemoMode = false;
+#endif
         public string watchCopy;             // supplied by content, never hardcoded here
         public bool autoAdvance = true;
         [Range(0.5f, 10f)] public float debriefSeconds = 3f;
@@ -129,6 +134,9 @@ namespace HRZeroDay.Game.Interaction
         public float ClipboardPageTurnProgress { get { return _clipboardPageTurnProgress; } }
         public string ClipboardObservation { get { return _clipboardObservation; } }
         public ApplicantViewData ClipboardApplicant { get { return Session == null ? null : Session.Current; } }
+        private bool _interviewOpen, _interviewAnswered;
+        public bool InterviewOpen { get { return _interviewOpen; } }
+        public bool InterviewAnswered { get { return _interviewAnswered; } }
 
         /// <summary>
         /// Is the tube lit? The glass's own switch, as the player last set it (v130.28, BUG-113). The pointer
@@ -153,16 +161,16 @@ namespace HRZeroDay.Game.Interaction
             }
         }
 
-        /// <summary>Which help page is showing (v130.28). The copy is two pages; A and D turn them.</summary>
+        /// <summary>Which Field Manual page is showing; A and D turn within the current page count.</summary>
         public int HelpPageIndex { get { return _helpPage; } }
         private int _helpPage;
 
         /// <summary>
         /// The help page's turn (v130.28 keys, v130.30 pads). Clamped HERE against the real page count, because
         /// "clamped by the painter" was an assumption this method used to make and then not keep: it clamped the
-        /// floor at 0 and let the ceiling run away. The painter happened not to paint page 3, so a NEXT past the
-        /// end drew page two forever while `HelpPageIndex` walked off -- a state the model reported and the
-        /// screen did not. The pads are drawn dead at the ends now (HudRules.IsLive), and the index is clamped
+        /// floor at 0 and let the ceiling run away. The painter happened to clamp its drawn page at the end,
+        /// while `HelpPageIndex` walked off -- a state the model reported and the screen did not. The pads are
+        /// drawn dead at the ends now (HudRules.IsLive), and the index is clamped
         /// here as well, because a dead pad and an honest index should agree by construction, not by luck.
         /// </summary>
         public void HelpPageTurn(int delta)
@@ -230,6 +238,7 @@ namespace HRZeroDay.Game.Interaction
             }
             else
             {
+                seed = RunStartPolicy.SeedForNewRun(seed, deterministicDemoMode);
                 Save = new SaveData();
                 Save.runSeed = seed;
                 Session = new DeskSession(seed);
@@ -255,6 +264,11 @@ namespace HRZeroDay.Game.Interaction
 
             Session.ApplicantChanged += OnApplicantChanged;
             Session.BeginCurrent();            // the constructor fired before we subscribed
+            if (Session.SideWorkForkOpen)
+            {
+                _showingDebrief = true;        // restore the pending A09 choice after an interrupted fork
+                _debriefLeft = debriefSeconds;
+            }
             // A carried lead survives quit/resume. Rebuild its visible alert from the saved case state.
             if (Save != null && HRZeroDay.Core.Rules.IdentityInvestigation.HasUnresolvedLead(Save.identityInvestigationStage))
                 RaiseAlert(SecurityRules.IdentityLeadAlert(Save.identityInvestigationLead, Session.Day));
@@ -290,7 +304,7 @@ namespace HRZeroDay.Game.Interaction
             bool atDoor = TryStartMenu();
 
             // THE INTRO, BEFORE THE FIRST SHIFT (v102). The words are the content team's
-            // (content/intro/intro_01.json); this side only shows them, once per profile, and steps out of
+            // (content/intro/intro_01.json); this side shows them once per run and steps out of
             // the way if there is nothing to show. It runs AFTER the desk is built and AFTER the room is
             // running, so the first thing behind the card is the room the player is about to work in --
             // not an empty screen, and not a silent one.
@@ -311,7 +325,7 @@ namespace HRZeroDay.Game.Interaction
         // --------------------------------------------------------------- player actions
         public void OnHotspot(string artifact)
         {
-            if (_showingDebrief || _showingDaySummary || ShowEnding || LetterOpen || _clipboardOpen || IncidentOpen) { Cue(Sfx.Deny); return; }
+            if (_showingDebrief || _showingDaySummary || ShowEnding || LetterOpen || _clipboardOpen || _interviewOpen || IncidentOpen) { Cue(Sfx.Deny); return; }
             Presenter.Inspect(artifact);
             Cue(Sfx.Drawer);            // the player just opened something on the desk
         }
@@ -336,6 +350,7 @@ namespace HRZeroDay.Game.Interaction
         public void ToggleHelp()
         {
             HelpToggleCount++;
+            if (_interviewOpen) CloseInterview();
             _helpVisible = !_helpVisible;
             _helpPage = 0;                       // always opens on page one
             if (_helpVisible)
@@ -345,6 +360,43 @@ namespace HRZeroDay.Game.Interaction
                 CloseStaff();
                 if (_alertsOpen) _alertsOpen = false;
             }
+        }
+
+        // --------------------------------------------------------------- APPLICANT INTERVIEW (A48/v181)
+        /// <summary>Open the separate, free applicant-statement panel from the visible desk action.</summary>
+        public bool OpenInterview()
+        {
+            if (Session == null || Session.Current == null || StampedToday || _interviewOpen ||
+                LetterOpen || _helpVisible || _clipboardOpen || _inboxOpen || _staffOpen || _alertsOpen ||
+                IncidentOpen || _showingDebrief || _showingDaySummary || ShowEnding || ShowingSweep || ShowingMenu || ShowingIntro)
+            { Cue(Sfx.Deny); return false; }
+            if (!ApplicantInterviewRules.HasExperienceEntry(Session.Current.Employer, Session.Current.YearsExperience))
+            { Cue(Sfx.Deny); return false; }
+            _interviewOpen = true;
+            _interviewAnswered = false;
+            Cue(Sfx.Page);
+            return true;
+        }
+
+        /// <summary>Record only the visible-field restatement on screen; no ledger, score, clock budget or decision changes.</summary>
+        public bool AskInterviewExperience()
+        {
+            if (!_interviewOpen || _interviewAnswered || Session == null || Session.Current == null ||
+                !ApplicantInterviewRules.HasExperienceEntry(Session.Current.Employer, Session.Current.YearsExperience) ||
+                ApplicantInterviewRules.ExperienceStatement(Session.Current.YearsExperience,
+                    Session.Current.Employer).Length == 0)
+            { Cue(Sfx.Deny); return false; }
+            _interviewAnswered = true;
+            Cue(Sfx.Page);
+            return true;
+        }
+
+        public void CloseInterview()
+        {
+            if (!_interviewOpen) return;
+            _interviewOpen = false;
+            _interviewAnswered = false;
+            Cue(Sfx.Page);
         }
 
         // --------------------------------------------------------------- THE APPLICATION / ID CLIPBOARD (v132)
@@ -1043,7 +1095,8 @@ namespace HRZeroDay.Game.Interaction
             // decision the player has already filed. The night is not the desk -- it interrupts it.
             if (IncidentOpen)
             {
-                if (n <= 3) AnswerIncidentSlot(n);
+                if (IncidentBriefOpen) Cue(Sfx.Deny);
+                else if (n <= 3) AnswerIncidentSlot(n);
                 else Cue(Sfx.Deny);
                 return;
             }
@@ -1113,6 +1166,8 @@ namespace HRZeroDay.Game.Interaction
         /// alarm's clock stops at the answer (`_incidentSettled`), so nothing is ticking while he reads.
         /// </summary>
         public bool IncidentOpen { get; private set; }
+        /// <summary>The untimed source-backed clue screen shown before the night answer clock begins.</summary>
+        public bool IncidentBriefOpen { get; private set; }
         /// <summary>The outcome of the night, once answered. The day summary reads it.</summary>
         public Core.Rules.IncidentOutcome LastIncident { get; private set; }
         /// <summary>Seconds left on the night's alarm. It runs while the player is still reading the log.</summary>
@@ -1143,7 +1198,8 @@ namespace HRZeroDay.Game.Interaction
                                                         Session != null ? Session.CorruptionLevel : 0,
                                                         skillTriggeredDataExfil);
             if (kind == Core.Rules.IncidentKind.None) return;
-            _incidentPlan = Core.Rules.IncidentRules.Plan(kind, skillTriggeredDataExfil);
+            _incidentPlan = Core.Rules.IncidentRules.Plan(kind, skillTriggeredDataExfil,
+                Session != null ? Session.Seed : 0, day);
             _incidentAnswer = Core.Rules.IncidentResponse.None;
             _incidentAnswered = false;
             _incidentSettled = false;
@@ -1151,13 +1207,26 @@ namespace HRZeroDay.Game.Interaction
             IncidentHintOpen = false;
             IncidentSecondsLeft = Core.Rules.IncidentRules.NightSeconds;
             IncidentOpen = true;
+            IncidentBriefOpen = true;
+            IncidentHintOpen = false;
+            Cue(Sfx.Page);
+        }
+
+        /// <summary>Starts the actual 75-second alarm after the player has read the earlier-evidence brief.</summary>
+        private void StartIncidentAlarm()
+        {
+            if (!IncidentOpen || !IncidentBriefOpen || _incidentPlan == null) return;
+            IncidentBriefOpen = false;
+            IncidentSecondsLeft = Core.Rules.IncidentRules.NightSeconds;
+            IncidentHintOpen = false;
             Cue(Sfx.Phone);
+            Hud.RefreshNow();
         }
 
         /// <summary>One entry point for the night's clock, so the view, the gate and the rule cannot disagree.</summary>
         private void TickNight(float deltaSeconds)
         {
-            if (!IncidentOpen) return;
+            if (!IncidentOpen || IncidentBriefOpen) return;
             if (_incidentSettled) return;        // answered: the card is a receipt now, and a receipt does not tick
             IncidentSecondsLeft -= (int)Mathf.Floor(deltaSeconds);   // whole seconds: the card prints M:SS
             if (IncidentSecondsLeft > 0) return;
@@ -1174,7 +1243,7 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         public void ToggleIncidentHint()
         {
-            if (!IncidentOpen) return;
+            if (!IncidentOpen || IncidentBriefOpen) return;
             if (IncidentHintOpen) { IncidentHintOpen = false; Cue(Sfx.Page); return; }
             int cost = HRZeroDay.Core.Rules.HudRules.HintCostSeconds;
             if (IncidentSecondsLeft <= cost) { Cue(Sfx.Deny); return; }   // it cannot be paid for
@@ -1198,7 +1267,7 @@ namespace HRZeroDay.Game.Interaction
         /// </summary>
         public void AnswerIncident(Core.Rules.IncidentResponse answer)
         {
-            if (!IncidentOpen || _incidentAnswered) return;
+            if (!IncidentOpen || IncidentBriefOpen || _incidentAnswered) return;
             _incidentAnswer = answer;
             _incidentAnswered = true;
             // the card STAYS (v130.23): the alarm is over, but the screen is not handed to the next day until
@@ -1256,6 +1325,7 @@ namespace HRZeroDay.Game.Interaction
             if (!_incidentSettled) return false;
             _incidentSettled = false;
             IncidentOpen = false;
+            IncidentBriefOpen = false;
             _showingDaySummary = true;
             _summaryElapsed = 0f;
             if (Hud != null) Hud.RefreshNow();
@@ -1277,6 +1347,24 @@ namespace HRZeroDay.Game.Interaction
             return LastIncident.TeachingLine;
         }
 
+        /// <summary>STEP OUT during the post-interview fork; costs 15 shared shift minutes and returns one clue.</summary>
+        public bool StepOut()
+        {
+            if (Session == null || !_showingDebrief || !Session.SideWorkForkOpen || !Session.CanStepOut)
+            {
+                DenyCue();
+                return false;
+            }
+            var clue = Session.StepOutForEvidence();
+            if (clue == null) { DenyCue(); return false; }
+            PersistSave();
+            var overlay = GetComponentInChildren<DeskEvidenceOverlay>(true);
+            if (overlay != null)
+                overlay.ShowCallout(Presenter.DocumentRect(), "STEP OUT // EVIDENCE", clue.Source + ": " + clue.Text + "  SHIFT TIME LEFT: " + Session.ShiftMinutesRemaining + "M.");
+            Cue(Sfx.Page);
+            return true;
+        }
+
         /// <summary>Space/Enter: advance the debrief, then the day summary, then the next applicant.</summary>
         public void Continue()
         {
@@ -1289,9 +1377,15 @@ namespace HRZeroDay.Game.Interaction
             // The night owns its own presses (v130.23, BUG-102). While the alarm is up, SPACE/ENTER and a press
             // on the card are not "go on": before the answer they are nothing, and after it they close the
             // receipt. Never the day.
-            if (IncidentOpen) { DismissIncidentReceipt(); return; }
+            if (IncidentOpen)
+            {
+                if (IncidentBriefOpen) StartIncidentAlarm();
+                else DismissIncidentReceipt();
+                return;
+            }
             if (_showingDebrief)
             {
+                Session.CloseSideWorkFork();
                 _showingDebrief = false;
                 // The handled word impression belongs to the debrief only. Clear it as soon as Continue is
                 // accepted, even when the next screen is a walk/summary and the next applicant is not opened yet.
@@ -1504,14 +1598,11 @@ namespace HRZeroDay.Game.Interaction
                 Decision.Committed -= OnCommitted;
                 Decision.Reset();
             }
-            // A NEW RUN IS A NEW RUN, NOT A NEW PLAYER (v130.22, BUG-101).
-            //
-            // This used to be `Save = new SaveData()`, which threw away the whole save -- including
-            // `profile.introSeen`, the consent decision and the two volume sliders. The first consequence the
-            // player hit was cosmetic and confusing: NEW RUN replayed the intro. The second was worse: a player
-            // who had read and answered the research-ethics notice was asked to answer it again, and their
-            // audio settings went back to the defaults. The RUN is what starts over. The PLAYER does not.
+            // A NEW RUN IS A NEW RUN, NOT A NEW PLAYER. Preserve the profile's consent/audio/tutorial choices,
+            // but reset the run-scoped intro flag so every new shift gets the skippable opening again.
             var playerProfile = Save != null && Save.profile != null ? Save.profile : new PlayerProfile();
+            RunStartPolicy.ResetIntroForNewRun(playerProfile);
+            seed = RunStartPolicy.SeedForNewRun(seed, deterministicDemoMode);
             Save = new SaveData();
             Save.profile = playerProfile;
             Save.runSeed = seed;
@@ -1541,6 +1632,7 @@ namespace HRZeroDay.Game.Interaction
             // A NEW RUN HAS NO YESTERDAY (v130.19). An alarm raised by the run that just ended must not still be
             // on the screen of the one that is starting, and its answer must not leak into the new ledger.
             IncidentOpen = false;
+            IncidentBriefOpen = false;
             IncidentHintOpen = false;
             IncidentSecondsLeft = 0;
             _nightOwed = false;                 // a new run has no yesterday, owed or otherwise
@@ -2033,6 +2125,9 @@ namespace HRZeroDay.Game.Interaction
                     RaiseAlert(SecurityRules.Alert(AlertKind.DoubleMismatch, Session.Day,
                                                    Session.Current == null ? null : Session.Current.Id));
             }
+            // A09: fork only when another interview remains; set it before saving so resume restores the choice.
+            Session.OpenSideWorkFork(!Session.DayFinished && !Session.Finished,
+                                    Decision == null ? -1 : Decision.LastCommittedApplicantIndex);
             PersistSave();
             _showingDebrief = true;
             // THE VERDICT LANDS (v105). Wrong calls get the low thud FIRST, under the stamp, so the player
@@ -2110,7 +2205,7 @@ namespace HRZeroDay.Game.Interaction
             // their shift before they had even pressed START. A menu is a pause with furniture in it.
             if (ShowingMenu || ShowingIntro || ShowingTutorial) return;
 
-            if (Session != null && !_showingDebrief && !_showingDaySummary && !ShowEnding && !IncidentOpen)
+            if (Session != null && !_interviewOpen && !_showingDebrief && !_showingDaySummary && !ShowEnding && !IncidentOpen)
             {
                 var clockState = LetterOpen ? ClockState.Reading : ClockState.Running;
                 Session.Tick(Time.unscaledDeltaTime, clockState);
@@ -2118,13 +2213,15 @@ namespace HRZeroDay.Game.Interaction
                 if (lightDriver != null) lightDriver.currentApplicantRemaining = Session.ApplicantSecondsRemaining;
                 if (Decision != null) Decision.Tick(Mathf.RoundToInt(Session.ObservationSeconds));
             }
-            if (!_showingDebrief || autoAdvance == false) return;
+            if (!_showingDebrief || autoAdvance == false || (Session != null && Session.SideWorkForkOpen)) return;
             _debriefLeft -= Time.unscaledDeltaTime;
             if (_debriefLeft <= 0f) Continue();
         }
 
         private void OnApplicantChanged(ApplicantViewData view)
         {
+            if (_interviewOpen) CloseInterview();
+            _interviewAnswered = false;
             CloseClipboard();
             _clipboardObservation = string.Empty;
             _showingDebrief = false;

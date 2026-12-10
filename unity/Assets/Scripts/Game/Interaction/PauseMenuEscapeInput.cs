@@ -17,6 +17,12 @@ namespace HRZeroDay.Game.Interaction
             var keyboard = Keyboard.current;
             if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame || bootstrap == null) return;
 
+            if (bootstrap.InterviewOpen)
+            {
+                bootstrap.CloseInterview();
+                return;
+            }
+
             if (bootstrap.ShowingMenu)
             {
                 if (bootstrap.Menu != null && bootstrap.Menu.IsPauseMode)

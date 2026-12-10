@@ -171,7 +171,7 @@ namespace HRZeroDay.Game.Audio
             _nextVoice = (_nextVoice + 1) % _voices.Length;
             src.clip = clip;
             src.pitch = AudioRules.Pitch(sfx);
-            src.volume = AudioRules.CueGain(_sfxVolume, _muted) * Mathf.Clamp01(gainScale);
+            src.volume = AudioRules.CueGain(sfx, _sfxVolume, _muted) * Mathf.Clamp01(gainScale);
             src.Play();
         }
 

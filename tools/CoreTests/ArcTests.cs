@@ -27,6 +27,7 @@ namespace HRZeroDay.Tests
             yield return CheckFiveDaysInOrder();
             yield return CheckPerfectRunSurvivesOnDayFive();
             yield return CheckCarelessRunEndsEarly();
+            yield return ThreeAiHiresReachTheExistingDailyEnding();
             yield return CheckTheDeskNeverAsksForADaySix();
             yield return CheckArcSurvivesASaveAtEveryBoundary();
             yield return CheckLedgerCountsTheRunThePlayerPlayed();
@@ -38,6 +39,43 @@ namespace HRZeroDay.Tests
             yield return AConfirmedSurrenderEndsAsAnExistingLossWithoutChangingScores();
         }
 
+
+        private static string ThreeAiHiresReachTheExistingDailyEnding()
+        {
+            var shift = new ShiftController(180091);
+            int aiAvailable = 0;
+            for (int i = 0; i < shift.Today.Count; i++)
+            {
+                var applicant = shift.Today[i];
+                if (applicant.Archetype == Archetype.SyntheticPolished ||
+                    applicant.Archetype == Archetype.SyntheticCloned ||
+                    applicant.Archetype == Archetype.SyntheticCollusion) aiAvailable++;
+            }
+            True(aiAvailable >= ShiftController.HireLimitPerDay,
+                 "the seeded day did not offer enough AI archetypes to reach the daily cap");
+
+            int aiHires = 0;
+            for (int i = 0; i < shift.Today.Count && !shift.RunFinished; i++)
+            {
+                var applicant = shift.Today[i];
+                bool ai = applicant.Archetype == Archetype.SyntheticPolished ||
+                          applicant.Archetype == Archetype.SyntheticCloned ||
+                          applicant.Archetype == Archetype.SyntheticCollusion;
+                bool bait = applicant.Archetype == Archetype.HumanBait;
+                Decision decision = ai ? (aiHires < ShiftController.HireLimitPerDay
+                    ? Decision.Approve : Decision.Reject) : bait ? Decision.Reject : Decision.Approve;
+                shift.Submit(new DecisionInput { Applicant = applicant, Decision = decision });
+                if (ai && decision == Decision.Approve) aiHires++;
+                if (!ai && shift.DaySyntheticHired > aiHires)
+                    throw new InvalidOperationException("ordinary human or HumanBait incremented the AI-hire counter");
+                if (shift.RunFinished) break;
+            }
+            True(shift.RunFinished && shift.Outcome == RunOutcome.DefeatedPerfectEmployee &&
+                 shift.DaySyntheticHired == ShiftController.HireLimitPerDay && aiHires == 3,
+                 "the existing daily ending did not trigger on the third approved AI; outcome=" + shift.Outcome +
+                 ", day AI hires=" + shift.DaySyntheticHired + ", locally approved=" + aiHires);
+            return "PASS  v180 seeded roster reaches existing daily cap on AI hire 3; ordinary humans and HumanBait do not increment it";
+        }
 
         private static string AConfirmedSurrenderEndsAsAnExistingLossWithoutChangingScores()
         {

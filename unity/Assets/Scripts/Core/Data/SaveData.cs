@@ -69,7 +69,7 @@ namespace HRZeroDay.Core.Data
     [Serializable]
     public class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int saveVersion = CurrentVersion;
         public string saveId = Guid.NewGuid().ToString("N");
@@ -77,6 +77,15 @@ namespace HRZeroDay.Core.Data
         public PlayerProfile profile = new PlayerProfile();
 
         public int day = 1;
+
+        // A09: shared day budget and the between-interview choice must survive resume.
+        public bool sideWorkBudgetInitialized;
+        public int shiftMinutesRemaining;
+        public bool sideWorkForkOpen;
+        public bool sideWorkUsedThisFork;
+        public int sideWorkForkApplicantIndex = -1;
+        public List<string> claimedSideWorkEvidenceIds = new List<string>();
+        public string latestSideWorkEvidenceText = "";
         public int applicantIndex;                 // resume exactly where the player was
         public int trust = 100;
         public int corruptionLevel;                // 0..3 (ADR-003)

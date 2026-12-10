@@ -32,6 +32,7 @@ import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 SCRIPTS = os.path.join(ROOT, 'unity', 'Assets', 'Scripts')
@@ -100,9 +101,35 @@ def owning_asmdef(path, defs):
     return best
 
 
+def demo_mode_has_explicit_editor_and_player_compiles():
+    """The demo-only symbol is valid only when both matching stub targets compile it."""
+    projects = (
+        os.path.join(ROOT, 'tools', 'UnityStubs', 'CompileCheck.csproj'),
+        os.path.join(ROOT, 'tools', 'UnityStubs', 'CompileCheckPlayer.csproj'),
+    )
+    for project in projects:
+        if not os.path.isfile(project):
+            return False
+        try:
+            root = ET.parse(project).getroot()
+        except ET.ParseError:
+            return False
+        found = False
+        for group in root.findall('.//{*}PropertyGroup'):
+            condition = group.attrib.get('Condition', '')
+            constants = group.find('{*}DefineConstants')
+            if ('BuildDemoMode' in condition and 'true' in condition.lower() and constants is not None and
+                    'HR0D_DEMO_MODE' in (constants.text or '')):
+                found = True
+        if not found:
+            return False
+    return True
+
+
 def check(defs):
     problems = []          # (asmdef, message)
     report = []
+    demo_mode_compiled = demo_mode_has_explicit_editor_and_player_compiles()
 
     for path, d in sorted(defs.items()):
         name = d.get('name', os.path.basename(path))
@@ -147,7 +174,8 @@ def check(defs):
                 #     BUG-161 hid a whole file from the gate);
                 #   * a guard on a symbol that NEITHER pass defines -- that code compiles nowhere and is dead or
                 #     broken in a way no gate can see.
-                allowed = not editor_only and sym == 'UNITY_EDITOR'
+                allowed = not editor_only and (sym == 'UNITY_EDITOR' or
+                                                   (sym == 'HR0D_DEMO_MODE' and demo_mode_compiled))
                 if allowed:
                     continue
                 if editor_only:
@@ -158,8 +186,8 @@ def check(defs):
                 else:
                     problems.append((rel, 'is guarded by `#if ' + negated + sym + '`, and no compile pass in '
                                      'this repo defines ' + sym + ' -- that code compiles nowhere, so a green '
-                                     'gate says nothing about it (BUG-161). Only UNITY_EDITOR branches are '
-                                     'verified, by the editor and player passes'))
+                                     'gate says nothing about it (BUG-161). Only symbols compiled by both explicit '
+                                     'Editor/Player passes are allowed'))
             if 'UnityEditor' in u or any(x.startswith('UnityEditor.') for x in u):
                 if not editor_only:
                     problems.append((rel, 'uses UnityEditor but assembly "' + name + '" has includePlatforms ' +

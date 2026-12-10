@@ -265,6 +265,12 @@ try {
             # `dotnet build` fails with MSB1011 and the gate reports a compile failure that is not one.
             & dotnet build CompileCheck.csproj -v q --nologo | Out-Host
             if ($LASTEXITCODE -ne 0) { D 'Game/Editor scripts do not compile' } else { OK 'Game + Editor compile' }
+            & dotnet build CompileCheck.csproj -p:BuildDemoMode=true -v q --nologo | Out-Host
+            if ($LASTEXITCODE -ne 0) { D 'Game/Editor Demo Mode scripts do not compile' } else { OK 'Game + Editor Demo Mode compile' }
+            & dotnet build CompileCheckPlayer.csproj -v q --nologo | Out-Host
+            if ($LASTEXITCODE -ne 0) { D 'Player scripts do not compile' } else { OK 'Player compile' }
+            & dotnet build CompileCheckPlayer.csproj -p:BuildDemoMode=true -v q --nologo | Out-Host
+            if ($LASTEXITCODE -ne 0) { D 'Player Demo Mode scripts do not compile' } else { OK 'Player Demo Mode compile' }
         } finally { Pop-Location }
         }
     }
@@ -282,6 +288,8 @@ try {
         try {
             & dotnet run --project tools/CoreTests -v q --nologo 2>&1 | Out-Host
             if ($LASTEXITCODE -ne 0) { D 'the core rule tests fail' } else { OK 'every core rule test passes' }
+            & dotnet run --project tools/CoreTests -p:BuildDemoMode=true -v q --nologo 2>&1 | Out-Host
+            if ($LASTEXITCODE -ne 0) { D 'the core Demo Mode rule tests fail' } else { OK 'every core Demo Mode rule test passes' }
         } finally { Pop-Location }
     }
 

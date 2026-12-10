@@ -149,7 +149,8 @@ orphan file is a file nobody will ever hear).
 
 - **No music folder, no music tracks, no crossfade.** (#4)
 - **No voice folder, no recordings, no voice table.** (#5.3)
-- The nine SFX that exist are **placeholder synthesis**, good enough to mix against, not final sound design.
-- Nothing here changes the game's sound in this round. This round ships the CONTRACT, so the team can start.
+- The nine SFX are the team's supplied Drive files, integrated by name with byte-exact WAV contents; their measured source levels are in `audio_manifest.json`.
+- Runtime `AudioRules` trims compensate for the supplied source levels; this changes playback gain only, not the WAV bytes. CoreTests and Unity audible/runtime verification are separate required checks.
+- No music folder/tracks/crossfade or general voice route is added by the SFX replacement.
 
 *This document is generated and checked. Do not hand-edit the tables -- change the code and regenerate.*

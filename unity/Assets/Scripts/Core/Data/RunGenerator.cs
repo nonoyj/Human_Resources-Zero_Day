@@ -13,15 +13,53 @@ namespace HRZeroDay.Core.Data
     {
         public int Day;
         public int Applicants;
-        public int Synthetics;
+        public int Synthetics; // seeded base AI target; actual count varies independently by +/- 1
+        public int HumanBait;  // seeded base bait target; excluded from the AI count
         public int MinTells;
         public int MaxTells;
         public EvidenceCategory NewCategory;
 
-        public DayPlan(int day, int applicants, int synthetics, int minTells, int maxTells, EvidenceCategory cat)
+        public DayPlan(int day, int applicants, int synthetics, int humanBait, int minTells, int maxTells, EvidenceCategory cat)
         {
-            Day = day; Applicants = applicants; Synthetics = synthetics;
+            Day = day; Applicants = applicants; Synthetics = synthetics; HumanBait = humanBait;
             MinTells = minTells; MaxTells = maxTells; NewCategory = cat;
+        }
+    }
+
+    /// <summary>One day's deterministic applicant composition; HumanBait is deliberately separate from AI.</summary>
+    public sealed class ApplicantComposition
+    {
+        public int Ai;
+        public int HumanBait;
+        public int OrdinaryHumans;
+    }
+
+    /// <summary>
+    /// Seeded roster composition. Independent salted hashes vary AI and HumanBait targets separately without
+    /// consuming or shifting the applicant generator's established Random stream.
+    /// </summary>
+    public static class ApplicantCompositionSchedule
+    {
+        public static ApplicantComposition ForDay(int seed, DayPlan plan)
+        {
+            if (plan == null) throw new ArgumentNullException("plan");
+            int ai = Math.Max(0, plan.Synthetics + Variation(seed, plan.Day, 0x4149));
+            int bait = Math.Max(0, plan.HumanBait + Variation(seed, plan.Day, 0x4241));
+            if (ai + bait > plan.Applicants)
+                throw new InvalidOperationException("AI and HumanBait schedule exceeds applicant count on day " + plan.Day);
+            return new ApplicantComposition { Ai = ai, HumanBait = bait, OrdinaryHumans = plan.Applicants - ai - bait };
+        }
+
+        private static int Variation(int seed, int day, uint salt)
+        {
+            unchecked
+            {
+                uint x = (uint)seed ^ ((uint)day * 0x9E3779B9u) ^ salt;
+                x ^= x >> 16; x *= 0x7FEB352Du;
+                x ^= x >> 15; x *= 0x846CA68Bu;
+                x ^= x >> 16;
+                return (int)(x % 3u) - 1;
+            }
         }
     }
 
@@ -30,19 +68,13 @@ namespace HRZeroDay.Core.Data
         public int CurrentYear = 2026;
         public readonly Dictionary<int, DayPlan> Days = new Dictionary<int, DayPlan>
         {
-            // A FULL SHIFT IS FIFTEEN PEOPLE (v130.69). His words: "let's add more applicants in a day like
-            // atleast 15". The old days were 4, 4, 5, 5, 5 -- a demo's length, not a shift's.
-            //
-            // THE SYNTHETIC COUNT DID NOT GROW WITH THE DAY, and that is the design, not an oversight: three
-            // machines among fifteen applicants is one in five, which is what a company being quietly replaced
-            // actually looks like, and it keeps every day winnable by a player who reads. The floor rises by
-            // one on day 4 (2 -> 3) so the last days bite harder, and `Synthetics` is still the number the
-            // walk, the sweep and the endings have always read -- nothing downstream needed changing.
-            { 1, new DayPlan(1, 15, 1, 2, 2, EvidenceCategory.SyntheticMedia) },
-            { 2, new DayPlan(2, 15, 1, 2, 3, EvidenceCategory.DocInconsistency) },
-            { 3, new DayPlan(3, 15, 2, 2, 3, EvidenceCategory.Coercion) },
-            { 4, new DayPlan(4, 15, 3, 2, 3, EvidenceCategory.SocialEngineering) },
-            { 5, new DayPlan(5, 15, 3, 3, 3, EvidenceCategory.Impersonation) }
+            // A FULL SHIFT IS FIFTEEN PEOPLE. Approved seeded AI/bait baselines are independently varied by
+            // +/- 1 in ApplicantCompositionSchedule; ordinary humans fill the remainder. HumanBait is not AI.
+            { 1, new DayPlan(1, 15, 5, 5, 2, 2, EvidenceCategory.SyntheticMedia) },
+            { 2, new DayPlan(2, 15, 7, 3, 2, 3, EvidenceCategory.DocInconsistency) },
+            { 3, new DayPlan(3, 15, 6, 4, 2, 3, EvidenceCategory.Coercion) },
+            { 4, new DayPlan(4, 15, 6, 5, 2, 3, EvidenceCategory.SocialEngineering) },
+            { 5, new DayPlan(5, 15, 8, 3, 3, 3, EvidenceCategory.Impersonation) }
         };
 
         /// <summary>Pure C# RNG so runs are reproducible across platforms.</summary>
@@ -142,22 +174,22 @@ namespace HRZeroDay.Core.Data
 
             var rng = _cfg.Rng;
             var apps = new List<ApplicantRecord>();
+            var composition = ApplicantCompositionSchedule.ForDay(Seed, plan);
 
-            // Synthetics are generated first so the day's count is exact (I4).
+            // AI archetypes are the only members of the AI quota; the seeded roster uses permitted archetypes.
             var synthPool = new List<Archetype> { Archetype.SyntheticPolished };
             if (day >= 2) synthPool.Add(Archetype.SyntheticCloned);
             if (day >= 4) synthPool.Add(Archetype.SyntheticCollusion);
+            for (int i = 0; i < composition.Ai; i++)
+                apps.Add(Build(day, synthPool[rng.Next(synthPool.Count)]));
 
-            for (int i = 0; i < plan.Synthetics; i++)
-            {
-                var pick = synthPool[rng.Next(synthPool.Count)];
-                apps.Add(Build(day, pick));
-            }
+            // HumanBait has its own independently seeded quota and never consumes the AI target.
+            for (int i = 0; i < composition.HumanBait; i++)
+                apps.Add(Build(day, Archetype.HumanBait));
 
-            int humans = plan.Applicants - plan.Synthetics;
-            var humanPool = new List<Archetype> { Archetype.HumanSolid, Archetype.HumanSolid, Archetype.HumanSolid, Archetype.HumanNervous };
-            if (day >= 3) humanPool.Add(Archetype.HumanBait);
-            for (int i = 0; i < humans; i++)
+            var humanPool = new List<Archetype> { Archetype.HumanSolid, Archetype.HumanSolid,
+                                                  Archetype.HumanSolid, Archetype.HumanNervous };
+            for (int i = 0; i < composition.OrdinaryHumans; i++)
                 apps.Add(Build(day, humanPool[rng.Next(humanPool.Count)]));
 
             Shuffle(apps, rng);

@@ -6,11 +6,10 @@
 // quiet -- and rules with numbers attached are exactly the things that rot when nobody checks them. So the
 // levels live here, in a file CoreTests can run without Unity, and the Unity side only carries out orders.
 //
-// THE MIX (measured, see art/kit/audio/audio_manifest.json and tools/audio/preview_audio.py):
-//
-//      one-off cues   rms -21 .. -31 dBFS at peak            the things the player causes
-//      room bed       rms -32 dBFS, forever                  the thing the player stops hearing
-//      crt whine      rms -34.5 dBFS                         the thing that says "a monitor is on"
+// THE MIX: raw source RMS values are measured in art/kit/audio/audio_manifest.json; this file applies
+// runtime gains so the supplied Drive WAVs remain byte-exact while the effective game mix stays controlled.
+// Current source RMS: room -17.2 dBFS, CRT -12.3 dBFS, one-shots vary from -26.2 to -12.4 dBFS.
+// Effective targets after runtime trims: room -38.1 dBFS, CRT -49.5 dBFS; cue targets are locked in AudioTests.
 //
 // A cue is never loud in absolute terms; it is loud RELATIVE to the bed, and the bed is felt rather than
 // heard. That is the whole design, and it is why this file is mostly subtraction.
@@ -122,9 +121,30 @@ namespace HRZeroDay.Core.Rules
 
         // ---- the master levels, in dB. These are the numbers a mix engineer would turn. -----------------
         public const float MasterDb = 0f;
-        public const float BedDb = -6f;          // the room, relative to its own generated level
-        public const float CrtDb = -9f;
+        // Drive replacement WAVs are used byte-for-byte. These runtime offsets preserve the former
+        // effective bed levels without editing the supplied samples: room -17.2 + (-20.9) = -38.1 dBFS.
+        public const float BedDb = -20.9f;
+        // CRT output: -12.3 + BedDb (-20.9) + CrtDb (-16.3) = -49.5 dBFS.
+        public const float CrtDb = -16.3f;
         public const float CueDb = 0f;
+
+        // Runtime trims keep each supplied cue at its former measured target. These are playback gains,
+        // not file edits; the same pitch-only Deny uses the key's trim.
+        public static float CueTrimDb(Sfx sfx)
+        {
+            switch (sfx)
+            {
+                case Sfx.Stamp: return -6.8f;
+                case Sfx.Phone: return -10.8f;
+                case Sfx.Drawer: return -7.1f;
+                case Sfx.Page: return 1.0f;
+                case Sfx.Step: return -4.0f;
+                case Sfx.Key:
+                case Sfx.Deny: return -9.8f;
+                case Sfx.Thud: return -8.0f;
+                default: return 0f;
+            }
+        }
 
         /// <summary>While a cue is sounding, the bed drops by this much. Prevents the room masking a cue.</summary>
         public const float DuckDb = -7f;
@@ -246,6 +266,12 @@ namespace HRZeroDay.Core.Rules
         public static float CueGain(float sfxVolume, bool muted)
         {
             return BusGain(sfxVolume, muted) * Gain(CueDb);
+        }
+
+        /// <summary>Per-file playback gain, preserving the intended mix for the byte-exact replacement set.</summary>
+        public static float CueGain(Sfx sfx, float sfxVolume, bool muted)
+        {
+            return BusGain(sfxVolume, muted) * Gain(CueDb + CueTrimDb(sfx));
         }
 
         /// <summary>Volume for a bus, 0..1, muted -> 0. Used by MusicRules' sibling and by tests.</summary>

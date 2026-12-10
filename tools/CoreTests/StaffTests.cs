@@ -64,9 +64,20 @@ namespace HRZeroDay.Tests
         private static void DailyFireAllowanceResets()
         {
             var shift = new ShiftController(4405);
+            int aiHires = 0;
             foreach (var applicant in shift.Today.ToArray())
-                shift.Submit(new DecisionInput { Applicant = applicant, Decision = Decision.Approve });
-            True(shift.DayFinished && !shift.RunFinished, "day one did not close cleanly in the reset fixture");
+            {
+                bool ai = applicant.Archetype == Archetype.SyntheticPolished ||
+                          applicant.Archetype == Archetype.SyntheticCloned ||
+                          applicant.Archetype == Archetype.SyntheticCollusion;
+                Decision decision;
+                if (ai) decision = aiHires++ < 2 ? Decision.Approve : Decision.Reject;
+                else if (applicant.Archetype == Archetype.HumanBait) decision = Decision.Reject;
+                else decision = Decision.Approve;
+                shift.Submit(new DecisionInput { Applicant = applicant, Decision = decision });
+            }
+            True(shift.DayFinished && !shift.RunFinished && shift.DaySyntheticHired == 2,
+                 "day one did not close below the three-AI-hire cap in the reset fixture");
             var result = shift.EndDay();
             True(result.EmployeesFired == 0 && shift.Day == 2, "day one result or transition was wrong");
             True(shift.HiredEmployeeIds.Count > 1, "setup did not preserve multiple prior hires");

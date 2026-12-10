@@ -83,8 +83,7 @@ several rounds. Read it once, properly, and you will not repeat them.
 | `docs/` | specs and the bug log. `docs/21-content-pack-format.md` is the content contract | shared |
 | `handoff/` | dated one-way notes. **Archive -- may be out of date** | -- |
 
-**The current state of truth** is `HANDOFF.md`, `docs/83-phase-tracker.md` and `docs/90-bug-log.md`.
-If anything else disagrees with them, they win.
+**Current project status** is summarized in `HANDOFF.md`; requested work/evidence are authoritative in `docs/95-THE-ASKED-FOR-LIST.md`, phase progress in `orders/05-phases.md`, project history in `docs/92-THE-LEDGER.md`, and defect records in `docs/90-bug-log.md`. Treat archived snapshots as historical, not current.
 
 ---
 

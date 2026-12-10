@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="DemoModeTests.cs" />
     <Compile Include="DumpWalk.cs" />
     <Compile Include="CornerPlateTests.cs" />
     <Compile Include="PagePadTests.cs" />
@@ -25,6 +26,7 @@
     <Compile Include="DecisionReceiptTests.cs" />
     <Compile Include="SweepTests.cs" />
     <Compile Include="PuzzleTests.cs" />
+    <Compile Include="SideWorkTests.cs" />
     <Compile Include="WalkTests.cs" />
     <!-- v130.70: the gate that proves the plate's D is a D reads the SHIPPED atlas, so the atlas is copied into
          the test output rather than a copy of it being kept anywhere. A gate that reads a fixture agrees with the
@@ -60,6 +62,7 @@
     <Compile Include="RoleSkillTests.cs" />
     <Compile Include="DeskReadTests.cs" />
     <Compile Include="ControlAffordanceTests.cs" />
+    <Compile Include="ApplicantInterviewTests.cs" />
     <Compile Include="SecurityTests.cs" />
     <Compile Include="IdentityInvestigationTests.cs" />
     <Compile Include="IntroTests.cs" />
@@ -100,6 +103,7 @@
     <!-- v130.28: the help page is a painter like the alerts panel, so the headless runner compiles it and a
          gate can prove it draws: the exact check that would have caught BUG-112 before it shipped. -->
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/HelpPage.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Game/Desk/ApplicantInterviewPage.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/ClipboardPage.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/LampView.cs" />
     <Compile Include="../../unity/Assets/Scripts/Game/Desk/PaletteLadder.cs" />
@@ -136,4 +140,7 @@
     <Compile Include="PaperworkTests.cs" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(BuildDemoMode)' == 'true'">
+    <DefineConstants>$(DefineConstants);HR0D_DEMO_MODE</DefineConstants>
+  </PropertyGroup>
 </Project>

@@ -35,4 +35,7 @@
     <Compile Include="../../unity/Assets/Scripts/Game/**/*.cs" />
     <!-- NOT Editor/**: Unity excludes an Editor-only assembly from a player build, and so does this pass. -->
   </ItemGroup>
+  <PropertyGroup Condition="'$(BuildDemoMode)' == 'true'">
+    <DefineConstants>$(DefineConstants);HR0D_DEMO_MODE</DefineConstants>
+  </PropertyGroup>
 </Project>

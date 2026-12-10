@@ -240,6 +240,61 @@ namespace HRZeroDay.Core.Rules
             }
         }
 
+        /// <summary>
+        /// A source-backed evidence note shown before the night card opens. This is an authored, visible security
+        /// desk record, not hidden incident truth; the same clue is then used by the incident question.
+        /// </summary>
+        public static string EvidenceBrief(IncidentKind kind)
+        {
+            switch (kind)
+            {
+                case IncidentKind.Ransomware:    return "RECOVERY REGISTER: OFFLINE BACKUP TEST PASSED BEFORE THIS SHIFT.";
+                case IncidentKind.PasswordSpray: return "AUTH LOG: MANY FAILED LOGINS, ACCOUNT LOCKOUT IS DISABLED.";
+                case IncidentKind.Phishing:      return "PAYROLL POLICY: VERIFY BANK CHANGES VIA THE DIRECTORY NUMBER, NOT EMAIL REPLY.";
+                case IncidentKind.UsbDrop:       return "SECURITY DESK LOG: UNKNOWN FOUND MEDIA MUST STAY UNPLUGGED.";
+                case IncidentKind.MfaFatigue:    return "ACCESS LOG: NO LOGIN WAS STARTED, ELEVEN PUSH PROMPTS ARRIVED.";
+                case IncidentKind.DataExfil:    return "NETWORK LOG: 190 MB LEFT, NO FILES WERE DELETED.";
+                default:                          return string.Empty;
+            }
+        }
+
+        /// <summary>The in-world record that supplies the earlier clue; CISA guidance informs the response lesson.</summary>
+        public static string EvidenceSource(IncidentKind kind)
+        {
+            switch (kind)
+            {
+                case IncidentKind.Ransomware:    return "RECOVERY DRILL REGISTER";
+                case IncidentKind.PasswordSpray: return "IDENTITY SIGN-IN LOG";
+                case IncidentKind.Phishing:      return "PAYROLL CHANGE POLICY";
+                case IncidentKind.UsbDrop:       return "SECURITY DESK PROCEDURE";
+                case IncidentKind.MfaFatigue:    return "AUTHENTICATION PROMPT LOG";
+                case IncidentKind.DataExfil:     return "NETWORK EGRESS LOG";
+                default:                          return string.Empty;
+            }
+        }
+
+        /// <summary>The question asks the player to infer the response from the evidence, not recall a label.</summary>
+        public static string Question(IncidentKind kind)
+        {
+            switch (kind)
+            {
+                case IncidentKind.Ransomware:    return "WHICH RESPONSE USES A COPY THE ATTACK CANNOT REACH";
+                case IncidentKind.PasswordSpray: return "WHICH RESPONSE STOPS REPEATED GUESSES WITHOUT RESETTING EVERYONE";
+                case IncidentKind.Phishing:      return "HOW DO YOU VERIFY A BANK CHANGE WITHOUT TRUSTING THIS MAIL";
+                case IncidentKind.UsbDrop:       return "WHAT IS THE SAFE FIRST ACTION FOR UNTRUSTED MEDIA";
+                case IncidentKind.MfaFatigue:    return "WHAT SHOULD HAPPEN TO LOGIN PROMPTS NOBODY REQUESTED";
+                case IncidentKind.DataExfil:    return "WHICH RESPONSE STOPS THE OUTBOUND TRANSFER NOW";
+                default:                          return string.Empty;
+            }
+        }
+
+        /// <summary>One relevant plain-language glossary entry fits the pre-alarm evidence brief.</summary>
+        public static GlossaryEntry BriefGlossary(IncidentKind kind)
+        {
+            var terms = TermsIn(kind);
+            return terms.Count == 0 ? null : Lookup(terms[0]);
+        }
+
         /// <summary>The meaning lines to print for a set of terms, one block per term. Empty terms print nothing.</summary>
         public static List<string> MeaningLines(List<string> terms)
         {
